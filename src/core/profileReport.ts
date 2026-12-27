@@ -378,10 +378,12 @@ export interface BlockFacts {
 
 /**
  * Our renderer's BODIES on the last frame before the capture — or, for a
- * HALTED ring, before the halt (`render/BodyDraw.ts`' `stats`) — read
+ * HALTED ring, before the halt (`render/BodyDraw.ts`' `stats` and
+ * `render/FigureDraw.ts`', summed) — read
  * through the reader `Game` pushes, as
  * `blocks` is and never per frame. `drawn` is the main pass's body draws (a
- * RANK of every body each, matte or visor), `masked` the glow mask's, and
+ * RANK of every far body each, matte or visor, and two a side for the near
+ * ones), `masked` the glow mask's, and
  * `instances` the bodies drawn. None of them is in `counters.drawCalls`,
  * which is Babylon's counter and from report version 21 counts no body (a
  * v20 capture may already not): a capture from before it counted fourteen

@@ -166,12 +166,16 @@ import { NetSoldier } from "../entities/NetSoldier";
 import {
   KIT_COLORS,
   pooledBody,
+  soldierFigures,
   soldierKits,
   VISOR_COLORS,
   writeRigCentres,
   writeRigDrawing,
   type SoldierRig,
+  writeRigFigure,
 } from "../entities/SoldierModel";
+import { FIGURE_JOINTS } from "../entities/soldierFigure";
+import { FigureDraw } from "../render/FigureDraw";
 import { clearRequestTimings, fetchMatches } from "../net/lobby";
 import { HitCredits } from "../net/HitCredits";
 import { NetShotQueue, type PendingShot } from "../net/NetShotQueue";
@@ -328,6 +332,7 @@ import {
   type StepState,
 } from "./ScreenStack";
 import {
+  coarsePointer,
   type FoliageQuality,
   readSettings,
   renderScaleThatFits,
@@ -931,6 +936,10 @@ export class Game {
    * built is the round's failure (`worldFailed`, wired at the install).
    */
   private readonly bodyDraw: BodyDraw;
+  /** Every body near enough to be looked at, as a skinned figure: `drawBodies` says which. */
+  private readonly figureDraw: FigureDraw;
+  /** Each side's lenses' middle, in its figure's head's frame. */
+  private readonly visorCentres: readonly Vector3[];
   /**
    * The rigs `installBodyPools` filed, in the order `WorldCulling` was handed
    * them — the index its per-body verdict is read by (`drawsBody`).
@@ -2072,6 +2081,18 @@ export class Game {
       2 * CONFIG.bots.maxPerTeam + 1,
       (order, glow, n, glowOn) => this.bodyPull(order, glow, n, glowOn),
     );
+    // And the same bodies NEAR: each side's skinned figure, built here once,
+    // its three pipelines asked for the session with the rest.
+    const figures = soldierFigures();
+    this.figureDraw = new FigureDraw(
+      this.renderer,
+      figures,
+      FIGURE_JOINTS.length,
+      { cel: this.mats.bodyCelRecipe(KIT_COLORS), visor: this.mats.bodyEmissiveRecipe(VISOR_COLORS) },
+      this.bodyDraw.capacity,
+      (glow, n) => this.figurePull(glow, n),
+    );
+    this.visorCentres = figures.map((f) => f.visorAt);
     this.segmentCentres = new Float64Array(this.bodyDraw.capacity * this.bodyDraw.segments * 3);
     this.segmentKeys = new Float64Array(this.bodyDraw.segments);
     this.visorSegment = soldierKits()[0].visor;
@@ -2113,8 +2134,13 @@ export class Game {
     // A capture says what the body draw drew, which no other counter counts
     // (`ProfileReport.bodies`) — a COPY, which a halted ring keeps.
     this.prof.setBodies(() => {
-      const { drawn, masked, instances } = this.bodyDraw.stats;
-      return { drawn, masked, instances };
+      const far = this.bodyDraw.stats;
+      const near = this.figureDraw.stats;
+      return {
+        drawn: far.drawn + near.drawn,
+        masked: far.masked + near.masked,
+        instances: far.instances + near.instances,
+      };
     });
     // The lamps' atlas, for the same rule: the frame's textures list it, so
     // it is bound before the first frame — the lit 1x1 on a rung that has
@@ -2386,7 +2412,7 @@ export class Game {
     // nothing. Nothing it does is visible to a
     // ray, a collision, a shadow caster or a cube probe; see `WorldCulling`,
     // which is the whole argument.
-    this.culling = new WorldCulling(this.sceneFrame, this.surface);
+    this.culling = new WorldCulling(this.sceneFrame, this.surface, coarsePointer());
     // The world our renderer draws, in every pass, with no fallback: what it
     // cannot draw is the round's end (`worldFailed`).
     this.handover = new BlockHandover(
@@ -2738,6 +2764,7 @@ export class Game {
     // constructor, above; this states them, in one place.
     this.roundPipelines = [
       { name: "bodies", ready: this.bodyDraw.ready },
+      { name: "figures", ready: this.figureDraw.ready },
       { name: "the bodies' shadow map", ready: this.bodyShadowMap.ready },
       { name: "the lamps' proxies", ready: this.lampAtlas.proxiesReady },
       { name: "hulls", ready: this.hullDraw.ready },
@@ -5783,6 +5810,7 @@ export class Game {
     this.bodyShadowMap.setFailure();
     this.hullDraw.uninstall();
     this.bodyDraw.uninstall();
+    this.figureDraw.uninstall();
     this.pieceDraw.uninstall();
     this.markDraw.uninstall();
     this.blastDraw.uninstall();
@@ -6011,6 +6039,7 @@ export class Game {
     this.debrisDraw.install((reason) => this.worldFailed(reason, owner));
     this.hullDraw.install((reason) => this.worldFailed(reason, owner));
     this.bodyDraw.install((reason) => this.worldFailed(reason, owner));
+    this.figureDraw.install((reason) => this.worldFailed(reason, owner));
     // The weapon is drawn for the SESSION, so this hands it only whom
     // to tell: the round, while one stands — told at once if its pipelines
     // failed already, as every round after one that failed is.
@@ -6032,6 +6061,7 @@ export class Game {
     // the handover registered just now: in Babylon's order, the palette is
     // first in that pass and the visors after it.
     this.bodyDraw.installMask();
+    this.figureDraw.installMask();
     // …and the pieces' unlit parts after the visors, where Babylon's mask
     // drew the pools' meshes: after everything first in that pass.
     this.pieceDraw.installMask();
@@ -6602,6 +6632,7 @@ export class Game {
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < rigs.length && n < draw.capacity; i++) {
         if (!culling.drawsBody(i)) continue;
+        if (culling.bodyNear(i)) continue;
         const fade = culling.bodyFade(i);
         if ((fade >= 1) !== (pass === 0)) continue;
         const rig = rigs[i];
@@ -6616,6 +6647,52 @@ export class Game {
     // The visors bloom on the glow's rules, as Babylon's mask asked them of a
     // visor's mesh: group 0's admission (the kit screen holds the world's).
     draw.commit(n, whole, this.glowAdmits(), this.mats.materialEpoch);
+
+    // The near ones, a side at a time.
+    const figure = this.figureDraw;
+    const stride = FIGURE_JOINTS.length * 16;
+    let near = 0;
+    let first = 0;
+    for (let kit = 0; kit < 2; kit++) {
+      for (let i = 0; i < rigs.length && near < figure.capacity; i++) {
+        const rig = rigs[i];
+        if (rig.kit !== kit || !culling.bodyNear(i)) continue;
+        writeRigFigure(rig, figure.matrices, near * stride);
+        near++;
+      }
+      if (kit === 0) first = near;
+    }
+    this.figuresFirst = first;
+    figure.commit(first, near - first, this.glowAdmits(), this.mats.materialEpoch);
+  }
+
+  /** How many of this frame's near figures are view 0's: they are handed over first. */
+  private figuresFirst = 0;
+
+  /** Each near figure's lenses' bloom, on `bodyPull`'s terms, inside the render. */
+  private figurePull(glow: Float32Array, n: number): void {
+    const eye = this.cameraSys.camera.globalPosition;
+    const m = this.figureDraw.matrices;
+    const stride = FIGURE_JOINTS.length * 16;
+    const head = FIGURE_JOINTS.indexOf("head") * 16;
+    for (let i = 0; i < n; i++) {
+      const kit = i < this.figuresFirst ? 0 : 1;
+      const c = this.visorCentres[kit];
+      const o = i * stride + head;
+      this.visorAt.set(
+        c.x * m[o] + c.y * m[o + 4] + c.z * m[o + 8] + m[o + 12],
+        c.x * m[o + 1] + c.y * m[o + 5] + c.z * m[o + 9] + m[o + 13],
+        c.x * m[o + 2] + c.y * m[o + 6] + c.z * m[o + 10] + m[o + 14],
+      );
+      const d = Vector3.Distance(this.visorAt, eye);
+      const { bloom, bloomFrom } = CONFIG.graphics.culling.figure;
+      const fade = (1 - fogAmountAt(d)) * (bloom + (1 - bloom) * Math.min(1, d / bloomFrom));
+      this.bloomColour(this.visorMaterials[kit], fade, this.visorBloom);
+      glow[i * 4] = this.visorBloom.r;
+      glow[i * 4 + 1] = this.visorBloom.g;
+      glow[i * 4 + 2] = this.visorBloom.b;
+      glow[i * 4 + 3] = this.visorBloom.a;
+    }
   }
 
   /**

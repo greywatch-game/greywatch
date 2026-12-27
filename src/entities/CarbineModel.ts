@@ -12,6 +12,8 @@ import { Vector3 } from "../math";
 import type { CelMaterialFactory } from "../shaders/CelShader";
 import { buildOptics, type OpticMount } from "./optics";
 import {
+  onPistolGrip,
+  underHandguard,
   BODY,
   METAL,
   POLYMER,
@@ -426,8 +428,8 @@ export function buildCarbine(
     muzzle: new Vector3(0, BORE, 0.6),
     // The right-hand port: brass past the ear is what a bullpup costs.
     ejectPort: new Vector3(0.042, BORE + 0.023, -0.225),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW },
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.123, -0.112) },
+    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: underHandguard(0.004, 0.2) },
     magazine,
     magDrop: magDropAxis(MAG_RAKE),
     // A FAMAS has no hold-open: run dry, its bolt is forward on an empty

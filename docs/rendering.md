@@ -4986,8 +4986,8 @@ its own order, and the main pass is at most twice the segment count — 30 —
 however many bodies (Babylon's was fourteen a body: 672 at Sarab's 48), and
 twice that on a frame some body is FADING (below). The
 price is VERTEX work: a rank's draw runs to the longest segment any body draws
-there, times the bodies, so a body costs up to ~14.8k vertex invocations
-against its 5,352 corners, the surplus exiting after four storage reads — and
+there, times the bodies, so a body costs up to ~13k vertex invocations
+against its 5,340 corners, the surplus exiting after four storage reads — and
 a new segment is a new rank, a longer one paid at every rank it lands on
 (`SoldierModel`'s header). What
 is NOT reproduced is the order ACROSS bodies, and against Babylon's own
@@ -5030,6 +5030,53 @@ one after it), a refused main pass or mask while installed, tells
 `Game.worldFailed` with the install's owner. It is installed with every map,
 each a ROUND's since X5.3c deleted the map editor's build (which drew no
 body), and the menu has none.
+
+## The figure: a soldier up close
+
+**A body big enough on screen is drawn as a skinned FIGURE and not as the
+fifteen blocks above** (`entities/soldierFigure.ts`, `render/FigureDraw.ts`,
+`render/figureProgram.ts`): a person in creased cloth with a load strapped to
+them, both hands closed on a rifle. ~24k vertices a side against the far body's
+~3k, one indexed draw a side for the cloth and gear and one for the lenses,
+however many bodies are near.
+
+- **It is the same rig.** Seventeen joints of it (`FIGURE_JOINTS`,
+  `writeRigFigure`), three of which exist for the figure and are turned with the
+  pose: each HAND stands as the rifle does whatever the forearm behind it is doing,
+  so the fingers are always on the grip and the cuff takes up the difference, and
+  the PELVIS stands as the feet do under a chest that leans and turns. None is a
+  ragdoll bone; a corpse keeps the last turn written.
+- **The bend is a blend of two ROTATIONS about their shared pivot.** A vertex names
+  a joint, the one it hangs off and a share (`figure.ts`' `Bind`), and lies in the
+  first one's frame. Blending the two matrices, as a plain skin does, pinches an
+  elbow flat at the 120 degrees a shouldered rifle folds it to; blending the axes and
+  squaring them off again keeps it round, needs no bind pose, and costs one
+  normalize more. It rests on the first joint's origin being fixed in the second's
+  frame, so the pair is always a child and what it hangs off.
+- **It is shaded off its NORMALS** (`CEL_SMOOTH`): a sleeve is one sheet whose bands
+  follow the folds. Gear is flat because its normals are, face by face, so one
+  program draws both. The far body stays faceted, and at the size they swap the
+  two are the same picture.
+- **WHICH a body is is `WorldCulling.bodyNear`**: its measure's size on screen
+  (`CONFIG.graphics.culling.figure`), in CSS pixels as the size gate is, with a band
+  between coming in and going out so a body at the edge does not flicker. ~47 m at
+  1080 lines and the hip's field; raising a sight brings a man at 100 m into his
+  clothes. A finger for a pointer takes 1.6 times the size, ~10 m on a phone. **A body
+  that is FADING is never near**, since the screen door is the far body's.
+- **The two bodies are ONE design.** The far one is cut to the figure's masses and
+  painted from the same kit, so what arrives is detail: change a silhouette in one
+  and change it in the other, and photograph the pair at the swap.
+- **The lenses go down after the cloth**, so where the depth buffer cannot part a
+  lens from its frame the lens wins, and `figure.range` ends the tier before that is
+  every pixel of it. Their bloom comes down with nearness (`figure.bloom`): an accent
+  two pixels wide at the edge is a lamp in the face at two metres.
+- **Measured** at 1080p on the RTX box with sixteen filling the view: `gpu.frame`
+  2.74 ms as figures, 2.58 as far bodies and 2.68 with none at all, so ~0.16 ms.
+  Building both sides is ~0.1 s, once, at construction.
+
+What it is NOT: it casts nothing of its own (a soldier's shadow is
+`RAGDOLL_BONES`, whichever is drawn), it is hit by nothing, and nothing in the
+simulation has heard of it.
 
 ## The hulls, ours: every vehicle an instance of its kind's kit
 

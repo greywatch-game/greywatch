@@ -653,7 +653,10 @@ size gate. **Nothing pooled may ever be block-keyed.**
 **EVERY BODY, HULL AND WEAPON IS OUR RENDERER'S, and NO RIG, HULL OR
 VIEWMODEL IS A MESH** (`render/BodyDraw.ts`, `HullDraw.ts`, `ViewDraw.ts`):
 a body or a hull is an INSTANCE of its kit, drawn while its switch is on and
-the size gate passes it. **A body LEAVES by a FADE at both edges, a hull at its
+the size gate passes it. **A body NEAR enough to be looked at is a skinned
+FIGURE on the same joints** (`FigureDraw.ts`, `entities/soldierFigure.ts`,
+`WorldCulling.bodyNear`), **and the far body is its stand-in: a silhouette
+changed in one is changed in both.** **A body LEAVES by a FADE at both edges, a hull at its
 map's draw distance only — never a pop** (`WorldCulling.bodyFade`,
 `hullFade`). **A draw is a RANK of every body or hull.** **The WEAPON is a
 SEGMENT of one kit, every part**, drawn at the END of group 0 for the SESSION,

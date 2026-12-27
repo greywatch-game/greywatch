@@ -56,6 +56,7 @@
  * ejection port have to hang off something that survives a loadout change, so
  * `ViewModel` owns those joints and moves them to whichever weapon is fitted.
  */
+import type { Hold } from "./hand";
 import { Vector3 } from "../math";
 import { CONFIG } from "../config";
 import { createBox, createCylinder } from "../geometry/primitives";
@@ -221,8 +222,31 @@ export function spanRing(y: number, w: number, front: number, back: number, k = 
 
 /** Where one hand grips, and where its elbow trails, in weapon-local units. */
 export interface GripSpec {
+  /** The middle of the palm: what a gesture carries about, and turns the arm on. */
   hand: Vector3;
   elbow: Vector3;
+  /** What the hand is CLOSED on, its radius in weapon units with the rest. */
+  hold: Hold;
+}
+
+/**
+ * The firing hand on a pistol grip whose axis passes through (0, `y`, `z`): the
+ * palm on its right, three fingers round the front, the index along the guard.
+ * A grip is a rounded box deeper than it is wide, and `radius` is the round one
+ * the fingers lie on.
+ */
+export function onPistolGrip(y: number, z: number, radius = 0.033): Hold {
+  return { at: [0, y, z], along: [0, -0.985, -0.17], fingers: [-0.1, -0.17, 0.98], radius, right: true, pointing: true };
+}
+
+/** The other hand under a handguard whose middle is at (0, `y`, `z`): palm up, fingers round the far side. */
+export function underHandguard(y: number, z: number, radius = 0.044): Hold {
+  return { at: [0, y, z], along: [0.42, 0.05, -0.9], fingers: [0.9, 0.1, 0.42], radius, right: false };
+}
+
+/** The other hand on a vertical foregrip whose axis passes through (0, `y`, `z`). */
+export function onForegrip(y: number, z: number, radius = 0.024): Hold {
+  return { at: [0, y, z], along: [0, -0.93, 0.36], fingers: [0.15, 0.36, 0.92], radius, right: false };
 }
 
 /**

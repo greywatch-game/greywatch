@@ -222,6 +222,10 @@ permanent hitch:
   match; until then the offline page held a `BattleView` of `BotRig`s that
   followed the core's bots directly. The authority builds no rig at all (its
   peak RSS on Sarab fell from 471 MB to 426).
+- **A body near enough to be looked at is a skinned FIGURE** on the same rig
+  (`entities/soldierFigure.ts`, `docs/rendering.md` "The figure: a soldier up
+  close"); what follows is the far body, which is all of a roster but the few in
+  front of the camera.
 - **Every body of a side is an INSTANCE of one kit** (`SoldierModel.soldierKits`,
   drawn by `render/BodyDraw.ts` since `BABYLON_EXIT.md` X4.1d) — forty-odd
   boxes and faceted lofts merged one SEGMENT per joint, fifteen with the
@@ -352,6 +356,12 @@ budget is the one thing here that does not scale.
   jittered position so bots converge on the *sound*, not the shooter. The core
   calls `hearGunshot` for a person's own fire (`SimCore`, at the shot and the
   hull's gun alike).
+- **The rifle is SHOULDERED, and that is the simulation's** (`soldierPose.ts`):
+  `GUN_AT` puts the butt in the right shoulder of a chest BLADED 0.36 rad off the
+  feet (`BLADE`), which the rifle and the head take back, so the bore holds the
+  look and both hands reach. Standing still a body has a STANCE and crouched still
+  it is down on one KNEE (`kneel`, at the squat's own hip height, so the helmet is
+  where the hit sphere is); moving, both go back to the legs the gait can step.
 - **A bot's MUZZLE is an outcome, so it is ARITHMETIC and never a rig read.**
   It is where a bot's shot is heard from and where its rocket leaves, and
   `Bot.muzzleWorld` replays it (`soldierPose.ts`'s `soldierMuzzleToRef`) off

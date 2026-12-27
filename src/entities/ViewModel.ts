@@ -146,16 +146,10 @@ import {
 } from "./weaponKit";
 import { buildMine } from "./MineModel";
 import { buildRpg } from "./RpgModel";
-import { loft, type Ring } from "./facet";
+import { GeometryBuffer } from "../geometry/buffer";
 import { createPlane, createSphere } from "../geometry/primitives";
 import { Matrix, Quaternion, Vector3, type Vector3Like } from "../math";
-import {
-  bakePartTransform,
-  detachPart,
-  mergeParts,
-  Part,
-  PartNode,
-} from "../world/parts";
+import { Part } from "../world/parts";
 import { ReloadGesture, type ReloadInput, type ReloadPose, type ReloadRig } from "./ReloadGesture";
 import type { RenderId } from "../core/renderId";
 import type { Joint } from "./rigJoints";
@@ -168,6 +162,9 @@ import {
   type ViewCamera,
 } from "./viewTree";
 import { OWN_KIT } from "./SoldierModel";
+import { FigureMesh, Form, patch, rigid, type PartLook } from "./figure";
+import { drawHand, frameOf, wristOf, type Hold } from "./hand";
+import { mulberry32 } from "../world/rng";
 import {
   CARRIED_IDS,
   DEFAULT_WEAPON,
@@ -473,6 +470,16 @@ const THROW_BALL = 0.075;
  */
 const THROW_BOTTLE = 0.52;
 /**
+ * How the throwing hand lies on each, about the joint the grenade leaves from:
+ * a left hand cocked beside the head, its palm forward and inboard behind the
+ * ball, or closed round the bottle's body, thumb up it. The bottle's axis is
+ * the way `throwBottle` leans it.
+ */
+const THROW_HOLDS: Record<ThrowableId, Hold> = {
+  frag: { at: [0.035, 0.05, 0.05], along: [-0.8, 0.1, 0.6], fingers: [0.2, 0.9, 0.12], radius: THROW_BALL * 0.88, right: false },
+  molotov: { at: [0, 0.05, 0.07], along: [0.3, -0.82, 0.48], fingers: [0.45, 0.5, 0.73], radius: 0.026, right: false },
+};
+/**
  * How far past the release the hand carries on, as a fraction of the whip it
  * just travelled, and the share of the recovery it spends getting there. An
  * arm that reversed on the release frame reads as the throw being cancelled
@@ -665,6 +672,8 @@ export class ViewModel {
    * flags.
    */
   private readonly throwHand: Joint;
+  /** The two hands it can be: closed on the ball, and on the bottle. */
+  private readonly throwFists: Record<ThrowableId, Joint>;
   /** Hidden the instant the real grenade leaves; back for the next wind-up. */
   private readonly throwBall: Joint;
   /** The bottle, when the pouch holds molotovs. The same rule as the frag. */
@@ -871,40 +880,42 @@ export class ViewModel {
 
     // The throwing arm: ONE rig shared by every weapon, unlike the two arms
     // above. Where a hand grips is the model's business and is why those are
-    // per-weapon; a fist closed around a grenade is not holding the gun at all
-    // and has nothing to fit.
+    // per-weapon; what this one is closed on is the throwable, so it is drawn
+    // twice, a hand cupped to the ball and one round the bottle, and shows the
+    // one the pouch holds.
     this.throwHand = tree.joint("viewmodel_throwHand", this.body);
     this.throwHand.scaling.setAll(v.scale);
     this.throwHand.enabled = false;
-    const throwArm = buildArm(
-      mats,
-      tree,
-      "throwHand",
-      { hand: Vector3.Zero(), elbow: THROW_ELBOW },
-      this.throwHand,
+    this.throwFists = {
+      frag: tree.joint("view_throwFist_frag", this.throwHand),
+      molotov: tree.joint("view_throwFist_molotov", this.throwHand),
+    };
+    const throwArm = (["frag", "molotov"] as const).flatMap((id) =>
+      buildArm(mats, tree, `throwHand_${id}`, { elbow: THROW_ELBOW, hold: THROW_HOLDS[id] }, this.throwFists[id]),
     );
     const ball = toSegment(
       new Part("view_throwGrenade", createSphere({ diameter: THROW_BALL * 2, segments: 6 })),
     );
     this.throwBall = tree.hang(ball, this.throwHand);
-    ball.position.set(0, 0.04, 0.06);
+    ball.position.set(...THROW_HOLDS.frag.at);
     ball.material = mats.get("#3f4a33");
     const pip = toSegment(
-      new Part("view_throwGrenadePip", createSphere({ diameter: THROW_BALL * 0.62, segments: 4 })),
+      new Part("view_throwGrenadePip", createSphere({ diameter: THROW_BALL * 0.46, segments: 4 })),
     );
     tree.hang(pip, this.throwBall);
-    // Proud of the body's ink shell, the same rule the thrown grenade's pip and
-    // the player's visor slit both follow.
-    pip.position.y = THROW_BALL;
+    // Proud of the ball and on its inboard edge, between the fingers and the
+    // thumb: over the top it is under the fingers, and square to the eye it is
+    // an eye.
+    pip.position.set(0.93, 0.16, -0.33).scaleInPlace(THROW_BALL * 0.98);
     pip.material = mats.getEmissive("#ff5a4f");
     pip.metadata = { noInk: true };
     this.meshes.push(...throwArm, ball, pip);
     this.arms.push(...throwArm);
     // The bottle, held by its body with the lit rag up and leaning back over
-    // the knuckles — the wick is the one detail that has to be in frame at the
+    // the thumb — the wick is the one detail that has to be in frame at the
     // cock, because it is what says this one is going to be on fire.
     this.throwBottle = tree.joint("view_throwBottle", this.throwHand);
-    this.throwBottle.position.set(0, 0.05, 0.07);
+    this.throwBottle.position.set(...THROW_HOLDS.molotov.at);
     this.throwBottle.rotation.set(-0.5, 0, 0.35);
     this.throwBottle.scaling.setAll(THROW_BOTTLE);
     // The bottle is `MolotovModel`'s, the thrown pool's own shape, handed back
@@ -1918,6 +1929,8 @@ export class ViewModel {
     // whole thing away. The bottle is the same rule, and only one of the two
     // is ever in the hand.
     const held = t < windup;
+    this.throwFists.frag.enabled = this.throwKind === "frag";
+    this.throwFists.molotov.enabled = this.throwKind === "molotov";
     this.throwBall.enabled = held && this.throwKind === "frag";
     this.throwBottle.enabled = held && this.throwKind === "molotov";
   }
@@ -2291,133 +2304,153 @@ function addScaled(
 }
 
 /**
- * One gloved hand plus the forearm running back out of frame, built at the
- * origin in weapon-local units and merged per colour before being hung —
- * the arm is rigid relative to the weapon (a viewmodel's hands never let go),
- * so there is nothing to animate and every reason to collapse the draw calls.
- * Each weapon gets its own pair, because where a hand sits is the model's
- * business and a shorter gun is held somewhere else entirely.
+ * How much over life an arm is drawn: a weapon in this view is built at about
+ * 1.4 units a metre, and a hand true to size closes on half its grip.
+ */
+const ARM_SCALE = 1.28;
+
+/** What an arm is painted in, a segment a colour, in the order they are made. */
+const ARM_PAINT = [OWN_KIT.suit, OWN_KIT.webbing, OWN_KIT.cloth, OWN_KIT.clothDark, OWN_KIT.rubber, OWN_KIT.brass] as const;
+const [GLOVE, GUARD, SLEEVE, FACING, STRAP, BUCKLE] = ARM_PAINT.map((_, i) => i + 1);
+
+/**
+ * One gloved hand plus the forearm running back out of frame, in weapon-local
+ * units, a segment a colour — the arm is rigid relative to the weapon (a
+ * viewmodel's hands never let go), so there is nothing to animate and every
+ * reason to collapse the draw calls. Each weapon gets its own pair, because
+ * where a hand sits is the model's business and a shorter gun is held somewhere
+ * else entirely.
  *
- * **It is cut from the soldier's own primitive and the soldier's own cloth**
- * (`facet.loft`, `OWN_KIT`), because a box fist on two round cylinders was the
- * one blocky body left in a game whose rigs had been re-cut as faceted
- * sections: a player who has just watched a squadmate's tapered forearm and
- * gloved hand close on a rifle looks down at their own and has to see the
- * same arm. So the sleeve is the kit's `suit`, exactly as the rig's forearm
- * is, swelling toward the elbow; the glove is wider across the knuckles than
- * at the wrist, with a thumb laid along the grip, a proud knuckle plate and a
- * gauntlet standing over the sleeve. What differs is the GLOVE's colour, which
- * is the kit's `webbing` — its leather, the colour the rig's boots are —
- * rather than `suit`: the rig keeps its forearm one colour because a second
- * one is a draw call per arm across a whole roster, while this is one pair on
- * screen, and a suit glove on a suit sleeve beside a near-black weapon is a
- * single dark mass with no wrist and no hand in it.
+ * **It is the soldier's own hand and the soldier's own cloth** (`hand.ts`'
+ * `drawHand`, `figure.ts`' `Form`, `OWN_KIT`): a player who has just watched a
+ * squadmate's glove close on a rifle looks down at their own and has to see the
+ * same arm. It is drawn finer, because it is half a metre from the lens.
  *
- * The frame is built from AXES rather than aimed with `lookAt`, because a hand
- * has a ROLL and a forearm does not: loft +y runs from the hand to the elbow,
- * the back of the hand faces outboard and up (away from the weapon, which is
- * the side the camera sees of a hand on a pistol grip and of one under a
- * handguard), and the thumb goes to whichever end of the knuckle row is nearer
- * the muzzle and the top — the top of a pistol grip, the front of a handguard.
- * Every part is then detached (`detachPart`, Babylon's `setParent(null)`) —
- * which folds the frame's transform into the part's own — BEFORE the merge,
- * because `bakePartTransform` (the one-part path, as in MapBuilder) resets the
- * local matrix and would leave a still-parented part transformed twice.
+ * **The hand is laid on what it HOLDS (`GripSpec.hold`) and the wrist BENDS to
+ * meet the forearm.** A hand stood in line with its forearm is a fist on a
+ * stick, and on a grip that crosses the arm the only one that fits is the other
+ * hand, thumb on the wrong side. The forearm runs straight from the wrist that
+ * leaves to the elbow, turned so the cuff carries on the back of the hand.
  *
- * The frame is a `PartNode`, a build-time frame that is never in the scene
- * (a `TransformNode` used to be made here and disposed). The parts are
- * `facet` lofts, and each colour group becomes a SEGMENT at the merge
- * (`toSegment`/`segmentOf`; `BABYLON_EXIT.md` X4.3c), hung from the live
- * joint (`parent`) the caller gives.
+ * It is shaded SMOOTH (`CelMaterialFactory.getSmooth`): the sleeve is a sheet
+ * whose folds the bands follow, and a finger is round.
  */
 function buildArm(
   mats: CelMaterialFactory,
   tree: ViewTree,
   name: string,
-  grip: { readonly hand: Vector3Like; readonly elbow: Vector3Like },
+  grip: { readonly elbow: Vector3Like; readonly hold: Hold },
   parent: Joint,
 ): ViewSegment[] {
-  const parts = new Map<string, Part[]>();
-  const frame = new PartNode(`view_${name}Frame`);
-  const collect = (color: string, part: string, rings: Ring[]) => {
-    const p = loft(`view_${name}${part}`, rings);
-    p.parent = frame;
-    const g = parts.get(color);
-    if (g) g.push(p);
-    else parts.set(color, [p]);
-  };
+  const bind = rigid(0);
+  const look = (slot: number): PartLook => ({ slot, bind });
+  const { right } = grip.hold;
+  // Life size about the thing held, and scaled out to the weapon at the end.
+  const hold: Hold = { ...grip.hold, at: [0, 0, 0], radius: grip.hold.radius / ARM_SCALE };
+  const at = new Vector3(...grip.hold.at);
+  const wrist = new Vector3(...wristOf(hold));
+  const reach = new Vector3(grip.elbow.x, grip.elbow.y, grip.elbow.z).subtract(at).scale(1 / ARM_SCALE).subtract(wrist);
+  const len = reach.length();
 
-  // --- the frame: +y up the forearm, +z into the palm, x along the knuckles.
-  // In `src/math/`'s vectors, which are Babylon's bit for bit: this is
-  // arithmetic for a build-time frame and touches no node.
-  const hand = new Vector3(grip.hand.x, grip.hand.y, grip.hand.z);
-  const toElbow = new Vector3(grip.elbow.x, grip.elbow.y, grip.elbow.z).subtract(hand);
-  const len = toElbow.length();
-  const ay = toElbow.scale(1 / len);
-  const out = Math.sign(grip.elbow.x - grip.hand.x) || 1;
-  const back = new Vector3(out, 0.45, 0);
-  // Gram-Schmidt the back of the hand off the forearm, then flip it: +z is
-  // the PALM, so the loft's rings read "d" as back-to-palm thickness.
-  const az = back.subtract(ay.scale(Vector3.Dot(back, ay))).normalize().scaleInPlace(-1);
+  // --- the forearm's frame: +y up it from the wrist, +z the palm's side.
+  const lie = frameOf(hold);
+  const ay = reach.scale(1 / len);
+  const az = lie.n.subtract(ay.scale(Vector3.Dot(lie.n, ay))).normalize();
   const ax = Vector3.Cross(ay, az);
-  frame.position.copyFrom(hand);
-  frame.rotation.copyFrom(Vector3.RotationFromAxis(ax, ay, az));
-  // Which end of the knuckle row the index finger — and so the thumb — is at.
-  const tx = Math.sign(Vector3.Dot(ax, new Vector3(0, 1, 1))) || 1;
+  const tx = right ? 1 : -1;
 
-  const glove = OWN_KIT.webbing;
-  const sleeve = OWN_KIT.suit;
+  const fist = new FigureMesh([Vector3.Zero()]);
+  drawHand(fist, hold, { glove: look(GLOVE), guard: look(GUARD) }, [0, 0, 0], 12, 0.002);
+  // The glove's own wrist, round the bend from the heel of the hand to the cuff.
+  fist.tube(
+    [wrist.add(lie.d.scale(0.034)), wrist.add(lie.d.scale(0.012)), wrist.add(ay.scale(0.012)), wrist.add(ay.scale(0.04))],
+    [0.0225, 0.0255, 0.0265, 0.027],
+    look(GLOVE),
+    { seg: 18 },
+  );
 
-  // The fist: curled fingers at the front, widest across the knuckles, deeper
-  // on the palm side where the fingers close round whatever is held.
-  collect(glove, "Fist", [
-    { y: -0.072, w: 0.078, d: 0.056, k: 0.45, z: 0.022 },
-    { y: -0.05, w: 0.102, d: 0.1, k: 0.35, z: 0.012 },
-    { y: 0.012, w: 0.096, d: 0.088, k: 0.3, z: 0.006 },
-    { y: 0.06, w: 0.076, d: 0.07, k: 0.4 },
+  const m = new FigureMesh([Vector3.Zero()]);
+  // The cuff, its strap and what closes it. It starts up the forearm, clear of
+  // the bend, and no wider than the glove there, or its rim stands off the
+  // outside of the wrist as a thorn.
+  const cuff = new Form([
+    { y: 0.012, w: 0.0275, f: 0.0275 },
+    { y: 0.022, w: 0.033, f: 0.03 },
+    { y: 0.04, w: 0.041, f: 0.036 },
+    { y: 0.058, w: 0.046, f: 0.041 },
+    { y: 0.064, w: 0.047, f: 0.042 },
   ]);
-  // The knuckle plate: proud of the back of the hand, so the ink draws the
-  // hand's shape on the side of it the camera actually sees.
-  collect(glove, "Knuckles", [
-    { y: -0.058, w: 0.08, d: 0.02, k: 0.35, z: -0.044 },
-    { y: -0.03, w: 0.088, d: 0.026, k: 0.35, z: -0.046 },
-    { y: 0.0, w: 0.07, d: 0.016, k: 0.35, z: -0.04 },
-  ]);
-  // The thumb, laid forward along the index end of the fist on the palm side.
-  collect(glove, "Thumb", [
-    { y: 0.03, w: 0.036, d: 0.04, k: 0.4, x: tx * 0.036, z: 0.014 },
-    { y: -0.018, w: 0.032, d: 0.034, k: 0.4, x: tx * 0.05, z: 0.02 },
-    { y: -0.056, w: 0.024, d: 0.026, k: 0.45, x: tx * 0.046, z: 0.03 },
-  ]);
-  // The gauntlet, flaring over the end of the sleeve.
-  collect(glove, "Gauntlet", [
-    { y: 0.05, w: 0.082, d: 0.078, k: 0.4 },
-    { y: 0.1, w: 0.1, d: 0.094, k: 0.4 },
-    { y: 0.125, w: 0.104, d: 0.098, k: 0.4 },
-  ]);
-  // The sleeve: inside the gauntlet at the wrist, swelling over the forearm's
-  // belly, and on to the elbow, which is past the edge of the frame.
-  collect(sleeve, "Sleeve", [
-    { y: 0.07, w: 0.08, d: 0.076, k: 0.4 },
-    { y: 0.2, w: 0.108, d: 0.102, k: 0.4 },
-    { y: len * 0.6, w: 0.124, d: 0.116, k: 0.4 },
-    { y: len, w: 0.13, d: 0.122, k: 0.4 },
-  ]);
+  m.skin(cuff, look(GLOVE), { rows: 12, seg: 26, capTop: -0.012 });
+  m.strap(cuff, look(STRAP), [[0, 0.034], [Math.PI, 0.034], [2 * Math.PI, 0.034]], { w: 0.021, t: 0.004, steps: 26 });
+  const tab = patch(cuff, { theta: Math.PI + 0.5 * tx, y: 0.034, lift: 0.004 });
+  m.slab(tab.place, look(GUARD), { w: 0.034, h: 0.024, t: 0.004, out: tab.out, bevel: 0.0015, round: 0.005, nu: 3, nv: 1 });
+  m.strap(cuff, look(FACING), [[0, 0.059], [Math.PI, 0.059], [2 * Math.PI, 0.059]], { w: 0.009, t: 0.002, steps: 26 });
 
-  const merged: ViewSegment[] = [];
-  for (const [color, group] of parts) {
-    for (const p of group) detachPart(p);
-    const meshName = `view_${name}_${color.slice(1)}`;
-    const m =
-      group.length === 1
-        ? toSegment(bakePartTransform(group[0]))
-        : segmentOf(meshName, mergeParts(group));
-    m.name = meshName;
-    m.material = mats.get(color);
-    tree.hang(m, parent);
-    merged.push(m);
+  // The sleeve: out of the cuff, over the forearm's belly, creased toward the
+  // elbow, which is past the edge of the frame.
+  const rnd = mulberry32(right ? 0x5a1e : 0xe11);
+  const ridges = Array.from({ length: 13 }, (_, i) => ({
+    y: 0.08 + ((i + 0.3 + rnd() * 0.5) / 13) * Math.max(0.1, len - 0.09),
+    a: rnd() * 2 * Math.PI,
+    wide: 0.7 + rnd() * 0.9,
+    amp: 0.0028 + rnd() * 0.0032,
+    lean: (rnd() - 0.5) * 0.045,
+  }));
+  const sleeve = new Form(
+    [
+      { y: 0.042, w: 0.036, f: 0.032 },
+      { y: 0.072, w: 0.045, f: 0.041 },
+      { y: 0.13, w: 0.051, f: 0.047 },
+      { y: Math.max(0.17, len * 0.65), w: 0.058, f: 0.054 },
+      { y: Math.max(0.24, len), w: 0.06, f: 0.056 },
+    ],
+    (theta, y) => {
+      let out = 0;
+      for (const r of ridges) {
+        let d = theta - r.a;
+        d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
+        const up = (y - r.y - r.lean * d) / 0.0095;
+        out += r.amp * Math.exp(-((d / r.wide) ** 2)) * (Math.exp(-up * up) - 0.5 * Math.exp(-((up + 1.7) ** 2)));
+      }
+      return out;
+    },
+  );
+  m.skin(sleeve, look(SLEEVE), { rows: 60, seg: 28 });
+  if (!right) {
+    // A watch on the outside of the wrist, over the sleeve's end.
+    const over = sleeve.grown(0.001, () => 0);
+    m.strap(over, look(STRAP), [[0, 0.088], [Math.PI, 0.088], [2 * Math.PI, 0.088]], { w: 0.017, t: 0.0035, steps: 26 });
+    const dial = patch(over, { theta: Math.PI, y: 0.088, lift: 0.002, stiff: 1 });
+    m.slab(dial.place, look(STRAP), { w: 0.034, h: 0.036, t: 0.009, out: dial.out, bevel: 0.003, round: 0.012, nu: 6, nv: 6 });
+    m.slab((u, v, h) => dial.place(u, v, h + 0.009), look(BUCKLE), { w: 0.022, h: 0.023, t: 0.0012, out: dial.out, bevel: 0.0006, round: 0.009, nu: 6, nv: 6, sink: 0.001 });
   }
-  return merged;
+
+  // Into the weapon's frame, and a segment a colour.
+  const k = ARM_SCALE;
+  const foot = at.add(wrist.scale(k));
+  const [x, y, z] = [ax, ay, az].map((v) => v.scale(k));
+  const forearm = Matrix.FromValues(
+    x.x, x.y, x.z, 0,
+    y.x, y.y, y.z, 0,
+    z.x, z.y, z.z, 0,
+    foot.x, foot.y, foot.z, 1,
+  );
+  const hand = Matrix.FromValues(k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, at.x, at.y, at.z, 1);
+  const paint = new Map<number, GeometryBuffer[]>();
+  for (const [mesh, to] of [[fist, hand], [m, forearm]] as const) {
+    mesh.bySlot().forEach((buffer, slot) => {
+      paint.set(slot, [...(paint.get(slot) ?? []), buffer.bake(to)]);
+    });
+  }
+  const made: ViewSegment[] = [];
+  for (const [slot, buffers] of [...paint].sort((p, q) => p[0] - q[0])) {
+    const color = ARM_PAINT[slot - 1];
+    const seg = segmentOf(`view_${name}_${color.slice(1)}`, buffers[0].merge(buffers.slice(1)));
+    seg.material = mats.getSmooth(color);
+    tree.hang(seg, parent);
+    made.push(seg);
+  }
+  return made;
 }
 
 /**

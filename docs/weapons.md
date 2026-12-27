@@ -54,11 +54,25 @@ hung from the camera and posed in camera space — as JOINTS, not nodes, since
 `TransformNode` the weapon used to make is a joint made at the same moment, no
 mesh has a parent, and `drawView` hands each switched-on mesh its joint's world
 once a frame, immediately before the render. **The arms are the player's own
-and are cut like a squadmate's**: `facet.loft` sections in `SoldierModel`'s
-`OWN_KIT` — the rig's `suit` on the sleeve, and the kit's `webbing` on the glove
-rather than the rig's `suit`, because at the lens a glove the colour of its sleeve
-on a near-black weapon has no wrist in it (`buildArm` carries the argument). Still
-two meshes an arm, one per colour.
+and are a squadmate's**: the hand is `hand.ts`' `drawHand`, the one the near
+soldier closes on his rifle, and the sleeve a creased `Form` in `SoldierModel`'s
+`OWN_KIT` (`figure.ts`), with a cuff, a wrist strap and a watch on the left.
+`buildArm` draws it finer than a soldier's — twelve sides to a finger — and
+`ARM_SCALE` over life, because a weapon here is built at about 1.4 units a metre
+and a hand true to size closes on half its grip. It is shaded SMOOTH
+(`CelMaterialFactory.getSmooth`), a segment a colour, and rigid on its weapon.
+
+**A hand is laid on what it HOLDS and the wrist bends to meet the arm**
+(`GripSpec.hold`, `buildArm`). A model says what each hand is closed on through
+`weaponKit`'s `onPistolGrip`, `underHandguard` or `onForegrip` — an axis and a
+radius, MEASURED off the model by slicing it there — or a `Hold` of its own (the
+pistol's second hand is round the first one's fingers, thumb forward; the mine's
+two are palm up under its handle). Which hand it is is stated (`Hold.right`) and
+not worked out from the forearm: in line with a forearm that crosses the grip, the
+hand that fits is the other one, thumb on the wrong side. `GripSpec.hand` is still
+the middle of the palm, which is what every gesture measures from and turns the
+arm on, so a hold that moves takes it along. The throwing hand is drawn twice, one
+hand to each throwable (`THROW_HOLDS`).
 
 - **The aimed pose is derived, not authored.** `adsPos` cancels the FITTED sight's
   own `sightCenter` offset (times `viewmodel.scale` — the weapon joint's position is

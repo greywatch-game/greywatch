@@ -24,11 +24,13 @@
  * numbers. Units are the models' throughout: ~1.4 per metre, which puts this
  * weapon at 0.33 long against the rifle's 1.27.
  */
+import type { Hold } from "./hand";
 import { Vector3 } from "../math";
 import { createSphere } from "../geometry/primitives";
 import type { CelMaterialFactory } from "../shaders/CelShader";
 import { Part } from "../world/parts";
 import {
+  onPistolGrip,
   BODY,
   METAL,
   magDropAxis,
@@ -89,6 +91,18 @@ const GRIP_ELBOW = new Vector3(0.237, -0.498, -0.504);
  */
 const SUPPORT_HAND = new Vector3(-0.05, -0.13, -0.086);
 const SUPPORT_ELBOW = new Vector3(-0.302, -0.478, -0.344);
+/**
+ * …and what it is closed on is the firing hand's own fingers, round the same
+ * axis and outside them, its thumb forward along the frame.
+ */
+const SUPPORT_HOLD: Hold = {
+  at: [-0.004, -0.13, -0.122],
+  along: [0, -0.97, 0.22],
+  fingers: [0.2, 0.22, 0.95],
+  radius: 0.055,
+  right: false,
+  thumbForward: true,
+};
 
 /**
  * How far the eye is held behind the notch when aimed (m) — this weapon's own,
@@ -389,8 +403,8 @@ export function buildPistol(
     muzzle: new Vector3(0, 0, 0.16),
     // Matches the `ejectPort` inlay above: the right side of the slide.
     ejectPort: new Vector3(0.024, 0.01, 0.024),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW },
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.118, -0.129, 0.031) },
+    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: SUPPORT_HOLD },
     magazine,
     magDrop: magDropAxis(GRIP_RAKE),
     slide,

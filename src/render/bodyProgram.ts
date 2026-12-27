@@ -106,7 +106,7 @@ export const BODY_CEL_DEFINES = ["CEL_PALETTE", "CEL_OWN_PALETTE"] as const;
 export const BODY_VISOR_DEFINES = ["CEL_PALETTE"] as const;
 
 /** What the visor's stage hands its pixel: the palette's two, then the body it belongs to. */
-const VISOR_VARYINGS = [...EMISSIVE_VARYINGS, { name: "vBody", type: "u32", interpolate: "flat" }] as const;
+export const VISOR_VARYINGS = [...EMISSIVE_VARYINGS, { name: "vBody", type: "u32", interpolate: "flat" }] as const;
 
 /**
  * What a FADING body's matte stage hands its pixel: the cel material's, then
@@ -117,7 +117,7 @@ const VISOR_VARYINGS = [...EMISSIVE_VARYINGS, { name: "vBody", type: "u32", inte
 export const CEL_FADED_VARYINGS = [...CEL_VARYINGS, { name: "vBody", type: "u32", interpolate: "flat" }] as const;
 
 /** The mask's pixel: that body's bloom, as `GlowPass`'s mask material wrote a mesh's `glowColor`. */
-const BODY_GLOW_SURFACE = /* wgsl */ `
+export const BODY_GLOW_SURFACE = /* wgsl */ `
 fn bodyGlowSurface() -> vec4f {
   return bodyGlow[fragmentInputs.vBody];
 }

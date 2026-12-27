@@ -36,6 +36,8 @@ import { type CelMaterialFactory } from "../shaders/CelShader";
 import { bakePartTransform, mergeParts, Part } from "../world/parts";
 import { eyeDistance, PRISM_CONE, PRISM_WALL } from "./optics";
 import {
+  onPistolGrip,
+  onForegrip,
   BODY,
   FACETS,
   METAL,
@@ -292,8 +294,8 @@ export function buildRpg(
     // picture `fired` for an AT item. The port is the venturi so that anything
     // that reads this landmark reads the end the gas actually leaves by.
     ejectPort: new Vector3(0, 0, -0.15),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW },
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.15, 0.268) },
+    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: onForegrip(-0.145, 0.648, 0.028) },
     warhead,
     sights: { kind: "fixed", sight: "prism", assembly: sight },
     finish,

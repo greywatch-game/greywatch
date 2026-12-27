@@ -997,8 +997,9 @@ src/
                         #   death cam's corpse), so the eye and the sphere
                         #   cannot come down apart
     ViewModel.ts        # The first-person weapon: carried gun + gloved arms
-                        #   (faceted, in the viewer's own kit) on the camera, hip/ADS/sprint/reload/muzzle-load, sway,
-                        #   bob, and
+                        #   (the near soldier's own hand and cloth, hand.ts and
+                        #   figure.ts, in the viewer's kit) on the camera,
+                        #   hip/ADS/sprint/reload/muzzle-load, sway, bob, and
                         #   the kit turntable with the dark card behind it,
                         #   fitted to the BAY the kit screen reports.
                         #   Builds every weapon, enables one. Its tree is
@@ -1287,7 +1288,20 @@ src/
                         #   RagdollSubject interface. writeRigDrawing writes a
                         #   body's segment matrices and writeRigCentres their
                         #   bounding centres, which our renderer draws it off
-                        #   (render/BodyDraw, BABYLON_EXIT.md X4.1d)
+                        #   (render/BodyDraw, BABYLON_EXIT.md X4.1d). That is
+                        #   the FAR body; writeRigFigure writes the joints the
+                        #   near one is skinned to
+    soldierFigure.ts    # The NEAR soldier: each side's figure as one skinned
+                        #   mesh, clothes, gear and lenses, on the same rig —
+                        #   FIGURE_JOINTS, buildFigure
+    soldierRifles.ts    # The two rifles a near soldier holds: a carbine and a
+                        #   wood-stocked assault rifle, pictures only
+    figure.ts           # The mesh a figure is modelled in: a Form (rounded
+                        #   sections as one surface), a skin over it, and what
+                        #   lies on it (panel, strap, slab, tube), each vertex
+                        #   riding a joint and the one it hangs off
+    hand.ts             # A gloved hand closed on a grip, modelled about what
+                        #   it holds: the soldier's and the player's own
     rigJoints.ts        # A rig's joints as OUR hierarchy, no Babylon — a
                         #   soldier's, (X4.2a) a hull's and (X4.3b) the
                         #   viewmodel's: local channels (and the viewmodel's
@@ -1320,7 +1334,7 @@ src/
                         #   allowed), the convex SOLID between two faces and a
                         #   ROD laid at any angle, all shaded flat and merged
                         #   beside boxes; each a Part on a GeometryBuffer, no
-                        #   scene and no Babylon import. The soldier and its rifle are cut
+                        #   scene and no Babylon import. The far soldier and its rifle are cut
                         #   from the loft, the first-person rifle from both;
                         #   the slung launcher is still boxes
     NetSoldier.ts       # Somebody else, drawn from the wire: one rig, the
@@ -3179,6 +3193,12 @@ src/
                         #   faded cel pixel the one a fading hull is drawn with
                         #   too (fadedCelFragment, X4.2d). The effect pools'
                         #   draws run its plain three, labelled `pool` (X4.4b)
+    figureProgram.ts    # The near soldier's programs: the cel stage over a
+                        #   vertex turned by two joints' blended rotation, the
+                        #   emissive palette's over the lenses, and their mask
+    FigureDraw.ts       # Every soldier near enough to be looked at, skinned:
+                        #   an indexed draw a side for its cloth and one for its
+                        #   lenses, off what Game.drawBodies commits
     BodyDraw.ts         # Every BODY as OUR renderer draws it (X4.1d): the
                         #   kits on the GPU once, each frame's bodies as
                         #   instances — a rank's matte segments one draw, its

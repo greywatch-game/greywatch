@@ -1393,6 +1393,35 @@ export const graphics = {
       size: 1.5,
     },
     /**
+     * How big a BODY has to be on screen to be drawn as the skinned FIGURE
+     * (`render/FigureDraw.ts`) rather than as the far body's fifteen blocks:
+     * the projected diameter, in CSS pixels as `minPixels` is, of its whole
+     * measure (~2 m). `near` brings the figure in and `far`, a little smaller,
+     * sends it back, so a body standing at the edge does not flicker between
+     * the two. In SCREEN space for `minPixels`' reasons: raising a sight brings
+     * a man at 100 m into his clothes.
+     *
+     * At 1080 lines and the hip's field, 52 px is ~47 m, where a hand is two
+     * pixels; a finger for a pointer takes `coarse` times both, since a phone
+     * has fewer pixels to see the clothes with and none of its frame to spare.
+     * `range` is the far end whatever the sight says: past it the depth buffer
+     * cannot tell a lens from the face it stands on.
+     */
+    figure: {
+      near: 52,
+      far: 46,
+      coarse: 1.6,
+      range: 160,
+      /**
+       * What a figure's lenses keep of their bloom at arm's length, coming
+       * back to all of it by `bloomFrom` metres. A lens is an accent two pixels
+       * wide at the far edge and a lamp in the player's face at two metres,
+       * where the whole of it burnt the goggles to a white bar.
+       */
+      bloom: 0.22,
+      bloomFrom: 30,
+    },
+    /**
      * A HULL's detail tier (`BABYLON_EXIT.md` X4.2c, `PERF_PLAN.md` A3): the
      * projected DIAMETER, in CSS pixels as `minPixels` is, of a hull's whole
      * MEASURE (`vehicleRig.HullMeasure`, one sphere a hull) under which it

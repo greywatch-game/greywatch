@@ -12,6 +12,8 @@ import { Vector3 } from "../math";
 import type { CelMaterialFactory } from "../shaders/CelShader";
 import { buildOptics, ironSightFloor, type OpticMount } from "./optics";
 import {
+  onPistolGrip,
+  underHandguard,
   BODY,
   BRASS,
   METAL,
@@ -436,8 +438,8 @@ export function buildDmr(
     muzzle: new Vector3(0, BORE_Y, 0.96),
     // The port on the right of the receiver.
     ejectPort: new Vector3(0.046, 0.04, 0.08),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW },
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.164, -0.1825) },
+    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: underHandguard(0.02, 0.38) },
     magazine,
     magDrop: magDropAxis(MAG_RAKE),
     // An AR-pattern lower: dry, the carrier is held on the catch over the

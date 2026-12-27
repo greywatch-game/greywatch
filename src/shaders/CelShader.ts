@@ -1053,8 +1053,8 @@ export class CelMaterialFactory {
    * than the per-triangle facet, because cloth is a fine grid and a facet per
    * triangle of it reads as a lattice rather than a fold. The bands stay hard.
    *
-   * A surface wearing one carries no vertex colour buffer, and nothing else
-   * wears one. Cached under its own key and named `cel-cloth-#rrggbb`, outside the three
+   * A surface wearing one carries no vertex colour buffer. An opaque part that
+   * is round rather than sheer takes `getSmooth`. Cached under its own key and named `cel-cloth-#rrggbb`, outside the three
    * names the merge readers parse — cloth is never merged.
    */
   getCloth(hex: string, trans: TranslucencySpec): MaterialKey {
@@ -1066,6 +1066,25 @@ export class CelMaterialFactory {
       this.own(mat, "baseColor", Color3.FromHexString(hex));
       this.applySpec(mat, null);
       this.applyTranslucency(mat, trans);
+      this.remember(cacheKey, mat);
+    }
+    return mat;
+  }
+
+  /**
+   * `get` shaded off the interpolated NORMAL (`CEL_SMOOTH`) rather than the
+   * triangle's facet, for a round thing drawn from a fine grid: the player's own
+   * hands and sleeves, on the soldier figure's terms (`FIGURE_CEL_DEFINES`).
+   */
+  getSmooth(hex: string): MaterialKey {
+    const cacheKey = `\0smooth-${hex}`;
+    let mat = this.cache.get(cacheKey);
+    if (!mat) {
+      mat = new MaterialKey(`cel-smooth-${hex}`, "cel");
+      this.bear(mat, CLOTH_VARIANT, 0);
+      this.own(mat, "baseColor", Color3.FromHexString(hex));
+      this.applySpec(mat, null);
+      this.applyTranslucency(mat, null);
       this.remember(cacheKey, mat);
     }
     return mat;
