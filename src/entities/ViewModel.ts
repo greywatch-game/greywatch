@@ -162,6 +162,7 @@ import {
   type ViewCamera,
 } from "./viewTree";
 import { OWN_KIT } from "./SoldierModel";
+import type { SurfaceKind } from "../world/surfaceKinds";
 import { FigureMesh, Form, patch, rigid, type PartLook } from "./figure";
 import { drawHand, frameOf, wristOf, type Hold } from "./hand";
 import { mulberry32 } from "../world/rng";
@@ -2311,6 +2312,8 @@ const ARM_SCALE = 1.28;
 
 /** What an arm is painted in, a segment a colour, in the order they are made. */
 const ARM_PAINT = [OWN_KIT.suit, OWN_KIT.webbing, OWN_KIT.cloth, OWN_KIT.clothDark, OWN_KIT.rubber, OWN_KIT.brass] as const;
+/** …and what each of those is made of, for the marks painted on it. */
+const ARM_SURFACE: readonly SurfaceKind[] = ["leather", "canvas", "cloth", "cloth", "none", "none"];
 const [GLOVE, GUARD, SLEEVE, FACING, STRAP, BUCKLE] = ARM_PAINT.map((_, i) => i + 1);
 
 /**
@@ -2447,6 +2450,8 @@ function buildArm(
     const color = ARM_PAINT[slot - 1];
     const seg = segmentOf(`view_${name}_${color.slice(1)}`, buffers[0].merge(buffers.slice(1)));
     seg.material = mats.getSmooth(color);
+    seg.surface = ARM_SURFACE[slot - 1];
+    seg.laid = true;
     tree.hang(seg, parent);
     made.push(seg);
   }
@@ -2467,6 +2472,8 @@ function cloneSegment(m: ViewSegment, name: string): ViewSegment {
   if (q) copy.rotationQuaternion = new Quaternion(q.x, q.y, q.z, q.w);
   copy.material = m.material;
   copy.metadata = m.metadata;
+  copy.surface = m.surface;
+  copy.laid = m.laid;
   copy.isVisible = m.isVisible;
   copy.enabled = m.enabled;
   return copy;

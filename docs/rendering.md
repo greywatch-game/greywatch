@@ -1085,11 +1085,11 @@ together:
   or a direction written there would be in the prop's frame on a mesh that is
   in the world's. A frond's heading is the one thing the motion would like and
   cannot have; the flap is vertical and the swing crosswind instead.
-- **`uv` is the buffer because it was already there and nobody read it.**
-  Every part in the world carries filler UVs (the merge's all-or-nothing rule),
-  so a rig costs no memory and no new buffer; the cel shader declares `uv` on
-  every material and reads it only behind a NEGATIVE red channel, which only a
-  rigged layer's bake writes (the negative of its `rig` index, -1 a frond and
+- **`uv` is the buffer because it was already there.** Every part in the world
+  carries UVs (the merge's all-or-nothing rule), so a rig costs no memory and no
+  new buffer. On anything not rigged they are its place on its painted marks ("The
+  paintwork", which is why a leaf has none); the vertex stage reads them as a RIG
+  only behind a NEGATIVE red channel, which only a rigged layer's bake writes (the negative of its `rig` index, -1 a frond and
   -2 an ash bough). A ramp is never negative, so the vertex stage's branch
   stays coherent per draw and 0 still means planted.
 - **A rigged layer takes no ramp at all.** The head and the bole do not move,
@@ -5249,6 +5249,12 @@ Babylon's counter counts no hull.
 
 ## The weapon, ours: every surface a segment of one kit
 
+**Its facets are taken from where it is OFF THE EYE, never from the world position**
+(`vFromEye`, `celSurface`'s `facetNormal`). A facet normal is how the position differs
+from one pixel to the next; at a hand's breadth that is a tenth of a millimetre, and
+a float32 a few hundred metres from a big map's middle steps by a third of that. Off the
+world position the rail of an aimed weapon sparkles on Sarab.
+
 **Since `BABYLON_EXIT.md` X4.3c the player's own weapon is our renderer's, and
 since X4.3d no viewmodel part is a mesh at all** (`render/ViewDraw.ts`,
 its programs `render/viewProgram.ts`). Every rig's colour groups, magazines,
@@ -7174,6 +7180,60 @@ to 30.5/255 under it against 1.9 with the block key.
 That held at 320 m. At 1500 m the walk itself is the wall, and the 0.67 us per
 rejected mesh this method implies (0.79 ms over 1,183) under-reads it by 1.6x —
 "Block visibility" above has why.
+
+## The paintwork: hand-painted marks on what is close
+
+A surface within a few metres carries MARKS over its flat colour: a trowel's pass
+and a crack in plaster, grain and knots in a beam, straw in a thatch, folds and
+stitching on a soldier, and the finish gone off a rifle's edges. The colour under them, its
+light and its ink are untouched. `Settings.paintwork` ("Painted detail") turns all of it
+off with one uniform; it is off by default where the pointer is a finger.
+
+- **A mark is something that HAPPENED to the surface, and it has a shape and an
+  end.** Three things were tried and look wrong in this frame: shapeless noise
+  (camouflage), streaks with no ends (brushed metal), and a flake in every hand's
+  breadth (petals on a pavement). `world/paintTiles.ts` paints one 512-texel tile a
+  kind with a brush and a pen, in code: red is where the brush went darker, green
+  lighter, blue a pen line, black the surface left alone, which is most of it.
+- **The shader cuts each mark at its half**, so its edge is as hard at arm's length
+  as a band of light's. As the tile shrinks under a pixel the cut lets go to plain
+  coverage, so a mark thins out and never flickers, and from `paintwork.from` to `to`
+  metres it gives way to the flat colour: down a street the picture is the silhouette,
+  the light and the ink.
+- **On the world, a COLOUR says what it is a colour of** (`world/surfaceKinds.ts`): a
+  merge keeps nothing of a wall but its palette slot, so the kind rides in the fourth
+  component of `celPalette`. A colour nobody has classed keeps its flat fill, so a new
+  one is never wrong, only plain. Two materials that share a hex share its marks; a
+  builder that wants them apart gives one a hex of its own.
+- **`world/paintLayout.ts` says WHERE a mark lies**, in metres in `uv`, after the merge
+  and before the upload. A flat face of timber runs along its own length from its own
+  corner, so two planks are two planks; one wider than a board is parted into planks by
+  the shader. Any other flat face is laid in world metres, so a wall cut up round its
+  windows is one wall. A round thing says only which way it runs and the shader takes
+  its position. A rigged leaf is skipped: its `uv` is the wind's.
+- **A tile with nothing over its edges is turned over at random, repeat by repeat**
+  (`LOOSE_TILES`), which is what hides the period in a long wall. Grain, courses and
+  stitching run on and are not.
+- **What is CARRIED states its kind on the part** and wears its marks in its own frame
+  (`CEL_OWN_MARKS`, `vMarks`), so they go with a sleeve: a soldier's by its kit slot
+  (`SoldierModel`'s `KIT_SURFACES`), the weapon's and the arms' by
+  `ViewSegment.surface`. `FigureMesh` lays its own coordinates as it draws a sheet, so
+  stitching follows a strap's edge. **The accent has no marks: it is the friend/foe
+  colour.** The far body has none: a desktop's swap is past where they fade, and a
+  phone, whose swap is nearer, has them off by default.
+- **A light mark on something carried adds a little that is not a share of the
+  colour** (`paintwork.bare`): a gun is nearly black, and a share of that is nothing.
+- **The weapon's edges are found, not painted** (`entities/wornEdges.ts`,
+  `CEL_WORN_EDGES`): a side two triangles share that sticks out and turns by more than
+  35 degrees is an arris, and each corner carries its distance to its triangle's three
+  sides, which interpolates to the exact distance at every pixel. The shader draws a
+  broken line along it, no wider than a share of its distance from the eye
+  (`paintwork.worn`), or a raised stock is patched rather than worn. A finish repaints the colour under the wear and not the wear.
+
+**What it costs**, on the RTX box: 0.02 to 0.13 ms of `gpu.frame` at 3840x2160 (three
+maps, on against off, interleaved); 54 to 140 ms of a map's build for the layout, and
+~0.1 s once at boot for the tiles and the edges. It adds one texture, 15 of the 16 a
+stage may sample in the world's variant, and no draw. No phone has been measured.
 
 ## The glow: what the depth share replaced
 

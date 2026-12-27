@@ -240,6 +240,8 @@ export interface FigureArrays {
   readonly normals: Float32Array<ArrayBuffer>;
   /** Four a vertex: zeros, and the baked occlusion in the fourth. */
   readonly colors: Float32Array<ArrayBuffer>;
+  /** Two a vertex: metres across and along the surface it is on (`FigureMesh.lay`). */
+  readonly uvs: Float32Array<ArrayBuffer>;
   /** Two a vertex: the paint slot, and the packed binding (`packBind`). */
   readonly uvs2: Float32Array<ArrayBuffer>;
   readonly indices: Uint32Array<ArrayBuffer>;
@@ -320,13 +322,30 @@ export function patch(form: Form, o: PatchSpec): Patch {
 
 type Grid = readonly (readonly Vector3[])[];
 
+/** Metres a side of one cell of the webbing's tile (`world/paintTiles.ts`): what parts are set apart by. */
+const CELL = 0.32;
+
+/** Where a point facing `n` lies on its marks when no sheet says: flat on the two axes it looks at least, metres. */
+function boxed(p: Vector3, n: Vector3): readonly [number, number] {
+  const [x, y, z] = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)];
+  if (x >= y && x >= z) return [p.z, p.y];
+  return y >= z ? [p.x, p.z] : [p.x, p.y];
+}
+
 export class FigureMesh {
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
   private readonly shades: number[] = [];
   private readonly slots: number[] = [];
   private readonly binds: number[] = [];
+  private readonly uvs: number[] = [];
   private readonly indices: number[] = [];
+  /**
+   * Where the next part starts on its marks' tile: a cell of `CELL` metres drawn
+   * by how many parts there have been, so four pouches in a row are not one
+   * pouch four times.
+   */
+  private readonly start = { u: 0, v: 0, n: 0 };
   /** The joint whose own frame is being authored in, or null for the standing figure. */
   private frame: number | null = null;
 
@@ -349,7 +368,14 @@ export class FigureMesh {
     this.frame = was;
   }
 
-  private vertex(p: Vector3, n: Vector3, look: PartLook): number {
+  /** Moves the marks on to another cell: once a part. */
+  private lay(): void {
+    const n = ++this.start.n;
+    this.start.u = ((n * 5) % 8) * CELL;
+    this.start.v = ((n * 3) % 8) * CELL;
+  }
+
+  private vertex(p: Vector3, n: Vector3, look: PartLook, u: number, v: number): number {
     const bind = typeof look.bind === "function" ? look.bind(p) : look.bind;
     const at = this.frame === null ? this.origins[bind.joint] : Vector3.Zero();
     this.positions.push(p.x - at.x, p.y - at.y, p.z - at.z);
@@ -357,6 +383,7 @@ export class FigureMesh {
     this.shades.push(typeof look.shade === "function" ? look.shade(p) : (look.shade ?? 1));
     this.slots.push(look.slot);
     this.binds.push(packBind(bind));
+    this.uvs.push(this.start.u + u, this.start.v + v);
     return this.positions.length / 3 - 1;
   }
 
@@ -364,12 +391,34 @@ export class FigureMesh {
    * One smooth sheet through a grid of points: every vertex shared, its normal
    * the average of the faces round it. `closed` joins the last column to the
    * first. The sheet is turned over whole if most of it faces against `out`.
+   * `edge` is a sheet that is only another's thickness: its marks begin off the
+   * cell's border, where the stitching is.
    */
-  sheet(grid: Grid, look: PartLook, closed: boolean, out: (p: Vector3, i: number) => Vector3): void {
+  sheet(grid: Grid, look: PartLook, closed: boolean, out: (p: Vector3, i: number) => Vector3, edge = false): void {
     const rows = grid.length;
     const cols = grid[0].length;
+    const span = closed ? cols + 1 : cols;
     const at = (i: number, j: number): number => i * cols + (j % cols);
     const pts = grid.flat();
+    // Metres over the sheet, by its mean width and height: one pitch to a
+    // column, so a mark is as straight as the thing it is on.
+    let wide = 0;
+    let tall = 0;
+    for (let i = 0; i < rows; i++) {
+      for (let j = 0; j + 1 < span; j++) wide += Vector3.Distance(pts[at(i, j)], pts[at(i, j + 1)]);
+    }
+    const climb = [0];
+    for (let i = 0; i + 1 < rows; i++) {
+      let d = 0;
+      for (let j = 0; j < cols; j++) d += Vector3.Distance(pts[at(i, j)], pts[at(i + 1, j)]);
+      climb.push((tall += d / cols));
+    }
+    const pitch = wide / rows / Math.max(1, span - 1);
+    const off = edge ? CELL * 0.4 : 0;
+    const uv = (i: number, wrapped: boolean): readonly [number, number] => [
+      off + (wrapped ? cols : i % cols) * pitch,
+      off + climb[Math.floor(i / cols)],
+    ];
     const tris: [number, number, number][] = [];
     for (let i = 0; i + 1 < rows; i++) {
       for (let j = 0; j + (closed ? 0 : 1) < cols; j++) {
@@ -386,15 +435,25 @@ export class FigureMesh {
         }
       }
     }
-    this.mesh(pts, tris, look, out);
+    // A closed sheet's last column is its first, but its marks run on: the
+    // corner is drawn twice, once at each end of the tape.
+    const seam = closed ? (t: readonly number[], i: number): boolean => i % cols === 0 && t.some((k) => k % cols === cols - 1) && cols > 2 : () => false;
+    this.mesh(pts, tris, look, out, uv, seam);
   }
 
-  /** Triangles over shared points, smoothed together and wound to face `out`. */
+  /**
+   * Triangles over shared points, smoothed together and wound to face `out`.
+   * `uv` is where on its marks a point lies, metres, `seam` whether this
+   * triangle takes it at the far end of a closed sheet; a mesh with neither
+   * is laid by which way each point faces.
+   */
   mesh(
     pts: readonly Vector3[],
     tris: readonly (readonly [number, number, number])[],
     look: PartLook,
     out: (p: Vector3, i: number) => Vector3,
+    uv?: (i: number, wrapped: boolean) => readonly [number, number],
+    seam: (t: readonly number[], i: number) => boolean = () => false,
   ): void {
     const normals = pts.map(() => new Vector3(0, 0, 0));
     const live: { t: readonly [number, number, number]; n: Vector3 }[] = [];
@@ -412,14 +471,20 @@ export class FigureMesh {
       for (const i of t) normals[i].addInPlace(n);
     }
     const ids = new Map<number, number>();
-    const id = (i: number): number => {
-      let v = ids.get(i);
-      if (v === undefined) ids.set(i, (v = this.vertex(pts[i], normals[i].normalize(), look)));
+    const id = (t: readonly number[], i: number): number => {
+      const wrapped = seam(t, i);
+      const key = wrapped ? i + pts.length : i;
+      let v = ids.get(key);
+      if (v === undefined) {
+        const n = normals[i].normalize();
+        const [x, y] = uv ? uv(i, wrapped) : boxed(pts[i], n);
+        ids.set(key, (v = this.vertex(pts[i], n, look, x, y)));
+      }
       return v;
     };
     for (const { t } of live) {
       const [a, b, c] = flip ? [t[0], t[2], t[1]] : t;
-      this.indices.push(id(a), id(b), id(c));
+      this.indices.push(id(t, a), id(t, b), id(t, c));
     }
   }
 
@@ -432,6 +497,7 @@ export class FigureMesh {
     look: PartLook,
     opts: { y0?: number; y1?: number; rows: number; seg: number; capTop?: number; capBottom?: number },
   ): void {
+    this.lay();
     const y0 = opts.y0 ?? form.bottom;
     const y1 = opts.y1 ?? form.top;
     const grid: Vector3[][] = [];
@@ -472,6 +538,7 @@ export class FigureMesh {
     look: PartLook,
     o: SlabSpec,
   ): void {
+    this.lay();
     const nu = o.nu ?? 4;
     const nv = o.nv ?? 4;
     const bevel = o.bevel ?? Math.min(0.006, o.t * 0.5);
@@ -517,8 +584,8 @@ export class FigureMesh {
       loop.map(([i, j]) => spot(i, j, inset, h));
     const centre = place(0, 0, o.t * 0.4);
     const outward = (p: Vector3): Vector3 => p.subtract(centre);
-    if (bevel > 0) this.sheet([ring(bevel, o.t), ring(0, o.t - bevel)], look, true, outward);
-    this.sheet([ring(0, o.t - bevel), ring(0, -sink)], look, true, outward);
+    if (bevel > 0) this.sheet([ring(bevel, o.t), ring(0, o.t - bevel)], look, true, outward, true);
+    this.sheet([ring(0, o.t - bevel), ring(0, -sink)], look, true, outward, true);
   }
 
   /** A strap laid along a path of `[bearing, height]` on a form: `w` wide, `t` thick. */
@@ -544,6 +611,7 @@ export class FigureMesh {
 
   /** A strap through points of a surface already found: its face, its two edges. */
   band(spots: readonly SurfacePoint[], look: PartLook, o: { w: number; t: number }): void {
+    this.lay();
     const last = spots.length - 1;
     const face: Vector3[][] = [];
     const left: Vector3[][] = [];
@@ -570,8 +638,8 @@ export class FigureMesh {
       return best;
     };
     this.sheet(face, look, false, (p) => near(p).n);
-    this.sheet(left, look, false, (p) => p.subtract(near(p).p));
-    this.sheet(right, look, false, (p) => p.subtract(near(p).p));
+    this.sheet(left, look, false, (p) => p.subtract(near(p).p), true);
+    this.sheet(right, look, false, (p) => p.subtract(near(p).p), true);
   }
 
   /**
@@ -584,6 +652,7 @@ export class FigureMesh {
     look: PartLook,
     o: { seg?: number; open?: boolean; flat?: number } = {},
   ): void {
+    this.lay();
     const seg = o.seg ?? 8;
     const last = path.length - 1;
     const r = (i: number): number => radii[Math.min(i, radii.length - 1)];
@@ -629,6 +698,7 @@ export class FigureMesh {
     look: PartLook,
     o: { rows: number; seg: number; centre: Vector3; inward?: boolean },
   ): void {
+    this.lay();
     const grid: Vector3[][] = [];
     for (let i = 0; i <= o.rows; i++) {
       const row: Vector3[] = [];
@@ -641,6 +711,7 @@ export class FigureMesh {
 
   /** A flat-faced part of `facet.ts`' as it stands, its own normals kept: a rifle's receiver. */
   part(p: Part, look: PartLook): void {
+    this.lay();
     const m = worldMatrixOf(p, new Matrix());
     const g = p.geometry;
     const base = this.vertices;
@@ -650,7 +721,7 @@ export class FigureMesh {
         m,
       );
       const n = Vector3.TransformNormal(new Vector3(g.normals![i], g.normals![i + 1], g.normals![i + 2]), m);
-      this.vertex(at, n.normalize(), look);
+      this.vertex(at, n.normalize(), look, ...boxed(at, n));
     }
     for (const i of g.indices) this.indices.push(base + i);
   }
@@ -665,6 +736,7 @@ export class FigureMesh {
       const id = new Map<number, number>();
       const positions: number[] = [];
       const normals: number[] = [];
+      const uvs: number[] = [];
       const indices: number[] = [];
       for (const i of this.indices) {
         if (this.slots[i] !== slot) continue;
@@ -673,10 +745,11 @@ export class FigureMesh {
           id.set(i, (at = id.size));
           positions.push(this.positions[i * 3], this.positions[i * 3 + 1], this.positions[i * 3 + 2]);
           normals.push(this.normals[i * 3], this.normals[i * 3 + 1], this.normals[i * 3 + 2]);
+          uvs.push(this.uvs[i * 2], this.uvs[i * 2 + 1]);
         }
         indices.push(at);
       }
-      out.set(slot, new GeometryBuffer({ positions, normals, uvs: new Float64Array(id.size * 2), indices }));
+      out.set(slot, new GeometryBuffer({ positions, normals, uvs, indices }));
     }
     return out;
   }
@@ -695,6 +768,7 @@ export class FigureMesh {
       positions: new Float32Array(this.positions),
       normals: new Float32Array(this.normals),
       colors,
+      uvs: new Float32Array(this.uvs),
       uvs2,
       indices: new Uint32Array(this.indices),
     };

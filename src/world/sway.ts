@@ -59,9 +59,9 @@
  * merge — the per-part anchor this header says is unknowable after it, carried
  * through the merge the way `writePaletteIndex` carries an albedo, because a
  * merge concatenates vertex data and a per-vertex value survives it. `uv` is
- * the buffer because every part in the world already carries one and the cel
- * shader read none of them; on every mesh that is not rigged it is still
- * filler and is never read.
+ * the buffer because every part in the world already carries one; on every mesh
+ * that is not rigged it is the painted marks' (`paintLayout.ts`), which leaves a
+ * rigged layer alone — so a leaf carries no marks.
  *
  * **The red channel's SIGN is what tells the shader which it has**:
  * `swayWeight` answers a rigged layer with the NEGATIVE of its `rig` index

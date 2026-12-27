@@ -1294,6 +1294,8 @@ src/
     soldierFigure.ts    # The NEAR soldier: each side's figure as one skinned
                         #   mesh, clothes, gear and lenses, on the same rig —
                         #   FIGURE_JOINTS, buildFigure
+    wornEdges.ts        # Which edges of a weapon's parts are worn: every
+                        #   corner's distance to each sharp side of its triangle
     soldierRifles.ts    # The two rifles a near soldier holds: a carbine and a
                         #   wood-stocked assault rifle, pictures only
     figure.ts           # The mesh a figure is modelled in: a Form (rounded
@@ -1948,6 +1950,12 @@ src/
                         #   (re-gather, then the whole map), and keep Babylon's
                         #   1 mm write-back. No geometry, no index, no mesh;
                         #   hulls and broken glass arrive through RayWorld
+    surfaceKinds.ts     # What a paint colour is a colour OF (plaster, timber,
+                        #   stone…), which says which painted marks lie on it
+    paintTiles.ts       # Those marks: one tile a kind, painted with a brush and
+                        #   a pen on a canvas
+    paintLayout.ts      # Where each lies: every world vertex's place on its
+                        #   tile, in metres, written into `uv` after the merge
     vertexShading.ts    # The world's baked vertex-colour buffer, written after
                         #   every merge and before the upload: AO in the ALPHA,
                         #   the world mark in the GREEN, the wind's sway weight

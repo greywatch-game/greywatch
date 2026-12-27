@@ -61,6 +61,7 @@ import { Color3, Matrix, Quaternion, Vector3, type Vector3Like } from "../math";
 import { Joint, JointTree, measureBody, type BodySphere } from "./rigJoints";
 import type { BoneJoint } from "./soldierBones";
 import { mergeParts, Part, PartNode, worldMatrixOf } from "../world/parts";
+import { surfaceIndex, type SurfaceKind } from "../world/surfaceKinds";
 import {
   CENTER_HEIGHT,
   GUN_AT,
@@ -278,6 +279,20 @@ const KIT_PALETTE: readonly string[] = [
     kit.armor, kit.suit, kit.webbing, kit.accent, kit.cloth, kit.clothDark,
     kit.leather, kit.rubber, kit.metal, kit.brass, kit.furniture,
   ]),
+];
+
+/** What each colour of a kit is made of, for the marks painted on a soldier up close, in `KIT_PALETTE`'s order. */
+const KIT_ROLES: readonly SurfaceKind[] = [
+  "canvas", "leather", "canvas", "none", "cloth", "cloth",
+  "leather", "none", "gunmetal", "none", "none",
+];
+
+/**
+ * Each kit slot's surface kind, by the 1-based slot. The accent has none: it is
+ * the friend/foe colour, and nothing is painted over it.
+ */
+export const KIT_SURFACES: readonly number[] = [
+  0, surfaceIndex("gunmetal"), ...KITS.flatMap(() => KIT_ROLES.map(surfaceIndex)),
 ];
 
 /** Hex to its 1-based slot in `KIT_PALETTE`. Absent is a colour the build refuses. */

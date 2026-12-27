@@ -118,6 +118,7 @@ import { ChainPasses } from "../render/ChainPasses";
 import { Renderer } from "../render/Renderer";
 import { BodyDraw } from "../render/BodyDraw";
 import { HullDraw } from "../render/HullDraw";
+import { MARKS_LAID } from "../render/celFragment";
 import { ViewDraw, type ViewDrawSegment } from "../render/ViewDraw";
 import { PoolDraw, type PoolKit } from "../render/PoolDraw";
 import { BlastDraw } from "../render/BlastDraw";
@@ -165,6 +166,7 @@ import type { MatchHost } from "../net/matchHost";
 import { NetSoldier } from "../entities/NetSoldier";
 import {
   KIT_COLORS,
+  KIT_SURFACES,
   pooledBody,
   soldierFigures,
   soldierKits,
@@ -207,6 +209,7 @@ import {
   type ThrowableId,
 } from "../entities/throwables";
 import { segmentBounds, type ViewMesh, type ViewSegment } from "../entities/viewTree";
+import { wornEdges } from "../entities/wornEdges";
 import {
   carriedSetup,
   isWeaponId,
@@ -284,6 +287,7 @@ import type { MixerSession } from "../dev/mixer";
 import type { BenchScript } from "../bench/BenchScript";
 import { MAPS, loadHeights, type MapDef } from "../world/maps";
 import { MapBuilder, type GameMap } from "../world/MapBuilder";
+import { surfaceIndex } from "../world/surfaceKinds";
 import { TerrainField } from "../world/TerrainField";
 import { newRayHit } from "../world/RayWorld";
 import { DeployScreen } from "../ui/DeployScreen";
@@ -2089,6 +2093,8 @@ export class Game {
       figures,
       FIGURE_JOINTS.length,
       { cel: this.mats.bodyCelRecipe(KIT_COLORS), visor: this.mats.bodyEmissiveRecipe(VISOR_COLORS) },
+      KIT_SURFACES,
+      this.mats.paintTiles(),
       this.bodyDraw.capacity,
       (glow, n) => this.figurePull(glow, n),
     );
@@ -3830,6 +3836,7 @@ export class Game {
     this.glow.setQuality(this.settings.glow);
     // A no-op unless it moved; a move is one uniform on every bumped ground.
     this.mats.setGroundRelief(this.settings.groundRelief);
+    this.mats.setPaintwork(this.settings.paintwork);
     // A no-op unless the tier moved; a change stands up a new texture set and
     // republishes it to the frame (`GiVolume.setQuality`).
     this.gi.setQuality(this.overrides.gi(this.settings.gi));
@@ -3895,6 +3902,7 @@ export class Game {
       volumetrics: this.volumetricsRung ?? "off",
       glow: this.settings.glow,
       groundRelief: this.settings.groundRelief,
+      paintwork: this.settings.paintwork,
       motionBlur: this.settings.motionBlur,
       paperGrain: this.settings.paperGrain,
       fxaa: this.settings.fxaa,
@@ -6817,7 +6825,7 @@ export class Game {
           throw new Error(`buildViewDraw: "${seg.name}" is unlit at a depth bias of ${units}, which the weapon's emissive draw does not carry`);
         }
       }
-      const slot = emissive ? slotOf(emissive) : 0;
+      const slot = emissive ? slotOf(emissive) : surfaceIndex(seg.surface) + (seg.laid ? MARKS_LAID : 0);
       // `GlowPass.buildList`'s two tests of a mesh's own: a colour above
       // black, and no `noGlow`.
       const glows =
@@ -6825,6 +6833,11 @@ export class Game {
         (emissive.r > 0 || emissive.g > 0 || emissive.b > 0) &&
         seg.metadata?.noGlow !== true;
       if (glows) keepCentre(seg, i);
+      // A weapon's part, wearing marks and laid by where it is, wears at its edges.
+      if (recipe && seg.surface !== "none" && !seg.laid) {
+        const worn = wornEdges(g.positions, arrays.normals, arrays.colors, g.indices);
+        return { kind: "cel", slot, glows, tint: null, ...worn };
+      }
       return { kind: emissive ? "unlit" : "cel", slot, glows, tint: null, ...arrays };
     });
     this.viewOrder = new Int32Array(segments.length);
@@ -6836,6 +6849,7 @@ export class Game {
       drawn,
       this.mats.viewEmissiveRecipe(colours),
       [...cels].filter((r) => r !== null),
+      this.mats.paintTiles(),
       (glow, n) => this.viewPull(glow, n),
       // No round stands at construction: a failure then is the console's.
       (reason) => console.error(`[view] the weapon cannot be drawn — ${reason}`),

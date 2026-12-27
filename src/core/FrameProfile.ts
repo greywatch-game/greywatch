@@ -1842,6 +1842,7 @@ function sameGraphics(a: ProfileGraphics, b: ProfileGraphics): boolean {
     a.volumetrics === b.volumetrics &&
     a.glow === b.glow &&
     a.groundRelief === b.groundRelief &&
+    a.paintwork === b.paintwork &&
     a.motionBlur === b.motionBlur &&
     a.paperGrain === b.paperGrain &&
     a.fxaa === b.fxaa &&

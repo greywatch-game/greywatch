@@ -106,6 +106,8 @@ export const CEL_MATERIAL_TEXTURES = [
     type: "texture_2d<f32>",
     when: ["CEL_GROUND_TEX", "CEL_BUMP"],
   },
+  // The hand-painted marks, a layer a kind of surface (`world/paintTiles.ts`).
+  { kind: "sampled", name: "paintTiles", type: "texture_2d_array<f32>", when: ["CEL_PAINT"] },
   // The world as a mirror sees it: one cube baked per map install from the
   // map's own geometry (systems/ReflectionSystem.ts). Alpha 1 where the bake
   // drew something and 0 where it saw nothing at all, which is what lets the

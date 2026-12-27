@@ -3,7 +3,7 @@
  * computes for a pixel, as one function our cel programs call, `celSurface()`.
  * Owns: `CEL_SURFACE` (the chunk `celSurface` in `WGSL_CHUNKS`) — the key and
  * its wrap, the sky fill and the traced indirect term, the point lights and
- * the lamps' atlas, the albedo and its weathering, the wear, the rim, the
+ * the lamps' atlas, the albedo, its weathering and its painted marks, the wear, the rim, the
  * mirror rung, the specular, the translucency, the glazing, the mist and the
  * fog, and the coverage alpha (`opaqueAlpha`) — and the two shader-sized
  * numbers every declaration of it is sized by, `MAX_POINT_LIGHTS` and
@@ -12,14 +12,27 @@
  * are `render/celFragment.ts` (Babylon's, `CelShader.ts`' `celFragmentShader`,
  * went at `BABYLON_EXIT.md` X6.1c); returns the pixel's colour and alpha, and
  * the program's own `main` writes it; the variant defines it reads are exactly
- * `CEL_SMOOTH`, `CEL_GROUND_TEX`, `CEL_BUMP`, `CEL_PALETTE`, `CEL_GLASS` and
- * `CEL_GLASS_BACKED`.
+ * `CEL_SMOOTH`, `CEL_GROUND_TEX`, `CEL_BUMP`, `CEL_PALETTE`, `CEL_GLASS`,
+ * `CEL_GLASS_BACKED`, and the painted marks' three: `CEL_PAINT`,
+ * `CEL_OWN_MARKS` and `CEL_WORN_EDGES`.
  * Never: imports Babylon; declares what it reads — a declaration is the
  * program's (`render/celFragment.ts`), never the body's.
  * Contract: `docs/rendering.md` (the look, and "Hand-written WGSL" for the
  * split); `CelShader.ts`'s header is the material's own.
  */
 import { CONFIG } from "../../config";
+import { PAINT_PLANKED, PAINT_WRAPPED } from "../../world/paintLayout";
+import { LOOSE_TILES, PAINT_METRES } from "../../world/paintTiles";
+import { SURFACE_KINDS, type PaintedKind } from "../../world/surfaceKinds";
+
+const PAINT_TABLE = SURFACE_KINDS.map((kind) => {
+  if (kind === "none") return "vec4f(0.0)";
+  const { dark, light, line } = CONFIG.graphics.paintwork.kinds[kind];
+  return `vec4f(${[dark, light, line, LOOSE_TILES.has(kind) ? 1 : 0].map((v) => v.toFixed(3)).join(", ")})`;
+}).join(", ");
+const PAINT_SCALES = SURFACE_KINDS.map((kind) =>
+  kind === "none" ? "vec2f(1.0)" : `vec2f(${PAINT_METRES[kind as PaintedKind].map((m) => (1 / m).toFixed(6)).join(", ")})`,
+).join(", ");
 
 /**
  * Shader-side light slots. The LightingSystem uploads the nearest N — a big
@@ -102,10 +115,143 @@ fn facetNormal() -> vec3f {
 #ifdef CEL_SMOOTH
   return normalize(fragmentInputs.vNormalW);
 #else
-  let n = normalize(cross(dpdx(fragmentInputs.vPosW), dpdy(fragmentInputs.vPosW)));
+  #ifdef CEL_WORN_EDGES
+  let at = fragmentInputs.vFromEye;
+  #else
+  let at = fragmentInputs.vPosW;
+  #endif
+  let n = normalize(cross(dpdx(at), dpdy(at)));
   return select(n, -n, dot(n, fragmentInputs.vNormalW) < 0.0);
 #endif
 }
+
+#ifdef CEL_PAINT
+// How each kind of surface takes its marks, by \`celPalette\`'s w: the darker
+// brush, the lighter one, the pen, and whether its tile is LOOSE (below).
+const PAINT_KINDS = array<vec4f, ${SURFACE_KINDS.length}>(${PAINT_TABLE});
+// Tiles a metre, along and up.
+const PAINT_SCALE = array<vec2f, ${SURFACE_KINDS.length}>(${PAINT_SCALES});
+
+// A plank's breadth and length, in metres, on a face that is boarded.
+const PLANK = vec2f(0.21, 3.1);
+
+// Where on its tile this pixel lies, in metres. The builder said, for a flat face
+// (\`world/paintLayout.ts\`); a round one says only which way it runs, and takes
+// the world position off the two axes its facet looks at least.
+fn paintCoord(n: vec3f, kind: u32) -> vec2f {
+#ifdef CEL_OWN_MARKS
+  // Something carried: laid by its builder, or flat on the two axes its facet
+  // looks at least, both in the part's own frame, so the marks go with it.
+  let at = fragmentInputs.vMarks;
+  let faces = abs(cross(dpdx(at.xyz), dpdy(at.xyz)));
+  var own = at.xy;
+  if (at.w < 63.5) {
+    if (faces.x >= faces.y && faces.x >= faces.z) {
+      own = at.zy;
+    } else if (faces.y >= faces.z) {
+      own = at.zx;
+    }
+  }
+  return own;
+#else
+  let laid = fragmentInputs.vPaint;
+  if (laid.x > ${(-PAINT_WRAPPED / 2).toFixed(1)}) {
+    return laid;
+  }
+  let p = fragmentInputs.vPosW;
+  let a = abs(n);
+  let timber = kind == ${SURFACE_KINDS.indexOf("timber")}u;
+  let runs = timber || kind == ${SURFACE_KINDS.indexOf("bark")}u;
+  let run = select(1, i32(round(-laid.x / ${PAINT_WRAPPED.toFixed(1)})) - 1, runs);
+  var along = p.y;
+  var across = select(p.x, p.z, a.x > a.z);
+  if (run == 0) {
+    along = p.x;
+    across = select(p.y, p.z, a.y > a.z);
+  } else if (run == 2) {
+    along = p.z;
+    across = select(p.x, p.y, a.x > a.y);
+  } else if (!runs && a.y > 0.8) {
+    along = p.z;
+    across = p.x;
+  }
+  return select(vec2f(across, along), vec2f(along, across), timber);
+#endif
+}
+
+#ifdef CEL_WORN_EDGES
+// How far the finish has gone off the nearest arris, 0 or 1 with a hard edge: a
+// line that swells where it is handled and gives out where it is not.
+fn worn() -> f32 {
+  let d = min(fragmentInputs.vEdges.x, min(fragmentInputs.vEdges.y, fragmentInputs.vEdges.z));
+  let foot = max(fwidth(d), 1e-6);
+  // Narrower as it nears the eye: raised to it, a stock is a wall.
+  let widest = min(${CONFIG.graphics.paintwork.worn.width.toFixed(5)}, length(fragmentInputs.vFromEye) * ${CONFIG.graphics.paintwork.worn.perMetre.toFixed(5)});
+  if (d > widest + foot) {
+    return 0.0;
+  }
+  let p = fragmentInputs.vMarks.xyz;
+  let rubbed = valueNoise(p * 21.0) * 0.6 + valueNoise(p * 130.0) * 0.4;
+  let width = widest * smoothstep(0.4, 0.75, rubbed);
+  return (1.0 - smoothstep(width - foot * 0.5, width + foot * 0.5, d)) * smoothstep(0.0, foot * 0.7, width);
+}
+#endif
+
+// \`base\` with its hand-painted marks on it. The tile says WHERE a mark is and
+// this says what it does, and every mark is cut at its half, so its edge is as
+// hard at arm's length as a band of light's. As the tile shrinks under a pixel
+// the cut lets go to the plain coverage, which is a mark thinning out and never
+// one that flickers.
+fn painted(base: vec3f, n: vec3f, kind: u32, near: f32) -> vec3f {
+  let how = PAINT_KINDS[kind];
+  var lies = paintCoord(n, kind);
+  let gx = dpdx(lies) * PAINT_SCALE[kind];
+  let gy = dpdy(lies) * PAINT_SCALE[kind];
+  // A timber face too wide to be a board is parted into planks: each its own
+  // length of grain, its own ends, and a pen line between it and the next.
+  var seam = 0.0;
+  if (lies.y > ${(PAINT_PLANKED * 0.9).toFixed(1)}) {
+    let foot = max(length(vec2f(dpdx(lies.y), dpdy(lies.y))), 1e-5);
+    let reach = max(length(vec2f(dpdx(lies.x), dpdy(lies.x))), 1e-5);
+    let y = lies.y - ${PAINT_PLANKED.toFixed(1)};
+    let plank = floor(y / PLANK.x);
+    let own = variationHash(vec3f(plank, 3.0, floor(fragmentInputs.vNormalW.x * 2.0 + 0.5)));
+    let along = (lies.x + own * 7.0) / PLANK.y;
+    let side = abs(fract(y / PLANK.x + 0.5) - 0.5) * PLANK.x;
+    let end = abs(fract(along + 0.5) - 0.5) * PLANK.y;
+    seam = max(
+      (1.0 - smoothstep(0.003, 0.003 + foot, side)) * min(1.0, 0.012 / foot),
+      (1.0 - smoothstep(0.003, 0.003 + reach, end)) * min(1.0, 0.012 / reach));
+    lies = vec2f(lies.x + own * 40.0 + floor(along) * 1.7, y + own * 13.0);
+  }
+  var at = lies * PAINT_SCALE[kind];
+  // A LOOSE tile has nothing over its edges, so each repeat of it may be turned
+  // over either way and the eye finds no period in a long wall.
+  if (how.w > 0.5) {
+    let turn = variationHash(vec3f(floor(at), f32(kind))) * 4.0;
+    at *= vec2f(select(1.0, -1.0, (i32(turn) & 1) == 1), select(1.0, -1.0, turn >= 2.0));
+  }
+  let ink = textureSampleGrad(paintTiles, paintTilesSampler, at, i32(kind) - 1, gx, gy).rgb;
+  let texels = max(length(gx), length(gy)) * 512.0;
+  let soft = clamp(texels * 0.5, 0.06, 0.5);
+  let cut = smoothstep(vec3f(0.5 - soft), vec3f(0.5 + soft), ink);
+  var mark = mix(cut, ink, smoothstep(0.8, 2.5, texels)) * how.xyz * near;
+  mark.z = max(mark.z, seam * how.z * near);
+#ifdef CEL_WORN_EDGES
+  mark.y = max(mark.y, worn() * how.y * ${CONFIG.graphics.paintwork.worn.strength.toFixed(3)} * near);
+#endif
+  // Darker leans cool and lighter leans warm, as the frame's own shadow and key do.
+  var out = base * (1.0 - mark.x * vec3f(1.06, 1.0, 0.9));
+#ifdef CEL_OWN_MARKS
+  // A share of a near-black receiver is nothing: a scratch shows what is under
+  // the finish, and dust is lighter than either.
+  out += mark.y * (out + ${CONFIG.graphics.paintwork.bare.toFixed(3)}) * vec3f(1.06, 1.0, 0.9);
+#else
+  out *= 1.0 + mark.y * vec3f(1.06, 1.0, 0.9);
+#endif
+  return mix(out, out * ${CONFIG.graphics.paintwork.ink.toFixed(3)}, mark.z);
+}
+#endif
 
 // Trilinear value noise over world space, 0..1. Deliberately one octave: this
 // is weathering, not detail — a second octave adds frequencies the palette
@@ -533,7 +679,7 @@ fn celSurface() -> vec4f {
   // attrib gives. Both paths are the same flat colour from here on: everything
   // below, the weathering drift included, applies to whichever one won.
   if (fragmentInputs.vPalette >= 0.5) {
-    base = uniforms.celPalette[u32(fragmentInputs.vPalette + 0.5) - 1u];
+    base = uniforms.celPalette[u32(fragmentInputs.vPalette + 0.5) - 1u].rgb;
   }
   #endif
   // Weathering: a slow value drift over world space, so a 48 m merged block
@@ -571,6 +717,24 @@ fn celSurface() -> vec4f {
     base *= 1.0 + uniforms.variationAmount
       * (valueNoise(fragmentInputs.vPosW * uniforms.variationScale) - 0.5);
   }
+  #ifdef CEL_PAINT
+  // The paintwork, under the wear: a mark is the wall's and the grime is on it.
+  // Each test is uniform over a draw or a surface and the fetch states its own
+  // gradients, so the branch is free to diverge.
+  #ifdef CEL_OWN_MARKS
+  let kind = u32(fragmentInputs.vMarks.w + 0.5) & 63u;
+  if (uniforms.paintParams.x > 0.0) {
+  #else
+  if (uniforms.paintParams.x > 0.0 && fragmentInputs.vPalette >= 0.5) {
+    let kind = u32(uniforms.celPalette[u32(fragmentInputs.vPalette + 0.5) - 1u].w + 0.5);
+  #endif
+    let near = 1.0 - smoothstep(uniforms.paintParams.y, uniforms.paintParams.z,
+      distance(fragmentInputs.vPosW, uniforms.camPos));
+    if (kind > 0u && near > 0.0) {
+      base = painted(base, nFacet, kind, near * uniforms.paintParams.x);
+    }
+  }
+  #endif
   #endif
 
   // --- WEAR: the ground's dirt climbing the first metre of every wall ---

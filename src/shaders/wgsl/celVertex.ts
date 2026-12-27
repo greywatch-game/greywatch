@@ -146,6 +146,11 @@ fn celVertex() {
   #ifdef CEL_PALETTE
   vertexOutputs.vPalette = vertexInputs.uv2.x;
   #endif
+  #ifdef CEL_PAINT
+  #ifndef CEL_OWN_MARKS
+  vertexOutputs.vPaint = vertexInputs.uv;
+  #endif
+  #endif
   vertexOutputs.position = uniforms.viewProjection * worldPos;
 }
 `;

@@ -26,9 +26,9 @@ import type { BodyMaterials } from "./BodyDraw";
 import { BODY_GLOW } from "./bodyProgram";
 import { CEL_MATERIAL_BLOCK, CEL_MATERIAL_TEXTURES } from "./celMaterial";
 import { EMISSIVE_BLOCK, EMISSIVE_BLOCK_DEFINES } from "./emissiveWorld";
-import { FIGURE_CEL_DEFINES, FIGURE_GEOMETRY, figurePrograms } from "./figureProgram";
+import { FIGURE_CEL_DEFINES, FIGURE_GEOMETRY, FIGURE_KIND_SHIFT, figurePrograms } from "./figureProgram";
 import type { PassTargets } from "./frameHost";
-import { HostBindGroup } from "./HostBindGroup";
+import { HostBindGroup, type OwnTexture } from "./HostBindGroup";
 import type { BuiltPipeline, PipelineState } from "./PipelineCache";
 import type { FrameContext, Renderer } from "./Renderer";
 import { FRAME_TARGETS, GLOW_TARGETS } from "./targets";
@@ -40,6 +40,7 @@ export interface FigureMeshData {
   readonly positions: Float32Array<ArrayBuffer>;
   readonly normals: Float32Array<ArrayBuffer>;
   readonly colors: Float32Array<ArrayBuffer>;
+  readonly uvs: Float32Array<ArrayBuffer>;
   readonly uvs2: Float32Array<ArrayBuffer>;
   readonly indices: Uint32Array<ArrayBuffer>;
 }
@@ -84,6 +85,7 @@ export class FigureDraw {
   private visor: BuiltPipeline | null = null;
   private mask: BuiltPipeline | null = null;
 
+  private readonly handles: { readonly paintTiles: OwnTexture };
   private pending = false;
   /** This frame's bodies a side. */
   private readonly counts: Uint32Array;
@@ -101,12 +103,17 @@ export class FigureDraw {
     private readonly kits: readonly FigureKit[],
     private readonly joints: number,
     private readonly materials: BodyMaterials,
+    /** Each paint slot's surface kind, by the 1-based slot (`world/surfaceKinds.ts`). */
+    surfaces: ArrayLike<number>,
+    /** The painted marks' tiles. */
+    tiles: OwnTexture,
     capacity: number,
     /** Writes this frame's first `n` bodies' lenses' bloom, rgb and alpha apiece, inside the render. */
     private readonly pull: (glow: Float32Array, n: number) => void,
   ) {
     const device = renderer.device;
     this.device = device;
+    this.handles = { paintTiles: tiles };
     this.capacity = Math.max(1, capacity);
     this.matrices = new Float32Array(this.capacity * joints * MATRIX_FLOATS);
     this.glow = new Float32Array(this.capacity * 4);
@@ -123,6 +130,7 @@ export class FigureDraw {
     const positions = new Float32Array(vertices * 3);
     const normals = new Float32Array(vertices * 3);
     const colors = new Float32Array(vertices * 4);
+    const uvs = new Float32Array(vertices * 2);
     const uvs2 = new Float32Array(vertices * 2);
     const indices = new Uint32Array(corners);
     let v = 0;
@@ -131,7 +139,13 @@ export class FigureDraw {
       positions.set(m.positions, v * 3);
       normals.set(m.normals, v * 3);
       colors.set(m.colors, v * 4);
-      uvs2.set(m.uvs2, v * 2);
+      uvs.set(m.uvs, v * 2);
+      for (let j = 0; j < m.uvs2.length; j += 2) {
+        uvs2[v * 2 + j] = m.uvs2[j];
+        // A lens's slot is the visors' own table's: it has no kind.
+        const kind = i % 2 === 0 ? (surfaces[m.uvs2[j]] ?? 0) : 0;
+        uvs2[v * 2 + j + 1] = m.uvs2[j + 1] + kind * 2 ** FIGURE_KIND_SHIFT;
+      }
       this.ranges[i * 2] = at;
       this.ranges[i * 2 + 1] = m.indices.length;
       for (let j = 0; j < m.indices.length; j++) indices[at++] = m.indices[j] + v;
@@ -166,6 +180,7 @@ export class FigureDraw {
       positionData: filled("positions", positions, GPUBufferUsage.STORAGE),
       normalData: filled("normals", normals, GPUBufferUsage.STORAGE),
       colorData: filled("shades", colors, GPUBufferUsage.STORAGE),
+      uvData: filled("marks", uvs, GPUBufferUsage.STORAGE),
       uv2Data: filled("slots and bindings", uvs2, GPUBufferUsage.STORAGE),
       figureJoints: this.jointBuffer,
     });
@@ -179,7 +194,6 @@ export class FigureDraw {
       FIGURE_CEL_DEFINES,
       { [CEL_MATERIAL_BLOCK.var]: this.celBlock.buffer },
     );
-    this.celGroup.refresh({});
     this.visorBlock = new UniformBlockBuffer(device, EMISSIVE_BLOCK, EMISSIVE_BLOCK_DEFINES, "figures: visor");
     this.visorGroup = new HostBindGroup(device, "figures: visor", [EMISSIVE_BLOCK], [], {
       [EMISSIVE_BLOCK.var]: this.visorBlock.buffer,
@@ -289,6 +303,7 @@ export class FigureDraw {
     this.stats.masked = 0;
     this.stats.instances = 0;
     if (!this.ours) return;
+    this.celGroup.refresh(this.handles);
     const queue = this.device.queue;
     queue.writeBuffer(this.jointBuffer, 0, this.matrices, 0, n * this.joints * MATRIX_FLOATS);
     if (this.glowOn) {

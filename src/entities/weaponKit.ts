@@ -69,6 +69,7 @@ import {
   Part,
   PartNode,
 } from "../world/parts";
+import type { SurfaceKind } from "../world/surfaceKinds";
 import type { Joint } from "./rigJoints";
 import type { SightId } from "./sights";
 import { segmentOf, toSegment, ViewSegment, type ViewTree } from "./viewTree";
@@ -109,6 +110,15 @@ const SECTIONS: ReadonlyArray<readonly [FinishGroup, string]> = [
   ["rubber", RUBBER],
   ["brass", BRASS],
 ];
+
+/** What each group is made of, whatever a finish paints it. An optic's own colours are all housings. */
+const GROUP_SURFACE: Record<FinishGroup, SurfaceKind> = {
+  body: "gunmetal",
+  polymer: "polymer",
+  metal: "gunmetal",
+  rubber: "none",
+  brass: "none",
+};
 
 /**
  * One merged colour group, and which group it is — everything a finish needs
@@ -789,6 +799,7 @@ export class WeaponBuild {
         merged.material = parts[0].material;
       }
       merged.name = meshName;
+      merged.surface = GROUP_SURFACE[name as FinishGroup] ?? "gunmetal";
       this.view.hang(merged, parent);
       if (finished) this.finish.push({ mesh: merged, group: name as FinishGroup });
       out.push(merged);

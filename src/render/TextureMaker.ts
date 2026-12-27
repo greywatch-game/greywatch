@@ -185,17 +185,18 @@ interface Owed {
 /**
  * A texture's view, whole, stated as Babylon's hardware texture stated the one
  * it bound (`createGPUTextureForInternalTexture`): every level, its one layer,
- * every aspect — what a bare `createView()` defaults to, written out. `levels`
+ * every aspect — what a bare `createView()` defaults to, written out — and an
+ * array (`layers`) whole as one. `levels`
  * is short of every level only for a chain the mip pipeline never drew (`chain`).
  */
 function whole(texture: GPUTexture, levels = texture.mipLevelCount): GPUTextureView {
   return texture.createView({
     format: texture.format,
-    dimension: "2d",
+    dimension: texture.depthOrArrayLayers > 1 ? "2d-array" : "2d",
     mipLevelCount: levels,
     baseArrayLayer: 0,
     baseMipLevel: 0,
-    arrayLayerCount: 1,
+    arrayLayerCount: texture.depthOrArrayLayers,
     aspect: "all",
   });
 }
@@ -282,6 +283,23 @@ export class TextureMaker {
     if (p.mips) this.mips({ made, texture, sampling: p.sampling });
     else this.show(made, texture, p.sampling);
     this.pictures.set(p, made);
+    return made;
+  }
+
+  /** Canvases of one size as one mipped array, a layer each, uploaded as they were painted (row 0 is v = 0). */
+  layers(label: string, canvases: readonly (HTMLCanvasElement | OffscreenCanvas)[], sampling: GPUSamplerDescriptor): MadeTexture {
+    const { width, height } = canvases[0];
+    const made = new MadeTexture();
+    const texture = this.texture(label, width, height, "rgba8unorm", true, canvases.length);
+    made.texture = texture;
+    canvases.forEach((source, z) => {
+      this.device.queue.copyExternalImageToTexture(
+        { source },
+        { texture, origin: [0, 0, z], premultipliedAlpha: false },
+        [width, height, 1],
+      );
+    });
+    this.mips({ made, texture, sampling });
     return made;
   }
 
@@ -429,10 +447,10 @@ export class TextureMaker {
     this.litTexel = null;
   }
 
-  private texture(label: string, width: number, height: number, format: GPUTextureFormat, mips: boolean): GPUTexture {
+  private texture(label: string, width: number, height: number, format: GPUTextureFormat, mips: boolean, layers = 1): GPUTexture {
     return this.made(this.device.createTexture({
       label,
-      size: [width, height, 1],
+      size: [width, height, layers],
       format,
       // `COPY_SRC | COPY_DST | TEXTURE_BINDING | RENDER_ATTACHMENT` (23): what
       // Babylon's `createTexture` asked for every one of these. Named here, at

@@ -1765,6 +1765,57 @@ export const graphics = {
     amount: 0.2,
   },
   /**
+   * The hand-painted marks on walls, timber, stone and roofs
+   * (`world/paintTiles.ts`; `docs/rendering.md`, "The paintwork").
+   */
+  paintwork: {
+    /**
+     * Metres over which the marks give way to the flat fill. They are what a
+     * wall has to say to somebody standing at it; down a street the silhouette,
+     * the light and the ink are the picture, and forty walls of marks are a
+     * texture.
+     */
+    from: 8,
+    to: 28,
+    /**
+     * How strongly each kind takes the darker brush, the lighter one and the pen.
+     * A brush is a share of the surface's own value, and the ceiling is
+     * `albedoVariation.amount`'s: near a quarter it reads as a band of light. The
+     * pen is how far a line goes to `ink`.
+     */
+    kinds: {
+      plaster: { dark: 0.09, light: 0.09, line: 0.75 },
+      timber: { dark: 0.16, light: 0.15, line: 0.75 },
+      stone: { dark: 0.12, light: 0.1, line: 0.65 },
+      brick: { dark: 0.16, light: 0.14, line: 0.7 },
+      concrete: { dark: 0.1, light: 0.08, line: 0.7 },
+      mud: { dark: 0.07, light: 0.07, line: 0.7 },
+      metal: { dark: 0.12, light: 0.24, line: 0.6 },
+      thatch: { dark: 0.18, light: 0.2, line: 0.7 },
+      tile: { dark: 0.14, light: 0.18, line: 0.7 },
+      bark: { dark: 0.15, light: 0.18, line: 0.7 },
+      cloth: { dark: 0.26, light: 0.2, line: 0.65 },
+      canvas: { dark: 0.2, light: 0.24, line: 0.6 },
+      leather: { dark: 0.2, light: 0.3, line: 0.6 },
+      gunmetal: { dark: 0.2, light: 0.45, line: 0.6 },
+      polymer: { dark: 0.2, light: 0.34, line: 0.6 },
+    },
+    /** What a pen line leaves of the surface's own colour. */
+    ink: 0.4,
+    /**
+     * Added under the lighter brush on what is CARRIED: a gun and a soldier's gear
+     * are nearly black, and a share of that is no mark at all.
+     */
+    bare: 0.12,
+    /**
+     * The finish gone off the arrises of the weapon in hand
+     * (`entities/wornEdges.ts`): metres in from the edge where it is most
+     * handled, no more than `perMetre` of its distance from the eye, and how much
+     * of its kind's lighter brush that is.
+     */
+    worn: { width: 0.0024, perMetre: 0.006, strength: 1 },
+  },
+  /**
    * Cobblestone bump: fake relief height (metres) of a sett dome at
    * height-map value 1.0. The light bands ripple across individual
    * stones; too high and the street reads as rubble.

@@ -74,7 +74,31 @@ export const CEL_VARYINGS: readonly Varying[] = [
   // from the same source mesh and carry the same index. The fragment stage still
   // rounds, because "safe" and "guaranteed by the hardware" are different things.
   { name: "vPalette", type: "f32", when: ["CEL_PALETTE"] },
+  // Where on its kind's painted tile this vertex lies, metres, or which way a
+  // round thing runs (`world/paintLayout.ts`).
+  { name: "vPaint", type: "vec2f", when: ["CEL_PAINT", "!CEL_OWN_MARKS"] },
+  // The same for what is no map's — a soldier up close, the weapon in hand. w is
+  // its KIND, and `MARKS_LAID` more than that where xy are already metres on the
+  // tile; otherwise xyz is where it is on the part, which is carried with it.
+  { name: "vMarks", type: "vec4f", when: ["CEL_PAINT", "CEL_OWN_MARKS"] },
+  // Metres to each side of this triangle that is a worn arris, and `FAR` to one
+  // that is not (`entities/wornEdges.ts`): the weapon in hand's alone.
+  { name: "vEdges", type: "vec3f", when: ["CEL_WORN_EDGES"] },
+  // Where it is from the EYE. A thing a hand's breadth away has a facet to a
+  // pixel or two, and a float32 of a big map's coordinates cannot say how such a
+  // pixel differs from the next.
+  { name: "vFromEye", type: "vec3f", when: ["CEL_WORN_EDGES"] },
 ];
+
+/**
+ * What a thing that is no map's adds to its variant to wear painted marks
+ * (`world/paintTiles.ts`): its program writes `vMarks`, and its group 1 binds
+ * the tiles.
+ */
+export const OWN_MARKS_DEFINES = ["CEL_PAINT", "CEL_OWN_MARKS"] as const;
+
+/** Added to a kind in `vMarks.w` where xy are metres on the tile. */
+export const MARKS_LAID = 64;
 
 /** The cel fragment, declared for our renderer. */
 export const CEL_FRAGMENT: FragmentProgram = {

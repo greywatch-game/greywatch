@@ -613,7 +613,14 @@ further than a jettied townhouse owes that step a look**.
 layer is RAMPED or RIGGED**: a ramp is the red channel's height weight, and a
 rigged layer writes each vertex's place on its frond or bough into `uv` BEFORE
 the merge and is told apart by a NEGATIVE red — so every cel material binds
-`uv`, and a mesh marked with a rigged layer owes one on every vertex.
+`uv`, and a mesh marked with a rigged layer owes one on every vertex. **On
+everything else `uv` is the PAINTWORK's.**
+
+**A surface close to is PAINTED with marks, and its COLOUR says which**
+(`world/surfaceKinds.ts`, `paintTiles.ts`, `paintLayout.ts`): a new world hex
+owes a row in that table or stays flat, and two materials sharing a hex share
+its marks. What is carried says its own kind (`KIT_SURFACES`,
+`ViewSegment.surface`), and **the accent never has marks**.
 
 **The frame's ALPHA CHANNEL is TRANSLUCENT COVERAGE, and every shader in the
 tree owes it.** Everything opaque writes **0** (`CelShader`'s `opaqueAlpha`),

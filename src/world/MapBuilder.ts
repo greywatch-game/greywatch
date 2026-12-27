@@ -55,6 +55,8 @@ import type { MaterialKey } from "../shaders/MaterialKey";
 import { MAX_EMISSIVE_PALETTE } from "../shaders/wgsl/emissiveWorld";
 import { bakeVertexShading, shadeVertices, shadingContext, takesShading } from "./vertexShading";
 import { swayLayerOf } from "./sway";
+import { layPaint } from "./paintLayout";
+import { surfaceKindOf } from "./surfaceKinds";
 import { begin as beginProfile, record, since } from "./buildProfile";
 import type { LightingSystem } from "../systems/LightingSystem";
 import type { AmbienceSystem } from "../systems/AmbienceSystem";
@@ -669,6 +671,8 @@ export class MapBuilder {
   private paletteColors: Color3[] = [];
   /** The same, as a lookup, so a colour asked for twice gets one slot. */
   private paletteSlots = new Map<string, number>();
+  /** What each slot's colour is a colour OF (`surfaceKindOf`), by the 1-based slot. */
+  private paletteKinds = new Uint8Array(MAX_PALETTE + 1);
 
   /**
    * The 1-based palette slot for a hex, or **0 meaning "keep your own
@@ -688,6 +692,7 @@ export class MapBuilder {
     if (this.paletteSlots.size >= MAX_PALETTE) return 0;
     const slot = this.paletteColors.push(Color3.FromHexString(hex));
     this.paletteSlots.set(hex, slot);
+    this.paletteKinds[slot] = surfaceKindOf(hex);
     return slot;
   }
 
@@ -725,6 +730,7 @@ export class MapBuilder {
     this.pendingCluster = [];
     this.paletteColors = [];
     this.paletteSlots.clear();
+    this.paletteKinds.fill(0);
     this.glowColors = [];
     this.glowSlots.clear();
     this.keepClear = [];
@@ -946,6 +952,7 @@ export class MapBuilder {
       (part) => {
         const { positions, normals } = part.geometry;
         part.geometry.colors = shadeVertices(ctx, positions, normals!, identity, swayLayerOf(part));
+        layPaint([part], this.paletteKinds);
       },
       blockSize,
     );
@@ -1166,7 +1173,7 @@ export class MapBuilder {
     // Published before anything draws and after the merge that discovers it —
     // see `CelMaterialFactory.setPalette`. Unconditional, so a rebuild that
     // paletteises nothing still clears the last map's colours out.
-    this.mats.setPalette(this.paletteColors);
+    this.mats.setPalette(this.paletteColors, this.paletteKinds);
     this.mats.setEmissivePalette(this.glowColors);
     // And the same pass over the glazing, which keeps its ranges — see
     // `PaneBlocks`. Its surfaces join `surfaces` for the AO bake and the
@@ -1243,6 +1250,11 @@ export class MapBuilder {
         `[bake] ${bakedVerts} vertices in ${(performance.now() - bakeStart).toFixed(1)} ms`,
       );
     }
+
+    // Where on its painted tile each vertex lies (`world/paintLayout.ts`): after
+    // every merge, on the positions the world is drawn at, and over the filler
+    // `uv` nothing but a rigged leaf reads.
+    record("paint", () => layPaint(surfaces.map((surface) => surface.part), this.paletteKinds));
 
     // **The one place the world becomes records** (`worldRecords`): every
     // surface handed to our renderer (`onSurface`) in the order Babylon made

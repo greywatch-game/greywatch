@@ -81,7 +81,8 @@ import {
   type CelRecipe,
 } from "../render/celMaterial";
 import type { OwnTexture } from "../render/HostBindGroup";
-import type { Picture, TextureMaker } from "../render/TextureMaker";
+import { anisotropic, type Picture, type TextureMaker } from "../render/TextureMaker";
+import { paintTiles } from "../world/paintTiles";
 import { ShadowBindings } from "./ShadowBindings";
 // The two shader-sized numbers live with the fragment's body, which our own
 // renderer reads.
@@ -221,7 +222,7 @@ interface MutableRecipe extends CelRecipe {
 
 /** The variants a recipe-keeping getter makes, bare — one statement each, the recipe's `defines`. */
 const PLAIN_VARIANT: readonly string[] = [];
-const PALETTE_VARIANT: readonly string[] = ["CEL_PALETTE"];
+const PALETTE_VARIANT: readonly string[] = ["CEL_PALETTE", "CEL_PAINT"];
 const GROUND_VARIANT: readonly string[] = ["CEL_GROUND_TEX"];
 const GROUND_BUMP_VARIANT: readonly string[] = ["CEL_GROUND_TEX", "CEL_BUMP"];
 const CLOTH_VARIANT: readonly string[] = ["CEL_SMOOTH"];
@@ -581,7 +582,7 @@ export class CelMaterialFactory {
    * born holding it rather than waiting for the next environment change that
    * may never come.
    */
-  private palette = new Float32Array(MAX_PALETTE * 3);
+  private palette = new Float32Array(MAX_PALETTE * 4);
 
   /**
    * Every shadow a lit material samples — see `shaders/ShadowBindings.ts`. Published into by the systems
@@ -619,13 +620,15 @@ export class CelMaterialFactory {
    * kit's is its own (`bodyCelRecipe`), drawn by our renderer alone since
    * `BABYLON_EXIT.md` X4.1d, so the frame holds no table but this.
    */
-  setPalette(colors: readonly Color3[]): void {
+  setPalette(colors: readonly Color3[], kinds: ArrayLike<number>): void {
     this.palette.fill(0);
     const n = Math.min(colors.length, MAX_PALETTE);
     for (let i = 0; i < n; i++) {
-      this.palette[i * 3] = colors[i].r;
-      this.palette[i * 3 + 1] = colors[i].g;
-      this.palette[i * 3 + 2] = colors[i].b;
+      this.palette[i * 4] = colors[i].r;
+      this.palette[i * 4 + 1] = colors[i].g;
+      this.palette[i * 4 + 2] = colors[i].b;
+      // By the 1-based slot, as the layout step reads the same list.
+      this.palette[i * 4 + 3] = kinds[i + 1] ?? 0;
     }
   }
 
@@ -711,6 +714,17 @@ export class CelMaterialFactory {
   }
 
   /**
+   * The hand-painted marks (`world/paintTiles.ts`), a layer a kind of surface:
+   * one texture for the session, the world's, a soldier's and the weapon's.
+   */
+  paintTiles(): OwnTexture {
+    this.tiles ??= this.textures.layers("paint tiles", paintTiles(), anisotropic("repeat", "repeat", 4));
+    return this.tiles;
+  }
+
+  private tiles: OwnTexture | null = null;
+
+  /**
    * The ONE matte cel material the whole village wears, whatever colour it is
    * painted: the albedo comes from `celPalette` indexed per vertex instead of
    * from this material's `baseColor`, which is never set and never read.
@@ -734,6 +748,7 @@ export class CelMaterialFactory {
     if (!mat) {
       mat = new MaterialKey(WORLD_CEL_NAME, "cel");
       this.bear(mat, PALETTE_VARIANT, 0);
+      this.recipes.get(mat)!.textures.paintTiles = this.paintTiles();
       // `baseColor` is deliberately NOT set. Every vertex this material ever
       // draws carries an index, because `MapBuilder` only hands a mesh to this
       // material when it has one — so the uniform path is unreachable here and
@@ -1546,6 +1561,9 @@ export class CelMaterialFactory {
     out.wearParams[3] = look.wearEdgeBreak;
     out.wearGrain.set(look.wearGrain);
     out.reliefMarch[0] = this.reliefMarch;
+    out.paintParams[0] = this.paintwork;
+    out.paintParams[1] = CONFIG.graphics.paintwork.from;
+    out.paintParams[2] = CONFIG.graphics.paintwork.to;
     const w = windShape;
     out.windTime[0] = this.windTime;
     windBearing.toArray(out.windDir);
@@ -1799,6 +1817,14 @@ export class CelMaterialFactory {
 
   /** 1 with the Ground relief setting on, 0 off — the frame's, so every bumped ground reads it. */
   private reliefMarch = 1;
+
+  /** 1 with the Painted detail setting on, 0 off: the frame's (`paintParams`), so everything that wears marks reads it. */
+  private paintwork = 1;
+
+  /** The painted marks on walls, soldiers and the weapon, all of them or none (`Settings.paintwork`): one uniform. */
+  setPaintwork(on: boolean): void {
+    this.paintwork = on ? 1 : 0;
+  }
 
   /**
    * The Ground relief setting. Off zeroes both marches' fade amounts, so

@@ -520,6 +520,8 @@ export interface ProfileGraphics {
    * existed, every one of which marched it.
    */
   groundRelief?: boolean;
+  /** `Settings.paintwork`. Absent in a capture from before the setting existed, when no surface was painted. */
+  paintwork?: boolean;
   motionBlur: boolean;
   paperGrain: boolean;
   /**

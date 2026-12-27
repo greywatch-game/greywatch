@@ -481,12 +481,18 @@ const PAGES: readonly Page[] = [
     label: "Detail",
     icon: ICONS.detail,
     blurb:
-      "The ground and the growth on it, the rest of what a slow device turns down. All but the trees are drawn behind this screen as you change them.",
+      "The ground, the growth on it and the paint on things, the rest of what a slow device turns down. All but the trees are drawn behind this screen as you change them.",
     rows: [
       {
         key: "groundRelief",
         label: "Ground relief",
         hint: "The depth and shadows of the stones underfoot. Off is flatter up close, and cheaper on a phone.",
+        options: OFF_ON,
+      },
+      {
+        key: "paintwork",
+        label: "Painted detail",
+        hint: "Wood grain, brickwork and cracks on the buildings near you, and wear on soldiers and your weapon. Off is plain colour.",
         options: OFF_ON,
       },
       {

@@ -76,6 +76,7 @@ import type { RenderId } from "../core/renderId";
 import type { GeometryBuffer } from "../geometry/buffer";
 import { Quaternion, Vector3 } from "../math";
 import { Part } from "../world/parts";
+import type { SurfaceKind } from "../world/surfaceKinds";
 import { fixLocal, Joint, JointTree, RenderCache, viewJoint } from "./rigJoints";
 
 /**
@@ -109,6 +110,10 @@ export interface ViewGlass {
 export class ViewSegment extends Part {
   /** How it is drawn — see `ViewRole`. Set by its builder, before the kit is built. */
   role: ViewRole = "opaque";
+  /** What it is made of, by the marks painted on it (`world/paintTiles.ts`). */
+  surface: SurfaceKind = "none";
+  /** Whether its `uvs` are metres on those marks, or it is laid by where its points are. */
+  laid = false;
   /** A glass's look (role `"glass"`), set with the role; null for any other. */
   glass: ViewGlass | null = null;
   /** The mesh's `isVisible`: `ViewModel.applyMeshVisibility`'s, read by the evaluation. */

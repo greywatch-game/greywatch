@@ -28,7 +28,7 @@
 import { WGSL_CHUNKS } from "../shaders/wgsl/chunks";
 import { EMISSIVE_WORLD_VERTEX } from "../shaders/wgsl/emissiveWorld";
 import { BODY_GLOW, BODY_GLOW_SURFACE, BODY_VISOR_DEFINES, VISOR_VARYINGS } from "./bodyProgram";
-import { CEL_VARYINGS, celFragment } from "./celFragment";
+import { CEL_VARYINGS, celFragment, MARKS_LAID, OWN_MARKS_DEFINES } from "./celFragment";
 import { CEL_ATTRIBUTES } from "./celVertex";
 import { EMISSIVE_ATTRIBUTES, emissiveWorld } from "./emissiveWorld";
 import { FRAME_BLOCK, FRAME_TEXTURES } from "./frame";
@@ -38,35 +38,30 @@ import {
   assembleVertex,
   type AssembledModule,
   type AssembledVertex,
-  type Attribute,
   type Binding,
   type VertexProgram,
 } from "./wgsl/assemble";
 
 /**
  * Group 2: the figures' arrays, every side's end to end, and each drawn body's
- * joints, a matrix apiece in the kit's joint order. A vertex's `uv2` is its
- * paint slot and its binding.
+ * joints, a matrix apiece in the kit's joint order. A vertex's `uv` is where it
+ * lies on its painted marks, metres; its `uv2` is its paint slot, and its
+ * binding with its surface kind over it (`FIGURE_KIND_SHIFT`).
  */
 export const FIGURE_GEOMETRY = [
   { kind: "storage", name: "positionData", type: "array<f32>" },
   { kind: "storage", name: "normalData", type: "array<f32>" },
   { kind: "storage", name: "colorData", type: "array<vec4f>" },
+  { kind: "storage", name: "uvData", type: "array<vec2f>" },
   { kind: "storage", name: "uv2Data", type: "array<vec2f>" },
   { kind: "storage", name: "figureJoints", type: "array<vec4f>" },
 ] as const satisfies readonly Binding[];
 
-/** The cloth and gear's variant: the kit palette its own, shaded off its normals. */
-export const FIGURE_CEL_DEFINES = ["CEL_PALETTE", "CEL_OWN_PALETTE", "CEL_SMOOTH"] as const;
+/** The cloth and gear's variant: the kit palette its own, shaded off its normals, its marks painted. */
+export const FIGURE_CEL_DEFINES = ["CEL_PALETTE", "CEL_OWN_PALETTE", "CEL_SMOOTH", ...OWN_MARKS_DEFINES] as const;
 
-/**
- * The cel stage's attributes as a figure holds them. It carries no wind, so
- * `uv` — which only a rigged frond reads — is read off the array beside it
- * rather than given one of its own.
- */
-const ATTRIBUTES: readonly Attribute[] = CEL_ATTRIBUTES.map((a) =>
-  a.name === "uv" ? { ...a, from: "uv2Data" } : a,
-);
+/** Bits a vertex's surface kind is above its binding (`entities/figure.ts`' `packBind`, under 2^18). */
+export const FIGURE_KIND_SHIFT = 18;
 
 const BEND = /* wgsl */ `
 fn figureWorld(at: u32, to: u32, w: f32) -> mat4x4f {
@@ -95,7 +90,7 @@ function decode(joints: number): string {
   ].join("\n");
 }
 
-const WORLD = "  instance.world = figureWorld(at, to, f32(packed >> 10u) / 255.0);";
+const WORLD = "  instance.world = figureWorld(at, to, f32((packed >> 10u) & 255u) / 255.0);";
 
 const WORLD_PRIVATE = {
   var: "instance",
@@ -123,12 +118,12 @@ export function figurePrograms(joints: number): FigurePrograms {
   const cel: VertexProgram = {
     ...shared,
     label: "figure-cel-vertex",
-    attributes: ATTRIBUTES,
+    attributes: CEL_ATTRIBUTES,
     varyings: CEL_VARYINGS,
     includes: WGSL_CHUNKS,
     body: "#include<celVertex>",
     entry: "celVertex",
-    prelude: WORLD,
+    prelude: `${WORLD}\n  vertexOutputs.vMarks = vec4f(uvData[vertexIndex], 0.0, f32((packed >> ${FIGURE_KIND_SHIFT}u) + ${MARKS_LAID}u));`,
   };
   const visor: VertexProgram = {
     ...shared,

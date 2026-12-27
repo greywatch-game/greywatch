@@ -202,6 +202,13 @@ export type Settings = {
    */
   groundRelief: boolean;
   /**
+   * Painted detail — the hand-drawn marks on walls, timber, stone and roofs near
+   * the eye, on soldiers and on the weapon in hand (`CONFIG.graphics.paintwork`). Off is a flat fill, one texture fetch
+   * a pixel cheaper. Derived per MACHINE on a fresh install, on
+   * `defaultGroundRelief`'s test.
+   */
+  paintwork: boolean;
+  /**
    * Mouse look speed, as a multiplier on `CONFIG.camera.sensX`/`sensY`.
    *
    * The first setting that is not about the picture, and the reason the screen
@@ -488,6 +495,7 @@ const SETTING_DEFAULTS: Settings = {
   foliage: defaultFoliageQuality(),
   glow: defaultGlowQuality(),
   groundRelief: defaultGroundRelief(),
+  paintwork: defaultGroundRelief(),
   renderScale: defaultRenderScale(),
   // No ceiling, which is the loop as it ran before the setting existed. NOT
   // derived per machine the way the detail rungs are: a cap trades smoothness
@@ -655,6 +663,7 @@ const CODECS: { [K in keyof Settings]: Codec<Settings[K]> } = {
   foliage: oneOfString(FOLIAGE_QUALITIES),
   glow: oneOfString(GLOW_QUALITIES),
   groundRelief: bool,
+  paintwork: bool,
   mouseSensitivity: oneOf(CONFIG.camera.lookScales),
   stickSensitivity: oneOf(CONFIG.camera.lookScales),
   touchSensitivity: oneOf(CONFIG.camera.lookScales),
