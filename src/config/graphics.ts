@@ -1765,6 +1765,21 @@ export const graphics = {
     amount: 0.2,
   },
   /**
+   * How a carriageway ends where the ground past it is open
+   * (`docs/rendering.md`, "The rim of a road").
+   */
+  roadRim: {
+    /**
+     * `eat` is how far in the ground comes at its deepest bite, metres, 0 for a
+     * street that ends in a kerb; `blocks` 1 where what is left breaks along
+     * lumps, as blacktop does, and 0 where it wears in curves; `dust` how much of
+     * the map's own soil is trodden over the surface beside it.
+     */
+    asphalt: { eat: 0.7, blocks: 1, dust: 0.75 },
+    dirt: { eat: 0.75, blocks: 0, dust: 0.55 },
+    cobble: { eat: 0, blocks: 0, dust: 0.5 },
+  },
+  /**
    * The hand-painted marks on walls, timber, stone and roofs
    * (`world/paintTiles.ts`; `docs/rendering.md`, "The paintwork").
    */

@@ -1835,7 +1835,9 @@ src/
                         #   heightAt() + per-block GeometryBuffer + terrainSlab(),
                         #   terrainRibbon()/terrainFan() for a PATH road's strip
                         #   and junction patch, and the BORDERLAND past the
-                        #   authored grid on a map whose boundary is open
+                        #   authored grid on a map whose boundary is open. Also
+                        #   how far in from open ground a road's vertex is
+                        #   (`ROAD_RIM`), which its rim is cut by
     Ridge.ts            # The valley rim, in two forms — an escarpment and the
                         #   downs — and, on a `rolling` downs, the summits,
                         #   knolls and the woods sown on it. Shape only, as
@@ -2218,7 +2220,8 @@ src/
       index.ts          #   The set's header and barrel: the contract every
                         #   builder obeys, and what `MapBuilder` imports
       palette.ts        #   The colours more than one prop wears, and
-                        #   `RIM_WOOD`, the paint a rolling rim's woods wear
+                        #   `RIM_WOOD` and `RIM_MAPLE`, the paint a rolling
+                        #   rim's woods wear
       geometry.ts       #   The shapes more than one prop is built from: `tri`,
                         #   the `V3` arithmetic, the `Sheet` a fine leaf is laid
                         #   on, a rachis's frames, `prism`, `loft`, `geodesic`

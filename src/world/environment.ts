@@ -392,6 +392,11 @@ export interface EnvironmentSpec {
    * chalky on the up-facing ledges.
    */
   ridgeScreeColor: string;
+  /**
+   * What the broadleaves in a rolling rim's woods are, so that they are the trees
+   * standing on the map in front of them. Absent is the dark green broadleaf.
+   */
+  rimLeaf?: "maple";
   accentColor: string;
   skyColor: string;
   fogColor: string;
@@ -803,6 +808,7 @@ export function applyEnvironment(
     // which is what lets five of the six maps say nothing and be bit-identical.
     wearColor: Color3.FromHexString(env.wear?.color ?? "#000000"),
     wearAmount: env.wear?.amount ?? 0,
+    soilColor: Color3.FromHexString(env.floorColor),
   });
   // The ground's wet sheen is the map's weather, and it is tuned against the
   // key light's elevation — which this function has just changed. Pushed here

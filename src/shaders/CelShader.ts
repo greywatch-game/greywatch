@@ -225,6 +225,10 @@ const PLAIN_VARIANT: readonly string[] = [];
 const PALETTE_VARIANT: readonly string[] = ["CEL_PALETTE", "CEL_PAINT"];
 const GROUND_VARIANT: readonly string[] = ["CEL_GROUND_TEX"];
 const GROUND_BUMP_VARIANT: readonly string[] = ["CEL_GROUND_TEX", "CEL_BUMP"];
+// A carriageway's rim: with soil trodden over it, and one that also crumbles. Two,
+// because a shader holding a discard writes its depth late whether it takes it or not.
+const ROAD_VARIANT: readonly string[] = ["CEL_GROUND_TEX", "CEL_BUMP", "CEL_ROAD_EDGE"];
+const ROAD_CUT_VARIANT: readonly string[] = [...ROAD_VARIANT, "CEL_ROAD_CUT"];
 const CLOTH_VARIANT: readonly string[] = ["CEL_SMOOTH"];
 const GLASS_VARIANT: readonly string[] = ["CEL_GLASS"];
 const GLASS_BACKED_VARIANT: readonly string[] = ["CEL_GLASS", "CEL_GLASS_BACKED"];
@@ -507,6 +511,8 @@ export class CelMaterialFactory {
   // lands.
   private wearColor = new Color3(0.1, 0.1, 0.1);
   private wearAmount = 0;
+  /** The map's `floorColor`: what is trodden over its roads (`CEL_ROAD_EDGE`). */
+  private soilColor = new Color3(0.2, 0.2, 0.2);
   private mistParams = new Vector2(2.2, 0.45);
 
   // Packed point-light uniforms, re-used every frame to avoid allocation.
@@ -1218,6 +1224,8 @@ export class CelMaterialFactory {
       bump?: Picture;
       bumpScale?: number;
       depthUnits?: number;
+      /** A carriageway's: how it ends (`CONFIG.graphics.roadRim`). Its mesh carries its rim in `uv.x`. */
+      rim?: { readonly eat: number; readonly blocks: number; readonly dust: number };
     } = {},
   ): MaterialKey {
     const { spec, bump } = opts;
@@ -1227,7 +1235,8 @@ export class CelMaterialFactory {
       (depthUnits === 0 ? "" : `-proud${depthUnits}`);
     let mat = this.cache.get(cacheKey);
     if (!mat) {
-      const variant = bump ? GROUND_BUMP_VARIANT : GROUND_VARIANT;
+      if (opts.rim && !bump) throw new Error(`getGroundTextured: "${key}" is a road with no height map`);
+      const variant = opts.rim ? (opts.rim.eat > 0 ? ROAD_CUT_VARIANT : ROAD_VARIANT) : bump ? GROUND_BUMP_VARIANT : GROUND_VARIANT;
       mat = new MaterialKey(`cel-ground-${key}`, "cel", { zOffsetUnits: depthUnits });
       this.bear(mat, variant, depthUnits);
       this.ownTexture(mat, "baseColorTex", tex);
@@ -1238,6 +1247,7 @@ export class CelMaterialFactory {
       const groundVar = CONFIG.graphics.groundVariation;
       this.own(mat, "groundVariationScale", 1 / Math.max(0.001, groundVar.metersPerCell));
       this.own(mat, "groundVariationAmount", groundVar.amount);
+      if (opts.rim) this.own(mat, "roadRim", new Vector3(opts.rim.eat, opts.rim.blocks, opts.rim.dust));
       if (bump) {
         this.ownTexture(mat, "bumpTex", bump);
         this.own(mat, "bumpScale", opts.bumpScale ?? 0.1);
@@ -1434,6 +1444,7 @@ export class CelMaterialFactory {
     mistStrength: number;
     wearColor: Color3;
     wearAmount: number;
+    soilColor: Color3;
   }): void {
     this.lightDir.copyFrom(env.lightDir).normalize();
     this.lightColor.copyFrom(env.lightColor);
@@ -1456,6 +1467,7 @@ export class CelMaterialFactory {
     this.mistParams.set(env.mistHeight, env.mistStrength);
     this.wearColor = env.wearColor;
     this.wearAmount = env.wearAmount;
+    this.soilColor = env.soilColor;
   }
 
   /**
@@ -1555,6 +1567,7 @@ export class CelMaterialFactory {
     // the bake because a curve baked at a wall's two corners arrives as a
     // straight line; see the fragment's WEAR block.
     this.wearColor.toArray(out.wearColor);
+    this.soilColor.toArray(out.soilColor);
     out.wearParams[0] = this.wearAmount;
     out.wearParams[1] = look.wearVertical;
     out.wearParams[2] = look.wearFalloff;

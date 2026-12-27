@@ -14,7 +14,7 @@
  * the program's own `main` writes it; the variant defines it reads are exactly
  * `CEL_SMOOTH`, `CEL_GROUND_TEX`, `CEL_BUMP`, `CEL_PALETTE`, `CEL_GLASS`,
  * `CEL_GLASS_BACKED`, and the painted marks' three: `CEL_PAINT`,
- * `CEL_OWN_MARKS` and `CEL_WORN_EDGES`.
+ * `CEL_OWN_MARKS` and `CEL_WORN_EDGES`, and a carriageway's `CEL_ROAD_EDGE` and `CEL_ROAD_CUT`.
  * Never: imports Babylon; declares what it reads — a declaration is the
  * program's (`render/celFragment.ts`), never the body's.
  * Contract: `docs/rendering.md` (the look, and "Hand-written WGSL" for the
@@ -124,6 +124,90 @@ fn facetNormal() -> vec3f {
   return select(n, -n, dot(n, fragmentInputs.vNormalW) < 0.0);
 #endif
 }
+
+#ifdef CEL_ROAD_CUT
+// How far in the ground has come at a place, metres.
+fn roadBite(p: vec2f) -> f32 {
+  let wide = smoothstep(0.3, 0.78, valueNoise(vec3f(p * 0.62, 7.0)));
+  let small = valueNoise(vec3f(p * 3.4, 11.0));
+  return uniforms.roadRim.x * (0.1 + 0.9 * wide * (0.45 + 0.55 * small));
+}
+
+// Whether the ground has reached a place this far in. The noise is asked only where
+// it could go either way, which is few of the nine lumps a pixel looks at.
+fn roadGone(p: vec2f, rim: f32) -> bool {
+  if (rim >= uniforms.roadRim.x) {
+    return false;
+  }
+  if (rim <= uniforms.roadRim.x * 0.1) {
+    return true;
+  }
+  return rim < roadBite(p);
+}
+
+// Lumps of blacktop to a metre.
+const LUMPS: f32 = 2.7;
+
+fn lumpCentre(c: vec2f) -> vec2f {
+  return c + 0.12 + 0.76 * vec2f(variationHash(vec3f(c, 1.0)), variationHash(vec3f(c, 2.0)));
+}
+
+// How far this pixel is in from the BROKEN rim, metres, under 0 where the road is
+// gone. A track wears in curves. Blacktop goes a lump at a time, each asked at its
+// own middle and so gone whole or not at all, which is what makes the outline the
+// lumps' own sides: inward is the way the rim's distance grows, for asking it at
+// a place that is not this pixel.
+fn roadRimIn(at: vec2f, rim: f32, inward: vec2f, foot: f32) -> f32 {
+  // Far off, a bite is smaller than a pixel and their mean is the rim.
+  if (foot > 0.3) {
+    return rim - uniforms.roadRim.x * 0.4;
+  }
+  if (uniforms.roadRim.y < 0.5) {
+    return rim - roadBite(at);
+  }
+  let q = at * LUMPS;
+  let cell = floor(q);
+  var own = vec2f(0.0);
+  var ownCell = cell;
+  var best = 9.0;
+  for (var i = -1; i <= 1; i++) {
+    for (var j = -1; j <= 1; j++) {
+      let there = cell + vec2f(f32(i), f32(j));
+      let c = lumpCentre(there);
+      let d = distance(c, q);
+      if (d < best) {
+        best = d;
+        own = c;
+        ownCell = there;
+      }
+    }
+  }
+  let mid = own / LUMPS;
+  if (roadGone(mid, rim + dot(inward, mid - at))) {
+    return -1.0;
+  }
+  // This lump stands: how far to the side of the nearest one that has gone, looked
+  // for round the LUMP, whose neighbours may be two cells from this pixel's.
+  var side = rim;
+  for (var i = -1; i <= 1; i++) {
+    for (var j = -1; j <= 1; j++) {
+      let c = lumpCentre(ownCell + vec2f(f32(i), f32(j)));
+      let apart = c - own;
+      let l = length(apart);
+      if (l < 1e-4) {
+        continue;
+      }
+      let to = c / LUMPS;
+      // Nearest first: one no nearer than the side already found settles nothing.
+      let far = dot((own + c) * 0.5 - q, apart / l) / LUMPS;
+      if (far < side && far < 0.1 + foot * 2.0 && roadGone(to, rim + dot(inward, to - at))) {
+        side = far;
+      }
+    }
+  }
+  return side;
+}
+#endif
 
 #ifdef CEL_PAINT
 // How each kind of surface takes its marks, by \`celPalette\`'s w: the darker
@@ -464,6 +548,31 @@ fn celSurface() -> vec4f {
   // states, applied to the other shadow.
   let nFacet = n;
 
+  #ifdef CEL_ROAD_EDGE
+  // THE RIM OF A ROAD. Where the ground has come in over it there is no road: the
+  // floor under it is drawn, its own grain and grass and light with it, which no
+  // colour painted here could match.
+  let rimFoot = fwidth(fragmentInputs.vRim);
+  var rimIn = fragmentInputs.vRim;
+  #endif
+  #ifdef CEL_ROAD_CUT
+  let rimX = dpdx(fragmentInputs.vPosW.xz);
+  let rimY = dpdy(fragmentInputs.vPosW.xz);
+  let rimD = vec2f(dpdx(fragmentInputs.vRim), dpdy(fragmentInputs.vRim));
+  if (fragmentInputs.vRim < uniforms.roadRim.x + 0.6) {
+    // The rim's slope over the ground, off its slope over the screen: a metre a
+    // metre away from an edge, and less where it runs out beside other paving.
+    let turn = rimX.x * rimY.y - rimX.y * rimY.x;
+    let slope = vec2f(rimD.x * rimY.y - rimD.y * rimX.y, rimD.y * rimX.x - rimD.x * rimY.x)
+      / (select(-1.0, 1.0, turn >= 0.0) * max(abs(turn), 1e-12));
+    let inward = slope / max(length(slope), 1.0);
+    rimIn = roadRimIn(fragmentInputs.vPosW.xz, fragmentInputs.vRim, inward, rimFoot);
+    if (rimIn < 0.0) {
+      discard;
+    }
+  }
+  #endif
+
   // How level this facet is, read off the TRUE geometry before any bump map
   // touches it — the rim gate below keys on it, and reading it from the
   // perturbed normal would let individual setts flick the gate on and off.
@@ -671,6 +780,22 @@ fn celSurface() -> vec4f {
   // the kit's paved surfaces, both of them baked map geometry.
   base *= 1.0 + uniforms.groundVariationAmount
     * (valueNoise(fragmentInputs.vPosW * uniforms.groundVariationScale) - 0.5);
+  #ifdef CEL_ROAD_EDGE
+  // Short of the 1.2 every pixel further in carries, or rounding speckles them.
+  if (fragmentInputs.vRim < 1.15) {
+    // Soil trodden over what is left, whole along the broken side and thinning out
+    // into the road in patches that stop at an edge; then the pen, down the side.
+    let p = fragmentInputs.vPosW.xz;
+    let lies = valueNoise(vec3f(p * 1.7, 17.0)) * 0.6 + valueNoise(vec3f(p * 7.0, 23.0)) * 0.4;
+    let thin = 0.18 + 0.62 * smoothstep(0.0, 0.95, fragmentInputs.vRim);
+    let soft = 0.02 + rimFoot * 0.35;
+    base = mix(base, uniforms.soilColor, uniforms.roadRim.z * smoothstep(thin - soft, thin + soft, lies));
+    if (uniforms.roadRim.y > 0.5) {
+      let pen = (1.0 - smoothstep(0.022, 0.022 + rimFoot, rimIn)) * min(1.0, 0.04 / max(rimFoot, 1e-5));
+      base *= 1.0 - 0.55 * pen;
+    }
+  }
+  #endif
   #else
   var base = uniforms.baseColor;
   #ifdef CEL_PALETTE

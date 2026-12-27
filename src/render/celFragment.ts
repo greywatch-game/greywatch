@@ -77,7 +77,9 @@ export const CEL_VARYINGS: readonly Varying[] = [
   // Where on its kind's painted tile this vertex lies, metres, or which way a
   // round thing runs (`world/paintLayout.ts`).
   { name: "vPaint", type: "vec2f", when: ["CEL_PAINT", "!CEL_OWN_MARKS"] },
-  // The same for what is no map's — a soldier up close, the weapon in hand. w is
+  // Metres in from open ground on a carriageway (`TerrainField.ts`' `ROAD_RIM`).
+  { name: "vRim", type: "f32", when: ["CEL_ROAD_EDGE"] },
+  // Where a mark lies on what is no map's — a soldier up close, the weapon in hand. w is
   // its KIND, and `MARKS_LAID` more than that where xy are already metres on the
   // tile; otherwise xyz is where it is on the part, which is carried with it.
   { name: "vMarks", type: "vec4f", when: ["CEL_PAINT", "CEL_OWN_MARKS"] },

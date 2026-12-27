@@ -150,6 +150,7 @@ import {
   buildRubble,
   buildSkip,
   buildTrafficCone,
+  RIM_MAPLE,
   RIM_WOOD,
   SHARED_DRAWS,
 } from "./props";
@@ -1426,7 +1427,10 @@ export class MapBuilder {
         // the same colour buffer the merged pines carry — which is what makes
         // sharing the pines' cached material safe (see
         // `CelMaterialFactory.remember`).
-        const wood = RIM_WOOD[seg.tone];
+        const wood =
+          env.rimLeaf === "maple" && (seg.tone === "leaf" || seg.tone === "leafLit")
+            ? RIM_MAPLE[seg.tone]
+            : RIM_WOOD[seg.tone];
         part.material =
           wood.trans === null
             ? this.mats.get(wood.hex)

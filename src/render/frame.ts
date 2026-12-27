@@ -109,6 +109,8 @@ export const FRAME_FIELDS = [
   // tide line effectively straight. See the WEAR block in the fragment body, and
   // `CONFIG.wear` for what the bake put in the blue channel these are spent on.
   { name: "wearColor", type: "vec3f" },
+  // The map's soil (`floorColor`), which is what is trodden over its roads.
+  { name: "soilColor", type: "vec3f" },
   { name: "wearParams", type: "vec4f" },
   { name: "wearGrain", type: "vec3f" },
   // The Ground relief setting: 1 marches the depth and the self-shadow, 0 skips

@@ -74,6 +74,8 @@ export const KurenaiEnvironment: EnvironmentSpec = {
    */
   ridgeColor: "#6a5a58",
   ridgeScreeColor: "#4d4234",
+  // The hills turn with the valley: its maples stand up their slopes too.
+  rimLeaf: "maple",
   accentColor: "#ff9a6a",
   skyColor: "#e4b08a",
   /**

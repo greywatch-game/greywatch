@@ -7235,6 +7235,41 @@ maps, on against off, interleaved); 54 to 140 ms of a map's build for the layout
 ~0.1 s once at boot for the tiles and the edges. It adds one texture, 15 of the 16 a
 stage may sample in the world's variant, and no draw. No phone has been measured.
 
+## The rim of a road
+
+A carriageway is a sheet laid a centimetre over the floor, and its edge was a ruled
+line between two textures. Nothing there is painted to hide it: **the road's own
+fragments are DISCARDED where the ground has come in over it** (`CEL_ROAD_CUT`,
+`roadRimIn` in `wgsl/celSurface.ts`), so what shows is the floor, with its own grain,
+relief, shadow and light. A colour painted on the road could match none of those, and
+the road cannot sample the floor's texture: the bumped ground is at 16 of 16.
+
+- **`uv.x` is the distance in from open ground, metres** (`docs/world.md`), so an edge
+  beside other paving is 1.2 and is never touched.
+- **Blacktop goes a LUMP at a time.** The rim is a Voronoi of lumps `LUMPS` to a metre,
+  and each is asked at its OWN middle whether the ground has reached it, so it is gone
+  whole or not at all and the outline is the lumps' sides. Asked at the pixel, a bite has
+  one depth across a lump and the rim is a row of teeth parallel to the road. Asking at a
+  place that is not this pixel needs the rim's slope over the ground, taken off the
+  screen's derivatives before the branch — MEASURED, since beside a junction the distance
+  runs out over a whole span and does not grow a metre a metre. A dirt track wears in
+  curves instead (`roadRim.blocks`).
+- **The soil trodden over what is left is `soilColor`, the map's `floorColor`**, and not
+  the walls' grime (`wearColor`), which on Sarab is grey beside gold sand. It lies in
+  patches that stop at an edge; the pen follows the broken side.
+- **Only the rim pays, and it is a surface of its own** (`Build.groundSurface` lays the
+  triangles within `ROAD_RIM` and the rest as two): a shader that can discard writes its
+  depth late, taken or not, and with the whole road wearing it Sarab's street view paid
+  0.33 ms at 3840x2160 where the strip alone pays 0.07. The noise is asked only of a lump
+  that could go either way, and past a 0.3 m pixel the rim is its mean depth.
+- **A cobbled street has `eat: 0`** and ends in its kerb; it takes the soil only, in a
+  variant with no discard in it (`CEL_ROAD_EDGE` without `CEL_ROAD_CUT`).
+
+What each surface does is `CONFIG.graphics.roadRim`. **What it costs**, on the RTX box at
+3840x2160: 0.07 ms of `gpu.frame` down a Sarab street, 0.27 looking straight down at a
+Coldharbour verge and ~0.45 along it, where the strip is most of the picture and the
+crumbled part of it is shaded twice, as road and as floor. No phone has been measured.
+
 ## The glow: what the depth share replaced
 
 Before the mask took its occlusion from the frame's own depth, the stock layer's

@@ -830,7 +830,10 @@ everything else is made steep enough to sever.
 
 **A ROAD is visual-only and rejects exactly one thing, which is anything that
 GROWS** (`world/roads.ts`, `GameMap.roads`): `MapBuilder` sows no
-`PropBody.rooted` prop on a carriageway and the grass mask no blade. **Any
+`PropBody.rooted` prop on a carriageway and the grass mask no blade. **A road
+with no kerb is CUT by its own shader where open ground is beside it, off `uv.x`**
+(`docs/rendering.md`, "The rim of a road"), so a road mesh owes that distance and
+nothing else may be put in it. **Any
 change to a placement rule re-rolls the seeded dressing field**, so it owes `npm
 run collision` and `npm run parity` — the staleness guard hashes the LAYOUT and
 this kind of change is in the BUILDER. **A road's tile may not equal a FLOOR

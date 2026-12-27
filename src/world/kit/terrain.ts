@@ -25,6 +25,7 @@ import {
   terrainFan,
   terrainRibbon,
   terrainSlab,
+  type OpenGround,
 } from "../TerrainField";
 import {
   Build,
@@ -38,6 +39,7 @@ import {
   IRON,
   KERB,
   KERB_WORN,
+  KERB_MOSSED,
   MOSS_STONE,
   PITCH,
   PLANK,
@@ -148,9 +150,14 @@ export function buildRamp(
  * samples the floor once, at a placement's own centre, and translates the whole
  * structure by it — fine for a cottage, wrong for 130 m of street, which used
  * to float at one end and bury itself at the other over sculpted ground. So the
- * slab is re-cut against the heightfield by `terrainSlab`, which returns null
- * over level ground and leaves the single box the road has always been. That
- * fast path is why a flat map costs exactly what it used to.
+ * slab is re-cut against the heightfield by `terrainSlab`, which says when the
+ * ground was level.
+ *
+ * **An asphalt or a dirt road has no edge of its own: it CRUMBLES into the ground**
+ * where nothing paved is beyond it. The surface carries how far in from open
+ * ground each vertex is (`ROAD_RIM`) and the road's material cuts the rim by it
+ * (`CEL_ROAD_EDGE`), so the floor shown is the floor. A cobbled street ends in a
+ * kerb instead, below, and only gathers dirt.
  */
 export function buildRoad(
   mats: CelMaterialFactory,
@@ -185,7 +192,7 @@ export function buildRoad(
     const { strip, joins } = ctx.road;
     if (strip) {
       b.groundSurface(
-        terrainRibbon(ctx.terrain, frame, stripSections(strip), top, h, [strip.free0, strip.free1]),
+        terrainRibbon(ctx.terrain, frame, stripSections(strip), top, h, [strip.free0, strip.free1], openGround(ctx)),
         surface,
       );
     }
@@ -221,20 +228,19 @@ export function buildRoad(
     return b;
   }
 
-  const contoured =
-    ctx &&
-    terrainSlab(ctx.terrain, {
-      w,
-      len,
-      x: ctx.x,
-      z: ctx.z,
-      rotY: ctx.rotY,
-      originY: ctx.y,
-      top,
-      thickness: h,
-    });
-  if (contoured) b.groundSurface(contoured, surface);
-  else b.groundBox(w, h, len, 0, top - h / 2, 0, surface);
+  let contoured = false;
+  if (ctx) {
+    const slab = terrainSlab(
+      ctx.terrain,
+      { w, len, x: ctx.x, z: ctx.z, rotY: ctx.rotY, originY: ctx.y, top, thickness: h },
+      openGround(ctx),
+    );
+    contoured = !slab.level;
+    b.groundSurface(slab.data, surface);
+  } else {
+    // No ground to ask about: a plain slab, no part of it a rim.
+    b.groundBox(w, h, len, 0, top - h / 2, 0, surface);
+  }
 
   const site = surface === "cobble" && ctx ? kerbSite(ctx, ctx.x, ctx.z, ctx.rotY) : null;
   if (site) {
@@ -325,6 +331,26 @@ export function buildRoad(
   return b;
 }
 
+/** How far past a carriageway's edge the network is asked about, and how far along it either way. */
+const RIM_PROBE = 0.4;
+const RIM_ALONG = 0.6;
+
+/**
+ * Whether a carriageway ends in open ground here, which is where its rim crumbles
+ * (`ROAD_RIM`): the kerb's rule, asked of the same footprint, so a road is whole
+ * across a crossing, at a T and along a junction's mouth.
+ */
+function openGround(ctx: BuildCtx): OpenGround {
+  const { roads } = ctx;
+  if (!roads) return () => true;
+  return (x, z, ox, oz) => {
+    for (const along of [0, -RIM_ALONG, RIM_ALONG]) {
+      if (onRoad(roads, x + ox * RIM_PROBE - oz * along, z + oz * RIM_PROBE + ox * along, 0)) return false;
+    }
+    return true;
+  };
+}
+
 // --- the kerb --------------------------------------------------------------
 
 /*
@@ -368,6 +394,16 @@ const KERB_JOINT = 0.014;
 const KERB_PROBE = 0.4;
 /** Along-course spacing of that question, before the bisection. */
 const KERB_SAMPLE = 0.5;
+/**
+ * What a street's age has done to its kerb: how many stones are gone, how many are
+ * snapped short, how far one has crept off the line and how far it has heaved, in
+ * shares of the stones and in metres. The creep is held to what still covers the
+ * cut edge of the setts (half of `KERB_WIDTH`), and the heave to a boot's sole.
+ */
+const KERB_GONE = 0.02;
+const KERB_SNAPPED = 0.06;
+const KERB_CREEP = 0.036;
+const KERB_HEAVE = 0.028;
 /** Stretches of kerb shorter than this are not laid. */
 const KERB_MIN_RUN = 0.3;
 
@@ -394,6 +430,7 @@ function kerbSite(ctx: BuildCtx, x: number, z: number, rotY: number): KerbSite |
     sinks: new Map([
       [KERB, sink()],
       [KERB_WORN, sink()],
+      [KERB_MOSSED, sink()],
     ]),
     terrain: ctx.terrain,
     roads: ctx.roads,
@@ -536,8 +573,15 @@ function layKerb(
     let s = a;
     for (let k = 0; k < n; k++) {
       const len = (raw[k] / sum) * span;
-      kerbStone(site, frameAt(s + KERB_JOINT / 2), frameAt(s + len - KERB_JOINT / 2), k);
+      const fate = kerbRoll(s * 3.1 + i0, seed * 61, k + 29);
+      const from = s + KERB_JOINT / 2;
+      let to = s + len - KERB_JOINT / 2;
       s += len;
+      // A corner keeps its stone: a course that opens at its end reads as unlaid.
+      const inner = k > 0 && k < n - 1;
+      if (inner && fate < KERB_GONE) continue;
+      if (inner && fate > 1 - KERB_SNAPPED) to -= len * (0.12 + 0.2 * kerbRoll(from, seed * 13, k));
+      kerbStone(site, frameAt(from), frameAt(to), k);
     }
   }
 }
@@ -555,14 +599,25 @@ function kerbStone(
   to: readonly number[],
   k: number,
 ): void {
-  const [ax, az] = from;
-  const [bx, bz] = to;
+  let [ax, az] = from;
+  let [bx, bz] = to;
   const run = Math.hypot(bx - ax, bz - az);
   if (run < 0.05) return;
+  // Each end has crept off the line by its own amount, so the course wanders and
+  // no two stones lie quite end to end.
+  const own = kerbRoll(ax + bx, az + bz, k + 53);
+  const [sx, sz] = [-(bz - az) / run, (bx - ax) / run];
+  const creepA = (kerbRoll(ax, az, 71) - 0.5) * KERB_CREEP;
+  const creepB = (kerbRoll(bx, bz, 73) - 0.5) * KERB_CREEP;
+  ax += sx * creepA;
+  az += sz * creepA;
+  bx += sx * creepB;
+  bz += sz * creepB;
   const ya = site.terrain.surfaceAt(ax, az, true);
   const yb = site.terrain.surfaceAt(bx, bz, true);
   const roll = kerbRoll((ax + bx) / 2, (az + bz) / 2, k);
-  const lift = site.top + KERB_PROUD - KERB_HEIGHT / 2 - site.originY + (roll - 0.5) * 0.008;
+  const lift = site.top + KERB_PROUD - KERB_HEIGHT / 2 - site.originY - (roll * KERB_HEAVE) / 2;
+  const tip = (own - 0.5) * KERB_HEAVE;
   // Into the placement's own frame, which MapBuilder rotates back out of.
   const c = Math.cos(site.rotY);
   const s = Math.sin(site.rotY);
@@ -571,8 +626,8 @@ function kerbStone(
     const dz = z - site.z;
     return [dx * c - dz * s, y, dx * s + dz * c];
   };
-  const a = local(ax, ya + lift, az);
-  const b = local(bx, yb + lift, bz);
+  const a = local(ax, ya + lift - tip, az);
+  const b = local(bx, yb + lift + tip, bz);
   // Forward along the stone (pitched), right across it (level), up = F x R.
   let fx = b[0] - a[0];
   let fy = b[1] - a[1];
@@ -598,7 +653,7 @@ function kerbStone(
     cy + uy * hh * j + fy * hf * m,
     cz + rz * hw * i + uz * hh * j + fz * hf * m,
   ];
-  const sink = site.sinks.get(roll < 0.35 ? KERB_WORN : KERB)!;
+  const sink = site.sinks.get(roll < 0.4 ? KERB_WORN : roll > 0.86 ? KERB_MOSSED : KERB)!;
   // Each face as its four corners and its outward normal; the winding is
   // settled against the normal, so no face depends on getting an order right.
   const face = (n: [number, number, number], q: [number, number, number][]): void => {

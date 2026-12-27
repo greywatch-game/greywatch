@@ -22,7 +22,7 @@ export const LEAF_LIT = "#437a3e";
  * What the woods on a rolling rim wear (`Ridge.ts`), keyed by its tones: the
  * pine's own needles and bark, so a stand on the hill and the stands on the
  * plain in front of it are one wood seen at two distances, and the dark
- * broadleaf rather than the ash's — the ash's spring green, a hundred crowns
+ * broadleaf, its lit clumps one short step up, rather than the ash's — the ash's spring green, a hundred crowns
  * of it lit by a low sun, came out as a field of bright diamonds a long way
  * brighter than the pines beside it. `trans` is the translucency each takes,
  * `null` for an opaque cel material; `MapBuilder` reads both.
@@ -31,7 +31,18 @@ export const RIM_WOOD = {
   needle: { hex: NEEDLE, trans: "foliage" },
   needleLit: { hex: NEEDLE_LIT, trans: "foliage" },
   leaf: { hex: LEAF, trans: "canopy" },
+  leafLit: { hex: "#35603a", trans: "canopy" },
   bark: { hex: BARK, trans: null },
+} as const;
+
+/**
+ * The broadleaf half of a rim whose near trees are MAPLES (`EnvironmentSpec.rimLeaf`):
+ * the shade of one of their crowns and the lit tone of another, so a hillside of
+ * them is two reds rather than one flat one.
+ */
+export const RIM_MAPLE = {
+  leaf: { hex: "#7d1d12", trans: "maple" },
+  leafLit: { hex: "#a5341a", trans: "maple" },
 } as const;
 
 // Creeper and moss. The same value as the kit's CREEPER, deliberately restated
