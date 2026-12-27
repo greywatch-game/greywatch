@@ -326,6 +326,47 @@ function defaultRenderScale(): RenderScale {
   return best;
 }
 
+/** Whether the primary pointer is a finger: a phone or a tablet. */
+export function coarsePointer(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches
+  );
+}
+
+/**
+ * The rungs of the render-scale ladder THIS device is offered: all of them
+ * under a mouse, and none above the panel's own pixels under a finger.
+ *
+ * It is a rule and not a hint because of how it fails. A phone that cannot hold
+ * a frame four times its panel loses its graphics device, the page answers that
+ * by reloading (`Game.deviceLost`), and the setting is still stored — so the
+ * reload loses it again, and the game is gone until the browser's storage is
+ * cleared by hand.
+ */
+export function offeredRenderScales(): readonly RenderScale[] {
+  const rungs: readonly RenderScale[] = CONFIG.graphics.renderScales;
+  return coarsePointer() ? rungs.filter((r) => r <= 1) : rungs;
+}
+
+/**
+ * The scale a window of `width` x `height` CSS pixels is really drawn at when
+ * `want` is chosen: `want`, or the highest offered rung whose longest side
+ * stays inside `CONFIG.graphics.maxRenderSide`. A RUNG always, never a figure
+ * in between, because the bloom's blur is compiled per rung ahead of the round
+ * (`glowKernels`) and any other width would compile in play.
+ */
+export function renderScaleThatFits(want: RenderScale, width: number, height: number, dpr: number): RenderScale {
+  const side = Math.max(width, height) * dpr;
+  const offered = offeredRenderScales();
+  let best: RenderScale = offered[0];
+  for (const rung of offered) {
+    if (rung <= want && side * rung <= CONFIG.graphics.maxRenderSide) best = rung;
+  }
+  return best;
+}
+
 /**
  * The bounce light a fresh install gets: the cheap tier on a device whose
  * primary pointer is a finger, the full one otherwise. A phone runs GPU work at
@@ -605,7 +646,7 @@ const CODECS: { [K in keyof Settings]: Codec<Settings[K]> } = {
   motionBlur: bool,
   paperGrain: bool,
   fxaa: bool,
-  renderScale: oneOf(CONFIG.graphics.renderScales),
+  renderScale: oneOf(offeredRenderScales()),
   fpsCap: oneOf(CONFIG.graphics.frameCaps),
   volumetrics: oneOfString(VOLUMETRIC_QUALITIES),
   gi: oneOfString(GI_QUALITIES),

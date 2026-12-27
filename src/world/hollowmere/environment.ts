@@ -170,4 +170,19 @@ export const HollowmereEnvironment: EnvironmentSpec = {
     rootColor: "#2e3128",
     tipColor: "#7d7f5c",
   },
+  /**
+   * A night grade that keeps the night readable.
+   *
+   * The contrast is NEGATIVE, and that is this map's hour rather than a taste
+   * for flatness. The S-curve turns about mid grey, and every surface here but
+   * a lit window sits under it, so on this map the shipped curve is not
+   * contrast at all: it is one long step down, and it took the watchtower, the
+   * wall and the wood's edge into the sky behind them. Bent the other way it
+   * opens the same tones. The vignette comes down with it, since the corners
+   * it was darkening are where a flank arrives from.
+   */
+  grade: {
+    vignette: 0.42,
+    contrast: -0.35,
+  },
 };

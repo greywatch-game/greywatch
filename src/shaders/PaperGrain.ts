@@ -115,8 +115,11 @@ import {
  * - **VIVID**: chroma pushed away from grey, as a VIBRANCE rather than a
  *   saturation — scaled by how much colour the pixel does NOT already have,
  *   so a grey wall and a dusty field gain it and a team's armband, already at
- *   the gamut's edge, cannot clip into another hue. Ahead of the vignette, so
- *   the corners still drain toward the grey this lifted them from.
+ *   the gamut's edge, cannot clip into another hue. **A colour pushed past 1
+ *   is scaled back to it WHOLE**, all three channels by one factor: left to the
+ *   write, a bright gold's red stops at 1 while its blue goes on being pushed
+ *   down, and what is on screen is lemon. Ahead of the vignette, so the corners
+ *   still drain toward the grey this lifted them from.
  * - **CONTRAST**: an S-curve on LUMINANCE, one scale on all three channels so
  *   it moves value and never hue, faded out under a quarter of full luminance
  *   so the darkest shadows stay where the lighting put them, and standing
@@ -156,8 +159,8 @@ export class PaperGrain {
 
   /**
    * How hard the grade is pushed, as the map asked for it. Defaults to
-   * `CONFIG.graphics`, which is Hollowmere's — so a map that says nothing
-   * gets exactly the shipped look.
+   * `CONFIG.graphics`, so a map that says nothing gets exactly the shipped
+   * look.
    */
   private vignette: number = CONFIG.graphics.vignette;
   private grain: number = CONFIG.graphics.grain;

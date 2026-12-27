@@ -5947,8 +5947,8 @@ drops everything under **6 CSS px** — twice the threshold it was tuned at, on
 the rung a weak machine is most likely to be sitting at, and visible as a hull
 holding off until half the range the measurement below chose. It fails the other way just as
 quietly — anything that oversamples the CSS grid (a display past 2x, where the
-ladder has no rung near `1 / dpr` and the default lands at 1.5x; supersampling,
-if the ladder ever grows a rung above 1) shrinks the gate instead and hands back
+ladder has no rung near `1 / dpr` and the default lands at 1.5x; the ladder's
+rungs above 1, which supersample) shrinks the gate instead and hands back
 the saving the table below is the whole argument for: 3 px is -0.51 ms and 2 px
 is only -0.11.
 
@@ -6149,9 +6149,35 @@ all in the counter this finding is named after. Not chased.
   body three pixels wide is told apart by — cannot clip into another hue; the curve
   is one scale on all three channels, so it moves value and never hue, and it fades
   out under a quarter of full luminance so a night map's shadows are left where the
-  lighting put them. Both ride the grade setting, so a player who turns the grain off
+  lighting put them. **A colour the push takes past 1 is scaled back whole**, never
+  left for the write to clip a channel at a time. **And the curve turns about mid
+  grey**, so on a map with no tone above it the shipped number only darkens:
+  Hollowmere states a NEGATIVE one, which opens the same tones (its median luminance
+  at the lanterns 46 -> 62 of 255). Both ride the grade setting, so a player who turns the grain off
   turns them off with it, and the menu's photographs are taken through the same pass,
   so a change here owes `npm run shots`.
+- **Chromatic aberration is 0 on every map, and there is no small amount of it.**
+  The pass reads its input NEAREST, so a part of under a pixel is one whole pixel of
+  hard red against hard cyan, and a larger one draws a night map's lamp post three
+  times. The dial stands (`EnvironmentSpec.grade.aberration`); nothing states it.
+- **The frame is 8 bits a channel and an HDR one was measured and not built.** With
+  the frame's target at `rgba16float`, five maps at three vantages each held at most
+  0.01% of their pixels above 1: the cel shader, the fog and the sky are all AUTHORED
+  inside the range, so a wider target is twice the memory for the same picture. What
+  clipped was painted or pushed past 1 by a pass of its own — the sun's halo onto the
+  dome's canvas ("The sky") and the grade's vibrance (above) — and both are fixed
+  where they were done.
+- **Render scales above 1 are the anti-aliasing for what FXAA cannot see**
+  (`CONFIG.graphics.renderScales`): a blade of grass, a ledge's underside or a
+  shadow narrower than a pixel is not a jagged edge but a missing one, there on some
+  pixels and gone on the next, and only more samples find it. Coldharbour's panel
+  joints read as an ink fault and as a shadow-map fault before the frame was looked at
+  with every pass off: 4096 shadow maps moved the dashes to the next thinner thing.
+  `gpu.frame` on the RTX box, at 1, 1.5 and 2: Harrowmead's grass 2.1, 3.5 and 5.5 ms
+  at 1080p and 3.7, 7.1 and 12.2 ms at 3440x1440; Coldharbour 2.2, 3.7 and 5.9 ms at
+  1080p. A rung falls to the highest whose longest side fits a WebGPU texture, and a
+  finger for a pointer is never offered one above 1 (`renderScaleThatFits`,
+  `core/settings.ts`): a phone that lost its device to one would reload into it.
 - **A team's colour is WORN, not merely drawn.** `CONFIG.teams[].color` paints a
   soldier's pauldrons, bandolier and helmet band as well as the deploy map's
   markers, so it has to stay saturated enough to read at three pixels through
@@ -7530,6 +7556,13 @@ all. `Ridge.ts`'s `MIN_SLOPE` is the other
 half of the contract; lowering the rim without moving these cutoffs uncovers a band
 of empty dome.
 
+- **The halo is SCREENED onto the gradient and never added to it.** The dome is a
+  canvas, eight bits a channel, and `lighter` clips each on its own: over an
+  evening's gold horizon the red and the green stopped at 255 while the blue went on
+  climbing, so what stood round Harrowmead's sun was flat lemon — a clipped channel
+  on 23% of a frame facing it, and 19% with the shafts or the grade taken off, which
+  is what said it was in the paint. Over a dark dome the two operators are the same
+  light. The stars and the galactic band are still added: neither reaches white.
 - **A `DynamicTexture` had to be uploaded WHERE IT WAS BUILT, and the cost of not
   doing it was invisible in the picture** — kept as history: since
   `BABYLON_EXIT.md` X5.4d no `DynamicTexture` is left (`TextureMaker.picture`

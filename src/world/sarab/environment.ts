@@ -438,19 +438,14 @@ export const SarabEnvironment: EnvironmentSpec = {
     tipColor: "#8e7c46",
   },
   /**
-   * A hot, dry grade.
-   *
-   * **The aberration is DOWN rather than up**, which is the opposite of the
-   * obvious move for heat haze and was measured rather than reasoned: this map
-   * carries a scrub field of thin instances and a palm grove of thin fronds
-   * over pale ground, and a fringe that reads as warmth on a 240 m valley reads
-   * as rainbow SPECKLE on a hundred metres of tuft. Grain is down with it for
-   * the same reason and at the same distances.
+   * A hot, dry grade. The grain is DOWN: this map carries a scrub field of thin
+   * instances and a palm grove of thin fronds over pale ground, and a paper
+   * that reads as tooth on a 240 m valley reads as speckle on a hundred metres
+   * of tuft.
    */
   grade: {
     vignette: 0.21,
     grain: 0.011,
-    aberration: 0.06,
   },
   /**
    * NOT the wet-cobble default. Dry grit under a high sun has a broad, very

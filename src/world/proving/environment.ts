@@ -123,7 +123,6 @@ export const ProvingEnvironment: EnvironmentSpec = {
   grade: {
     vignette: 0.18,
     grain: 0.012,
-    aberration: 0.1,
   },
   groundSpec: { color: "#ffe6b8", intensity: 0.03, shininess: 28 },
   // No water and no grass: the layout states neither rect list, so a palette

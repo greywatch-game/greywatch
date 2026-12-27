@@ -504,13 +504,7 @@ export const GreyfenEnvironment: EnvironmentSpec = {
    * The grade the map is seen through.
    *
    * Hollowmere's heavy vignette is dread; on a bright frame the same number
-   * reads as a lens fault. The aberration is the one that had to be MEASURED
-   * rather than reasoned about: it was left at the shipped 0.55 on the
-   * argument that it is the only term still doing anything at this
-   * brightness, and the first screenshot showed why that was wrong — the
-   * effect scales with local contrast, and a pale sky behind dark bots is
-   * nothing but high-contrast edges, so every silhouette on screen picked up
-   * a colour fringe. It is a night map's number.
+   * reads as a lens fault.
    *
    * The vignette comes up a little with the hour, and only a little. This is
    * the hour a real camera vignettes and flares, so the same term that read as
@@ -520,7 +514,6 @@ export const GreyfenEnvironment: EnvironmentSpec = {
   grade: {
     vignette: 0.26,
     grain: 0.02,
-    aberration: 0.16,
   },
   /**
    * The wet sheen on the paved ground, overriding `CONFIG.graphics.spec.cobble`.

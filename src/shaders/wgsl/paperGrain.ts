@@ -313,6 +313,7 @@ let hi = max(col.r, max(col.g, col.b));
 let sat = (hi - min(col.r, min(col.g, col.b))) / max(hi, 1e-4);
 let push = 1.0 + (uniforms.vivid - 1.0) * (1.0 - sat);
 col = max(vec3f(lumC) + (col - vec3f(lumC)) * push, vec3f(0.0));
+col /= max(1.0, max(col.r, max(col.g, col.b)));
 let lumK = dot(col, vec3f(0.2126, 0.7152, 0.0722));
 let lc = clamp(lumK, 0.0, 1.0);
 let bend = uniforms.contrast * smoothstep(0.0, 0.25, lumK) * step(lumK, 1.0);

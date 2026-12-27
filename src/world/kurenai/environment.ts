@@ -166,7 +166,6 @@ export const KurenaiEnvironment: EnvironmentSpec = {
   grade: {
     vignette: 0.26,
     grain: 0.02,
-    aberration: 0.12,
   },
   /**
    * The stone paths' sheen, judged for a 14.5-degree sun: warm and tight, and

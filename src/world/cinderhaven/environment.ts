@@ -424,14 +424,11 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
    * where the sea and the sky meet with nothing in between, and pulling them
    * down is what keeps the eye in the middle where the fight is. Grain is up
    * with it, because a dark frame is where grain reads as film rather than as
-   * noise. The aberration stays near the shipped value — this map has no field
-   * of thin instances over pale ground for a fringe to speckle on, which is
-   * the trap Sarab's file measured.
+   * noise.
    */
   grade: {
     vignette: 0.74,
     grain: 0.028,
-    aberration: 0.1,
   },
   /**
    * WET stone, and this is the one map in the tree with a better claim to the

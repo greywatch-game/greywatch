@@ -451,7 +451,6 @@ export const ColdharbourEnvironment: EnvironmentSpec = {
   grade: {
     vignette: 0.24,
     grain: 0.015,
-    aberration: 0.14,
   },
   /**
    * The wet sheen, warmed to the sun's own colour and TIGHTENED rather than

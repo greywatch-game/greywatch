@@ -17,10 +17,14 @@ export const graphics = {
    * something different on every machine. This one means the same thing
    * everywhere, and 1.0 is exactly "as sharp as the panel goes".
    *
-   * **Nothing above 1.0, deliberately.** Supersampling four chained full-screen
-   * passes plus a 2048-squared depth map is not a quality setting, it is a
-   * different game — and `FINDINGS.md` §1 already has a 1% low of 28 on a 60 Hz
-   * panel to spend before anyone reaches for headroom.
+   * **The rungs above 1.0 are the game's real anti-aliasing**: the frame is
+   * drawn larger than the panel and the browser's compositor averages it down,
+   * which is the one thing that settles all three of what FXAA cannot — a grass
+   * blade thinner than a pixel, a ground texture's far ripples, and an ink line
+   * the depth steps in and out of. 2 is an exact four-to-one average; 1.5 is
+   * most of the gain at 2.25x the pixels. They are fill, so a finger for a
+   * pointer is never offered them (`renderScaleThatFits` in
+   * `core/settings.ts`), and no default lands on one.
    *
    * The DEFAULT is not on this list: it is derived per machine by
    * `defaultRenderScale` in `core/settings.ts`, so a fresh install draws exactly
@@ -34,7 +38,14 @@ export const graphics = {
    * threshold. A rung ADDED here is only honest while that stays true, which
    * is the first thing to check if this list ever grows one.
    */
-  renderScales: [0.5, 0.75, 1] as const,
+  renderScales: [0.5, 0.75, 1, 1.5, 2] as const,
+  /**
+   * The longest side a canvas may be drawn at, in backing-store pixels: a
+   * WebGPU device made with no limits asked for (`main.ts`) refuses a texture
+   * past 8192, and the swap chain is one. A rung that would pass it on this
+   * window falls to the highest that does not (`renderScaleThatFits`).
+   */
+  maxRenderSide: 8192,
   /**
    * The frame-rate CEILINGS the settings screen offers, in frames a second and
    * in the order it draws them, with 0 for none — `core/FrameCap.ts`.
@@ -208,7 +219,7 @@ export const graphics = {
    * (`EnvironmentSpec.grade`).
    *
    * **`grain` is HOLLOWMERE's, because Hollowmere is the one map that states
-   * no grade of its own**, and it was set for the SCREEN noise the paper
+   * no grain of its own**, and it was set for the SCREEN noise the paper
    * replaced. 0.055 carried over unmeasured, which left the night village
    * running at twice the tree's other night map (Cinderhaven's 0.028) and
    * nearly four times its brightest (Sarab's 0.011) — a paper that reads as
@@ -216,10 +227,18 @@ export const graphics = {
    * which is the look this is aiming at: the paper there moves 1.1-2.3 of 255
    * over the frame, and Hollowmere at 0.055 moved 3.5-5.5 with a dark plate
    * under it. At 0.03, with the lit sheet below, it moves 0.7-3.0.
+   *
+   * **`aberration` is 0, on every map: it has no strength at which it is
+   * atmosphere.** It parts the red from the blue toward the corners, and it
+   * scales with local contrast, so at 0.55 a night street's lamp post is drawn
+   * three times and a star is three dots; at 0.14 every branch against a pale
+   * sky wears a coloured edge; and at 0.04 the part is under a pixel, which the
+   * pass's NEAREST reads make one whole pixel of hard colour. A map may still
+   * state one (`EnvironmentSpec.grade`).
    */
   vignette: 0.62,
   grain: 0.03,
-  aberration: 0.55,
+  aberration: 0,
   /**
    * How much the grade pushes CHROMA — 1 is the colour as lit. It is a
    * VIBRANCE rather than a saturation: the push is scaled by how unsaturated a
@@ -239,6 +258,11 @@ export const graphics = {
    * makes `vivid`'s colour read as DRAMATIC rather than merely brighter: the
    * fog and the haze compress every map's values toward the middle, and this
    * pulls them apart again. The map may restate it (`EnvironmentSpec.grade`).
+   *
+   * **The curve turns about mid grey, so it is contrast only for a map that
+   * has tones on both sides of it.** On a night map every tone is under, and
+   * the same number darkens all of them; a NEGATIVE one opens them instead,
+   * which is what Hollowmere states.
    */
   contrast: 0.3,
   /**

@@ -940,9 +940,14 @@ export class Sky {
       ctx.save();
       ctx.translate(x, my);
       ctx.scale(stretch, 1);
-      // Additive, so the halo lifts the gradient it sits on instead of
-      // replacing it — the band behind the moon has to keep its colour.
-      ctx.globalCompositeOperation = "lighter";
+      // SCREENED, so the halo lifts the gradient it sits on instead of
+      // replacing it — the band behind the moon has to keep its colour — and
+      // never lifts it past white. The canvas holds eight bits a channel and an
+      // added halo clips each on its own: over an evening's gold horizon the red
+      // and the green stopped at 255 while the blue went on climbing, so a fifth
+      // of Harrowmead's frame was the flat lemon that leaves and not the gold
+      // either colour is. Over a night's dark dome the two are the same light.
+      ctx.globalCompositeOperation = "screen";
       const haloPeak = spec.haloStrength ?? cfg.haloStrength;
       for (const [radius, peak] of [
         [haloR, haloPeak * 0.55],

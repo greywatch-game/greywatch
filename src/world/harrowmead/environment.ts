@@ -342,12 +342,10 @@ export const HarrowmeadEnvironment: EnvironmentSpec = {
   },
   // Up a touch from the morning: this is the hour a real camera vignettes
   // and flares (Coldharbour's note), so the same terms read as a lens
-  // rather than a fault. Aberration held at 0.14 — every dark hedge now
-  // stands against a bright gold sky, which is exactly the edge it fringes.
+  // rather than a fault.
   grade: {
     vignette: 0.24,
     grain: 0.02,
-    aberration: 0.14,
   },
   /**
    * Re-judged for the new sun, as the old comment here demanded. The term

@@ -584,7 +584,7 @@ export interface EnvironmentSpec {
   sky?: SkySpec;
   /**
    * How hard the paper grain pass is pushed on this map. Each field defaults to
-   * its `CONFIG.graphics` value, which is Hollowmere's.
+   * its `CONFIG.graphics` value.
    *
    * The map scales the effect; the PLAYER still decides whether it runs at
    * all (`settings.paperGrain`). Those are different questions: a heavy
@@ -597,7 +597,7 @@ export interface EnvironmentSpec {
     aberration?: number;
     /** The chroma push — see `CONFIG.graphics.vivid`. */
     vivid?: number;
-    /** The midtone S-curve — see `CONFIG.graphics.contrast`. */
+    /** The midtone S-curve; negative opens a night map's tones — see `CONFIG.graphics.contrast`. */
     contrast?: number;
   };
   /**

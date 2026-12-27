@@ -330,6 +330,7 @@ import {
 import {
   type FoliageQuality,
   readSettings,
+  renderScaleThatFits,
   type ShadowQuality,
   writeSettings,
   type Settings,
@@ -3925,7 +3926,8 @@ export class Game {
    */
   private applyRenderScale(): void {
     const dpr = window.devicePixelRatio || 1;
-    this.surface.setHardwareScalingLevel(1 / (dpr * this.settings.renderScale));
+    const scale = renderScaleThatFits(this.settings.renderScale, window.innerWidth, window.innerHeight, dpr);
+    this.surface.setHardwareScalingLevel(1 / (dpr * scale));
     // The glow's blur at every rung and render scale at THIS ratio: a no-op
     // unless the ratio moved, and then its new widths (up to five) are the one
     // exception to the seal. The blur is skipped while they compile — no
