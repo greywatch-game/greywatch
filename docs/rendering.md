@@ -7712,7 +7712,8 @@ Everything overhead is built at runtime by `src/systems/Sky.ts` from the map's
 moon's scattering halo), a textured moon disc that feeds the bloom, and a ring
 of faceted cloud masses turning slowly about the eye. A map may ask for a
 STORM, a MOONLIT night, an ERUPTION or a FAIR sky in place of all three (`SkySpec` is one of
-them): "The storm", "The moonlit night", "The eruption" and "The fair sky", below.
+them): "The storm", "The moonlit night", "The eruption" and "The fair sky", below. Every
+shipped map does, so the dome, the disc and the ring are drawn on the proving ground alone.
 
 **The dome is painted assuming something occludes the bottom of it**, and that
 something is the valley rim — so the two are a contract, not neighbours. Stars and
@@ -8461,10 +8462,11 @@ difference is past 34 m, in the warm haze.
 ### The fair sky: broken cloud over open air, with the sun in it
 
 `SkySpec.fair` is Harrowmead's, a clear summer evening, Coldharbour's, an hour before dusk
-over the sea, and Kurenai's, a still autumn dusk. It is the storm's machine again (the sheet,
-the strokes, the shadow's pass, the beams, `hazeToward`) with a surface of its own
-(`shaders/wgsl/fairSky.ts`) and its own numbers (`CONFIG.sky.fair`), and nothing in it is an
-evening's but the map's colours, so it is what another map with the sun up would ask for.
+over the sea, Kurenai's, a still autumn dusk, and Sarab's, late morning over a desert. It is
+the storm's machine again (the sheet, the strokes, the shadow's pass, the beams, `hazeToward`)
+with a surface of its own (`shaders/wgsl/fairSky.ts`) and its own numbers (`CONFIG.sky.fair`),
+and nothing in it is an evening's but the map's colours, so it is what another map with the sun
+up would ask for.
 
 - **The colours lie round the SUN and not only up the sky**: the horizon's own on the sun's side
   (`low`), another across from it (`across`), cooler as it climbs. On the sun's side it goes up
@@ -8489,21 +8491,28 @@ evening's but the map's colours, so it is what another map with the sun up would
   cream along the horizon, with the cloud slate at its heart: in the other's gold its grey stone
   and red brick are one colour. Its smoke is a warm grey, a cool one being steam. Kurenai's is
   rose, coral and slate blue, so that its maples are the warmest thing in the frame: the cloud
-  was tried mauve on a violet air, and the whole sky was one purple.
+  was tried mauve on a violet air, and the whole sky was one purple. Sarab's is the blue of a
+  high sun, because its town is all sand.
+- **By day the horizon is white before it is dust.** Blue straight into Sarab's dust was khaki, as
+  an evening's yellow into blue is. And there is little cloud (`shape`'s first at -0.55, where an
+  evening's is about 0.05): over a white horizon -0.2 was already a grey day.
 - **Hills at the fog's end take the haze's `high`.** In the haze's own cream Coldharbour's
   crests were paler than the cloud behind them, which is a cut-out.
 - **The opening moment may be the map's** (`CloudLayerSpec.opening`): which way the strokes run
   and how much cloud there is are its own, so one that is good over one town is not over another.
 - **The strokes run down neither spawn's view** (100 on Harrowmead, 80 on Coldharbour, 85 on
-  Kurenai), and over a bay they are laid across it. Along them the sky is a fan, on Coldharbour
-  more than anywhere.
+  Kurenai, 160 on Sarab, where at 135 the view of the mosque was a fan), and over a bay they are
+  laid across it. Along them the sky is a fan, on Coldharbour more than anywhere.
+- **A gap in a stroke may be round enough to be an eye**, and the bluer the air behind it the more
+  it is one. It is why Kurenai and Sarab state an opening moment; one may still go by later.
 
 Cost at 2560x1600 on a desktop card over the dome and the ring it replaced: 0.3-0.55 ms where the
 sky fills the frame, and the phone's 0.2-0.25; over the village it is under what the view itself
 varies by. A soldier stands a median 10.7 (Lab) from what is behind them, where the old sky gave
 11.2, and the same as before inside 34 m. On Coldharbour it is 0.3-0.4 ms, the phone's under 0.25,
 and the soldiers' 8.8 did not move. On Kurenai it is 0.3 ms, the phone's under 0.25, and they stand
-7.0 from it where the old sky gave 7.4, the hardest tenth of them the same.
+7.6 from it where the old sky gave 7.5. On Sarab it is 0.26-0.38 ms, the phone's 0.11-0.23, and
+they stand 18.3 where it was 17.8.
 
 ## The capture zone: laid out in the world, not drawn over it
 

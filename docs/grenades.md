@@ -207,7 +207,7 @@ points and normals are `Vector3Like` and read through their fields.
   exactly as the ground under it is, so a night map's dust is as dark as its
   street without being told. Smoke is soot, but where a map paints it.
 - **A map may paint its smoke in its SKY's colours** (`EnvironmentSpec.smoke`;
-  every shipped map but Sarab does), because painted cloud stands behind it
+  every shipped map does), because painted cloud stands behind it
   (`docs/rendering.md`, "The storm"). Then the smoke is four near tones, not the light's two and a thin third, in long
   arcs round the billow with their edges broken across its lumps; and as it climbs cold
   against the cloud it gives up its contrast to `away` and its ink line with it, and is

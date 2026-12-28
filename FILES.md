@@ -2349,8 +2349,9 @@ src/
                               #   flattened dead level, and a wadi cut through
                               #   all of it. 226x226 vertices, the biggest in
                               #   the tree by an order of magnitude, and LAZY
-    sarab/environment.ts      # Palette, high sun, dust — an hour before noon,
-                              #   and the first spec written for a map that can
+    sarab/environment.ts      # Palette, high sun, dust, the fair sky at its
+                              #   bluest — an hour before noon, and the first
+                              #   spec written for a map that can
                               #   be FOGGED (`fogEnd: 560` inside a 1273 m
                               #   diagonal) and the first to state a
                               #   `bodyDrawDistance`

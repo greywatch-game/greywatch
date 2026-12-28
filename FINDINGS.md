@@ -3245,8 +3245,8 @@ re-measure the file, and book what is still over it.
 ## 77. The skies drawn in code have never been read on a phone
 
 **Status:** open. What was left when Greyfen took the storm, Hollowmere the moonlit
-night, Cinderhaven the eruption and Harrowmead, Coldharbour and Kurenai the fair sky
-(`docs/rendering.md`, "The storm" and the three after it).
+night, Cinderhaven the eruption and Harrowmead, Coldharbour, Kurenai and Sarab the fair
+sky (`docs/rendering.md`, "The storm" and the three after it).
 
 ### What is measured
 
@@ -3268,6 +3268,8 @@ taps' slant, one of them of a sixteen-bit tile; a phone's GPU is where either co
 
 ### How to settle it
 
-A `?gpu&profile` capture on the phone at Greyfen's north-west spawn, facing the light, beside
-one of a map with a painted sky; one at Hollowmere, facing the moon; one at Cinderhaven,
-from the quay, facing the mountain; and one at Harrowmead, from Orchard Hill, facing the sun.
+A `?gpu&profile` capture on the phone at Greyfen's north-west spawn, facing the light; one at
+Hollowmere, facing the moon; one at Cinderhaven, from the quay, facing the mountain; one at
+Harrowmead, from Orchard Hill, facing the sun; and `?bench=sarab&gpu`, the map with least of its
+frame to spare. Each beside the same on a build with the painted dome (`ae48fd1e`): no shipped
+map stands one any more.
