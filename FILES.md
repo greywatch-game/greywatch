@@ -2393,8 +2393,9 @@ src/
                               #   koi pond and the hot spring cut. LAZY
     kurenai/environment.ts    # Palette, sky and light: a 14.5-degree gold sun in
                               #   the north-west (Harrowmead's derivation), a
-                              #   peach haze that starts close, mauve cloud, and
-                              #   falling red leaves as the particle field
+                              #   rose haze that starts close, the fair sky at
+                              #   dusk, and falling red leaves as the particle
+                              #   field
     kurenai/collision.ts      # GENERATED collider boxes (`npm run collision`)
     proving/layout.ts         # DEV ONLY, and NOT a level: the proving ground
                               #   ENGINE_UPGRADE.md S0 measures against. A city

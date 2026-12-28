@@ -25,12 +25,11 @@ import type { EnvironmentSpec } from "../environment";
  * ## What is different from Harrowmead's evening
  *
  * **The AIR.** The reference frame's middle distance is already half gone at
- * sixty metres — trees at the far side of the garden are shapes in a peach
- * haze, and the mountains are pale silhouettes — where Harrowmead's gold air is
+ * sixty metres — trees at the far side of the garden are shapes in the haze,
+ * and the mountains are pale silhouettes — where Harrowmead's gold air is
  * clear to the far hedge. So the haze starts CLOSE (`fogStart` 45) and is thick
- * (a third again Harrowmead's volumetric density), and its colour is a
- * PEACH, pinker than Harrowmead's amber, because a maple valley's evening is
- * lit through red leaves as well as through dust. `fogEnd` is set by the
+ * (a third again Harrowmead's volumetric density), and it is the sky's own:
+ * ROSE across the valley and apricot toward the sun. `fogEnd` is set by the
  * valley, which is 240 m of play inside 440 m of ground: at 280 the whole
  * play square is in view from anywhere in it, the ridges' feet stand in the
  * last third of the haze as pale shapes, and their crests go to `fogColor` —
@@ -38,10 +37,10 @@ import type { EnvironmentSpec } from "../environment";
  * It was 620 when this map was 750 m across, and that reach, over that area,
  * was most of what the frame cost.
  *
- * **The SKY.** A dusky mauve overhead going to gold at the horizon, with the
- * clouds' shadow sides a lavender grey and their lit faces a pale apricot — the
- * reference frame's sky, and a cooler one than Harrowmead's amber so the RED
- * of the trees is the warmest thing in the frame rather than the sky.
+ * **The SKY.** A still dusk: slate blue overhead, rose low down and apricot
+ * under the sun, with long thin cloud lit coral. Harrowmead's evening is gold
+ * and Coldharbour's blue and cream; this one is rose, and cool enough that the
+ * RED of the trees is the warmest thing in the frame rather than the sky.
  *
  * **The palette UNDER the key stays cool and dark.** The rule every golden-hour
  * map in the tree follows: the warmth is in the LIGHT, and the ground, the
@@ -77,28 +76,27 @@ export const KurenaiEnvironment: EnvironmentSpec = {
   // The hills turn with the valley: its maples stand up their slopes too.
   rimLeaf: "maple",
   accentColor: "#ff9a6a",
-  skyColor: "#e4b08a",
+  skyColor: "#d9a3a6",
   /**
-   * A peach haze: the reference frame's air, the colour of the light through
-   * it, pinker than Harrowmead's amber. Under the horizon band in value so the
-   * band still reads as the brightest air.
+   * A rose haze: the sky's own foot across from the sun (`fair.across`), a little
+   * under it in value so the horizon still reads as the brightest air. Toward the
+   * sun it goes to `fair.haze`.
    */
-  fogColor: "#dca888",
+  fogColor: "#cda0a4",
   fogStart: 45,
   fogEnd: 280,
   /**
    * Ground mist in the hollows at sunset, lit from behind — the river valley
-   * breathing out. Thin, and held under the shaft threshold so it does not
-   * radiate.
+   * breathing out, in the haze's colours. Thin, or it hides a crouched body.
    */
-  mistColor: "#dcb094",
+  mistColor: "#d9aaa0",
   mistHeight: 2.6,
-  mistStrength: 0.2,
+  mistStrength: 0.26,
   /** Wet autumn: damp climbing plaster and timber, darker than the wall. */
   wear: { color: "#2a2218", amount: 0.55 },
   lighting: {
-    /** Deep gold, carried as saturation rather than level (Harrowmead's khaki argument). */
-    color: "#ffa060",
+    /** Deep gold with the sky's coral in it, carried as saturation rather than level (Harrowmead's khaki argument). */
+    color: "#ff9d68",
     intensity: 1.0,
     // 14.5 degrees up, from the north-west. See the header.
     direction: [0.685, -0.25, -0.685],
@@ -139,32 +137,46 @@ export const KurenaiEnvironment: EnvironmentSpec = {
     drift: [0.3, 0.24],
     volume: 140,
   },
+  /** A warm grey with rose where the sun is on it. The town is all pale plaster and the grade opens the shade, so these are darker than they look. */
+  smoke: { deep: "#2e2329", shade: "#443439", body: "#5b474c", lit: "#bb7566", away: "#8c7080" },
+  /**
+   * An hour of colour at the end of a still day (`wgsl/fairSky.ts`; `docs/rendering.md`, "The
+   * fair sky"). The air is cool and the cloud is warm, and that split is the picture: with a
+   * mauve cloud on a violet air the whole sky is one purple, and the maples have nothing to
+   * be red against.
+   */
   sky: {
-    zenithColor: "#6a5f96",
-    midColor: "#cc969c",
-    horizonColor: "#f2c08a",
-    starColor: "#ffffff",
-    starCount: 0,
-    starBrightness: 0,
-    moonColor: "#ffe4b8",
-    moonGlowColor: "#ffc98a",
-    /**
-     * Lavender in shadow, apricot where lit: the reference frame's clouds. Dark
-     * enough that a bank against the sun is a silhouette with a lit rim.
-     */
-    cloudColor: "#7d6a80",
-    cloudCover: 0.5,
-    cloudLitColor: "#ffd4b0",
-    cloudLitStrength: 0.9,
-    discRadius: 14,
-    haloStrength: 0.65,
+    // What the glazing, the water and the shafts are tinted with; the sky itself is `fair`.
+    zenithColor: "#5f6296",
+    horizonColor: "#e8a99c",
+    moonGlowColor: "#ffa870",
     /**
      * Thick air: the reference frame's garden is full of it, and the maples'
      * crowns are what the shafts come through. A third again Harrowmead's
-     * density at the same intensity — 5 was tried and washed the town out
-     * seen from above.
+     * density; more washes the town out seen from above. The intensity is held
+     * low because the shafts are laid over the sky as well, and more bleaches
+     * the colour out of it just where the sun is.
      */
-    air: { density: 4, intensity: 1.2 },
+    air: { density: 4, intensity: 0.7 },
+    fair: {
+      // Neither spawn looks down them (45 and 225) and nor does the sun (315); the sando and the streets, which run north and south, see them lying across.
+      strokes: 85,
+      shape: [0.03, 1.5, 1.4],
+      // Torn edges over the inn and the brewery, and strokes rather than one sheet overhead.
+      opening: 5550,
+      zenith: "#566697",
+      high: "#9a92b8",
+      low: "#ffb67e",
+      across: "#e59aa2",
+      halo: { color: "#ffd9b4", strength: 1 },
+      sun: { color: "#fff6ea", radius: 1.15 },
+      cloud: { heart: "#66567c", heartLow: "#8a4f62", thin: "#cf97a0", thinLow: "#f08c70", lit: "#ffc4ae", litLow: "#ffd294" },
+      shaft: { color: "#ffc498", strength: 0.9 },
+      // `high` is the hills': in the haze's own rose their crests are paler than the cloud behind them.
+      haze: { color: "#f0ae8c", strength: 1, high: "#d9cbe2" },
+      // Slight: thin cloud, and an evening that is already low on light.
+      shadow: { lit: 0.84, from: 0.6, soft: 0.3 },
+    },
   },
   grade: {
     vignette: 0.26,
