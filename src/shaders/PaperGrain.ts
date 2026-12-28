@@ -7,7 +7,7 @@
  * (`setEnabled`), the damage flash and its decay, the lattice offsets and the
  * rendered camera's basis read each frame, and `stage`, the `PostStage` our
  * renderer draws it as (`render/PostChain.ts`, `BABYLON_EXIT.md` X5.2c1: the
- * program as Babylon compiled it, `wgsl/paperGrain.ts`; its 496-byte block;
+ * program as Babylon compiled it, `wgsl/paperGrain.ts`; its 528-byte block;
  * the frame's depth as its one extra binding; its input read NEAREST, clamped,
  * as Babylon bound it).
  * Why hand-written: Babylon's image-processing pass re-gammas the cel shader's
@@ -32,6 +32,7 @@
  */
 import type { FreeCamera } from "../core/FreeCamera";
 import { CONFIG } from "../config";
+import { Color3 } from "../math";
 import type { PostStage } from "../render/PostChain";
 import type { EnvironmentSpec } from "../world/environment";
 import type { FrameTargets } from "../render/FrameTargets";
@@ -167,6 +168,10 @@ export class PaperGrain {
   private aberration: number = CONFIG.graphics.aberration;
   private vivid: number = CONFIG.graphics.vivid;
   private contrast: number = CONFIG.graphics.contrast;
+  /** The split tone as the shader multiplies it: a tint, and how far the dark end is opened. */
+  private readonly shade: [number, number, number, number] = [1, 1, 1, 0];
+  /** The bright end's tint, and the distance the dark end's work has faded out by. */
+  private readonly glow: [number, number, number, number] = [1, 1, 1, 1];
 
   constructor(
     private readonly camera: FreeCamera,
@@ -205,7 +210,7 @@ export class PaperGrain {
    * after the render has settled it, which is the matrix the depth being read
    * was written with, view punch and all (`Volumetrics`' reason) — the
    * vertical-fixed FOV with the aspect off the input's own size, the clip
-   * planes, and the grade's six scalars. Every float is written; the pads
+   * planes, the grade's six scalars and its split tone. Every float is written; the pads
    * stay zero.
    *
    * The offsets are computed here in float64 and are the whole precision story
@@ -245,6 +250,8 @@ export class PaperGrain {
     b[B.vivid] = this.vivid;
     b[B.contrast] = this.contrast;
     b[B.damage] = this.damage;
+    b.set(this.shade, B.shade);
+    b.set(this.glow, B.glow);
   }
 
   /**
@@ -254,14 +261,22 @@ export class PaperGrain {
    *
    * Deliberately separate from `setEnabled`: this is the MAP saying how much,
    * and that is the PLAYER saying whether at all.
+   *
+   * `fogEnd` is the map's too: the shade is a statement about ground somebody can
+   * stand on, and carried out to the fog it would lift the far hills off the sky
+   * they are meant to melt into.
    */
-  setGrade(grade: EnvironmentSpec["grade"]): void {
+  setGrade(grade: EnvironmentSpec["grade"], fogEnd: number): void {
     const g = CONFIG.graphics;
     this.vignette = grade?.vignette ?? g.vignette;
     this.grain = grade?.grain ?? g.grain;
     this.aberration = grade?.aberration ?? g.aberration;
     this.vivid = grade?.vivid ?? g.vivid;
     this.contrast = grade?.contrast ?? g.contrast;
+    tintInto(this.shade, grade?.shade);
+    this.shade[3] = grade?.shade?.open ?? 0;
+    tintInto(this.glow, grade?.glow);
+    this.glow[3] = Math.max(1, fogEnd);
   }
 
   /**
@@ -288,6 +303,19 @@ export class PaperGrain {
       this.damage = Math.max(0, this.damage - dt * CONFIG.graphics.damageFlashDecay);
     }
   }
+}
+
+/**
+ * A tone's tint as a multiplier: the colour with its own brightness divided out, so
+ * it moves hue and never value, taken as far from white as `tint` says.
+ */
+function tintInto(out: [number, number, number, number], tone: { color: string; tint: number } | undefined): void {
+  const c = Color3.FromHexString(tone?.color ?? "#ffffff");
+  const lum = Math.max(1e-3, 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b);
+  const t = tone?.tint ?? 0;
+  out[0] = 1 + (c.r / lum - 1) * t;
+  out[1] = 1 + (c.g / lum - 1) * t;
+  out[2] = 1 + (c.b / lum - 1) * t;
 }
 
 /** `x mod PERIOD`, positive, in float64. */

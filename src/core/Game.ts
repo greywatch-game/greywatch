@@ -6088,7 +6088,7 @@ export class Game {
     // How hard the grade is pushed is the map's; whether it runs at all stays
     // the player's (`applySettings`). A vignette that reads as dread over a
     // night village reads as a lens fault over a bright one.
-    this.post.setGrade(environment.grade);
+    this.post.setGrade(environment.grade, environment.fogEnd);
     // AFTER `handover.install`, which hands `WorldShadows` the casters of a
     // round: this map's shadows are read off that here.
     this.shadows.setCasters();

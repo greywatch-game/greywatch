@@ -57,7 +57,7 @@
  *   and the birkat dug into the west quarter — and every one of them is a
  *   dark, low-chroma body with a mirror on it rather than a blue rectangle. The
  *   dome stays the thing you navigate by, because water is drawn almost
- *   entirely as REFLECTED SKY at the angles a player sees it from and the sky
+ *   entirely as REFLECTED SKY at the angles a player sees it from and the low sky
  *   here is pale haze. See the block itself for the two numbers that keep it
  *   there, and note the one it costs: a probe a body, baked once, under the
  *   loading card.
@@ -102,7 +102,9 @@ export const SarabEnvironment: EnvironmentSpec = {
   accentColor: "#ffb45a",
   skyColor: "#a9b5c6",
   /**
-   * Warm dust, and the number this whole file is written around.
+   * Pale dust, and the number this whole file is written around. Paler and cooler
+   * than the sand, so what is far off comes away from the ground it stands on:
+   * dust the colour of the floor makes the floor, the walls and the sky one beige.
    *
    * `fogStart` is far enough out that nothing inside a quarter is tinted — the
    * old town's lanes are four to six metres wide and a haze that reached into them
@@ -110,7 +112,7 @@ export const SarabEnvironment: EnvironmentSpec = {
    * 1,273 m diagonal, which is the first time that has been true in this tree.
    * See the header.
    */
-  fogColor: "#bcab88",
+  fogColor: "#c0bfae",
   fogStart: 150,
   fogEnd: 560,
   /**
@@ -139,7 +141,7 @@ export const SarabEnvironment: EnvironmentSpec = {
    * Hollowmere's 0.45 — and the ramp's own 6 m dead zone keeps your own boots
    * out of it.
    */
-  mistColor: "#cabb9b",
+  mistColor: "#c9c4ae",
   mistHeight: 4.5,
   mistStrength: 0.14,
   /**
@@ -174,20 +176,17 @@ export const SarabEnvironment: EnvironmentSpec = {
      */
     direction: [0.48, -0.79, 0.38],
     /**
-     * Bounce off sand, which is warm and strong — the shadowed side of a wall
-     * in a desert is nothing like the shadowed side of a wall in a valley, and
-     * an ambient this high would be a mistake on any other map here.
+     * Blue-grey: a shadow here is lit by the largest, clearest sky in the tree.
+     * Stated as bounce off the sand it was brown, and a brown shade on a brown
+     * wall over brown ground is what made the town one colour; the traced bounce
+     * (`GiVolume`) puts the sand's own warmth back on the walls that see it.
      *
-     * **It came DOWN from 0.42, and the term below came up to pay for it.**
-     * Ambient is the one light term that lands on every face equally, so it is
-     * also the one that flattens: at 0.42 a wall out of the sun sat at 0.23
-     * against the key's 1.02, and every alley in the old town read as the same
-     * value as the street outside it. At 0.30 a shaded face is 28% deeper and a
-     * LIT face is unmoved, because the key dominates it either way — which is
-     * the whole of the trade.
+     * **It is low, and it has to stay low.** Ambient is the one light term that
+     * lands on every face equally, so it is also the one that flattens: at 0.42
+     * every alley in the old town read as the same value as the street outside it.
      */
-    ambientColor: "#8b7f68",
-    ambientIntensity: 0.3,
+    ambientColor: "#7f86a0",
+    ambientIntensity: 0.34,
     /**
      * The sky's own fill: pale, slightly blue, and what keeps roofs reading.
      *
@@ -197,9 +196,9 @@ export const SarabEnvironment: EnvironmentSpec = {
      * ambient cut out of it leaves every up-facing surface — the sand, the
      * roofs, the parapets, the ledges — at the brightness it already had, and
      * takes the whole difference out of the vertical faces. What the map gains
-     * is a HUE split between the two, which is what a desert at eleven in the
-     * morning actually is: blue sky bounce on everything that looks up, warm
-     * sand bounce on everything that looks sideways. On a palette this
+     * is a VALUE split between the two, which is what a desert at eleven in the
+     * morning actually is: sky on everything that looks up, and less of it on
+     * everything that looks sideways. On a palette this
      * deliberately narrow in hue (see the header) it is the only separation
      * available that costs nothing.
      *
@@ -208,12 +207,12 @@ export const SarabEnvironment: EnvironmentSpec = {
      * floor is the brightest thing in the world that is not sky. The `sand`
      * ramp tops out at 1.22 of `floorColor` (`world/textures.ts`), which under
      * the old pair put the brightest lit sand at 0.82 luma against a 0.9
-     * threshold. Under this pair it is 0.82. Anything here that raises the SUM
+     * threshold. Anything here that raises the SUM
      * on an up-facing surface spends that margin, and the shafts start coming
      * off the ground.
      */
-    skyLightColor: "#b2c2d8",
-    skyLightIntensity: 0.34,
+    skyLightColor: "#9dbdf0",
+    skyLightIntensity: 0.4,
     /**
      * Raised from 0.1, and on this map it is a legibility term rather than a
      * look. The rim reaches a BODY, a vehicle and the weapon in your hands
@@ -329,7 +328,10 @@ export const SarabEnvironment: EnvironmentSpec = {
     drift: [1.05, 0.85],
   },
   /**
-   * A hot, hazy sky: high thin cloud, a hard white disc and almost no gradient.
+   * A hot blue sky going white at the rim, high thin cloud and a hard white disc.
+   * It is BLUE because nothing else on the map is: sand reads as gold against it
+   * and as mud against more of itself. The mosque's dome stays the one saturated
+   * thing in the TOWN, and it stands against the pale band rather than the blue.
    *
    * `starCount` is zero and `starBrightness` with it — the dome is baked once
    * and stars under a midday sun would be eight megapixels of nothing.
@@ -339,8 +341,9 @@ export const SarabEnvironment: EnvironmentSpec = {
    * almost entirely in fog, that join is most of the horizon.
    */
   sky: {
-    zenithColor: "#557ead",
-    horizonColor: "#bfae8c",
+    zenithColor: "#2a6cbc",
+    midColor: "#6fa6d2",
+    horizonColor: "#bcc8c6",
     starColor: "#ffffff",
     starCount: 0,
     starBrightness: 0,
@@ -446,6 +449,8 @@ export const SarabEnvironment: EnvironmentSpec = {
   grade: {
     vignette: 0.21,
     grain: 0.011,
+    shade: { color: "#7484c8", tint: 0.4, open: 0.25 },
+    glow: { color: "#ffe2a8", tint: 0.15 },
   },
   /**
    * NOT the wet-cobble default. Dry grit under a high sun has a broad, very

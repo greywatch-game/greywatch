@@ -261,15 +261,17 @@ export const GreyfenEnvironment: EnvironmentSpec = {
      */
     keyWrap: 0.529,
     /**
-     * **0.7 -> 0.24, and this is the change gap 7 actually was.**
+     * **Held low, and the flatness of a jungle is what it guards against.**
      *
      * Ambient, sky fill and key all add, and the shipped map put all three
      * high: the result was correctly bright and completely flat, because
      * nothing was left for the key light to be brighter THAN. This is the term
      * that gives way, since it is the only one of the three that carries no
-     * direction at all — and on this map it gives way much further than it did
-     * on Coldharbour (0.42), because a city has interiors to keep legible and a
-     * forest floor is supposed to be dark.
+     * direction at all — and on this map it gives way further than on
+     * Coldharbour (0.48), because a city has interiors to keep legible and a
+     * forest floor is supposed to be dark. Dark and not black: at 0.24 a quarter
+     * of a glade at eye level was under 17 of 255, and a body lying in it was
+     * nothing at all.
      *
      * **GREEN now, and the split with the sky fill below is the point.** A
      * shaded surface under a canopy is lit by two different things: skylight
@@ -281,29 +283,28 @@ export const GreyfenEnvironment: EnvironmentSpec = {
      * buys is that undersides, trunk backs and the inside of every hut go
      * green while the ground and the fronds above them stay cool.
      */
-    ambientColor: "#63795c",
-    ambientIntensity: 0.24,
+    ambientColor: "#5d7f74",
+    ambientIntensity: 0.36,
     /**
      * Skylight through the canopy gaps: cool, weak, and applied by `n.y`, so it
      * lands full on the floor and the fronds and nothing at all underneath.
      * Never gated by the shadow map, which is the point — a patch of floor in
      * the canopy's shadow still faces the sky.
      *
-     * It came down 0.3 -> 0.16 with the ambient rather than up the way
-     * Coldharbour's did, and the two maps disagreeing here is a real
-     * disagreement rather than an inconsistency. There, the term is
+     * It is lower than Coldharbour's (0.42), and the two maps disagreeing here
+     * is a real disagreement rather than an inconsistency. There, the term is
      * COMPENSATING: a city of grey boxes needs its horizontal surfaces
      * separated from its vertical ones or the street reads as a hole. Here the
      * horizontal surface IS the thing that has to go dark, and it is the one
-     * surface the shadow map is drawing a pattern on — lifting it back would
-     * fill the pattern in.
+     * surface the shadow map is drawing a pattern on — lifting it to the city's
+     * would fill the pattern in.
      *
      * Bluer than the overcast dome it used to describe (`#c4cdd6`), because
      * there is a real sky up there now and the ambient beside it has taken the
      * green.
      */
-    skyLightColor: "#9fbcd4",
-    skyLightIntensity: 0.16,
+    skyLightColor: "#8fc4dc",
+    skyLightIntensity: 0.28,
     // Barely there. A rim light reads as rim light only when the surround is
     // dark; in daylight it just makes edges look wet. It is also a
     // grazing-angle term rather than a backlight, so what it buys at this
@@ -403,7 +404,8 @@ export const GreyfenEnvironment: EnvironmentSpec = {
     // cannot reach the shaft threshold from any angle, and the ~0.29 it sits
     // below the horizon band is what gives the dome a gradient to read as
     // depth rather than as a lid.
-    zenithColor: "#6188b0",
+    zenithColor: "#5a8cb8",
+    midColor: "#93bcc0",
     // Required to sit near `fogColor` (see `SkySpec`), so it moved with it —
     // and kept the ~17 of luminance it had over the fog, which is what makes
     // the band read as the brightest part of the sky rather than as more wall.
@@ -514,6 +516,9 @@ export const GreyfenEnvironment: EnvironmentSpec = {
   grade: {
     vignette: 0.26,
     grain: 0.02,
+    // Teal under the canopy, a little straw where the sun gets through it.
+    shade: { color: "#5f9aa8", tint: 0.3, open: 0.6 },
+    glow: { color: "#fff0b0", tint: 0.2 },
   },
   /**
    * The wet sheen on the paved ground, overriding `CONFIG.graphics.spec.cobble`.

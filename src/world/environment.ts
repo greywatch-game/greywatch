@@ -120,6 +120,13 @@ export interface SkySpec {
    * dome melts into the fogged ridge instead of cutting against it.
    */
   horizonColor: string;
+  /**
+   * The colour about forty degrees up, where the dome turns from one end to the
+   * other. Absent is halfway between them, which over a warm horizon under a blue
+   * zenith is a grey neither of them has in it. From the ground the eye is mostly
+   * below this, so it is what says what colour the sky IS.
+   */
+  midColor?: string;
   /** Baked star field: colour, count, and 0..1 brightness. */
   starColor: string;
   starCount: number;
@@ -604,6 +611,15 @@ export interface EnvironmentSpec {
     vivid?: number;
     /** The midtone S-curve; negative opens a night map's tones — see `CONFIG.graphics.contrast`. */
     contrast?: number;
+    /**
+     * The map's SHADE: the colour the dark tones lean to and how far (`tint`, 0..1),
+     * and how far they are opened (`open`, 1 being doubled at the darkest). A shadow
+     * is lit by the sky, so on a map with a warm sun it is cool, and one that is only
+     * less of the sun is brown. The pen stays black, and it is gone by the fog.
+     */
+    shade?: { color: string; tint: number; open?: number };
+    /** The same for the bright tones: what the sun is putting on everything it reaches. */
+    glow?: { color: string; tint: number };
   };
   /**
    * The wet sheen on cobbled ground, overriding `CONFIG.graphics.spec.cobble`.

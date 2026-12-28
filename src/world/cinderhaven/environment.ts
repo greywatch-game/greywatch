@@ -126,7 +126,7 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
    * for why the far end moved — so the cone at 888 m arrives as a silhouette
    * with 31% of its own colour left in it rather than as a wall of nothing.
    */
-  fogColor: "#221a2c",
+  fogColor: "#2b1f38",
   fogStart: 80,
   fogEnd: 1250,
   /**
@@ -157,7 +157,7 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
    * band across their feet, and the ramp's own 6 m dead zone keeps your boots
    * out of it.
    */
-  mistColor: "#241d33",
+  mistColor: "#2d2240",
   mistHeight: 5,
   mistStrength: 0.38,
   /**
@@ -182,7 +182,7 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
      * already generous; what sells it is the hue and the angle, not the level.
      */
     color: "#ff6a1c",
-    intensity: 0.95,
+    intensity: 1.2,
     /**
      * Twenty degrees up, travelling south-east — set so that the light comes
      * FROM Grimhold at (-400, -380), which puts the disc, the halo and every
@@ -202,13 +202,14 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
     direction: [0.681, -0.342, 0.647],
     /**
      * Starlight and sea, and it is COLD — the opposite hue to the key, which
-     * is the split the header argues for. It is also low: ambient lands on
-     * every face equally, so it is the term that flattens, and on a map whose
-     * whole read is warm faces against cold ones there is very little of it to
-     * spend.
+     * is the split the header argues for. Ambient lands on every face equally, so
+     * it is the term that flattens and on a map whose whole read is warm faces
+     * against cold ones it is spent carefully — and it is spent, because a wall
+     * turned from the mountain is where people stand: held at half this, over half
+     * of the ground by the chapel was under 16 of 255.
      */
-    ambientColor: "#2b2c4e",
-    ambientIntensity: 0.66,
+    ambientColor: "#34385c",
+    ambientIntensity: 0.8,
     /**
      * The sky's own fill, applied by `n.y`, and the cold half of the split.
      *
@@ -220,8 +221,8 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
      * and without this the ground would be the darkest thing in the frame
      * rather than the thing you navigate by.
      */
-    skyLightColor: "#4470b8",
-    skyLightIntensity: 0.44,
+    skyLightColor: "#4a6aa8",
+    skyLightIntensity: 0.5,
     /**
      * The rim, and on this map it is a legibility term rather than a look: a
      * body against a kilometre of dark haze has very little else to be found by. It
@@ -332,8 +333,9 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
    * cold sky has that a valley does not is no horizon in the way.
    */
   sky: {
-    zenithColor: "#080615",
-    horizonColor: "#1f1727",
+    zenithColor: "#0a081c",
+    midColor: "#1a1233",
+    horizonColor: "#352240",
     starColor: "#cfe0ff",
     starCount: 1500,
     starBrightness: 0.95,
@@ -351,7 +353,7 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
      * and it is carrying an unusually strong halo.
      */
     discRadius: 15,
-    haloStrength: 0.62,
+    haloStrength: 0.85,
     /**
      * **The one map where the shafts are the SUBJECT rather than an
      * atmosphere**: they come out of the mountain, and the island's whole
@@ -417,18 +419,20 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
     tipColor: "#5f8a3e",
   },
   /**
-   * A cold, heavy grade.
+   * A cold grade that opens the ground.
    *
-   * The vignette is the strongest in the tree, and on this map it is doing the
-   * work `fogEnd` cannot: the corners of the frame on an island at night are
-   * where the sea and the sky meet with nothing in between, and pulling them
-   * down is what keeps the eye in the middle where the fight is. Grain is up
-   * with it, because a dark frame is where grain reads as film rather than as
-   * noise.
+   * The vignette is held to a night's and no more: the corners are ground
+   * somebody can come out of, and the heavier one this had put them out. The
+   * shade is opened further than any other map's, since the key is nearly
+   * horizontal and gives the floor almost nothing, and it is tinted hardly at all
+   * — the fill is already blue, and more on top of it is a neon street. Grain is
+   * up, because a dark frame is where grain reads as film rather than as noise.
    */
   grade: {
-    vignette: 0.74,
+    vignette: 0.45,
     grain: 0.028,
+    shade: { color: "#6a74b0", tint: 0.15, open: 0.75 },
+    glow: { color: "#ffb070", tint: 0.2 },
   },
   /**
    * WET stone, and this is the one map in the tree with a better claim to the

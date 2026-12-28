@@ -836,7 +836,10 @@ exist because each turned out to be a statement about Hollowmere rather than abo
 the game: `sky.discRadius` (0 draws no disc **and** switches the god rays off, via
 the zero-`moonDir` contract `Sky.clear` already documents), `sky.haloStrength`,
 `grade` (the map scales the paper grain pass; the PLAYER still decides whether it runs
-at all), `groundSpec` (the wet cobble sheen, which `config/graphics.ts` warns is tuned to the
+at all, and its `shade` and `glow` are the hues of the map's shadow and of its sun —
+`docs/rendering.md`), `sky.midColor` (the dome forty degrees up, which is most of the sky
+a player on the ground sees; absent, it is halfway between the ends, a grey where one is
+warm and the other blue), `groundSpec` (the wet cobble sheen, which `config/graphics.ts` warns is tuned to the
 key light's elevation), and `lighting.lampIntensity` (0 removes the player's
 shoulder lamp, which otherwise spends one of the sixteen light slots).
 

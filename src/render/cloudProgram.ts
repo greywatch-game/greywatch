@@ -49,6 +49,7 @@ export const CLOUD_BLOCK = {
     { name: "litColor", type: "vec3f" },
     { name: "hazeColor", type: "vec3f" },
     { name: "zenithColor", type: "vec3f" },
+    { name: "midColor", type: "vec3f" },
     { name: "glowColor", type: "vec3f" },
     { name: "look", type: "vec4f" },
     { name: "form", type: "vec4f" },

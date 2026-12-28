@@ -265,14 +265,13 @@ export const ColdharbourEnvironment: EnvironmentSpec = {
      * also the one that decides how legible an INTERIOR is — which on this map
      * matters more than on either valley, because there are interiors.
      *
-     * Cooled and dropped slightly with the hour. At a low sun a shadow is
-     * filled by the SKY rather than by the sun, and the sky is blue; cooling
-     * this is what makes the warm/cool split across a street read as a time of
-     * day rather than as an orange filter over everything. It comes down by
-     * 0.03 and no further, because of the interiors.
+     * Cool, with the hour. At a low sun a shadow is filled by the SKY rather
+     * than by the sun, and the sky is blue; that is what makes the warm/cool
+     * split across a street read as a time of day rather than as an orange
+     * filter over everything.
      */
-    ambientColor: "#7f8a9c",
-    ambientIntensity: 0.42,
+    ambientColor: "#7487a8",
+    ambientIntensity: 0.48,
     /**
      * The sky's own light, and the term that does the most work here. It lands
      * by `n.y`, so it separates every horizontal surface in the city — roadway,
@@ -284,12 +283,12 @@ export const ColdharbourEnvironment: EnvironmentSpec = {
      * describing.** The key is banded by `dot(n, -lightDir)`, so dropping the
      * sun took the ground's share of it down by about a third while doubling a
      * sun-facing wall's — the walls double and the ground halves, which is what
-     * a golden hour IS. Left alone, the street then reads as a hole. 0.28 ->
-     * 0.34 puts it back to where it separates from a sunlit facade rather than
+     * a golden hour IS. Left alone, the street then reads as a hole; this puts
+     * it back to where it separates from a sunlit facade rather than
      * disappearing under one.
      */
     skyLightColor: "#a8c4e6",
-    skyLightIntensity: 0.34,
+    skyLightIntensity: 0.42,
     /**
      * Barely there, and it stays barely there. Greyfen's reason still holds: a
      * rim light reads as rim light only against a dark surround, and in
@@ -378,10 +377,13 @@ export const ColdharbourEnvironment: EnvironmentSpec = {
    * underneath, and a deep blue still holding at the zenith.
    */
   sky: {
-    zenithColor: "#41618f",
+    zenithColor: "#3a68a8",
+    // Blue already, forty degrees up: halfway from that zenith to a cream horizon
+    // is a green-grey, which was the colour of this sky from any street.
+    midColor: "#93aabf",
     // Close to `fogColor`, so the dome melts into the hazed rim rather than
     // cutting against it — the one hard requirement `SkySpec` states.
-    horizonColor: "#cdc0ac",
+    horizonColor: "#d8c8a8",
     starColor: "#ffffff",
     starCount: 0,
     starBrightness: 0,
@@ -451,6 +453,8 @@ export const ColdharbourEnvironment: EnvironmentSpec = {
   grade: {
     vignette: 0.24,
     grain: 0.015,
+    shade: { color: "#6a8ccc", tint: 0.32, open: 0.45 },
+    glow: { color: "#ffdc9c", tint: 0.3 },
   },
   /**
    * The wet sheen, warmed to the sun's own colour and TIGHTENED rather than

@@ -770,6 +770,7 @@ export class Sky {
       lit: Color3.FromHexString(spec.cloudLitColor),
       haze: Color3.FromHexString(spec.horizonColor),
       zenith: Color3.FromHexString(spec.zenithColor),
+      mid: spec.midColor ? Color3.FromHexString(spec.midColor) : null,
       glow: Color3.FromHexString(spec.moonGlowColor),
       litShare: clamp(spec.cloudLitStrength, 0, 1),
       hazeAtHorizon: c.hazeAtHorizon,
@@ -909,7 +910,7 @@ export class Sky {
     const fog = env.fogColor;
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, zenith);
-    grad.addColorStop(0.28, mixHex(zenith, horizon, 0.5));
+    grad.addColorStop(0.28, spec.midColor ?? mixHex(zenith, horizon, 0.5));
     grad.addColorStop(0.43, horizon);
     grad.addColorStop(0.5, mixHex(horizon, fog, 0.6));
     grad.addColorStop(0.58, fog);

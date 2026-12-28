@@ -6209,6 +6209,23 @@ all in the counter this finding is named after. Not chased.
   at the lanterns 46 -> 62 of 255). Both ride the grade setting, so a player who turns the grain off
   turns them off with it, and the menu's photographs are taken through the same pass,
   so a change here owes `npm run shots`.
+- **A map states the colour of its SHADE and of its GLOW** (`EnvironmentSpec.grade`'s
+  `shade` and `glow`, spent in `wgsl/paperGrain.ts` after the curve). A shadow is lit by
+  the sky and a sunlit face by the sun, so on a warm map the two are different hues;
+  a shade that is only the key with the light taken out is brown under a gold sun, and
+  at eye level it was most of the frame — half of a Harrowmead meadow under 33 of 255.
+  Four rules hold it: a tint has its own brightness divided out, so it moves hue and
+  `open` alone moves value; **the pen stays black**, `open` fading in from nothing
+  over the darkest twentieth; **it is gone by the fog** (`setGrade` is handed
+  `fogEnd`), or the far ground would lift off the sky it is meant to melt into; and
+  **the held weapon takes no shade**, being black metal that a violet one turns to
+  plastic. **It is the finish and not the light**: most of what a shadow gained is
+  `ambientColor` and `skyLightColor`, which a player with the grade off still sees.
+  Both are 0.03 ms of `gpu.frame` at 3840x2160.
+- **A change to a map's light is judged by whether a body can still be SEEN in it.**
+  Measured when the seven were last set, as the Lab distance between a soldier's pixels
+  and what is behind them, two a side at 15 and 40 m in four eye-level views a map: a
+  median of 12.3 before and 15.4 after over 100 bodies, those under 5 from 6 to 2.
 - **Chromatic aberration is 0 on every map, and there is no small amount of it.**
   The pass reads its input NEAREST, so a part of under a pixel is one whole pixel of
   hard red against hard cyan, and a larger one draws a night map's lamp post three

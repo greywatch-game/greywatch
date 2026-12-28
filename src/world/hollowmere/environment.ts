@@ -126,14 +126,15 @@ export const HollowmereEnvironment: EnvironmentSpec = {
   },
   /**
    * A cold moon low in the south-east (opposite the key light — see above)
-   * burning a wide halo into a deep blue zenith, with a dead-green
+   * burning a wide halo into a deep blue zenith, with a cold teal
    * band at the horizon that hands off to the fog, and the galactic band
    * overhead. No cloud: `cloudCover` 0 builds no ring at all. The cloud palette
    * is left stated, so putting the cloud back is that one number.
    */
   sky: {
     zenithColor: "#050b17",
-    horizonColor: "#1b2b2a",
+    midColor: "#10202f",
+    horizonColor: "#24404a",
     starColor: "#c8d8ef",
     starCount: 1300,
     starBrightness: 0.9,
@@ -184,5 +185,8 @@ export const HollowmereEnvironment: EnvironmentSpec = {
   grade: {
     vignette: 0.42,
     contrast: -0.35,
+    // Moonlight in the shade, and every lit window a shade warmer against it.
+    shade: { color: "#5f86c8", tint: 0.2, open: 0.25 },
+    glow: { color: "#ffc878", tint: 0.25 },
   },
 };

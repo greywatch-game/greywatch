@@ -9,7 +9,7 @@
  * Owns: `PAPER_GRAIN_VERTEX`, `PAPER_GRAIN_FRAGMENT`, their bindings
  * (`PAPER_GRAIN_VERTEX_BINDINGS`, `PAPER_GRAIN_FRAGMENT_BINDINGS`), the
  * lattice's constants the CPU half shares (`PAPER_PERIOD`,
- * `PAPER_LEVEL_MIN`, `PAPER_LEVELS`), and the 496-byte block's layout
+ * `PAPER_LEVEL_MIN`, `PAPER_LEVELS`), and the 528-byte block's layout
  * (`PAPER_GRAIN_BLOCK`, in floats).
  * Invariants: the text is the PROCESSOR'S, not a source it would process —
  * comments gone, one statement a line, the twelve `uniform` lines folded
@@ -22,7 +22,9 @@
  * the same tokens; the block is std140-shaped as Babylon's uniform buffer
  * laid it out (`scale` at 0, `cellOffset` at 4, the camera's basis at 100,
  * 104 and 108, `tanHalfFov` 112, `nearFar` 114, then the six scalars from
- * 116 — 124 floats).
+ * 116 and the split tone's two `vec4f`s, `shade` 124 and `glow` 128 — 132
+ * floats). The split tone is the game's own: the two fields and the four lines
+ * after the contrast's are the only text here Babylon never compiled.
  * Never: imports Babylon; is edited for its own sake — a change to the
  * grade's arithmetic is a change to the picture (`BABYLON_EXIT.md` rule 2),
  * made in its own commit, and the readable account of what each line does
@@ -62,11 +64,11 @@ const CELL_PIXELS = 2;
 const SKY_RADIUS = 1000;
 
 /**
- * Where each uniform sits in the block, in FLOATS (the block is 496 bytes:
+ * Where each uniform sits in the block, in FLOATS (the block is 528 bytes:
  * Babylon's `LeftOver`, `scale` first because the vertex stage reads it).
  */
 export const PAPER_GRAIN_BLOCK = {
-  floats: 124,
+  floats: 132,
   scale: 0,
   cellOffset: 4,
   camRight: 100,
@@ -80,6 +82,8 @@ export const PAPER_GRAIN_BLOCK = {
   vivid: 119,
   contrast: 120,
   damage: 121,
+  shade: 124,
+  glow: 128,
 } as const;
 
 /** What the vertex module declares: `Internals` and the block (an effect's vertex module carries its whole block). */
@@ -125,6 +129,8 @@ struct LeftOver {
   vivid : f32,
   contrast : f32,
   damage : f32,
+  shade : vec4f,
+  glow : vec4f,
 };
 @group(1) @binding(4) var<uniform> uniforms : LeftOver;
 const IS_NDC_HALF_ZRANGE = true;
@@ -178,6 +184,8 @@ struct LeftOver {
   vivid : f32,
   contrast : f32,
   damage : f32,
+  shade : vec4f,
+  glow : vec4f,
 };
 @group(1) @binding(4) var<uniform> uniforms : LeftOver;
 const IS_NDC_HALF_ZRANGE = true;
@@ -318,6 +326,10 @@ let lumK = dot(col, vec3f(0.2126, 0.7152, 0.0722));
 let lc = clamp(lumK, 0.0, 1.0);
 let bend = uniforms.contrast * smoothstep(0.0, 0.25, lumK) * step(lumK, 1.0);
 col *= mix(lumK, lc * lc * (3.0 - 2.0 * lc), bend) / max(lumK, 1e-4);
+let lumT = dot(col, vec3f(0.2126, 0.7152, 0.0722));
+let dark = select(1.0, 0.0, held) * (1.0 - smoothstep(0.06, 0.5, lumT)) * (1.0 - smoothstep(0.3, 0.95, d / uniforms.glow.w));
+col *= mix(vec3f(1.0), uniforms.shade.rgb, dark) * (1.0 + uniforms.shade.w * dark * smoothstep(0.012, 0.05, lumT));
+col *= mix(vec3f(1.0), uniforms.glow.rgb, smoothstep(0.4, 0.85, lumT));
 col *= 1.0 - uniforms.vignette * smoothstep(0.05, 0.62, r2);
 let lumV = dot(col, vec3f(0.299, 0.587, 0.114));
 col = mix(col, vec3f(lumV), clamp(r2 * 1.1, 0.0, 0.4));
