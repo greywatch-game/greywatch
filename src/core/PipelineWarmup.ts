@@ -11,8 +11,9 @@
  * reads (`CompileProgress`). It decides WHEN, never HOW.
  * Invariants: it ends. It waits for every entry of the declared list settled
  * — the bodies, the hulls, the weapon, the bodies' shadow map, the lamps'
- * proxies, every effect pool of ours, the sky, the post chain, the glow's
- * blur and the irradiance volume, each asked once at `Game`'s construction —
+ * proxies, every effect pool of ours, the post chain, the glow's
+ * blur and the irradiance volume, each asked once at `Game`'s construction, and
+ * the map's sky, tiles and all (`StormSkyDraw.ready`) —
  * and nothing of ours left compiling, which is the map's own (the world's
  * groups, its depth passes — the lamps' atlas's casters among them — the
  * probes' bake, the palette's mask, asked as its install built them), under

@@ -3383,7 +3383,9 @@ src/
                         #   FAIR sky (SkySpec): its noise tile
                         #   and its strokes, made once a session, one triangle at
                         #   the far plane, and the pass that writes its
-                        #   shadow and its beams into Sky.cloudShadowMap every frame
+                        #   shadow and its beams into Sky.cloudShadowMap every
+                        #   frame. ready is what the building card waits on for it,
+                        #   onFailed whom one that cannot be made is told
     PoolDraw.ts         # The effect POOLS' pieces as OUR renderer draws them
                         #   (X4.4b), one draw-set of these for the tracers,
                         #   brass and thrown and laid bodies, one for the

@@ -613,6 +613,11 @@ function burstSpacing(rounds: number): number {
  * Systems never import each other — `Game` is the only place they meet, and
  * cross-system behavior belongs in this wiring rather than in an import.
  */
+/** A failure of the sky with no round standing is the console's (`StormSkyDraw.onFailed`). */
+function skyFailedOverMenu(reason: string): void {
+  console.error(`[sky] the sky cannot be drawn — ${reason}`);
+}
+
 /** A 32-bit FNV-1a of a map id — the storm's seed. */
 function hashId(id: string): number {
   let h = 0x811c9dc5;
@@ -1356,7 +1361,7 @@ export class Game {
   /**
    * The page's READINESS (`core/PendingData.ts`, the scene's pending data
    * ported): what is still being waited on — the water's foam mask while it
-   * decodes — and `isReady`, whether anything is. Read
+   * decodes, a sky not whole yet — and `isReady`, whether anything is. Read
    * by nothing in the game; public for the frame adapter's `ready`
    * (`scripts/lib/frameAdapter.mjs`), which the bank, `npm run shots` and the
    * skills' scripts wait on.
@@ -2744,7 +2749,7 @@ export class Game {
       fades: this.fadeDraw.stats.drawn,
       particles: this.particleDraw.stats.drawn,
     }));
-    this.stormDraw = new StormSkyDraw(this.renderer, () => this.sky.cloudShadowMap);
+    this.stormDraw = new StormSkyDraw(this.renderer, () => this.sky.cloudShadowMap, skyFailedOverMenu);
     // The list itself — see the field. Every entry's asks were made by its
     // constructor, above; this states them, in one place.
     this.roundPipelines = [
@@ -3452,11 +3457,11 @@ export class Game {
    * asks its pipelines again, and the sky over the same map is the same sky it
    * was last round — unlike the map itself, which genuinely has to be rebuilt.
    * The test is object identity, which is why a `MapDef` has to be a module
-   * constant.
+   * constant. One that could not be made is asked for again.
    */
   private applySky(): void {
     const env = this.mapDef.environment;
-    if (this.skyEnv === env) return;
+    if (this.skyEnv === env && !this.stormDraw.hasFailed) return;
     this.skyEnv = env;
     // The environment is the identity test and the map's SIZE rides along: an
     // environment is one map's own module constant, so the same spec object
@@ -5801,6 +5806,7 @@ export class Game {
     // The weapon stays drawn — the kit screen covers the menu — but a failure
     // of it with no round standing is the console's.
     this.viewDraw.onFailed((reason) => console.error(`[view] the weapon cannot be drawn — ${reason}`));
+    this.stormDraw.onFailed(skyFailedOverMenu);
     // …and the bodies' blobs, which only a simulating frame places, so each
     // would stay lit on a floor that is no longer there.
     this.shadows.hideBlobs();
@@ -6006,7 +6012,9 @@ export class Game {
     this.farthestRun.install();
     this.flameDraw.install((reason) => this.worldFailed(reason, owner));
     this.blastDraw.install((reason) => this.worldFailed(reason, owner));
-    this.plumeDraw.install((reason) => this.worldFailed(reason, owner));
+    // …and the ash's only over a crater: a map without one is not refused for it.
+    // `startRound` has stood this map's sky by this line (`applySky`).
+    if (this.plume.standing) this.plumeDraw.install((reason) => this.worldFailed(reason, owner));
     this.pieceDraw.install((reason) => this.worldFailed(reason, owner));
     this.markDraw.install((reason) => this.worldFailed(reason, owner));
     this.debrisDraw.install((reason) => this.worldFailed(reason, owner));
@@ -6017,6 +6025,8 @@ export class Game {
     // to tell: the round, while one stands — told at once if its pipelines
     // failed already, as every round after one that failed is.
     this.viewDraw.onFailed((reason) => this.worldFailed(reason, owner));
+    // …and the sky, on the same terms.
+    this.stormDraw.onFailed((reason) => this.worldFailed(reason, owner));
     this.handover.install(map, owner);
     // The bodies' map is no part of the world the handover hands over, but it
     // has no fallback either: a pipeline of it that cannot be built fails the
@@ -8108,7 +8118,7 @@ export class Game {
    * the round can use (`PipelineWarmup`) — the round's declared list, asked
    * once for the session, so no body, hull, weapon or pool of ours is stood
    * up here for a pipeline to compile on,
-   * and the map's own, asked by its install. Nothing is drawn for a
+   * the map's own, asked by its install, and its sky. Nothing is drawn for a
    * pipeline's sake: the card's frames are `loading`'s own, from the camera
    * the build left (no vantage is stood at a spawn or a flag: a log on all
    * seven maps showed neither cache creating anything at one). Without a map
@@ -8120,7 +8130,9 @@ export class Game {
       this.finishBakeWait();
       return;
     }
-    wait.warm = new PipelineWarmup(this.renderer.pipelines, this.roundPipelines);
+    // The sky is the map's and not the session's, and is more than its pipelines:
+    // its tiles are made on the GPU, which nothing in the cache counts.
+    wait.warm = new PipelineWarmup(this.renderer.pipelines, [...this.roundPipelines, { name: "the sky", ready: this.stormDraw.ready }]);
   }
 
   /**

@@ -309,8 +309,8 @@ reflection bake, the card stays up until every pipeline of OUR renderer the
 round can use is built, because a pipeline compiled on the frame that first
 needs it costs that frame. **It is a WAIT and draws nothing** — it waits for
 the round's DECLARED list (`Game.roundPipelines`: bodies, hulls, weapon, every
-pool of ours and the irradiance volume's compute, asked once at construction)
-and the map's, which its install asks — and our cache is SEALED once the card
+pool of ours and the irradiance volume's compute, asked once at construction),
+the map's, which its install asks, and its SKY (`StormSkyDraw.ready`) — and our cache is SEALED once the card
 is down (a compile in play is a DEV warning, but for the glow blur's new widths
 on a pixel-ratio change, `GlowBlur.declare`). **A new draw of ours joins that
 list**, or its first use compiles in play: no camera is stood anywhere and

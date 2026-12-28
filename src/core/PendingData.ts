@@ -21,7 +21,7 @@
  *   observed it.
  * - The holders: the water's foam mask while it decodes (`WaterSystem`, its
  *   decode's callback removing it on success and on failure alike, as the
- *   scene's `Texture` did). A new thing the frames must wait on is added here.
+ *   scene's `Texture` did), and a sky until it is whole or has failed (`Sky`). A new thing the frames must wait on is added here.
  * Never: reads a clock, polls or schedules (`executeWhenReady`'s timer has no
  *   caller in the game); is read by the game for an outcome — what reads it
  *   is the instruments (`scripts/lib/frameAdapter.mjs`' `ready`, the bank,

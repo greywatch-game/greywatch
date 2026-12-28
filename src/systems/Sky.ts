@@ -51,7 +51,7 @@ export class Sky {
     /** The canvas: its aspect ratio is the camera's. */
     private readonly surface: Pick<CanvasSurface, "getRenderWidth" | "getRenderHeight">,
     private readonly stormDraw: StormSkyDraw,
-    /** What the loading card waits on: a sky's textures and pipelines. */
+    /** What the instruments wait on (`Game.pending`): a sky not whole yet. The building card asks `StormSkyDraw.ready`. */
     private readonly pending: PendingData,
     /** Whether it is drawn in fewer taps: the phone's. */
     private readonly stormLite: boolean,
@@ -169,10 +169,10 @@ export class Sky {
     this.pending.addPendingData(look);
     const level = Math.hypot(toLight.x, toLight.z);
     const [lx, lz] = [toLight.x / level, toLight.z / level];
-    this.stormDraw.setStorm(look, this.stormLite, kind, [lx, lz], [lx * run[0] + lz * run[1], lz * run[0] - lx * run[1]], this.standStorm, (error) => {
-      if (error) console.error("sky: the storm cannot be drawn", error);
-      this.pending.removePendingData(look);
-    });
+    // A layer that shades nothing and lets no beam through is not asked for either.
+    const casts = storm.shadow.lit < 1 || storm.shaft.strength > 0;
+    this.stormDraw.setStorm(look, this.stormLite, kind, casts, [lx, lz], [lx * run[0] + lz * run[1], lz * run[0] - lx * run[1]], this.standStorm);
+    void this.stormDraw.ready.then(() => this.pending.removePendingData(look));
   }
 
   /**

@@ -6,12 +6,17 @@
  * shows is paid for, and one small pass that writes the layer's shadow.
  * Owns: `StormSkyDraw` — its pipelines, asked when a storm is first stood; the noise
  * tile and the strokes, each made on the GPU once a session; its block and bind
- * groups; `StormLook`, what a storm is drawn with.
+ * groups; `StormLook`, what a storm is drawn with; `ready`, when the sky that stands
+ * is whole, which the building card waits on (`Game.beginWarmup`).
  * Invariants: every value is `Sky`'s, read each frame it draws; it draws only while a
- * map stands (`setStanding`) and only once its textures are whole; the shadow is
+ * map stands (`setStanding`) and only once its OWN pipelines and tiles are whole, never
+ * off the tiles of the sky before it; the shadow is
  * REDRAWN every frame into the one texture every reader is bound to
- * (`Sky.cloudShadowMap`), so it slides with the layer and never steps; it writes no
- * depth and its test is LEQUAL against the cleared far plane.
+ * (`Sky.cloudShadowMap`), so it slides with the layer and never steps — but under a sky
+ * that casts neither shadow nor beam, when nothing reads what is in it; it writes no
+ * depth and its test is LEQUAL against the cleared far plane; a sky that cannot be drawn
+ * is told to `onFailed`'s listener, which is the round while one stands, and one that
+ * failed is made afresh by the next `setStorm`.
  * Never: reads a clock, a camera or an environment; draws in a reflection bake.
  */
 import { CONFIG } from "../config";
@@ -126,15 +131,23 @@ interface Tile {
   readonly lean: number;
   made: GPUTexture | null;
   madeFor: string;
+  /** Settles when what it was last asked for is whole; rejects if that failed. */
+  making: Promise<void>;
+  /** Which asking that is, so one overtaken by the next leaves it alone. */
+  turn: number;
 }
+const newTile = (lean: number): Tile => ({ shown: new OwnTexture(), lean, made: null, madeFor: "", making: Promise.resolve(), turn: 0 });
+const PIPELINE_FAILED = "a pipeline or a tile of the sky's failed";
 
 export class StormSkyDraw {
   readonly stats = { drawn: 0 };
+  /** Whether the sky last stood could be made, once that is known. With none standing there is nothing to wait for. */
+  ready: Promise<boolean> = Promise.resolve(true);
   private readonly device: GPUDevice;
   private readonly block: UniformBlockBuffer;
   /** The two tiles, each made again only when what it is made of changes. */
-  private readonly deck: Tile = { shown: new OwnTexture(), lean: 8, made: null, madeFor: "" };
-  private readonly strokes: Tile = { shown: new OwnTexture(), lean: 16, made: null, madeFor: "" };
+  private readonly deck = newTile(8);
+  private readonly strokes = newTile(16);
   private readonly textures = { stormTexture: this.deck.shown, strokeTexture: this.strokes.shown };
   private readonly deckGroup: HostBindGroup;
   private readonly skyGroup: HostBindGroup;
@@ -143,12 +156,18 @@ export class StormSkyDraw {
   private look: StormLook | null = null;
   private stand: (() => void) | null = null;
   private standing = false;
+  /** Whether the sky that stands has its pipelines and its tiles. */
+  private whole = false;
   private ours = false;
+  private broken = false;
+  /** A refusal already told: once per change and listener, not every refused frame (`Renderer.onRefused`). */
+  private refusalTold = false;
 
   constructor(
     private readonly renderer: Renderer,
     /** `Sky.cloudShadowMap`: what the layer's shadow is drawn into. */
     private readonly shadowMap: () => MadeTexture,
+    private failed: (reason: string) => void,
   ) {
     this.device = renderer.device;
     this.block = new UniformBlockBuffer(this.device, STORM_BLOCK, [], "storm: look");
@@ -157,28 +176,47 @@ export class StormSkyDraw {
     this.skyGroup = new HostBindGroup(this.device, "storm: sky", SKY_GROUP, [], buffers);
     renderer.onFrame(this.prepare);
     renderer.add(this.draw, "afterSurfaces", () => this.standing && this.look !== null);
+    renderer.onRefused(this.refused);
+  }
+
+  /** Whether the sky that stands could not be made: standing it again tries again (`Game.applySky`). */
+  get hasFailed(): boolean {
+    return this.broken;
   }
 
   /**
-   * Stands a sky of a `kind`, drawn with `look`, off smaller tiles if `lite`. The light is
+   * Whom a failure is told: the round, while one stands, the console otherwise
+   * (`Game.installMap`, `Game.teardownMap`) — told at once if the sky that stands has
+   * failed already. A new listener has been told of no refusal yet.
+   */
+  onFailed(failed: (reason: string) => void): void {
+    this.failed = failed;
+    this.refusalTold = false;
+    if (this.broken) failed(PIPELINE_FAILED);
+  }
+
+  /**
+   * Stands a sky of a `kind`, drawn with `look`, off smaller tiles if `lite`; `casts` is
+   * whether its layer throws a shadow or lets a beam through. The light is
    * at `toLight` over the map, and at `toStrokes` along and across the strokes. `stand` writes
    * the camera into it, called as the main pass begins: any earlier and the sky trails a
-   * turning head by a frame.
-   * `ready` is told once its textures are whole, or that one failed.
+   * turning head by a frame. `ready` is when it is whole.
    */
   setStorm(
     look: StormLook,
     lite: boolean,
     kind: SkyKind,
+    casts: boolean,
     toLight: readonly [number, number],
     toStrokes: readonly [number, number],
     stand: () => void,
-    ready: (error: unknown) => void,
   ): void {
     this.look = look;
     this.stand = stand;
     this.sky = null;
     this.shadow = null;
+    this.whole = false;
+    this.broken = false;
     const [body, surface] = SURFACES[kind];
     const defines = [...(lite ? ["STORM_LITE"] : []), ...(kind === "storm" ? [] : ["STORM_OPEN"]), ...(kind === "eruption" ? ["STORM_VENT"] : [])];
     const varyings = [{ name: "vAt", type: "vec2f" }] as const;
@@ -195,17 +233,34 @@ export class StormSkyDraw {
         .then((built) => {
           if (this.look === look) keep(built);
         });
-    void Promise.all([
+    this.ready = Promise.all([
       ask(`${kind}-sky`, body, surface, [[FRAME_BLOCK, ...FRAME_TEXTURES], SKY_GROUP], FRAME_TARGETS, (b) => (this.sky = b)),
       // Without the frame's group: that binds the very texture this draws into.
-      ask("storm-shadow", STORM_SHADOW, "stormShadow", [DECK_GROUP], SHADOW_TARGET, (b) => (this.shadow = b)),
+      casts ? ask("storm-shadow", STORM_SHADOW, "stormShadow", [DECK_GROUP], SHADOW_TARGET, (b) => (this.shadow = b)) : null,
       this.make(this.deck, "storm-tile", STORM_TILE_WGSL, "rgba8unorm", lite, toLight),
       this.make(this.strokes, "stroke-tile", STROKE_TILE_WGSL, "rgba16float", lite, toStrokes),
-    ]).then(() => ready(null), ready);
+    ]).then(
+      () => {
+        if (this.look === look) this.whole = true;
+        return true;
+      },
+      (error: unknown) => {
+        console.error(`sky: the ${kind} could not be made; none of it can be drawn`, error);
+        // One already replaced is nobody's failure.
+        if (this.look === look) {
+          this.broken = true;
+          this.failed(PIPELINE_FAILED);
+        }
+        return false;
+      },
+    );
   }
 
   clearStorm(): void {
     this.look = null;
+    this.ready = Promise.resolve(true);
+    this.whole = false;
+    this.broken = false;
     this.ours = false;
     this.stats.drawn = 0;
   }
@@ -215,15 +270,28 @@ export class StormSkyDraw {
     if (!on) this.ours = false;
   }
 
-  /** Bakes a tile for this size and light, if it is not the one it holds. */
-  private async make(tile: Tile, name: string, code: string, format: TileFormat, lite: boolean, toLight: readonly [number, number]): Promise<void> {
+  /** A tile for this size and light: the one it holds, the one on its way, or a new one. */
+  private make(tile: Tile, name: string, code: string, format: TileFormat, lite: boolean, toLight: readonly [number, number]): Promise<void> {
     const cfg = CONFIG.sky.storm;
     const n = lite ? cfg.tileTexelsLite : cfg.tileTexels;
     const key = `${n} ${toLight.join()}`;
-    if (tile.madeFor === key) return;
-    tile.madeFor = key;
-    const texture = await this.bake(name, code, format, n, toLight);
-    if (tile.madeFor !== key) return texture.destroy();
+    if (tile.madeFor !== key) {
+      tile.madeFor = key;
+      tile.making = this.fill(tile, ++tile.turn, name, code, format, lite, n, toLight);
+    }
+    return tile.making;
+  }
+
+  private async fill(tile: Tile, turn: number, name: string, code: string, format: TileFormat, lite: boolean, n: number, toLight: readonly [number, number]): Promise<void> {
+    let texture: GPUTexture;
+    try {
+      texture = await this.bake(name, code, format, n, toLight);
+    } catch (error) {
+      // Forgotten, or every later asking would be told that it is there.
+      if (tile.turn === turn) tile.madeFor = "";
+      throw error;
+    }
+    if (tile.turn !== turn) return texture.destroy();
     tile.made?.destroy();
     tile.made = texture;
     tile.shown.view = texture.createView();
@@ -233,12 +301,16 @@ export class StormSkyDraw {
   /** One tiling square, `n` texels a side, by its two passes, and its chain. */
   private async bake(name: string, code: string, format: TileFormat, n: number, toLight: readonly [number, number]): Promise<GPUTexture> {
     const device = this.device;
-    const pipeline = await this.renderer.pipelines.compute(name, code, "main", [
-      [
-        { binding: 0, visibility: 4, storageTexture: { access: "write-only", format } },
-        { binding: 1, visibility: 4, buffer: { type: "storage" } },
-        { binding: 2, visibility: 4, buffer: { type: "uniform" } },
-      ],
+    // Both pipelines first: a compile is what can fail, and here it leaves no texture behind.
+    const [pipeline, halving] = await Promise.all([
+      this.renderer.pipelines.compute(name, code, "main", [
+        [
+          { binding: 0, visibility: 4, storageTexture: { access: "write-only", format } },
+          { binding: 1, visibility: 4, buffer: { type: "storage" } },
+          { binding: 2, visibility: 4, buffer: { type: "uniform" } },
+        ],
+      ]),
+      this.halving(format),
     ]);
     const texture = device.createTexture({ label: name, size: [n, n], format, mipLevelCount: Math.log2(n) + 1, usage: TILE_USAGE });
     const field = device.createBuffer({ label: `${name}: field`, size: n * n * 8, usage: GPUBufferUsage.STORAGE });
@@ -268,7 +340,7 @@ export class StormSkyDraw {
       pass.dispatchWorkgroups(n / 8, n / 8);
       pass.end();
     }
-    await this.halve(encoder, texture);
+    this.halve(encoder, texture, halving);
     device.queue.submit([encoder.finish()]);
     await device.queue.onSubmittedWorkDone();
     field.destroy();
@@ -276,15 +348,18 @@ export class StormSkyDraw {
     return texture;
   }
 
-  /** The chain, each level a box of the one above. */
-  private async halve(encoder: GPUCommandEncoder, texture: GPUTexture): Promise<void> {
+  private halving(format: TileFormat): Promise<GPURenderPipeline> {
     const module = this.device.createShaderModule({ label: "storm: mips", code: MIP_WGSL });
-    const pipeline = await this.device.createRenderPipelineAsync({
+    return this.device.createRenderPipelineAsync({
       label: "storm: mips",
       layout: "auto",
       vertex: { module, entryPoint: "corner" },
-      fragment: { module, entryPoint: "halve", targets: [{ format: texture.format }] },
+      fragment: { module, entryPoint: "halve", targets: [{ format }] },
     });
+  }
+
+  /** The chain, each level a box of the one above. */
+  private halve(encoder: GPUCommandEncoder, texture: GPUTexture, pipeline: GPURenderPipeline): void {
     const level = (l: number): GPUTextureView => texture.createView({ baseMipLevel: l, mipLevelCount: 1 });
     for (let l = 1; l < texture.mipLevelCount; l++) {
       const pass = encoder.beginRenderPass({ colorAttachments: [{ view: level(l), loadOp: "clear", storeOp: "store" }] });
@@ -298,7 +373,7 @@ export class StormSkyDraw {
   private readonly prepare: FramePrepare = (_frame, encoder) => {
     this.stats.drawn = 0;
     const look = this.look;
-    this.ours = look !== null && this.standing && this.sky !== null && this.deck.shown.view !== null;
+    this.ours = look !== null && this.standing && this.whole;
     if (!look || !this.ours) return;
     this.stand?.();
     this.block.write(look);
@@ -316,6 +391,8 @@ export class StormSkyDraw {
   };
 
   private readonly draw = (pass: GPURenderPassEncoder, ctx: FrameContext): void => {
+    // Reached only through a pass that is not refused.
+    this.refusalTold = false;
     const built = this.sky;
     if (!this.ours || !built) return;
     const frame = ctx.frameGroup(built.groups[0]);
@@ -326,5 +403,12 @@ export class StormSkyDraw {
     pass.setBindGroup(1, material);
     pass.draw(3);
     this.stats.drawn = 1;
+  };
+
+  /** `Renderer.onRefused`: the main pass drew nothing of ours, the sky included. */
+  private readonly refused = (): void => {
+    if (!this.ours || this.refusalTold) return;
+    this.refusalTold = true;
+    this.failed("the main pass was refused, so the sky cannot be drawn");
   };
 }

@@ -7671,9 +7671,15 @@ it is a mesh or a picture. A map asks for one of four: "The storm", "The moonlit
   and no glow mask: a sun and a moon carry their own light.
 - **`Game.applySky()` no-ops when the environment object is unchanged.** The map is rebuilt
   every round and the sky is not, so its clouds go on from where they were.
-- **What it needs is waited for under the loading card** (`Game.pending`): two tiles made on
-  the GPU once a session and three pipelines. One that fails is a line in the console and a
-  frame of the clear colour.
+- **What it needs is waited for under the building card, by name** (`StormSkyDraw.ready`,
+  handed to the warm-up beside the round's declared list by `Game.beginWarmup`): its two or
+  three pipelines and two tiles made on the GPU, each made again only for another light. The
+  tiles are why it is a promise of its own: `PipelineCache` counts compiles and nothing else.
+  It draws only off its OWN tiles, never the last map's, whose strokes face another light.
+- **A sky that cannot be made is the round's failure** (`StormSkyDraw.onFailed`, wired at the
+  install to `Game.worldFailed`; the console's with no round standing), as any other draw of the
+  world's is. It is the map's and not the session's, so the next round asks for it afresh.
+  The ash over a crater is drawn by a program of its own, installed on a map with a crater alone.
 
 **The sky owes a state with no map NOTHING, and is not drawn under the photograph
 at all** (`docs/states.md`, "The menu sits over no view at all", has the windows it shows
@@ -7719,7 +7725,8 @@ sun. A pass of the sky's own draws it every frame (`STORM_SHADOW`, `wgsl/stormSk
 - **A reflection bake HOLDS it off** (in the bake's own frame,
   `fillBakeFrame` through `ShadowBindings.fillFrame(out, true)`): a cube is
   baked once and the shadow moves, so one caught in a bake would stay painted into
-  every pane and pond for the round.
+  every pane and pond for the round. The near BEAMS in the fog are held off there too, for
+  that reason and because they are laid round the player's eye and not the probe's.
 - **The texture is one more sampler on every cel material, and the bumped
   ground variant is now at 16 of WebGPU's 16 sampled textures per stage** — two
   ground textures, six shadow samplers (the near cascade took the sixteenth),
@@ -7737,7 +7744,8 @@ sun. A pass of the sky's own draws it every frame (`STORM_SHADOW`, `wgsl/stormSk
   follows the drift a sweep late (about a second), which at a few metres a
   second is inside a probe's spacing.
 - A map that states no sky turns the whole term off (`cloudShadow.w` = 1), and so does a
-  `shadow.lit` of 1, which is the eruption's: it is lit from below.
+  `shadow.lit` of 1, which is the eruption's: it is lit from below. It has no beams either
+  (`shaft.strength` 0), and under a sky with neither the pass is not drawn at all.
 - **In a server's match the clouds are carried by the AUTHORITY's clock** (`Sky.update`'s
   `clock`, `Connection.now` in seconds, as the lightning is), so every client
   stands its clouds — and their shadows — in the same place, and two players

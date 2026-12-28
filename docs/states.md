@@ -194,7 +194,8 @@ ash, the glow's blur, the post chain and the irradiance volume's
 five compute pipelines (`BABYLON_EXIT.md` X5.1b), each asked once at `Game`'s
 construction, waited on by name: a cap reached names those unsettled) and the
 map's own, asked as its install built them (the lamps' atlas's CASTERS among
-them). They compile off the frame, so drawing does not hurry them, but a group
+them), and the map's SKY, by name (`StormSkyDraw.ready`: its pipelines and the
+two tiles it is painted out of). They compile off the frame, so drawing does not hurry them, but a group
 of ours still compiling draws NOTHING — so the round must not open on one — and
 nothing of ours is POSED for one (`BABYLON_EXIT.md` X4.4e: the `warm(on)` poses
 of the pools that are ours became that list). **Until X5.4c it also had

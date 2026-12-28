@@ -1648,6 +1648,9 @@ export class CelMaterialFactory {
     out.camPos[1] = eye.y;
     out.camPos[2] = eye.z;
     out.opaqueAlpha[0] = 1;
+    // The beams are held off as the clouds' shadow is (`ShadowBindings.fillFrame`): they
+    // move, and are laid round the player's eye, and a cube is baked once.
+    out.hazeBeam[3] = 0;
   }
 
   /**

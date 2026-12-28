@@ -635,7 +635,7 @@ frame waits on `g.sceneFrame.onAfterRenderObservable` and counts
 (`SceneFrame.clearColor`, the environment's: `applyClearColor`), and **the
 page's READINESS is ours** (`core/PendingData.ts`, `Game.pending`: the scene's
 pending-data list ported, `isReady` what `scene.isReady()` answered — the
-list empty; the water's foam its one holder while it decodes). Nothing in the
+list empty; its holders the water's foam while it decodes and a sky not yet whole). Nothing in the
 game reads the readiness; the instruments wait on it (the frame adapter's
 `ready`), so **a new thing the frames must wait on is added there**. The order
 point for point, and what `scene.render()` did that this does not, is
