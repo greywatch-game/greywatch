@@ -126,14 +126,15 @@ export const HollowmereEnvironment: EnvironmentSpec = {
   },
   /**
    * A cold moon low in the south-east (opposite the key light — see above)
-   * burning a wide halo into a deep blue zenith, with a dead-green
+   * burning a wide halo into a deep blue zenith, with a cold teal
    * band at the horizon that hands off to the fog, and the galactic band
    * overhead. No cloud: `cloudCover` 0 builds no ring at all. The cloud palette
    * is left stated, so putting the cloud back is that one number.
    */
   sky: {
     zenithColor: "#050b17",
-    horizonColor: "#1b2b2a",
+    midColor: "#10202f",
+    horizonColor: "#24404a",
     starColor: "#c8d8ef",
     starCount: 1300,
     starBrightness: 0.9,
@@ -169,5 +170,23 @@ export const HollowmereEnvironment: EnvironmentSpec = {
   grass: {
     rootColor: "#2e3128",
     tipColor: "#7d7f5c",
+  },
+  /**
+   * A night grade that keeps the night readable.
+   *
+   * The contrast is NEGATIVE, and that is this map's hour rather than a taste
+   * for flatness. The S-curve turns about mid grey, and every surface here but
+   * a lit window sits under it, so on this map the shipped curve is not
+   * contrast at all: it is one long step down, and it took the watchtower, the
+   * wall and the wood's edge into the sky behind them. Bent the other way it
+   * opens the same tones. The vignette comes down with it, since the corners
+   * it was darkening are where a flank arrives from.
+   */
+  grade: {
+    vignette: 0.42,
+    contrast: -0.35,
+    // Moonlight in the shade, and every lit window a shade warmer against it.
+    shade: { color: "#5f86c8", tint: 0.2, open: 0.25 },
+    glow: { color: "#ffc878", tint: 0.25 },
   },
 };

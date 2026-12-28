@@ -270,6 +270,8 @@ interface Pool {
    * and the body is the thing that already exists.
    */
   fade: number;
+  /** Drawn as the near FIGURE: big enough on screen, and drawn whole. See `bodyNear`. */
+  near: boolean;
 }
 
 export class WorldCulling {
@@ -332,6 +334,8 @@ export class WorldCulling {
     private readonly frame: Pick<SceneFrame, "activeCamera">,
     /** The canvas: the render height and the scaling level the size gate reads (`core/CanvasSurface.ts`, `BABYLON_EXIT.md` X5.4h). */
     private readonly surface: Pick<CanvasSurface, "getRenderHeight" | "getHardwareScalingLevel">,
+    /** Whether the primary pointer is a finger, which moves the near figure's edge in (`bodyNear`). */
+    private readonly coarse: boolean,
   ) {}
 
   /**
@@ -421,7 +425,7 @@ export class WorldCulling {
    */
   setPools(bodies: readonly PooledBody[]): void {
     this.pools = [];
-    for (const body of bodies) this.pools.push({ body, on: body.enabled, fade: 1 });
+    for (const body of bodies) this.pools.push({ body, on: body.enabled, fade: 1, near: false });
     this.stats.pooled = this.pools.length;
   }
 
@@ -450,6 +454,17 @@ export class WorldCulling {
   bodyFade(i: number): number {
     const pool = this.pools[i];
     return pool !== undefined && pool.on ? pool.fade : 0;
+  }
+
+  /**
+   * Whether pooled body `i` is near enough to be drawn as the skinned FIGURE
+   * this frame (`CONFIG.graphics.culling.figure`): its measure's size on
+   * screen, with a band between coming in and going out. Never one that is
+   * FADING, whose screen door is the far body's.
+   */
+  bodyNear(i: number): boolean {
+    const pool = this.pools[i];
+    return pool !== undefined && pool.on && pool.near;
   }
 
   /**
@@ -790,6 +805,10 @@ export class WorldCulling {
     // Whole above `size` times the gate: compared squared, as `tooSmall` is.
     const wholePx2 = px2 * fadeBand.size * fadeBand.size;
     const sizeBand = minPx * (fadeBand.size - 1);
+    // The near FIGURE's threshold (`bodyNear`), on the same measure and the
+    // same pixels.
+    const figure = CONFIG.graphics.culling.figure;
+    const coarse = this.coarse ? figure.coarse : 1;
     for (let i = 0; i < this.pools.length; i++) {
       const pool = this.pools[i];
       if (!pool.on) {
@@ -798,6 +817,7 @@ export class WorldCulling {
       }
       if (!gate && !distanceFade) {
         pool.fade = 1;
+        pool.near = false;
         continue;
       }
       // **The measure is composed FRESH, and without that the drop LATCHES**
@@ -852,6 +872,9 @@ export class WorldCulling {
         }
       }
       pool.fade = fade;
+      const wide = (2 * bodySphere.radius * pixelsPerRad) / Math.sqrt(Math.max(d2, 1e-6));
+      pool.near =
+        fade >= 1 && d2 < figure.range * figure.range && wide >= coarse * (pool.near ? figure.far : figure.near);
     }
     // The candidate walk that followed — the eligible meshes switched on and
     // through the size gate, handed to Babylon — was retired with the mesh

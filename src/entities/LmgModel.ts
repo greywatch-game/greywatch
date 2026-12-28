@@ -16,6 +16,8 @@ import { Vector3 } from "../math";
 import type { CelMaterialFactory } from "../shaders/CelShader";
 import { buildOptics, ironSightFloor, type OpticMount } from "./optics";
 import {
+  onPistolGrip,
+  underHandguard,
   BODY,
   BRASS,
   METAL,
@@ -624,8 +626,8 @@ export function buildLmg(
     // there together as far as the eye is concerned: there is one brass pool
     // and it throws casings.
     ejectPort: new Vector3(0.046, 0.015, 0.03),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW },
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.14, -0.2075) },
+    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: underHandguard(-0.019, 0.32) },
     magHand: MAG_HAND,
     magazine,
     // A Minimi fires from an OPEN bolt and does not hold it back on the last

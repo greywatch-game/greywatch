@@ -68,6 +68,7 @@ import {
   jointPosition,
   RAGDOLL_LINKS,
   resetSoldierPose,
+  rifleInHand,
   type RagdollSubject,
   type SoldierRig,
 } from "../entities/SoldierModel";
@@ -312,6 +313,7 @@ export class RagdollSystem implements PhysicsClient {
     // one's re-derived local, which is the living world up to a float32
     // rounding (the X4.1b note measures what that moved).
     rig.tree.compute();
+    rifleInHand(rig);
     for (const bone of slot.bones) {
       rig[bone.joint].world.decompose(this.jointScale, this.jointQuat, this.jointAt);
       storePose(bone.body.pose, this.jointAt, this.jointQuat);

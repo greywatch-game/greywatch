@@ -74,6 +74,8 @@ export const KurenaiEnvironment: EnvironmentSpec = {
    */
   ridgeColor: "#6a5a58",
   ridgeScreeColor: "#4d4234",
+  // The hills turn with the valley: its maples stand up their slopes too.
+  rimLeaf: "maple",
   accentColor: "#ff9a6a",
   skyColor: "#e4b08a",
   /**
@@ -101,12 +103,12 @@ export const KurenaiEnvironment: EnvironmentSpec = {
     // 14.5 degrees up, from the north-west. See the header.
     direction: [0.685, -0.25, -0.685],
     keyWrap: 0.667,
-    /** A mauve-grey: the sky's own colour in the shadows. */
-    ambientColor: "#7a7280",
-    ambientIntensity: 0.44,
+    /** Violet: the sky's own colour in the shadows, as the reference frame has it. */
+    ambientColor: "#7a7098",
+    ambientIntensity: 0.58,
     /** The cool lift in a shadow — the warm/cool split across a garden. */
-    skyLightColor: "#a8a8d0",
-    skyLightIntensity: 0.34,
+    skyLightColor: "#a09ae0",
+    skyLightIntensity: 0.46,
     /** A warm fringe on the far rooflines and every crown's edge. */
     rimColor: "#ffc79a",
     rimIntensity: 0.18,
@@ -138,7 +140,8 @@ export const KurenaiEnvironment: EnvironmentSpec = {
     volume: 140,
   },
   sky: {
-    zenithColor: "#8a7496",
+    zenithColor: "#6a5f96",
+    midColor: "#cc969c",
     horizonColor: "#f2c08a",
     starColor: "#ffffff",
     starCount: 0,
@@ -166,7 +169,10 @@ export const KurenaiEnvironment: EnvironmentSpec = {
   grade: {
     vignette: 0.26,
     grain: 0.02,
-    aberration: 0.12,
+    // Dusk in the shade and the last of the sun on the rest, which is what sets the
+    // maples off: red between a violet and a gold is the reddest thing there is.
+    shade: { color: "#8a78d0", tint: 0.3, open: 0.6 },
+    glow: { color: "#ffd2a8", tint: 0.2 },
   },
   /**
    * The stone paths' sheen, judged for a 14.5-degree sun: warm and tight, and

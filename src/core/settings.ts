@@ -202,6 +202,13 @@ export type Settings = {
    */
   groundRelief: boolean;
   /**
+   * Painted detail — the hand-drawn marks on walls, timber, stone and roofs near
+   * the eye, on soldiers and on the weapon in hand (`CONFIG.graphics.paintwork`). Off is a flat fill, one texture fetch
+   * a pixel cheaper. Derived per MACHINE on a fresh install, on
+   * `defaultGroundRelief`'s test.
+   */
+  paintwork: boolean;
+  /**
    * Mouse look speed, as a multiplier on `CONFIG.camera.sensX`/`sensY`.
    *
    * The first setting that is not about the picture, and the reason the screen
@@ -322,6 +329,47 @@ function defaultRenderScale(): RenderScale {
   let best: RenderScale = rungs[0];
   for (const rung of rungs) {
     if (Math.abs(rung - want) < Math.abs(best - want)) best = rung;
+  }
+  return best;
+}
+
+/** Whether the primary pointer is a finger: a phone or a tablet. */
+export function coarsePointer(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches
+  );
+}
+
+/**
+ * The rungs of the render-scale ladder THIS device is offered: all of them
+ * under a mouse, and none above the panel's own pixels under a finger.
+ *
+ * It is a rule and not a hint because of how it fails. A phone that cannot hold
+ * a frame four times its panel loses its graphics device, the page answers that
+ * by reloading (`Game.deviceLost`), and the setting is still stored — so the
+ * reload loses it again, and the game is gone until the browser's storage is
+ * cleared by hand.
+ */
+export function offeredRenderScales(): readonly RenderScale[] {
+  const rungs: readonly RenderScale[] = CONFIG.graphics.renderScales;
+  return coarsePointer() ? rungs.filter((r) => r <= 1) : rungs;
+}
+
+/**
+ * The scale a window of `width` x `height` CSS pixels is really drawn at when
+ * `want` is chosen: `want`, or the highest offered rung whose longest side
+ * stays inside `CONFIG.graphics.maxRenderSide`. A RUNG always, never a figure
+ * in between, because the bloom's blur is compiled per rung ahead of the round
+ * (`glowKernels`) and any other width would compile in play.
+ */
+export function renderScaleThatFits(want: RenderScale, width: number, height: number, dpr: number): RenderScale {
+  const side = Math.max(width, height) * dpr;
+  const offered = offeredRenderScales();
+  let best: RenderScale = offered[0];
+  for (const rung of offered) {
+    if (rung <= want && side * rung <= CONFIG.graphics.maxRenderSide) best = rung;
   }
   return best;
 }
@@ -447,6 +495,7 @@ const SETTING_DEFAULTS: Settings = {
   foliage: defaultFoliageQuality(),
   glow: defaultGlowQuality(),
   groundRelief: defaultGroundRelief(),
+  paintwork: defaultGroundRelief(),
   renderScale: defaultRenderScale(),
   // No ceiling, which is the loop as it ran before the setting existed. NOT
   // derived per machine the way the detail rungs are: a cap trades smoothness
@@ -605,7 +654,7 @@ const CODECS: { [K in keyof Settings]: Codec<Settings[K]> } = {
   motionBlur: bool,
   paperGrain: bool,
   fxaa: bool,
-  renderScale: oneOf(CONFIG.graphics.renderScales),
+  renderScale: oneOf(offeredRenderScales()),
   fpsCap: oneOf(CONFIG.graphics.frameCaps),
   volumetrics: oneOfString(VOLUMETRIC_QUALITIES),
   gi: oneOfString(GI_QUALITIES),
@@ -614,6 +663,7 @@ const CODECS: { [K in keyof Settings]: Codec<Settings[K]> } = {
   foliage: oneOfString(FOLIAGE_QUALITIES),
   glow: oneOfString(GLOW_QUALITIES),
   groundRelief: bool,
+  paintwork: bool,
   mouseSensitivity: oneOf(CONFIG.camera.lookScales),
   stickSensitivity: oneOf(CONFIG.camera.lookScales),
   touchSensitivity: oneOf(CONFIG.camera.lookScales),

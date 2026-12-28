@@ -1,0 +1,84 @@
+/**
+ * surfaceKinds.ts — What a paint colour is a paint colour OF: plaster, timber,
+ * stone. The world is built from named colours and a merge keeps nothing of a
+ * wall but its colour, so the colour is what says which hand-painted marks lie
+ * on it.
+ * Owns: the kinds (`SURFACE_KINDS`, whose order is the shader's), which colour
+ * is which (`KIND_OF`), and `surfaceKindOf`.
+ * Invariants: `none` is first and is 0, what an unlisted colour gets: a surface
+ * nobody has classed keeps its flat fill, so a new colour is never wrong, only
+ * plain. A colour has ONE kind on every map; two materials that share a hex
+ * share its marks, and a builder that wants them apart gives one a hex of its
+ * own.
+ * Never: reads a builder; decides how a kind looks (`paintTiles.ts` paints it,
+ * `CONFIG.graphics.paintwork` says how strongly).
+ * Contract: `docs/rendering.md`, "The paintwork".
+ */
+
+/** Every kind, in the order the shader's table and the tiles' layers are in. */
+export const SURFACE_KINDS = [
+  "none",
+  "plaster",
+  "timber",
+  "stone",
+  "brick",
+  "concrete",
+  "mud",
+  "metal",
+  "thatch",
+  "tile",
+  "bark",
+  // What a soldier wears and carries: no world colour is one of these, and a
+  // part says its own (`SoldierModel`'s `KIT_SURFACES`, `ViewSegment.surface`).
+  "cloth",
+  "canvas",
+  "leather",
+  "gunmetal",
+  "polymer",
+] as const;
+
+export type SurfaceKind = (typeof SURFACE_KINDS)[number];
+
+/** The kinds that carry marks: every one but `none`. */
+export type PaintedKind = Exclude<SurfaceKind, "none">;
+
+/** A kind's place in `SURFACE_KINDS`: what a vertex or a palette slot carries. */
+export function surfaceIndex(kind: SurfaceKind): number {
+  return SURFACE_KINDS.indexOf(kind);
+}
+
+const LISTS: Partial<Record<PaintedKind, readonly string[]>> = {
+  // Render, limewash, stucco and shikkui; Sarab's five house washes.
+  plaster: [
+    "#6b6459", "#6e6a5e", "#77705f", "#7f8474", "#b3aa97", "#a39478",
+    "#b6a68f", "#a59c8c", "#9a8f7d", "#c2b8a6", "#b6a98f",
+  ],
+  // Beams, planks, weatherboard, cedar and hinoki, stained and tarred.
+  timber: [
+    "#453b31", "#4a4034", "#4a3a2c", "#6a583d", "#7d776a", "#2f2620", "#5c4332",
+    "#6d5440", "#8a7048", "#2a2723",
+  ],
+  stone: [
+    "#5a5f5c", "#4f574c", "#3d423f", "#5f6461", "#726c61", "#3f444b", "#5d616a",
+    "#565d59", "#474e4a", "#7a7f7c", "#7a766d", "#56534d", "#5d5a4e", "#5f5a51", "#57534a", "#555a49",
+  ],
+  brick: ["#6b463a", "#5b4038", "#46332d"],
+  concrete: ["#57564f", "#3a3936", "#4a4d54"],
+  // Mud brick, mud render and a kura's clay.
+  mud: ["#8d7757", "#6d5b41", "#7b6a51", "#8f7552", "#5e4a37"],
+  metal: ["#4a4f54", "#2f3338", "#262a33", "#3f4b52", "#6d4130", "#5d4a3c", "#3f6055", "#6f5b3a", "#33413b"],
+  thatch: ["#5c5340", "#74673f", "#6a5a3f", "#4d412d", "#7f7862"],
+  tile: ["#33383a", "#35332f", "#4a4744", "#4a4c46", "#5b4536", "#2c2d2f"],
+  bark: ["#5b5443", "#4a4238", "#6b6553", "#3b2d26", "#6d5c44", "#3c3730"],
+};
+
+const KIND_OF: ReadonlyMap<string, number> = new Map(
+  (Object.entries(LISTS) as [PaintedKind, readonly string[]][]).flatMap(([kind, hexes]) =>
+    hexes.map((hex) => [hex, SURFACE_KINDS.indexOf(kind)] as const),
+  ),
+);
+
+/** A colour's kind, as an index into `SURFACE_KINDS`; 0 for one nobody has classed. */
+export function surfaceKindOf(hex: string): number {
+  return KIND_OF.get(hex.toLowerCase()) ?? 0;
+}

@@ -100,7 +100,8 @@ export const CEL_ATTRIBUTES: readonly Attribute[] = [
   // much of a frond's tip travel it takes, y the edge in its whole part and the
   // frond's phase in its fraction. Read ONLY when the red channel is negative,
   // which only a rigged layer's bake writes — every other world part carries
-  // filler here, and a mesh with no uv buffer at all reads the empty one.
+  // its place on its painted marks (world/paintLayout.ts, `vPaint`), and a mesh
+  // with no uv buffer at all reads the empty one.
   { name: "uv", type: "vec2f", from: "uvData" },
   // The albedo's 1-based slot in `celPalette`, written per source mesh by
   // `MapBuilder` before the merge concatenates it (`writePaletteIndex`).

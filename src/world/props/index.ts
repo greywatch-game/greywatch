@@ -56,7 +56,7 @@
  * passes the map's seeded streams and `kit:hash` passes fixed ones. A `sub`
  * that defaults to `rng` is still seeded, and is fine.
  */
-export { RIM_WOOD } from "./palette";
+export { RIM_MAPLE, RIM_WOOD } from "./palette";
 export { buildDeadTree } from "./deadTree";
 export { buildPine } from "./pine";
 export { buildAshTree } from "./ash";

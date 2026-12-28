@@ -613,7 +613,14 @@ further than a jettied townhouse owes that step a look**.
 layer is RAMPED or RIGGED**: a ramp is the red channel's height weight, and a
 rigged layer writes each vertex's place on its frond or bough into `uv` BEFORE
 the merge and is told apart by a NEGATIVE red — so every cel material binds
-`uv`, and a mesh marked with a rigged layer owes one on every vertex.
+`uv`, and a mesh marked with a rigged layer owes one on every vertex. **On
+everything else `uv` is the PAINTWORK's.**
+
+**A surface close to is PAINTED with marks, and its COLOUR says which**
+(`world/surfaceKinds.ts`, `paintTiles.ts`, `paintLayout.ts`): a new world hex
+owes a row in that table or stays flat, and two materials sharing a hex share
+its marks. What is carried says its own kind (`KIT_SURFACES`,
+`ViewSegment.surface`), and **the accent never has marks**.
 
 **The frame's ALPHA CHANNEL is TRANSLUCENT COVERAGE, and every shader in the
 tree owes it.** Everything opaque writes **0** (`CelShader`'s `opaqueAlpha`),
@@ -653,7 +660,10 @@ size gate. **Nothing pooled may ever be block-keyed.**
 **EVERY BODY, HULL AND WEAPON IS OUR RENDERER'S, and NO RIG, HULL OR
 VIEWMODEL IS A MESH** (`render/BodyDraw.ts`, `HullDraw.ts`, `ViewDraw.ts`):
 a body or a hull is an INSTANCE of its kit, drawn while its switch is on and
-the size gate passes it. **A body LEAVES by a FADE at both edges, a hull at its
+the size gate passes it. **A body NEAR enough to be looked at is a skinned
+FIGURE on the same joints** (`FigureDraw.ts`, `entities/soldierFigure.ts`,
+`WorldCulling.bodyNear`), **and the far body is its stand-in: a silhouette
+changed in one is changed in both.** **A body LEAVES by a FADE at both edges, a hull at its
 map's draw distance only — never a pop** (`WorldCulling.bodyFade`,
 `hullFade`). **A draw is a RANK of every body or hull.** **The WEAPON is a
 SEGMENT of one kit, every part**, drawn at the END of group 0 for the SESSION,
@@ -820,7 +830,10 @@ everything else is made steep enough to sever.
 
 **A ROAD is visual-only and rejects exactly one thing, which is anything that
 GROWS** (`world/roads.ts`, `GameMap.roads`): `MapBuilder` sows no
-`PropBody.rooted` prop on a carriageway and the grass mask no blade. **Any
+`PropBody.rooted` prop on a carriageway and the grass mask no blade. **A road
+with no kerb is CUT by its own shader where open ground is beside it, off `uv.x`**
+(`docs/rendering.md`, "The rim of a road"), so a road mesh owes that distance and
+nothing else may be put in it. **Any
 change to a placement rule re-rolls the seeded dressing field**, so it owes `npm
 run collision` and `npm run parity` — the staleness guard hashes the LAYOUT and
 this kind of change is in the BUILDER. **A road's tile may not equal a FLOOR

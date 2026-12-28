@@ -26,6 +26,7 @@
  * closer to the eye and does nothing else, which is exactly what looking hard
  * at a thing in your hands does.
  */
+import type { Hold } from "./hand";
 import { Vector3 } from "../math";
 import { createCylinder, createSphere } from "../geometry/primitives";
 import { type CelMaterialFactory } from "../shaders/CelShader";
@@ -51,6 +52,14 @@ const GRIP_HAND = new Vector3(0.13, -0.13, -0.05);
 const GRIP_ELBOW = new Vector3(0.34, -0.5, -0.34);
 const SUPPORT_HAND = new Vector3(-0.13, -0.13, -0.05);
 const SUPPORT_ELBOW = new Vector3(-0.34, -0.5, -0.34);
+/** Each palm up under its own end of the handle, `side` +1 the right. */
+const underBar = (side: number): Hold => ({
+  at: [side * 0.1, -0.128, 0],
+  along: [-side, 0, 0],
+  fingers: [0, 0.4, 0.92],
+  radius: 0.024,
+  right: side > 0,
+});
 
 /**
  * Builds the carried mine: a shallow steel plate held flat in both hands, with
@@ -113,8 +122,8 @@ export function buildMine(
     // that reads one gets a point on the object rather than a point in space.
     muzzle: new Vector3(0, 0.02, 0),
     ejectPort: new Vector3(0, 0.02, 0),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW },
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: underBar(1) },
+    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: underBar(-1) },
     sights: { kind: "fixed", sight: "iron", assembly: sight },
     finish,
     meshes: b.meshesOn(root, true),

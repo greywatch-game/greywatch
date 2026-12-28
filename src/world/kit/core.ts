@@ -64,7 +64,7 @@ import { createBox, createCylinder } from "../../geometry/primitives";
 import { Matrix, Quaternion, Vector3 } from "../../math";
 import { flamePart } from "../flame";
 import { Part } from "../parts";
-import type { TerrainField } from "../TerrainField";
+import { ROAD_RIM, type TerrainField } from "../TerrainField";
 import type { RoadFootprint, RoadSurface } from "../roads";
 import type { RoadJoin, RoadStrip } from "../roadPaths";
 import {
@@ -611,6 +611,35 @@ export interface Structure {
   freeform: Set<Part>;
 }
 
+/**
+ * A carriageway's triangles that are within its rim, or the ones that are not, on
+ * vertices of their own; null where there are none. The two meet on the same
+ * points, so there is no seam to see through.
+ */
+function rimPart(data: GeometryBuffer, rim: boolean): GeometryBuffer | null {
+  const { positions, normals, uvs, indices } = data;
+  const from = new Map<number, number>();
+  const out = { positions: [] as number[], normals: [] as number[], uvs: [] as number[], indices: [] as number[] };
+  for (let i = 0; i < indices.length; i += 3) {
+    let near = false;
+    for (let k = 0; k < 3; k++) near ||= uvs![indices[i + k] * 2] < ROAD_RIM - 1e-3;
+    if (near !== rim) continue;
+    for (let k = 0; k < 3; k++) {
+      const v = indices[i + k];
+      let at = from.get(v);
+      if (at === undefined) {
+        at = out.positions.length / 3;
+        from.set(v, at);
+        out.positions.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]);
+        out.normals.push(normals![v * 3], normals![v * 3 + 1], normals![v * 3 + 2]);
+        out.uvs.push(uvs![v * 2], uvs![v * 2 + 1]);
+      }
+      out.indices.push(at);
+    }
+  }
+  return out.indices.length === 0 ? null : new GeometryBuffer(out);
+}
+
 // --- village palette -------------------------------------------------------
 // Art constants, deliberately not in CONFIG: these are material choices, not
 // gameplay tunables.
@@ -642,6 +671,8 @@ export const MOSS_STONE = "#4f574c";
  */
 export const KERB = "#5f5a51";
 export const KERB_WORN = "#57534a";
+/** One the damp has got into: greener and no darker, or it reads as a stone that is missing. */
+export const KERB_MOSSED = "#555a49";
 
 export const FLAME = "#ffbe63";
 /** Forge/kiln mouth — hotter and redder than a lantern's FLAME. */
@@ -1003,13 +1034,20 @@ export class Build implements Structure {
    * flat slab and a contoured one merge into one draw call only while they are
    * on the same material, and the way to guarantee that is for both to name a
    * `RoadSurface` and neither to be able to name anything else.
+   *
+   * It lays TWO surfaces, the rim (`ROAD_RIM`) and the rest: a shader that can
+   * discard writes its depth late, so given the whole road it costs the road and
+   * the floor under it their early rejection, and only the rim is ever cut.
    */
-  groundSurface(data: GeometryBuffer, paving: RoadSurface): Part {
-    const m = new Part(`${this.tag}-surface${this.meshes.length}`, data);
-    m.material = this.groundMaterial(paving);
-    this.meshes.push(m);
-    this.freeform.add(m);
-    return m;
+  groundSurface(data: GeometryBuffer, paving: RoadSurface): void {
+    for (const rim of [false, true]) {
+      const part = rimPart(data, rim);
+      if (!part) continue;
+      const m = new Part(`${this.tag}-surface${this.meshes.length}`, part);
+      m.material = this.groundMaterial(paving, rim);
+      this.meshes.push(m);
+      this.freeform.add(m);
+    }
   }
 
   /**
@@ -1024,12 +1062,14 @@ export class Build implements Structure {
    * `setGroundSpec` is what tunes it per map. The track and the blacktop are a
    * ladder over the palette colour they have always been, and both are matte:
    * soil is not wet stone, and Coldharbour's sheen is tuned at 24 degrees of
-   * sun on the stated premise that it never reaches an avenue.
+   * sun on the stated premise that it never reaches an avenue. `rim` is the strip
+   * beside open ground, which wears the same and can crumble.
    */
-  private groundMaterial(paving: RoadSurface): MaterialKey {
+  private groundMaterial(paving: RoadSurface, rim = false): MaterialKey {
+    const edge = rim ? "-rim" : "";
     if (paving === "cobble") {
       return this.mats.getGroundTextured(
-        "cobble",
+        `cobble${edge}`,
         getCobblestoneTexture(this.mats),
         COBBLE_TEX_SCALE,
         {
@@ -1037,6 +1077,7 @@ export class Build implements Structure {
           bump: getCobblestoneBumpTexture(this.mats),
           bumpScale: CONFIG.graphics.cobbleBumpScale,
           depthUnits: this.depthUnits,
+          rim: rim ? CONFIG.graphics.roadRim.cobble : undefined,
         },
       );
     }
@@ -1045,13 +1086,14 @@ export class Build implements Structure {
     const base = paving === "dirt" ? DIRT : ASPHALT;
     const { metersPerTile, bumpScale } = ROAD_PATTERNS[paving];
     return this.mats.getGroundTextured(
-      `road-${paving}`,
+      `road-${paving}${edge}`,
       getRoadTexture(this.mats, paving, base),
       1 / metersPerTile,
       {
         bump: getRoadBumpTexture(this.mats, paving),
         bumpScale,
         depthUnits: this.depthUnits,
+        rim: rim ? CONFIG.graphics.roadRim[paving] : undefined,
       },
     );
   }

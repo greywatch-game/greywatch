@@ -52,6 +52,8 @@ import {
   FOLIAGE_QUALITIES,
   GLOW_QUALITIES,
   GRASS_QUALITIES,
+  offeredRenderScales,
+  renderScaleThatFits,
   SHADOW_QUALITIES,
   type Settings,
 } from "../core/settings";
@@ -338,10 +340,11 @@ const PAGES: readonly Page[] = [
       {
         key: "renderScale",
         label: "Render scale",
-        hint: "The share of the display's own pixels the scene is drawn at. The interface is always drawn at full resolution.",
+        hint: "The share of the display's own pixels the scene is drawn at. Above 100% smooths every edge, and asks the most of the graphics card.",
         // Straight off the config's ladder, so the screen cannot offer a rung
-        // the store would refuse to remember.
-        options: CONFIG.graphics.renderScales.map((v) => ({
+        // the store would refuse to remember — less the ones this device is
+        // not to be given.
+        options: offeredRenderScales().map((v) => ({
           value: v,
           label: `${Math.round(v * 100)}%`,
         })),
@@ -478,12 +481,18 @@ const PAGES: readonly Page[] = [
     label: "Detail",
     icon: ICONS.detail,
     blurb:
-      "The ground and the growth on it, the rest of what a slow device turns down. All but the trees are drawn behind this screen as you change them.",
+      "The ground, the growth on it and the paint on things, the rest of what a slow device turns down. All but the trees are drawn behind this screen as you change them.",
     rows: [
       {
         key: "groundRelief",
         label: "Ground relief",
         hint: "The depth and shadows of the stones underfoot. Off is flatter up close, and cheaper on a phone.",
+        options: OFF_ON,
+      },
+      {
+        key: "paintwork",
+        label: "Painted detail",
+        hint: "Wood grain, brickwork and cracks on the buildings near you, and wear on soldiers and your weapon. Off is plain colour.",
         options: OFF_ON,
       },
       {
@@ -824,7 +833,7 @@ export class SettingsScreen {
         // Rounded down the same way Babylon rounds the backing store, so the
         // two agree.
         const dpr = window.devicePixelRatio || 1;
-        const scale = this.values.renderScale;
+        const scale = renderScaleThatFits(this.values.renderScale, window.innerWidth, window.innerHeight, dpr);
         const size = `${Math.floor(window.innerWidth * dpr * scale)}&times;${Math.floor(
           window.innerHeight * dpr * scale,
         )}`;

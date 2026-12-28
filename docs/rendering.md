@@ -1085,11 +1085,11 @@ together:
   or a direction written there would be in the prop's frame on a mesh that is
   in the world's. A frond's heading is the one thing the motion would like and
   cannot have; the flap is vertical and the swing crosswind instead.
-- **`uv` is the buffer because it was already there and nobody read it.**
-  Every part in the world carries filler UVs (the merge's all-or-nothing rule),
-  so a rig costs no memory and no new buffer; the cel shader declares `uv` on
-  every material and reads it only behind a NEGATIVE red channel, which only a
-  rigged layer's bake writes (the negative of its `rig` index, -1 a frond and
+- **`uv` is the buffer because it was already there.** Every part in the world
+  carries UVs (the merge's all-or-nothing rule), so a rig costs no memory and no
+  new buffer. On anything not rigged they are its place on its painted marks ("The
+  paintwork", which is why a leaf has none); the vertex stage reads them as a RIG
+  only behind a NEGATIVE red channel, which only a rigged layer's bake writes (the negative of its `rig` index, -1 a frond and
   -2 an ash bough). A ramp is never negative, so the vertex stage's branch
   stays coherent per draw and 0 still means planted.
 - **A rigged layer takes no ramp at all.** The head and the bole do not move,
@@ -4986,8 +4986,8 @@ its own order, and the main pass is at most twice the segment count — 30 —
 however many bodies (Babylon's was fourteen a body: 672 at Sarab's 48), and
 twice that on a frame some body is FADING (below). The
 price is VERTEX work: a rank's draw runs to the longest segment any body draws
-there, times the bodies, so a body costs up to ~14.8k vertex invocations
-against its 5,352 corners, the surplus exiting after four storage reads — and
+there, times the bodies, so a body costs up to ~13k vertex invocations
+against its 5,340 corners, the surplus exiting after four storage reads — and
 a new segment is a new rank, a longer one paid at every rank it lands on
 (`SoldierModel`'s header). What
 is NOT reproduced is the order ACROSS bodies, and against Babylon's own
@@ -5030,6 +5030,53 @@ one after it), a refused main pass or mask while installed, tells
 `Game.worldFailed` with the install's owner. It is installed with every map,
 each a ROUND's since X5.3c deleted the map editor's build (which drew no
 body), and the menu has none.
+
+## The figure: a soldier up close
+
+**A body big enough on screen is drawn as a skinned FIGURE and not as the
+fifteen blocks above** (`entities/soldierFigure.ts`, `render/FigureDraw.ts`,
+`render/figureProgram.ts`): a person in creased cloth with a load strapped to
+them, both hands closed on a rifle. ~24k vertices a side against the far body's
+~3k, one indexed draw a side for the cloth and gear and one for the lenses,
+however many bodies are near.
+
+- **It is the same rig.** Seventeen joints of it (`FIGURE_JOINTS`,
+  `writeRigFigure`), three of which exist for the figure and are turned with the
+  pose: each HAND stands as the rifle does whatever the forearm behind it is doing,
+  so the fingers are always on the grip and the cuff takes up the difference, and
+  the PELVIS stands as the feet do under a chest that leans and turns. None is a
+  ragdoll bone; a corpse keeps the last turn written.
+- **The bend is a blend of two ROTATIONS about their shared pivot.** A vertex names
+  a joint, the one it hangs off and a share (`figure.ts`' `Bind`), and lies in the
+  first one's frame. Blending the two matrices, as a plain skin does, pinches an
+  elbow flat at the 120 degrees a shouldered rifle folds it to; blending the axes and
+  squaring them off again keeps it round, needs no bind pose, and costs one
+  normalize more. It rests on the first joint's origin being fixed in the second's
+  frame, so the pair is always a child and what it hangs off.
+- **It is shaded off its NORMALS** (`CEL_SMOOTH`): a sleeve is one sheet whose bands
+  follow the folds. Gear is flat because its normals are, face by face, so one
+  program draws both. The far body stays faceted, and at the size they swap the
+  two are the same picture.
+- **WHICH a body is is `WorldCulling.bodyNear`**: its measure's size on screen
+  (`CONFIG.graphics.culling.figure`), in CSS pixels as the size gate is, with a band
+  between coming in and going out so a body at the edge does not flicker. ~47 m at
+  1080 lines and the hip's field; raising a sight brings a man at 100 m into his
+  clothes. A finger for a pointer takes 1.6 times the size, ~10 m on a phone. **A body
+  that is FADING is never near**, since the screen door is the far body's.
+- **The two bodies are ONE design.** The far one is cut to the figure's masses and
+  painted from the same kit, so what arrives is detail: change a silhouette in one
+  and change it in the other, and photograph the pair at the swap.
+- **The lenses go down after the cloth**, so where the depth buffer cannot part a
+  lens from its frame the lens wins, and `figure.range` ends the tier before that is
+  every pixel of it. Their bloom comes down with nearness (`figure.bloom`): an accent
+  two pixels wide at the edge is a lamp in the face at two metres.
+- **Measured** at 1080p on the RTX box with sixteen filling the view: `gpu.frame`
+  2.74 ms as figures, 2.58 as far bodies and 2.68 with none at all, so ~0.16 ms.
+  Building both sides is ~0.1 s, once, at construction.
+
+What it is NOT: it casts nothing of its own (a soldier's shadow is
+`RAGDOLL_BONES`, whichever is drawn), it is hit by nothing, and nothing in the
+simulation has heard of it.
 
 ## The hulls, ours: every vehicle an instance of its kind's kit
 
@@ -5201,6 +5248,12 @@ has none. A capture says what it drew (`ProfileReport.hulls`, report version 22)
 Babylon's counter counts no hull.
 
 ## The weapon, ours: every surface a segment of one kit
+
+**Its facets are taken from where it is OFF THE EYE, never from the world position**
+(`vFromEye`, `celSurface`'s `facetNormal`). A facet normal is how the position differs
+from one pixel to the next; at a hand's breadth that is a tenth of a millimetre, and
+a float32 a few hundred metres from a big map's middle steps by a third of that. Off the
+world position the rail of an aimed weapon sparkles on Sarab.
 
 **Since `BABYLON_EXIT.md` X4.3c the player's own weapon is our renderer's, and
 since X4.3d no viewmodel part is a mesh at all** (`render/ViewDraw.ts`,
@@ -5947,8 +6000,8 @@ drops everything under **6 CSS px** — twice the threshold it was tuned at, on
 the rung a weak machine is most likely to be sitting at, and visible as a hull
 holding off until half the range the measurement below chose. It fails the other way just as
 quietly — anything that oversamples the CSS grid (a display past 2x, where the
-ladder has no rung near `1 / dpr` and the default lands at 1.5x; supersampling,
-if the ladder ever grows a rung above 1) shrinks the gate instead and hands back
+ladder has no rung near `1 / dpr` and the default lands at 1.5x; the ladder's
+rungs above 1, which supersample) shrinks the gate instead and hands back
 the saving the table below is the whole argument for: 3 px is -0.51 ms and 2 px
 is only -0.11.
 
@@ -6149,9 +6202,52 @@ all in the counter this finding is named after. Not chased.
   body three pixels wide is told apart by — cannot clip into another hue; the curve
   is one scale on all three channels, so it moves value and never hue, and it fades
   out under a quarter of full luminance so a night map's shadows are left where the
-  lighting put them. Both ride the grade setting, so a player who turns the grain off
+  lighting put them. **A colour the push takes past 1 is scaled back whole**, never
+  left for the write to clip a channel at a time. **And the curve turns about mid
+  grey**, so on a map with no tone above it the shipped number only darkens:
+  Hollowmere states a NEGATIVE one, which opens the same tones (its median luminance
+  at the lanterns 46 -> 62 of 255). Both ride the grade setting, so a player who turns the grain off
   turns them off with it, and the menu's photographs are taken through the same pass,
   so a change here owes `npm run shots`.
+- **A map states the colour of its SHADE and of its GLOW** (`EnvironmentSpec.grade`'s
+  `shade` and `glow`, spent in `wgsl/paperGrain.ts` after the curve). A shadow is lit by
+  the sky and a sunlit face by the sun, so on a warm map the two are different hues;
+  a shade that is only the key with the light taken out is brown under a gold sun, and
+  at eye level it was most of the frame — half of a Harrowmead meadow under 33 of 255.
+  Four rules hold it: a tint has its own brightness divided out, so it moves hue and
+  `open` alone moves value; **the pen stays black**, `open` fading in from nothing
+  over the darkest twentieth; **it is gone by the fog** (`setGrade` is handed
+  `fogEnd`), or the far ground would lift off the sky it is meant to melt into; and
+  **the held weapon takes no shade**, being black metal that a violet one turns to
+  plastic. **It is the finish and not the light**: most of what a shadow gained is
+  `ambientColor` and `skyLightColor`, which a player with the grade off still sees.
+  Both are 0.03 ms of `gpu.frame` at 3840x2160.
+- **A change to a map's light is judged by whether a body can still be SEEN in it.**
+  Measured when the seven were last set, as the Lab distance between a soldier's pixels
+  and what is behind them, two a side at 15 and 40 m in four eye-level views a map: a
+  median of 12.3 before and 15.0 after over 100 bodies, those under 5 from 6 to 2.
+- **Chromatic aberration is 0 on every map, and there is no small amount of it.**
+  The pass reads its input NEAREST, so a part of under a pixel is one whole pixel of
+  hard red against hard cyan, and a larger one draws a night map's lamp post three
+  times. The dial stands (`EnvironmentSpec.grade.aberration`); nothing states it.
+- **The frame is 8 bits a channel and an HDR one was measured and not built.** With
+  the frame's target at `rgba16float`, five maps at three vantages each held at most
+  0.01% of their pixels above 1: the cel shader, the fog and the sky are all AUTHORED
+  inside the range, so a wider target is twice the memory for the same picture. What
+  clipped was painted or pushed past 1 by a pass of its own — the sun's halo onto the
+  dome's canvas ("The sky") and the grade's vibrance (above) — and both are fixed
+  where they were done.
+- **Render scales above 1 are the anti-aliasing for what FXAA cannot see**
+  (`CONFIG.graphics.renderScales`): a blade of grass, a ledge's underside or a
+  shadow narrower than a pixel is not a jagged edge but a missing one, there on some
+  pixels and gone on the next, and only more samples find it. Coldharbour's panel
+  joints read as an ink fault and as a shadow-map fault before the frame was looked at
+  with every pass off: 4096 shadow maps moved the dashes to the next thinner thing.
+  `gpu.frame` on the RTX box, at 1, 1.5 and 2: Harrowmead's grass 2.1, 3.5 and 5.5 ms
+  at 1080p and 3.7, 7.1 and 12.2 ms at 3440x1440; Coldharbour 2.2, 3.7 and 5.9 ms at
+  1080p. A rung falls to the highest whose longest side fits a WebGPU texture, and a
+  finger for a pointer is never offered one above 1 (`renderScaleThatFits`,
+  `core/settings.ts`): a phone that lost its device to one would reload into it.
 - **A team's colour is WORN, not merely drawn.** `CONFIG.teams[].color` paints a
   soldier's pauldrons, bandolier and helmet band as well as the deploy map's
   markers, so it has to stay saturated enough to read at three pixels through
@@ -7102,6 +7198,95 @@ That held at 320 m. At 1500 m the walk itself is the wall, and the 0.67 us per
 rejected mesh this method implies (0.79 ms over 1,183) under-reads it by 1.6x —
 "Block visibility" above has why.
 
+## The paintwork: hand-painted marks on what is close
+
+A surface within a few metres carries MARKS over its flat colour: a trowel's pass
+and a crack in plaster, grain and knots in a beam, straw in a thatch, folds and
+stitching on a soldier, and the finish gone off a rifle's edges. The colour under them, its
+light and its ink are untouched. `Settings.paintwork` ("Painted detail") turns all of it
+off with one uniform; it is off by default where the pointer is a finger.
+
+- **A mark is something that HAPPENED to the surface, and it has a shape and an
+  end.** Three things were tried and look wrong in this frame: shapeless noise
+  (camouflage), streaks with no ends (brushed metal), and a flake in every hand's
+  breadth (petals on a pavement). `world/paintTiles.ts` paints one 512-texel tile a
+  kind with a brush and a pen, in code: red is where the brush went darker, green
+  lighter, blue a pen line, black the surface left alone, which is most of it.
+- **The shader cuts each mark at its half**, so its edge is as hard at arm's length
+  as a band of light's. As the tile shrinks under a pixel the cut lets go to plain
+  coverage, so a mark thins out and never flickers, and from `paintwork.from` to `to`
+  metres it gives way to the flat colour: down a street the picture is the silhouette,
+  the light and the ink.
+- **On the world, a COLOUR says what it is a colour of** (`world/surfaceKinds.ts`): a
+  merge keeps nothing of a wall but its palette slot, so the kind rides in the fourth
+  component of `celPalette`. A colour nobody has classed keeps its flat fill, so a new
+  one is never wrong, only plain. Two materials that share a hex share its marks; a
+  builder that wants them apart gives one a hex of its own.
+- **`world/paintLayout.ts` says WHERE a mark lies**, in metres in `uv`, after the merge
+  and before the upload. A flat face of timber runs along its own length from its own
+  corner, so two planks are two planks; one wider than a board is parted into planks by
+  the shader. Any other flat face is laid in world metres, so a wall cut up round its
+  windows is one wall. A round thing says only which way it runs and the shader takes
+  its position. A rigged leaf is skipped: its `uv` is the wind's.
+- **A tile with nothing over its edges is turned over at random, repeat by repeat**
+  (`LOOSE_TILES`), which is what hides the period in a long wall. Grain, courses and
+  stitching run on and are not.
+- **What is CARRIED states its kind on the part** and wears its marks in its own frame
+  (`CEL_OWN_MARKS`, `vMarks`), so they go with a sleeve: a soldier's by its kit slot
+  (`SoldierModel`'s `KIT_SURFACES`), the weapon's and the arms' by
+  `ViewSegment.surface`. `FigureMesh` lays its own coordinates as it draws a sheet, so
+  stitching follows a strap's edge. **The accent has no marks: it is the friend/foe
+  colour.** The far body has none: a desktop's swap is past where they fade, and a
+  phone, whose swap is nearer, has them off by default.
+- **A light mark on something carried adds a little that is not a share of the
+  colour** (`paintwork.bare`): a gun is nearly black, and a share of that is nothing.
+- **The weapon's edges are found, not painted** (`entities/wornEdges.ts`,
+  `CEL_WORN_EDGES`): a side two triangles share that sticks out and turns by more than
+  35 degrees is an arris, and each corner carries its distance to its triangle's three
+  sides, which interpolates to the exact distance at every pixel. The shader draws a
+  broken line along it, no wider than a share of its distance from the eye
+  (`paintwork.worn`), or a raised stock is patched rather than worn. A finish repaints the colour under the wear and not the wear.
+
+**What it costs**, on the RTX box: 0.02 to 0.13 ms of `gpu.frame` at 3840x2160 (three
+maps, on against off, interleaved); 54 to 140 ms of a map's build for the layout, and
+~0.1 s once at boot for the tiles and the edges. It adds one texture, 15 of the 16 a
+stage may sample in the world's variant, and no draw. No phone has been measured.
+
+## The rim of a road
+
+A carriageway is a sheet laid a centimetre over the floor, and its edge was a ruled
+line between two textures. Nothing there is painted to hide it: **the road's own
+fragments are DISCARDED where the ground has come in over it** (`CEL_ROAD_CUT`,
+`roadRimIn` in `wgsl/celSurface.ts`), so what shows is the floor, with its own grain,
+relief, shadow and light. A colour painted on the road could match none of those, and
+the road cannot sample the floor's texture: the bumped ground is at 16 of 16.
+
+- **`uv.x` is the distance in from open ground, metres** (`docs/world.md`), so an edge
+  beside other paving is 1.2 and is never touched.
+- **Blacktop goes a LUMP at a time.** The rim is a Voronoi of lumps `LUMPS` to a metre,
+  and each is asked at its OWN middle whether the ground has reached it, so it is gone
+  whole or not at all and the outline is the lumps' sides. Asked at the pixel, a bite has
+  one depth across a lump and the rim is a row of teeth parallel to the road. Asking at a
+  place that is not this pixel needs the rim's slope over the ground, taken off the
+  screen's derivatives before the branch — MEASURED, since beside a junction the distance
+  runs out over a whole span and does not grow a metre a metre. A dirt track wears in
+  curves instead (`roadRim.blocks`).
+- **The soil trodden over what is left is `soilColor`, the map's `floorColor`**, and not
+  the walls' grime (`wearColor`), which on Sarab is grey beside gold sand. It lies in
+  patches that stop at an edge; the pen follows the broken side.
+- **Only the rim pays, and it is a surface of its own** (`Build.groundSurface` lays the
+  triangles within `ROAD_RIM` and the rest as two): a shader that can discard writes its
+  depth late, taken or not, and with the whole road wearing it Sarab's street view paid
+  0.33 ms at 3840x2160 where the strip alone pays 0.07. The noise is asked only of a lump
+  that could go either way, and past a 0.3 m pixel the rim is its mean depth.
+- **A cobbled street has `eat: 0`** and ends in its kerb; it takes the soil only, in a
+  variant with no discard in it (`CEL_ROAD_EDGE` without `CEL_ROAD_CUT`).
+
+What each surface does is `CONFIG.graphics.roadRim`. **What it costs**, on the RTX box at
+3840x2160: 0.07 ms of `gpu.frame` down a Sarab street, 0.27 looking straight down at a
+Coldharbour verge and ~0.45 along it, where the strip is most of the picture and the
+crumbled part of it is shaded twice, as road and as floor. No phone has been measured.
+
 ## The glow: what the depth share replaced
 
 Before the mask took its occlusion from the frame's own depth, the stock layer's
@@ -7530,6 +7715,13 @@ all. `Ridge.ts`'s `MIN_SLOPE` is the other
 half of the contract; lowering the rim without moving these cutoffs uncovers a band
 of empty dome.
 
+- **The halo is SCREENED onto the gradient and never added to it.** The dome is a
+  canvas, eight bits a channel, and `lighter` clips each on its own: over an
+  evening's gold horizon the red and the green stopped at 255 while the blue went on
+  climbing, so what stood round Harrowmead's sun was flat lemon — a clipped channel
+  on 23% of a frame facing it, and 19% with the shafts or the grade taken off, which
+  is what said it was in the paint. Over a dark dome the two operators are the same
+  light. The stars and the galactic band are still added: neither reaches white.
 - **A `DynamicTexture` had to be uploaded WHERE IT WAS BUILT, and the cost of not
   doing it was invisible in the picture** — kept as history: since
   `BABYLON_EXIT.md` X5.4d no `DynamicTexture` is left (`TextureMaker.picture`

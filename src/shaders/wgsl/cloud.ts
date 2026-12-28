@@ -63,12 +63,12 @@ export const CLOUD_SURFACE = /* wgsl */ `
 #include<celDither>
 
 // The dome's canvas gradient, stop for stop (\`Sky.paintDome\`): row 0 the
-// zenith, 0.28 halfway to the horizon colour, 0.43 the horizon colour — and a
+// zenith, 0.28 the middle colour, 0.43 the horizon colour — and a
 // row is (90 - elevation) / 180. Nothing a cloud stands in is under the band,
 // so the stops past it are never reached and are not repeated.
 fn domeAt(up: f32) -> vec3f {
   let row = 0.5 - asin(clamp(up, -1.0, 1.0)) / 3.14159265;
-  let mid = mix(uniforms.zenithColor, uniforms.hazeColor, 0.5);
+  let mid = uniforms.midColor;
   if (row < 0.28) {
     return mix(uniforms.zenithColor, mid, row / 0.28);
   }

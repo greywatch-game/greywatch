@@ -82,17 +82,15 @@ export interface BoneSpec {
  * every number in `CONFIG.bots.death.impulse` means what it did when it was
  * tuned.
  *
- * **The rifle is deliberately NOT a bone.** It stays parented to `torso` and
- * rides that body for free. Giving it one would drop it out of hands that
- * cannot open — a fist has no finger to let go with — so the weapon would fall
- * away while two fists stayed cupped around nothing, which reads as a bug
- * rather than as a dropped weapon. What a corpse does instead is let its arms
- * fall off the rifle, which is what a body does.
+ * **The rifle is deliberately NOT a bone.** It is in the right hand, which is
+ * closed on the grip and has no way to let go, so a corpse keeps it there
+ * (`SoldierModel.rifleInHand`) and it falls with that arm. A body of its own
+ * would drop it out of two fists that stayed cupped around nothing.
  */
 export const RAGDOLL_BONES: readonly BoneSpec[] = [
   // Chest: the carrier, the pack and the bandolier, y in [-0.03, 0.49]. The
   // collar reaches 0.54 and the antenna off the pack 0.79; neither is body.
-  { joint: "torso", size: [0.42, 0.52, 0.3], center: [0, 0.23, -0.03], mass: 34 },
+  { joint: "torso", size: [0.36, 0.52, 0.3], center: [0, 0.23, -0.03], mass: 34 },
   // Helmet, face and visor, y in [-0.025, 0.245] with the neck trimmed off
   // below. Neither side's face — a
   // Valeguard peak, a Redline respirator and shroud — is inside this box.

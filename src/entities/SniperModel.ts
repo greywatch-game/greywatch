@@ -33,6 +33,8 @@ import { Vector3 } from "../math";
 import type { CelMaterialFactory } from "../shaders/CelShader";
 import { buildOptics, ironSightFloor, type OpticMount } from "./optics";
 import {
+  onPistolGrip,
+  underHandguard,
   BODY,
   METAL,
   magDropAxis,
@@ -623,8 +625,8 @@ export function buildSniper(
     muzzle: new Vector3(0, BORE_Y, 1.01),
     // Matches the `ejectPort` box above — the right side of the action.
     ejectPort: new Vector3(0.045, 0.03, 0.075),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW },
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.176, -0.2205) },
+    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: underHandguard(0.012, 0.43) },
     magazine,
     magDrop: magDropAxis(MAG_RAKE),
     // A bolt gun is loaded THROUGH its action: the bolt comes back off the

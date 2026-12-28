@@ -109,12 +109,17 @@ export const FRAME_FIELDS = [
   // tide line effectively straight. See the WEAR block in the fragment body, and
   // `CONFIG.wear` for what the bake put in the blue channel these are spent on.
   { name: "wearColor", type: "vec3f" },
+  // The map's soil (`floorColor`), which is what is trodden over its roads.
+  { name: "soilColor", type: "vec3f" },
   { name: "wearParams", type: "vec4f" },
   { name: "wearGrain", type: "vec3f" },
   // The Ground relief setting: 1 marches the depth and the self-shadow, 0 skips
   // both and leaves the slope and the cavity — see setGroundRelief. Read by
   // the bumped ground alone, declared for every variant (the header).
   { name: "reliefMarch", type: "f32" },
+  // The paintwork: x how much of it there is (0 is the setting off), y and z the
+  // metres it fades over.
+  { name: "paintParams", type: "vec4f" },
   // The wind — the vertex stage's sway, shared with the grass field
   // (CONFIG.wind). windDir is the bearing, normalised; windParams is (travel in
   // metres at full weight, speed, gust wavenumber). windTime is the same clock
@@ -230,7 +235,8 @@ export const FRAME_FIELDS = [
   // is a material's and never rides the frame (`CEL_OWN_PALETTE`, the soldier
   // kit's, `celMaterial.ts` — `BABYLON_EXIT.md` X4.1d), so a variant holding
   // its own declares none here and reads the same offsets as every other.
-  { name: "celPalette", type: "vec3f", count: MAX_PALETTE, when: ["CEL_PALETTE", "!CEL_OWN_PALETTE"] },
+  // Its w is the colour's KIND (`world/surfaceKinds.ts`): which marks lie on it.
+  { name: "celPalette", type: "vec4f", count: MAX_PALETTE, when: ["CEL_PALETTE", "!CEL_OWN_PALETTE"] },
 ] as const satisfies readonly UniformField[];
 
 /** The frame block: group 0, binding 0, in every program. */

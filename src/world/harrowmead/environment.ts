@@ -210,24 +210,24 @@ export const HarrowmeadEnvironment: EnvironmentSpec = {
      */
     keyWrap: 0.667,
     /**
-     * A near-neutral slate, and HIGHER than the Lambert-era 0.34 — the other
-     * half of the wrap. With the lit ground now carrying the key, the sky fill
-     * below came down to deepen the shadows across it, and that took the
-     * one-door barns and every wall turned from the sun to black; this is what
-     * gives back a facade you can read a body against. Flat by construction,
-     * so it lifts walls and floors alike and the CONTRAST between lit and
-     * shadowed ground stays the fill's and the wrap's to set.
+     * A blue slate, and enough of it that a wall turned from the sun is a facade
+     * you can read a body against. Blue because what lights a shadow at this hour
+     * is the sky opposite the sun: under a neutral one the shade is the gold key
+     * with the light taken out of it, which is brown, and half the frame at eye
+     * level was a grass field at 33 of 255. Flat by construction, so it lifts
+     * walls and floors alike and the CONTRAST between lit and shadowed ground
+     * stays the fill's and the wrap's to set.
      */
-    ambientColor: "#77787c",
-    ambientIntensity: 0.44,
+    ambientColor: "#6f7694",
+    ambientIntensity: 0.58,
     /**
-     * Down from 0.44, and no longer the compensating number it was: the wrap
-     * above does the floor's work now, so this is only the cool lift in a
-     * shadow — the warm/cool split across a hedgerow that makes the hour read
-     * as evening. Taken lower (0.26 was tried) shadowed grass went to a hole.
+     * The cool lift in a shadow — the warm/cool split across a hedgerow that
+     * makes the hour read as evening — and the wrap above does the lit floor's
+     * work, so this is free to be about the shade alone. Lower, shadowed grass
+     * goes to a hole.
      */
-    skyLightColor: "#a3b7dc",
-    skyLightIntensity: 0.34,
+    skyLightColor: "#93aee8",
+    skyLightIntensity: 0.46,
     /**
      * The one hour a rim light is TRUE: the term fires on steeply-turned
      * facets wherever the sun is, and at 14.5 degrees that is a warm fringe
@@ -342,12 +342,13 @@ export const HarrowmeadEnvironment: EnvironmentSpec = {
   },
   // Up a touch from the morning: this is the hour a real camera vignettes
   // and flares (Coldharbour's note), so the same terms read as a lens
-  // rather than a fault. Aberration held at 0.14 — every dark hedge now
-  // stands against a bright gold sky, which is exactly the edge it fringes.
+  // rather than a fault.
   grade: {
     vignette: 0.24,
     grain: 0.02,
-    aberration: 0.14,
+    // Blue in the shade, gold on what the sun reaches.
+    shade: { color: "#6f86d0", tint: 0.32, open: 0.55 },
+    glow: { color: "#ffd9a0", tint: 0.25 },
   },
   /**
    * Re-judged for the new sun, as the old comment here demanded. The term

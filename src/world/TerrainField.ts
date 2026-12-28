@@ -443,8 +443,9 @@ function uniformHeight(
  * rides `top` above the field and a perimeter skirt hangs `thickness` below it,
  * which is what keeps the slab silhouette `renderOutline` traces.
  *
- * Returns null when the ground under the footprint is level, so a road on flat
- * ground stays the single box it has always been.
+ * `level` says the ground under it is: the surface is then flat, and paint can be
+ * laid on it as boxes. Its `uv` is its rim (`ROAD_RIM`), each edge told apart from
+ * other paving by `open`.
  *
  * Three things are what let this work at a centimetre of lift, and each of them
  * is a bug that was there before it:
@@ -452,10 +453,10 @@ function uniformHeight(
  * - It samples `surfaceAt`, the floor as drawn, not `heightAt`, the smooth
  *   field the floor is cut from. Follow the field and the slab sinks under the
  *   mesh on every twisted cell.
- * - Its cuts are the terrain's own grid lines and nothing between them, so on a
- *   quarter turn a slab quad coincides with a terrain quad and the two surfaces
- *   cannot cross. The `ceil` sampling covers the samples that cannot land on a
- *   grid line — the footprint's own edges.
+ * - Its cuts are the terrain's own grid lines and, between them, only the rim's
+ *   one line in from each edge, so on a quarter turn a slab quad lies within a
+ *   terrain quad. The `ceil` sampling covers the samples that cannot land on a
+ *   grid line — the footprint's own edges and that one.
  * - An odd quarter turn maps the local diagonal onto the world anti-diagonal,
  *   so the quads are cut the other way round there.
  *
@@ -466,9 +467,9 @@ function uniformHeight(
 export function terrainSlab(
   terrain: TerrainField,
   s: SlabSpec,
-): GeometryBuffer | null {
-  const f = terrain.field;
-  if (!f) return null;
+  open: OpenGround = ALL_OPEN,
+): { data: GeometryBuffer; level: boolean } {
+  const f = terrain.field ?? { size: 0, cell: 4 };
   // The field's own extent, for `TerrainField.half`'s reason: this is what the
   // grid lines are measured from, and the map is free to be a size of its own.
   const half = (f.size * f.cell) / 2;
@@ -483,45 +484,57 @@ export function terrainSlab(
   const square =
     Math.abs(s.rotY - Math.round(s.rotY / quarter) * quarter) < 1e-6;
   const straight = Math.abs(cos) > 0.5; // local X on world X, else on world Z
-  const xs = slabCuts(
+  const xs = rimCuts(slabCuts(
     s.w / 2,
     square ? { base: straight ? s.x : s.z, sign: straight ? cos : -sin } : null,
     f.cell,
     half,
-  );
-  const zs = slabCuts(
+  ));
+  const zs = rimCuts(slabCuts(
     s.len / 2,
     square ? { base: straight ? s.z : s.x, sign: straight ? cos : sin } : null,
     f.cell,
     half,
-  );
+  ));
 
-  // Local Y at every sample, row-major over (zs, xs), plus the world XZ the
-  // ground shader would project the cobble from.
+  // Local Y at every sample, row-major over (zs, xs), and how far in it is.
   const nx = xs.length;
   const ys: number[] = [];
-  const wxs: number[] = [];
-  const wzs: number[] = [];
+  const rim: number[] = [];
+  const wxOf = (lx: number, lz: number): number => s.x + lx * cos + lz * sin;
+  const wzOf = (lx: number, lz: number): number => s.z - lx * sin + lz * cos;
+  const opens = (lx: number, lz: number, ox: number, oz: number): boolean =>
+    open(wxOf(lx, lz), wzOf(lx, lz), ox * cos + oz * sin, -ox * sin + oz * cos);
+  // Which stretch of each edge has open ground past it, a station at a time.
+  const west = zs.map((z) => opens(-s.w / 2, z, -1, 0));
+  const east = zs.map((z) => opens(s.w / 2, z, 1, 0));
+  const south = xs.map((x) => opens(x, -s.len / 2, 0, -1));
+  const north = xs.map((x) => opens(x, s.len / 2, 0, 1));
   let level = true;
-  for (const lz of zs) {
-    for (const lx of xs) {
-      const wx = s.x + lx * cos + lz * sin;
-      const wz = s.z - lx * sin + lz * cos;
+  for (let j = 0; j < zs.length; j++) {
+    for (let i = 0; i < nx; i++) {
+      const lz = zs[j];
+      const lx = xs[i];
+      let in_ = ROAD_RIM;
+      if (west[j]) in_ = Math.min(in_, s.w / 2 + lx);
+      if (east[j]) in_ = Math.min(in_, s.w / 2 - lx);
+      if (south[i]) in_ = Math.min(in_, s.len / 2 + lz);
+      if (north[i]) in_ = Math.min(in_, s.len / 2 - lz);
+      rim.push(in_);
+      const wx = wxOf(lx, lz);
+      const wz = wzOf(lx, lz);
       const y = terrain.surfaceAt(wx, wz, true) + s.top - s.originY;
       if (ys.length > 0 && Math.abs(y - ys[0]) > 1e-6) level = false;
       ys.push(y);
-      wxs.push(wx);
-      wzs.push(wz);
     }
   }
-  if (level) return null;
 
   const acc = new Accum();
   const top: number[] = [];
   for (let k = 0; k < ys.length; k++) {
     const i = k % nx;
     const j = (k - i) / nx;
-    top.push(acc.vertex(xs[i], ys[k], zs[j], wxs[k], wzs[k]));
+    top.push(acc.vertex(xs[i], ys[k], zs[j], rim[k], 0));
   }
   // Which way to cut each quad. The floor splits its own cells from -X/-Z to
   // +X/+Z in WORLD space, and an odd quarter turn maps the local diagonal onto
@@ -560,7 +573,7 @@ export function terrainSlab(
 
   // The skirt's normals point sideways by design, so the floor's face-up
   // assertion does not apply to this shape.
-  return acc.finish(false);
+  return { data: acc.finish(false), level };
 }
 
 /**
@@ -601,6 +614,34 @@ function slabCuts(
   const steps = Math.max(1, Math.ceil((2 * extent) / (cell * SLAB_OFF_AXIS_STEP)));
   for (let k = 1; k <= steps; k++) cuts.push(-extent + (2 * extent * k) / steps);
   return cuts;
+}
+
+/**
+ * How far in from open ground a carriageway knows it is, metres: a road's `uv.x`
+ * is its distance from the nearest edge with nothing paved beyond it, and this
+ * anywhere further in or beside other paving. The rim it is drawn with
+ * (`wgsl/celSurface.ts`, `CEL_ROAD_EDGE`) reaches no further.
+ */
+export const ROAD_RIM = 1.2;
+
+/**
+ * Whether the ground just past a carriageway's edge is OPEN: asked at a point on
+ * the edge, with the way out of the road.
+ */
+export type OpenGround = (wx: number, wz: number, outX: number, outZ: number) => boolean;
+
+const ALL_OPEN: OpenGround = () => true;
+
+/** `cuts` with one more a rim's width in from each end, so the rim is a strip of its own. */
+function rimCuts(cuts: readonly number[]): number[] {
+  const lo = cuts[0];
+  const hi = cuts[cuts.length - 1];
+  const rim = Math.min(ROAD_RIM, (hi - lo) / 2);
+  const out = [...cuts];
+  for (const at of [lo + rim, hi - rim]) {
+    if (out.every((c) => Math.abs(c - at) > 0.02)) out.push(at);
+  }
+  return out.sort((a, b) => a - b);
 }
 
 /** Where MapBuilder will put a structure: its origin and its turn. */
@@ -655,7 +696,8 @@ function toLocal(frame: DrapeFrame, wx: number, wz: number): [number, number] {
  * above the floor as drawn (`surfaceAt`'s upper envelope, for that function's
  * reason) and is cut finer than a quarter cell both ways wherever the ground
  * under the strip is not level; a skirt `thickness` deep hangs off both kerbs,
- * and off each end that `caps` says is open ground rather than a junction.
+ * and off each end that `caps` says is open ground rather than a junction. Its
+ * `uv` is its rim, as `terrainSlab`'s is.
  */
 export function terrainRibbon(
   terrain: TerrainField,
@@ -664,6 +706,7 @@ export function terrainRibbon(
   top: number,
   thickness: number,
   caps: readonly [boolean, boolean],
+  open: OpenGround = ALL_OPEN,
 ): GeometryBuffer {
   let minX = Infinity;
   let minZ = Infinity;
@@ -678,7 +721,9 @@ export function terrainRibbon(
     width = Math.max(width, Math.hypot(s.lx - s.rx, s.lz - s.rz));
   }
   const step = drapeStep(terrain, minX, minZ, maxX, maxZ);
-  const across = Number.isFinite(step) ? Math.max(1, Math.ceil(width / step)) : 1;
+  const cuts = Number.isFinite(step) ? Math.max(1, Math.ceil(width / step)) : 1;
+  const cols = rimCuts(Array.from({ length: cuts + 1 }, (_, c) => (c / cuts) * width)).map((c) => c / width);
+  const across = cols.length - 1;
 
   // Cross-sections every `step` along, interpolated kerb to kerb between the
   // ones the line itself set out.
@@ -699,22 +744,68 @@ export function terrainRibbon(
     }
   }
 
+  // One more section a rim's width in from an end with open ground past it.
+  const between = (a: DrapeSection, b: DrapeSection, f: number): DrapeSection => ({
+    lx: a.lx + (b.lx - a.lx) * f,
+    lz: a.lz + (b.lz - a.lz) * f,
+    rx: a.rx + (b.rx - a.rx) * f,
+    rz: a.rz + (b.rz - a.rz) * f,
+  });
+  const apart = (a: DrapeSection, b: DrapeSection): number =>
+    Math.hypot(b.lx + b.rx - a.lx - a.rx, b.lz + b.rz - a.lz - a.rz) / 2;
+  const rimmed = (): void => {
+    let gone = 0;
+    for (let r = 0; r + 1 < rows.length; r++) {
+      const d = apart(rows[r], rows[r + 1]);
+      if (gone + d > ROAD_RIM + 0.02) {
+        if (ROAD_RIM - gone > 0.02) rows.splice(r + 1, 0, between(rows[r], rows[r + 1], (ROAD_RIM - gone) / d));
+        return;
+      }
+      gone += d;
+    }
+  };
+  if (caps[0]) rimmed();
+  if (caps[1]) {
+    rows.reverse();
+    rimmed();
+    rows.reverse();
+  }
+  // How far each section is from either end, and which of its kerbs are open.
+  const from = [0];
+  for (let r = 1; r < rows.length; r++) from.push(from[r - 1] + apart(rows[r - 1], rows[r]));
+  const total = from[from.length - 1];
+  const kerbs = rows.map((row) => {
+    const l = Math.hypot(row.lx - row.rx, row.lz - row.rz) || 1;
+    const ox = (row.lx - row.rx) / l;
+    const oz = (row.lz - row.rz) / l;
+    return { wide: l, left: open(row.lx, row.lz, ox, oz), right: open(row.rx, row.rz, -ox, -oz) };
+  });
+  const rimAt = (r: number, c: number): number => {
+    const k = kerbs[r];
+    let in_ = ROAD_RIM;
+    if (k.left) in_ = Math.min(in_, cols[c] * k.wide);
+    if (k.right) in_ = Math.min(in_, (1 - cols[c]) * k.wide);
+    if (caps[0]) in_ = Math.min(in_, from[r]);
+    if (caps[1]) in_ = Math.min(in_, total - from[r]);
+    return in_;
+  };
+
   const acc = new Accum();
   // Column 0 is the LEFT kerb and column `across` the right.
   const at = (row: DrapeSection, c: number): [number, number, number] => {
-    const f = c / across;
+    const f = cols[c];
     const wx = row.lx + (row.rx - row.lx) * f;
     const wz = row.lz + (row.rz - row.lz) * f;
     return [wx, wz, terrain.surfaceAt(wx, wz, true) + top - frame.originY];
   };
   const index: number[] = [];
-  for (const row of rows) {
+  rows.forEach((row, r) => {
     for (let c = 0; c <= across; c++) {
       const [wx, wz, y] = at(row, c);
       const [lx, lz] = toLocal(frame, wx, wz);
-      index.push(acc.vertex(lx, y, lz, wx, wz));
+      index.push(acc.vertex(lx, y, lz, rimAt(r, c), 0));
     }
-  }
+  });
   const w = across + 1;
   for (let r = 0; r + 1 < rows.length; r++) {
     for (let c = 0; c < across; c++) {
@@ -756,7 +847,7 @@ export function terrainRibbon(
  * Over level ground it is the fan and nothing else. Otherwise the ring is cut
  * to `SLAB_OFF_AXIS_STEP` of a cell and the fan into as many rings out from the
  * centre, so no triangle is wider than the step either way. A skirt hangs from
- * each ring segment `kerb` marks as open ground.
+ * each ring segment `kerb` marks as open ground, and its `uv` is its rim.
  */
 export function terrainFan(
   terrain: TerrainField,
@@ -785,7 +876,10 @@ export function terrainFan(
     const az = zs[k];
     const bx = xs[(k + 1) % n];
     const bz = zs[(k + 1) % n];
-    const m = Number.isFinite(step) ? Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / step)) : 1;
+    const run = Math.hypot(bx - ax, bz - az);
+    // A mouth is cut at least twice: its corners are on open ground and its
+    // middle is not, and one span between them would say it all was.
+    const m = Math.max(kerb[k] ? 1 : Math.min(4, Math.ceil(run / ROAD_RIM)), Number.isFinite(step) ? Math.ceil(run / step) : 1, 1);
     for (let q = 0; q < m; q++) {
       px.push(ax + ((bx - ax) * q) / m);
       pz.push(az + ((bz - az) * q) / m);
@@ -794,19 +888,34 @@ export function terrainFan(
   }
   let reach = 0;
   for (let k = 0; k < px.length; k++) reach = Math.max(reach, Math.hypot(px[k] - cx, pz[k] - cz));
-  const rings = Number.isFinite(step) ? Math.max(1, Math.ceil(reach / step)) : 1;
+  // The last ring is the rim, and the ones inside it share what is left.
+  const rings = (Number.isFinite(step) ? Math.max(1, Math.ceil(reach / step)) : 1) + 1;
+
+  // How far a point is from the nearest open side.
+  const rimAt = (wx: number, wz: number): number => {
+    let in_ = ROAD_RIM;
+    for (let k = 0; k < n; k++) {
+      if (!kerb[k]) continue;
+      const [ax, az] = [xs[k], zs[k]];
+      const [ex, ez] = [xs[(k + 1) % n] - ax, zs[(k + 1) % n] - az];
+      const f = Math.max(0, Math.min(1, ((wx - ax) * ex + (wz - az) * ez) / (ex * ex + ez * ez || 1)));
+      in_ = Math.min(in_, Math.hypot(wx - ax - ex * f, wz - az - ez * f));
+    }
+    return in_;
+  };
 
   const acc = new Accum();
   const put = (wx: number, wz: number): number => {
     const [lx, lz] = toLocal(frame, wx, wz);
-    return acc.vertex(lx, terrain.surfaceAt(wx, wz, true) + top - frame.originY, lz, wx, wz);
+    return acc.vertex(lx, terrain.surfaceAt(wx, wz, true) + top - frame.originY, lz, rimAt(wx, wz), 0);
   };
   const centre = put(cx, cz);
-  // index[k][i - 1] is ring point k pulled in to i / rings of the way out.
+  // index[k][i - 1] is ring point k pulled in to the i'th ring.
   const index: number[][] = px.map((x, k) => {
     const col: number[] = [];
+    const rim = Math.max(0.2, 1 - ROAD_RIM / Math.max(1e-6, Math.hypot(x - cx, pz[k] - cz)));
     for (let i = 1; i <= rings; i++) {
-      const f = i / rings;
+      const f = i === rings ? 1 : (i / (rings - 1)) * rim;
       col.push(put(cx + (x - cx) * f, cz + (pz[k] - cz) * f));
     }
     return col;
@@ -960,10 +1069,11 @@ class Accum {
     z1: number,
     th: number,
   ): void {
-    const a = this.vertex(x0, y0, z0, x0, z0);
-    const b = this.vertex(x1, y1, z1, x1, z1);
-    const c = this.vertex(x1, y1 - th, z1, x1, z1);
-    const d = this.vertex(x0, y0 - th, z0, x0, z0);
+    // On the edge itself, so a rim takes it with whatever it takes of the top.
+    const a = this.vertex(x0, y0, z0, 0, 0);
+    const b = this.vertex(x1, y1, z1, 0, 0);
+    const c = this.vertex(x1, y1 - th, z1, 0, 0);
+    const d = this.vertex(x0, y0 - th, z0, 0, 0);
     this.quad(a, b, c, d);
   }
 

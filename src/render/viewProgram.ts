@@ -44,7 +44,8 @@
  */
 import { WGSL_CHUNKS } from "../shaders/wgsl/chunks";
 import { EMISSIVE_WORLD_VERTEX } from "../shaders/wgsl/emissiveWorld";
-import { CEL_VARYINGS, celFragment } from "./celFragment";
+import { FAR } from "../entities/wornEdges";
+import { CEL_VARYINGS, celFragment, MARKS_LAID, OWN_MARKS_DEFINES } from "./celFragment";
 import { CEL_ATTRIBUTES } from "./celVertex";
 import { EMISSIVE_ATTRIBUTES, EMISSIVE_VARYINGS, emissiveWorld } from "./emissiveWorld";
 import { FRAME_BLOCK, FRAME_TEXTURES } from "./frame";
@@ -148,6 +149,19 @@ const DECODE = ["  let vertex = indexData[vertexIndex];", "  let at = instanceIn
 const WORLD_PRELUDE =
   "  instance.world = mat4x4f(viewMatrices[at], viewMatrices[at + 1u], viewMatrices[at + 2u], viewMatrices[at + 3u]);";
 
+/**
+ * The cel stage's: the matrix, and the vertex's place on its painted marks. Its
+ * `uv2.x` is its surface kind, and `MARKS_LAID` more where its `uv` is metres on
+ * the tile already (the arms); a weapon's parts are placed by where they are on
+ * it, and `uv` and `uv2.y` are how far they are from their worn arrises.
+ */
+const CEL_PRELUDE = `${WORLD_PRELUDE}
+  let marks = uv2Data[vertex].x;
+  let laid = marks >= ${MARKS_LAID.toFixed(1)};
+  vertexOutputs.vMarks = select(vec4f(vertexInputs.position, marks), vec4f(vertexInputs.uv, 0.0, marks), laid);
+  vertexOutputs.vEdges = select(vec3f(vertexInputs.uv, uv2Data[vertex].y), vec3f(${FAR.toFixed(1)}), laid);
+  vertexOutputs.vFromEye = (instance.world * vec4f(vertexInputs.position, 1.0)).xyz - ${FRAME_BLOCK.var}.camPos;`;
+
 /** The same, and the pixel handed its draw (`vBody`): the emissive stage's. */
 const EMISSIVE_PRELUDE = [WORLD_PRELUDE, "  vertexOutputs.vBody = instanceIndex;"].join("\n");
 
@@ -176,8 +190,14 @@ const celBuilt = new Map<string, ViewProgram>();
 let emissiveBuilt: ViewEmissivePrograms | null = null;
 let blendedBuilt: ViewBlendedPrograms | null = null;
 
+/** What a material of `defines` is drawn with in the hand: the same, and its painted marks. */
+export function viewCelDefines(defines: readonly string[]): readonly string[] {
+  return [...defines, ...OWN_MARKS_DEFINES, "CEL_WORN_EDGES"];
+}
+
 /** The cel program for a material's variant (`CelRecipe.defines`), assembled once a variant. */
-export function viewCelProgram(defines: readonly string[]): ViewProgram {
+export function viewCelProgram(born: readonly string[]): ViewProgram {
+  const defines = viewCelDefines(born);
   const key = [...defines].sort().join("+");
   let program = celBuilt.get(key);
   if (program) return program;
@@ -192,7 +212,7 @@ export function viewCelProgram(defines: readonly string[]): ViewProgram {
     privates: [WORLD_PRIVATE],
     instanced: true,
     pull: { vertex: "vertex", decode: DECODE },
-    prelude: WORLD_PRELUDE,
+    prelude: CEL_PRELUDE,
   };
   program = {
     vertex: assembleVertex(vertex, defines, FRAME_TARGETS),

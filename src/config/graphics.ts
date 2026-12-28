@@ -17,10 +17,14 @@ export const graphics = {
    * something different on every machine. This one means the same thing
    * everywhere, and 1.0 is exactly "as sharp as the panel goes".
    *
-   * **Nothing above 1.0, deliberately.** Supersampling four chained full-screen
-   * passes plus a 2048-squared depth map is not a quality setting, it is a
-   * different game — and `FINDINGS.md` §1 already has a 1% low of 28 on a 60 Hz
-   * panel to spend before anyone reaches for headroom.
+   * **The rungs above 1.0 are the game's real anti-aliasing**: the frame is
+   * drawn larger than the panel and the browser's compositor averages it down,
+   * which is the one thing that settles all three of what FXAA cannot — a grass
+   * blade thinner than a pixel, a ground texture's far ripples, and an ink line
+   * the depth steps in and out of. 2 is an exact four-to-one average; 1.5 is
+   * most of the gain at 2.25x the pixels. They are fill, so a finger for a
+   * pointer is never offered them (`renderScaleThatFits` in
+   * `core/settings.ts`), and no default lands on one.
    *
    * The DEFAULT is not on this list: it is derived per machine by
    * `defaultRenderScale` in `core/settings.ts`, so a fresh install draws exactly
@@ -34,7 +38,14 @@ export const graphics = {
    * threshold. A rung ADDED here is only honest while that stays true, which
    * is the first thing to check if this list ever grows one.
    */
-  renderScales: [0.5, 0.75, 1] as const,
+  renderScales: [0.5, 0.75, 1, 1.5, 2] as const,
+  /**
+   * The longest side a canvas may be drawn at, in backing-store pixels: a
+   * WebGPU device made with no limits asked for (`main.ts`) refuses a texture
+   * past 8192, and the swap chain is one. A rung that would pass it on this
+   * window falls to the highest that does not (`renderScaleThatFits`).
+   */
+  maxRenderSide: 8192,
   /**
    * The frame-rate CEILINGS the settings screen offers, in frames a second and
    * in the order it draws them, with 0 for none — `core/FrameCap.ts`.
@@ -208,7 +219,7 @@ export const graphics = {
    * (`EnvironmentSpec.grade`).
    *
    * **`grain` is HOLLOWMERE's, because Hollowmere is the one map that states
-   * no grade of its own**, and it was set for the SCREEN noise the paper
+   * no grain of its own**, and it was set for the SCREEN noise the paper
    * replaced. 0.055 carried over unmeasured, which left the night village
    * running at twice the tree's other night map (Cinderhaven's 0.028) and
    * nearly four times its brightest (Sarab's 0.011) — a paper that reads as
@@ -216,10 +227,18 @@ export const graphics = {
    * which is the look this is aiming at: the paper there moves 1.1-2.3 of 255
    * over the frame, and Hollowmere at 0.055 moved 3.5-5.5 with a dark plate
    * under it. At 0.03, with the lit sheet below, it moves 0.7-3.0.
+   *
+   * **`aberration` is 0, on every map: it has no strength at which it is
+   * atmosphere.** It parts the red from the blue toward the corners, and it
+   * scales with local contrast, so at 0.55 a night street's lamp post is drawn
+   * three times and a star is three dots; at 0.14 every branch against a pale
+   * sky wears a coloured edge; and at 0.04 the part is under a pixel, which the
+   * pass's NEAREST reads make one whole pixel of hard colour. A map may still
+   * state one (`EnvironmentSpec.grade`).
    */
   vignette: 0.62,
   grain: 0.03,
-  aberration: 0.55,
+  aberration: 0,
   /**
    * How much the grade pushes CHROMA — 1 is the colour as lit. It is a
    * VIBRANCE rather than a saturation: the push is scaled by how unsaturated a
@@ -239,6 +258,11 @@ export const graphics = {
    * makes `vivid`'s colour read as DRAMATIC rather than merely brighter: the
    * fog and the haze compress every map's values toward the middle, and this
    * pulls them apart again. The map may restate it (`EnvironmentSpec.grade`).
+   *
+   * **The curve turns about mid grey, so it is contrast only for a map that
+   * has tones on both sides of it.** On a night map every tone is under, and
+   * the same number darkens all of them; a NEGATIVE one opens them instead,
+   * which is what Hollowmere states.
    */
   contrast: 0.3,
   /**
@@ -1369,6 +1393,35 @@ export const graphics = {
       size: 1.5,
     },
     /**
+     * How big a BODY has to be on screen to be drawn as the skinned FIGURE
+     * (`render/FigureDraw.ts`) rather than as the far body's fifteen blocks:
+     * the projected diameter, in CSS pixels as `minPixels` is, of its whole
+     * measure (~2 m). `near` brings the figure in and `far`, a little smaller,
+     * sends it back, so a body standing at the edge does not flicker between
+     * the two. In SCREEN space for `minPixels`' reasons: raising a sight brings
+     * a man at 100 m into his clothes.
+     *
+     * At 1080 lines and the hip's field, 52 px is ~47 m, where a hand is two
+     * pixels; a finger for a pointer takes `coarse` times both, since a phone
+     * has fewer pixels to see the clothes with and none of its frame to spare.
+     * `range` is the far end whatever the sight says: past it the depth buffer
+     * cannot tell a lens from the face it stands on.
+     */
+    figure: {
+      near: 52,
+      far: 46,
+      coarse: 1.6,
+      range: 160,
+      /**
+       * What a figure's lenses keep of their bloom at arm's length, coming
+       * back to all of it by `bloomFrom` metres. A lens is an accent two pixels
+       * wide at the far edge and a lamp in the player's face at two metres,
+       * where the whole of it burnt the goggles to a white bar.
+       */
+      bloom: 0.22,
+      bloomFrom: 30,
+    },
+    /**
      * A HULL's detail tier (`BABYLON_EXIT.md` X4.2c, `PERF_PLAN.md` A3): the
      * projected DIAMETER, in CSS pixels as `minPixels` is, of a hull's whole
      * MEASURE (`vehicleRig.HullMeasure`, one sphere a hull) under which it
@@ -1710,6 +1763,72 @@ export const graphics = {
   groundVariation: {
     metersPerCell: 12,
     amount: 0.2,
+  },
+  /**
+   * How a carriageway ends where the ground past it is open
+   * (`docs/rendering.md`, "The rim of a road").
+   */
+  roadRim: {
+    /**
+     * `eat` is how far in the ground comes at its deepest bite, metres, 0 for a
+     * street that ends in a kerb; `blocks` 1 where what is left breaks along
+     * lumps, as blacktop does, and 0 where it wears in curves; `dust` how much of
+     * the map's own soil is trodden over the surface beside it.
+     */
+    asphalt: { eat: 0.7, blocks: 1, dust: 0.75 },
+    dirt: { eat: 0.75, blocks: 0, dust: 0.55 },
+    cobble: { eat: 0, blocks: 0, dust: 0.5 },
+  },
+  /**
+   * The hand-painted marks on walls, timber, stone and roofs
+   * (`world/paintTiles.ts`; `docs/rendering.md`, "The paintwork").
+   */
+  paintwork: {
+    /**
+     * Metres over which the marks give way to the flat fill. They are what a
+     * wall has to say to somebody standing at it; down a street the silhouette,
+     * the light and the ink are the picture, and forty walls of marks are a
+     * texture.
+     */
+    from: 8,
+    to: 28,
+    /**
+     * How strongly each kind takes the darker brush, the lighter one and the pen.
+     * A brush is a share of the surface's own value, and the ceiling is
+     * `albedoVariation.amount`'s: near a quarter it reads as a band of light. The
+     * pen is how far a line goes to `ink`.
+     */
+    kinds: {
+      plaster: { dark: 0.09, light: 0.09, line: 0.75 },
+      timber: { dark: 0.16, light: 0.15, line: 0.75 },
+      stone: { dark: 0.12, light: 0.1, line: 0.65 },
+      brick: { dark: 0.16, light: 0.14, line: 0.7 },
+      concrete: { dark: 0.1, light: 0.08, line: 0.7 },
+      mud: { dark: 0.07, light: 0.07, line: 0.7 },
+      metal: { dark: 0.12, light: 0.24, line: 0.6 },
+      thatch: { dark: 0.18, light: 0.2, line: 0.7 },
+      tile: { dark: 0.14, light: 0.18, line: 0.7 },
+      bark: { dark: 0.15, light: 0.18, line: 0.7 },
+      cloth: { dark: 0.26, light: 0.2, line: 0.65 },
+      canvas: { dark: 0.2, light: 0.24, line: 0.6 },
+      leather: { dark: 0.2, light: 0.3, line: 0.6 },
+      gunmetal: { dark: 0.2, light: 0.45, line: 0.6 },
+      polymer: { dark: 0.2, light: 0.34, line: 0.6 },
+    },
+    /** What a pen line leaves of the surface's own colour. */
+    ink: 0.4,
+    /**
+     * Added under the lighter brush on what is CARRIED: a gun and a soldier's gear
+     * are nearly black, and a share of that is no mark at all.
+     */
+    bare: 0.12,
+    /**
+     * The finish gone off the arrises of the weapon in hand
+     * (`entities/wornEdges.ts`): metres in from the edge where it is most
+     * handled, no more than `perMetre` of its distance from the eye, and how much
+     * of its kind's lighter brush that is.
+     */
+    worn: { width: 0.0024, perMetre: 0.006, strength: 1 },
   },
   /**
    * Cobblestone bump: fake relief height (metres) of a sett dome at

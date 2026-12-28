@@ -88,6 +88,7 @@ import {
   VIEW_GLASS,
   VIEW_GLOW,
   viewBlendedPrograms,
+  viewCelDefines,
   viewCelProgram,
   viewEmissivePrograms,
   type ViewProgram,
@@ -109,7 +110,13 @@ export interface ViewDrawSegment {
   readonly colors: ArrayLike<number> | null;
   /** uv a vertex, or null. */
   readonly uvs: ArrayLike<number> | null;
-  /** The emissive table's 1-based slot for an UNLIT segment; 0 for any other. */
+  /** A weapon part's third distance a vertex (`entities/wornEdges.ts`), or null. */
+  readonly third?: ArrayLike<number> | null;
+  /**
+   * The emissive table's 1-based slot for an UNLIT segment; a CEL one's surface
+   * kind, and `MARKS_LAID` more where its `uvs` are metres on its marks
+   * (`viewProgram.ts`); 0 for any other.
+   */
   readonly slot: number;
   /** Whether it is drawn into the glow's mask: unlit, a colour above black, and not `noGlow`. */
   readonly glows: boolean;
@@ -224,6 +231,8 @@ export class ViewDraw {
    * change, not up to five times a frame (`Renderer.onRefused`).
    */
   private refusalTold = false;
+  /** Every texture a cel material of the weapon binds: no recipe of its has one of its own. */
+  private readonly handles: { readonly paintTiles: OwnTexture };
   private maskRefusalTold = false;
   private readonly unhook: () => void;
 
@@ -233,11 +242,14 @@ export class ViewDraw {
     private readonly emissiveRecipe: EmissiveRecipe,
     /** The cel recipes the kit is born wearing: their pipelines are asked here, ahead. */
     celRecipes: readonly CelRecipe[],
+    /** The painted marks' tiles. */
+    tiles: OwnTexture,
     private readonly pull: ViewPull,
     failed: (reason: string) => void,
   ) {
     const device = renderer.device;
     this.device = device;
+    this.handles = { paintTiles: tiles };
     this.failed = failed;
     const n = segments.length;
     this.capacity = Math.max(1, n);
@@ -283,7 +295,7 @@ export class ViewDraw {
       if (s.colors) colors.set(s.colors, v * 4);
       else for (let c = 0; c < count; c++) colors[(v + c) * 4 + 3] = 1;
       if (s.uvs) uvs.set(s.uvs, v * 2);
-      let slot = s.kind === "unlit" ? s.slot : 0;
+      let slot = s.kind === "unlit" || s.kind === "cel" ? s.slot : 0;
       if (s.kind === "glass") {
         // The material's colour and alpha as Babylon's uniforms held them:
         // float32, rounded once.
@@ -291,6 +303,7 @@ export class ViewDraw {
         slot = ++glassSlot;
       }
       if (slot > 0) for (let c = 0; c < count; c++) uvs2[(v + c) * 2] = slot;
+      if (s.third) for (let c = 0; c < count; c++) uvs2[(v + c) * 2 + 1] = s.third[c];
       this.first[i] = at;
       this.count[i] = s.indices.length;
       this.unlit[i] = s.kind === "unlit" ? 1 : 0;
@@ -481,7 +494,6 @@ export class ViewDraw {
       this.emissiveBlock.write(this.emissiveRecipe.values);
       for (const [recipe, slot] of this.materials) {
         slot.block.write(recipe.values);
-        slot.group.refresh(recipe.textures);
       }
     }
   }
@@ -513,11 +525,11 @@ export class ViewDraw {
       this.device,
       "view: material",
       [CEL_MATERIAL_BLOCK, ...CEL_MATERIAL_TEXTURES],
-      recipe.defines,
+      viewCelDefines(recipe.defines),
       { [CEL_MATERIAL_BLOCK.var]: block.buffer },
     );
     block.write(recipe.values);
-    group.refresh(recipe.textures);
+    group.refresh(this.handles);
     this.materials.set(recipe, { block, group, pipeline: this.cels.get(key)! });
   }
 
@@ -572,6 +584,8 @@ export class ViewDraw {
     const n = this.instances;
     this.ours = pending && n > 0;
     if (!this.ours) return;
+    // The tiles have no view until their mips are made, a frame or two in.
+    for (const slot of this.materials.values()) slot.group.refresh(this.handles);
     const queue = this.device.queue;
     queue.writeBuffer(this.matrixBuffer, 0, this.matrices, 0, n * MATRIX_FLOATS);
     if (this.anyMasked) {

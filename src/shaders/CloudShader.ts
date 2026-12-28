@@ -34,7 +34,7 @@
  * draws the lumps back to front and the test is LEQUAL, so a later tie wins —
  * which is the state `CloudDraw`'s pipeline is built with.
  */
-import type { Color3, Vector3, Vector3Like } from "../math";
+import { Color3, type Vector3, type Vector3Like } from "../math";
 import type { CloudField, CloudRecipe } from "../render/cloudProgram";
 
 /** What `Sky` hands the paint. Colours are display-ready, like every palette here. */
@@ -46,6 +46,8 @@ export interface CloudLook {
   haze: Color3;
   /** The dome's top. */
   zenith: Color3;
+  /** The dome's middle colour, or null for halfway between the two. */
+  mid: Color3 | null;
   glow: Color3;
   litShare: number;
   hazeAtHorizon: number;
@@ -86,6 +88,7 @@ export class CloudPaint implements CloudRecipe {
       litColor: rgb(look.lit),
       hazeColor: rgb(look.haze),
       zenithColor: rgb(look.zenith),
+      midColor: rgb(look.mid ?? Color3.Lerp(look.zenith, look.haze, 0.5)),
       glowColor: rgb(look.glow),
       look: Float32Array.of(look.litShare, look.hazeAtHorizon, look.lining, look.wrap),
       form: Float32Array.of(look.facetShare, look.shadeSky, look.belly, look.air),

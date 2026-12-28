@@ -120,6 +120,13 @@ export interface SkySpec {
    * dome melts into the fogged ridge instead of cutting against it.
    */
   horizonColor: string;
+  /**
+   * The colour about forty degrees up, where the dome turns from one end to the
+   * other. Absent is halfway between them, which over a warm horizon under a blue
+   * zenith is a grey neither of them has in it. From the ground the eye is mostly
+   * below this, so it is what says what colour the sky IS.
+   */
+  midColor?: string;
   /** Baked star field: colour, count, and 0..1 brightness. */
   starColor: string;
   starCount: number;
@@ -392,6 +399,11 @@ export interface EnvironmentSpec {
    * chalky on the up-facing ledges.
    */
   ridgeScreeColor: string;
+  /**
+   * What the broadleaves in a rolling rim's woods are, so that they are the trees
+   * standing on the map in front of them. Absent is the dark green broadleaf.
+   */
+  rimLeaf?: "maple";
   accentColor: string;
   skyColor: string;
   fogColor: string;
@@ -584,7 +596,7 @@ export interface EnvironmentSpec {
   sky?: SkySpec;
   /**
    * How hard the paper grain pass is pushed on this map. Each field defaults to
-   * its `CONFIG.graphics` value, which is Hollowmere's.
+   * its `CONFIG.graphics` value.
    *
    * The map scales the effect; the PLAYER still decides whether it runs at
    * all (`settings.paperGrain`). Those are different questions: a heavy
@@ -597,8 +609,17 @@ export interface EnvironmentSpec {
     aberration?: number;
     /** The chroma push — see `CONFIG.graphics.vivid`. */
     vivid?: number;
-    /** The midtone S-curve — see `CONFIG.graphics.contrast`. */
+    /** The midtone S-curve; negative opens a night map's tones — see `CONFIG.graphics.contrast`. */
     contrast?: number;
+    /**
+     * The map's SHADE: the colour the dark tones lean to and how far (`tint`, 0..1),
+     * and how far they are opened (`open`, 1 being doubled at the darkest). A shadow
+     * is lit by the sky, so on a map with a warm sun it is cool, and one that is only
+     * less of the sun is brown. The pen stays black, and it is gone by the fog.
+     */
+    shade?: { color: string; tint: number; open?: number };
+    /** The same for the bright tones: what the sun is putting on everything it reaches. */
+    glow?: { color: string; tint: number };
   };
   /**
    * The wet sheen on cobbled ground, overriding `CONFIG.graphics.spec.cobble`.
@@ -803,6 +824,7 @@ export function applyEnvironment(
     // which is what lets five of the six maps say nothing and be bit-identical.
     wearColor: Color3.FromHexString(env.wear?.color ?? "#000000"),
     wearAmount: env.wear?.amount ?? 0,
+    soilColor: Color3.FromHexString(env.floorColor),
   });
   // The ground's wet sheen is the map's weather, and it is tuned against the
   // key light's elevation — which this function has just changed. Pushed here

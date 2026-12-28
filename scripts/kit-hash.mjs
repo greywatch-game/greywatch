@@ -902,10 +902,10 @@ async function hashModelJobs(jobs) {
           if (p.wrecked) rig.paint(true);
           data = rig;
         } else if (p.kind === "soldier") {
-          // The rig, joints and segments, and its side's kit, which our
+          // The rig, joints and segments, its side's near figure and its kit, which our
           // renderer draws every body of that side as instances of.
           const rig = SM.buildSoldier(p.team);
-          data = { rig, drawing: SM.soldierKits()[rig.kit] };
+          data = { rig, drawing: SM.soldierKits()[rig.kit], figure: SM.soldierFigures()[rig.kit] };
         } else if (p.kind === "zone") {
           const w = zoneWorld(p.points);
           const zoneMats = new Proxy(mats, { get: (t, prop) => (prop === "celRecipe" ? (m) => m : t[prop]) });

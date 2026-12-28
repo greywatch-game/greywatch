@@ -12,6 +12,8 @@ import { Vector3 } from "../math";
 import type { CelMaterialFactory } from "../shaders/CelShader";
 import { buildOptics, ironSightFloor, type OpticMount } from "./optics";
 import {
+  onPistolGrip,
+  onForegrip,
   BODY,
   METAL,
   magDropAxis,
@@ -102,7 +104,7 @@ const CHEEK_TOP = Math.min(0.082, ironSightFloor(MOUNT, CHEEK_FRONT_Z) - CHEEK_G
 /** Where each hand grips, in rifle-local units. */
 const GRIP_HAND = new Vector3(0.02, -0.16, -0.165);
 const GRIP_ELBOW = new Vector3(0.26, -0.555, -0.535);
-const SUPPORT_HAND = new Vector3(-0.02, -0.075, 0.4);
+const SUPPORT_HAND = new Vector3(-0.02, -0.088, 0.445);
 const SUPPORT_ELBOW = new Vector3(-0.3, -0.5, 0.12);
 
 /**
@@ -628,8 +630,8 @@ export function buildRifle(
     // Matches the `ejectPort` box above: brass leaves the right side of the
     // receiver, not the middle of the gun.
     ejectPort: new Vector3(0.05, 0.04, 0.06),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW },
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.16, -0.1785) },
+    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: onForegrip(-0.088, 0.452) },
     magazine,
     magDrop: magDropAxis(MAG_RAKE),
     // A dry SCAR locks its carrier back, and the heel of the support hand

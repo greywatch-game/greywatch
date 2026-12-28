@@ -433,22 +433,30 @@ FINDINGS #8's older 1.37 ms for four does not reproduce; see the note there.
   question answered twice: a bone is worth having where the RIG can already put the
   joint somewhere the one box could not follow. The crouch bends knees and ankles, so
   they earn one each.
-- **The rifle is not a bone.** It stays parented to `torso` and rides that body.
-  Giving it one drops it out of hands that cannot open — a fist has no finger to
-  let go with — so the weapon falls away while two fists stay cupped around
-  nothing. What a corpse does instead is let its ARMS fall off the rifle: each arm
-  is two bones since the elbow went in, and the shoulders' ranges are wide because
-  the carried pose (both hands solved onto the rifle) is a twist of up to 1.3 rad
-  that every range has to contain. **Both arms are solved EVERY POSE now** — the rifle
+- **The rifle is not a bone, and a corpse keeps it in its right HAND**
+  (`SoldierModel.rifleInHand`, which the pool calls as it takes a body and
+  `resetSoldierPose` undoes). Giving it a body drops it out of hands that cannot
+  open, so the weapon falls away while two fists stay cupped around nothing;
+  leaving it on the chest, where a living body carries it, stood it straight up off
+  a man on his back. The hand is closed on the grip and stands as the rifle does at
+  the moment of death, so nothing jumps, and from there it falls with that arm. The
+  LEFT arm falls off it: each arm is two bones, and the shoulders' ranges are wide
+  because the carried pose (both wrists solved onto the rifle) is a twist of up to
+  1.5 rad that every range has to contain. **Both arms are solved EVERY POSE now** — the rifle
   kicks, lowers, is carried at a sprint and is canted through a reload — and the
   poser clamps the knee, the ankle and the neck inside their ranges, because a body
   can die at any point of a stride. Measured by killing a bot in each extreme pose
   (strafe both ways, sprint carry, crouch run, mid-reload, aim up at full twist): no
   joint jumps further over the first six frames of the fall than a standing death's
-  do. **The hips' ROLL ranges look inverted against Babylon's Euler** — a positive
+  do. **A hip is measured off the CHEST, so its range holds the waist as well**: the
+  chest is bladed and twisted over planted feet (its yaw, 0.9) and a body on one
+  knee leaning into its rifle is a fold of 2.3 rad. **Havok's 6DoF limits read in the
+  rig's own sign**, a fold NEGATIVE: killed kneeling, the lead hip held its -2.02 and
+  opened smoothly under [-2.5, 1.1], and jumped 1.3 rad in one frame under the mirror
+  of it. The hips' ROLL ranges still look inverted by that rule — a positive
   `rotation.z` on the LEFT hip carries the boot INBOARD, and that side is the one
-  given 0.8 — and nobody has checked which convention Havok's 6DoF limits read in;
-  the gait keeps its sideways roll under 0.4 either way.
+  given 0.8 — and only the pitch was measured; the gait keeps its sideways roll
+  under 0.4 either way.
 - **A corpse sinks; it cannot fade.** The cel shader writes alpha 1.0 outright and
   its materials are shared per COLOUR by `CelMaterialFactory`, so an alpha write would
   dim every bot on the map.

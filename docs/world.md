@@ -836,7 +836,10 @@ exist because each turned out to be a statement about Hollowmere rather than abo
 the game: `sky.discRadius` (0 draws no disc **and** switches the god rays off, via
 the zero-`moonDir` contract `Sky.clear` already documents), `sky.haloStrength`,
 `grade` (the map scales the paper grain pass; the PLAYER still decides whether it runs
-at all), `groundSpec` (the wet cobble sheen, which `config/graphics.ts` warns is tuned to the
+at all, and its `shade` and `glow` are the hues of the map's shadow and of its sun —
+`docs/rendering.md`), `sky.midColor` (the dome forty degrees up, which is most of the sky
+a player on the ground sees; absent, it is halfway between the ends, a grey where one is
+warm and the other blue), `groundSpec` (the wet cobble sheen, which `config/graphics.ts` warns is tuned to the
 key light's elevation), and `lighting.lampIntensity` (0 removes the player's
 shoulder lamp, which otherwise spends one of the sixteen light slots).
 
@@ -1097,7 +1100,8 @@ undoing any puts black holes in the cobbles:
   and the symptom is not a sunken road but the road's own outline shell showing
   through as black blobs, because the shell passes the depth test where the surface it
   belongs to does not.
-- **Its cuts are the terrain's own grid lines, and nothing between them**, so a slab
+- **Its cuts are the terrain's own grid lines and, between them, only the rim's one
+  line in from each edge** (`ROAD_RIM`), so a slab
   quad coincides with a terrain quad corner for corner. Subdividing finer is strictly
   *worse*: a mid-cell sample lands on the wrong side of the terrain's diagonal.
   `surfaceAt(x, z, true)` — the upper envelope of the cell's two triangle planes —
@@ -1438,7 +1442,14 @@ the setts read as sunk between kerbs and the ink finds the edge by itself.
 - **Visual only, exactly like the road under it**: no collider, no `WorldBox`,
   nothing a ray, a body, the nav grid, the cover bake or the collision bake can
   see, so `npm run parity` does not move. It is on the ROAD merge (no shadow,
-  never block-keyed), in two tones — two draw calls map-wide.
+  never block-keyed), in three tones — three draw calls map-wide.
+- **The course is OLD, and what age has done to it is bounded by what it is for**
+  (`KERB_GONE`, `KERB_SNAPPED`, `KERB_CREEP`, `KERB_HEAVE`): a stone in fifty gone, one
+  in seventeen snapped short, each end crept off the line and heaved by its own
+  amount. The creep stays inside what covers the setts' cut edge and the heave under a
+  boot's sole, an end stone is never one of the lost, and the mossed tone is no darker
+  than the others — a darker one reads as a missing stone, and the course as a dashed
+  line.
 - **Written as vertex data, never as a box part per stone.** Cinderhaven lays
   ~7,900 stones (78k triangles); a `Build.box` per stone was a `Mesh` object each
   for the merge to throw away and cost that map's build ~250 ms, and writing the
@@ -1446,8 +1457,16 @@ the setts read as sunk between kerbs and the ink finds the edge by itself.
   Lengths and tones are rolled off the stone's WORLD position, never
   `Math.random()`.
 
-A road over level ground still collapses to the single box it always was
-(`terrainSlab` returns null), so this costs nothing on the shipped map. `terrace`,
+**AN ASPHALT OR A DIRT ROAD HAS NO KERB: IT CRUMBLES INTO THE GROUND**, and it is the
+road's own shader that does it (`docs/rendering.md`, "The rim of a road"). What this
+layer owes is where: `terrainSlab`, `terrainRibbon` and `terrainFan` write into `uv.x`
+how far in from OPEN ground each vertex is, at most `ROAD_RIM` (1.2 m), and `openGround`
+in `kit/terrain.ts` answers what is open by asking `onRoad` past the edge — the kerb's
+own rule, so a road is whole across a crossing, at a T and along a junction's mouth, and
+the rim runs out over one span beside each. **A road's `uv` is that distance and nothing
+else**: its texture is sampled at `vPosW.xz`. A road over level ground is therefore a
+slab of `terrainSlab`'s like any other, with a cut at each rim, and the function says
+whether the ground was level, which is what the lane dashes ask. `terrace`,
 `ramp`, `stairs`, `jetty` and `bridge` do not bend: they carry walkable box
 colliders, and bending only their visuals would put the surface you see out of
 agreement with the surface bullets spark off. The ones with a long run instead take
@@ -1803,11 +1822,24 @@ after.
   what makes sharing the pines' cached materials safe. **Every tree has a
   trunk**: at 150 m a crown with nothing under it reads as hanging in the air
   before anything else about it reads at all.
-- **What it costs is DRAWS.** Four tones per run of woods, so the woods are cut
+- **A far tree is the near tree's OUTLINE.** It is 35 to 70 pixels tall, so what tells
+  is the edge: a spruce is whorls of boughs whose rims run out to hanging tips and back
+  (`whorl`), a broadleaf is separate clumps on a forked bole with sky between them
+  (`clump`), each in two tones with the light one on top. A smooth cone and a single
+  ball read as a different game from the trees on the plain. **A whorl is closed
+  underneath**, the woods being looked UP at. Past `TREE_FULL` metres from the boundary a
+  tree is drawn with fewer of either. How a tree is shaped is a hash of where it stands
+  (`lay`) and never a draw from the sowing stream, so a shape can change and no tree move.
+- **A map says when its broadleaves are maples** (`EnvironmentSpec.rimLeaf`,
+  `RIM_MAPLE`): Kurenai's valley is red, and green balls on the hills behind it were a
+  wood from somewhere else.
+- **What it costs is DRAWS.** Five tones per run of woods, so the woods are cut
   into `WOOD_RUNS` (5) rather than the rim's ten. Measured on Coldharbour with
   the shipped profiler: at ten runs the woods were +0.13–0.19 ms of the tick
-  from every vantage; at five, +0.04–0.10 ms and +8–12 draws. The ~6,800 trees
-  are about 200k vertices, which the GPU does not notice. They are receivers
+  from every vantage; at five, +0.04–0.10 ms and +8–12 draws (measured with four
+  tones). Coldharbour's ~5,300 trees are about 405k vertices and Kurenai's ~4,200 about
+  318k: 0.05 to 0.07 ms of `gpu.frame` at 3840x2160 over single balls and cones on
+  Coldharbour, 0.01 on Kurenai, and ~40 ms of the map's build. They are receivers
   only (`noShadowCaster`), for the rim's own reason.
 
 ### When the borderland IS the landform

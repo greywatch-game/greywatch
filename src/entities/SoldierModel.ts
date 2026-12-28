@@ -1,7 +1,8 @@
 /**
- * SoldierModel.ts — The bot rig: ~40 boxes and faceted lofts (`facet.ts` — the
- * body and the rifle; the slung launcher is still boxes) merged down to
- * fifteen SEGMENTS a kit — one a joint, and the visor — plus
+ * SoldierModel.ts — The soldier's rig, and the body it is drawn as FAR OFF:
+ * boxes and faceted lofts (`facet.ts`) merged down to
+ * fifteen SEGMENTS a kit — one a joint, and the visor. The NEAR body is
+ * `soldierFigure.ts`', skinned to these same joints (`writeRigFigure`). Plus
  * the procedural poser (animateSoldier: a `SoldierPose` — gait in any
  * direction, aim, twist, crouch, the rifle's kick, carry and reload — solved by
  * `soldierPose.ts` and written onto the rig's joints by `poseSoldier`, with
@@ -60,6 +61,7 @@ import { Color3, Matrix, Quaternion, Vector3, type Vector3Like } from "../math";
 import { Joint, JointTree, measureBody, type BodySphere } from "./rigJoints";
 import type { BoneJoint } from "./soldierBones";
 import { mergeParts, Part, PartNode, worldMatrixOf } from "../world/parts";
+import { surfaceIndex, type SurfaceKind } from "../world/surfaceKinds";
 import {
   CENTER_HEIGHT,
   GUN_AT,
@@ -78,11 +80,16 @@ import {
 // Type-only, so no runtime edge is created — the same import `Vehicle` takes
 // for the same reason. `DamageKind` lives with the shot that carries it.
 import type { DamageKind } from "../systems/CombatSystem";
+import { HOLD_L, HOLD_R, wristOf } from "./hand";
+import { buildFigure, type FigureDrawing } from "./soldierFigure";
 
 /**
- * The bot soldier rig: a humanoid built to be cheap enough to draw sixteen
- * of at once, and detailed enough to be read as a soldier at the range one is
- * usually shot at.
+ * The soldier rig, and the body it is drawn as FAR OFF: a humanoid cheap enough
+ * to draw forty-eight of at once and shaped enough to be read as a soldier at
+ * the range one is usually shot at. **Near enough to be looked at it is drawn as
+ * a skinned figure on these same joints** (`soldierFigures`,
+ * `soldierFigure.ts`), so this body is a STAND-IN for that one and is cut to its
+ * masses and its paint: a change to either's silhouette is a change to both.
  *
  * Every limb is built from several boxes and then **merged into one geometry
  * per SEGMENT**, the same trick `RifleModel.buildRifle` uses to collapse ~50
@@ -106,8 +113,8 @@ import type { DamageKind } from "../systems/CombatSystem";
  * that rank, times the bodies, the rest of each instance's corners drawn as
  * nothing — and since every segment can land at every rank, a segment's
  * corners are paid at every rank some body draws it: GROWING THE LONGEST
- * segment (the torso's 1,056 corners, against a body's 5,352) multiplies
- * across the ranks, up to ~14.8k vertex invocations a body where 5,352 are
+ * segment (a torso's 888 corners, against a body's 5,340) multiplies
+ * across the ranks, up to ~13k vertex invocations a body where 5,340 are
  * real. The only paint that is not free is an EMISSIVE, which cannot join the
  * palette and is a segment of its own (the visor), drawn by its own program —
  * a matte colour missing from `KIT_PALETTE` is refused at the build. Pouches, a
@@ -170,6 +177,17 @@ export interface SoldierKit {
   suit: string;
   /** Webbing: belt, pouches, pack, bedroll, antenna, boots. */
   webbing: string;
+  /** The uniform, and the darker of its two cloths: flaps, facings, patches. */
+  cloth: string;
+  clothDark: string;
+  /** Boots and straps, rubber and polymer, bare steel, buckles, and a rifle's wood. */
+  leather: string;
+  rubber: string;
+  metal: string;
+  brass: string;
+  furniture: string;
+  /** The rifle: `GUN`, the one colour that is no side's. */
+  gun: string;
   /** The friend/foe colour, from `CONFIG.teams`. */
   accent: string;
   /** The visor's emissive, from `CONFIG.teams`. */
@@ -189,6 +207,14 @@ const KITS: readonly SoldierKit[] = [
     armor: "#474436",
     suit: "#272521",
     webbing: "#3a3126",
+    cloth: "#5d5640",
+    clothDark: "#453f2f",
+    leather: "#3b2a1c",
+    rubber: "#1c1b1a",
+    metal: "#3d3d40",
+    brass: "#7a6a45",
+    furniture: "#5c3f24",
+    gun: GUN,
     accent: CONFIG.teams[0].color,
     visor: CONFIG.teams[0].eyeColor,
     face: "brim",
@@ -197,6 +223,14 @@ const KITS: readonly SoldierKit[] = [
     armor: "#3a4250",
     suit: "#1d2129",
     webbing: "#2b303a",
+    cloth: "#47505f",
+    clothDark: "#323a47",
+    leather: "#2a2321",
+    rubber: "#17191d",
+    metal: "#4a4f57",
+    brass: "#6d6552",
+    furniture: "#5a3820",
+    gun: GUN,
     accent: CONFIG.teams[1].color,
     visor: CONFIG.teams[1].eyeColor,
     face: "respirator",
@@ -241,13 +275,42 @@ export const OWN_KIT: SoldierKit = KITS[0];
  */
 const KIT_PALETTE: readonly string[] = [
   GUN,
-  ...KITS.flatMap((kit) => [kit.armor, kit.suit, kit.webbing, kit.accent]),
+  ...KITS.flatMap((kit) => [
+    kit.armor, kit.suit, kit.webbing, kit.accent, kit.cloth, kit.clothDark,
+    kit.leather, kit.rubber, kit.metal, kit.brass, kit.furniture,
+  ]),
+];
+
+/** What each colour of a kit is made of, for the marks painted on a soldier up close, in `KIT_PALETTE`'s order. */
+const KIT_ROLES: readonly SurfaceKind[] = [
+  "canvas", "leather", "canvas", "none", "cloth", "cloth",
+  "leather", "none", "gunmetal", "none", "none",
+];
+
+/**
+ * Each kit slot's surface kind, by the 1-based slot. The accent has none: it is
+ * the friend/foe colour, and nothing is painted over it.
+ */
+export const KIT_SURFACES: readonly number[] = [
+  0, surfaceIndex("gunmetal"), ...KITS.flatMap(() => KIT_ROLES.map(surfaceIndex)),
 ];
 
 /** Hex to its 1-based slot in `KIT_PALETTE`. Absent is a colour the build refuses. */
 const KIT_SLOT: ReadonlyMap<string, number> = new Map(
   KIT_PALETTE.map((hex, i) => [hex.toLowerCase(), i + 1]),
 );
+
+/** A colour's slot, or the refusal every paint on a body meets (`paint`). */
+function kitSlot(hex: string): number {
+  const slot = KIT_SLOT.get(hex.toLowerCase());
+  if (slot === undefined) {
+    throw new Error(
+      `[soldier] ${hex} is painted on a rig but is not in KIT_PALETTE: add it to the palette ` +
+        "(an emissive cannot join one, and is a segment of its own, as the visor is)",
+    );
+  }
+  return slot;
+}
 
 /**
  * `KIT_PALETTE` as the factory takes it (`bodyCelRecipe`). Built once: the
@@ -297,26 +360,26 @@ type PosedJoint = (typeof POSED_JOINTS)[number];
 // the pose is solved there, off the same numbers this rig is built from.
 
 /** Where the shoulder joints hang off the torso joint. */
-const SHOULDER_X = 0.28;
+const SHOULDER_X = 0.2;
 const SHOULDER_Y = 0.42;
 
 /**
- * The arm, in segments: shoulder to elbow, elbow to wrist, and wrist to the
- * middle of the fist, which is the point the solve puts on the rifle.
+ * The arm, in segments: shoulder to elbow, elbow to wrist — the point the
+ * solve puts on the rifle's side — and wrist to the middle of the fist as the
+ * far body draws one.
  */
 const UPPER_ARM = 0.29;
 const FOREARM = 0.26;
 const HAND = 0.05;
 
 /**
- * Where each fist closes, in the RIFLE's frame: the right on the pistol grip,
- * the left under the receiver just ahead of the magazine. The left is not on
- * the handguard, and that is a reach rather than a style: the handguard is
- * 0.68 m from the left shoulder and the arm is 0.60, so a hand there is a
- * straight arm at best and an arm that cannot arrive at worst.
+ * Where each WRIST stands, in the RIFLE's frame, for a hand closed on it: the
+ * right behind and outboard of the pistol grip, the left under the handguard
+ * just ahead of the magazine. They are the hands' own (`soldierFigure.ts`
+ * models a hand about its grip and `wristOf` says where that leaves its wrist).
  */
-const GRIP_R: [number, number, number] = [0, -0.1, -0.11];
-const GRIP_L: [number, number, number] = [0, -0.07, 0.1];
+const WRIST_R = wristOf(HOLD_R);
+const WRIST_L = wristOf(HOLD_L);
 
 /**
  * The sign that turns an elbow's bend into `rotation.x`, READ off the matrix
@@ -375,7 +438,7 @@ function solveArm(
 ): number {
   _reach.set(target.x - x, target.y - SHOULDER_Y, target.z);
   const upper = UPPER_ARM;
-  const lower = FOREARM + HAND;
+  const lower = FOREARM;
   const len = Math.max(_reach.length(), 1e-6);
   const d = clamp(len, Math.abs(upper - lower) + 0.01, upper + lower - 0.001);
   _dn.copyFrom(_reach).scaleInPlace(1 / len);
@@ -462,7 +525,7 @@ export const RAGDOLL_LINKS: Readonly<Partial<Record<BoneJoint, BoneLink>>> = {
     z: [-0.5, 0.5],
   },
   // The shoulders are the one pair NOT posed near zero: both hands are on the
-  // rifle, so each carries `solveArm`'s answer (a twist of up to 1.3 rad), and
+  // rifle, so each carries `solveArm`'s answer (a twist of up to 1.5 rad), and
   // every range here has to contain every pose that solve reaches — the aim,
   // the sprint carry, the kick and each beat of the reload — with room to
   // spare, or the arm snaps on the frame of death. The twist is where most of
@@ -472,14 +535,14 @@ export const RAGDOLL_LINKS: Readonly<Partial<Record<BoneJoint, BoneLink>>> = {
     pivot: [-SHOULDER_X, SHOULDER_Y, 0],
     x: [-1.8, 1.4],
     y: [-1.7, 1.7],
-    z: [-0.8, 1.7],
+    z: [-1.4, 1.7],
   },
   shoulderR: {
     parent: "torso",
     pivot: [SHOULDER_X, SHOULDER_Y, 0],
     x: [-1.8, 1.4],
     y: [-1.7, 1.7],
-    z: [-1.7, 0.8],
+    z: [-1.7, 1.1],
   },
   // The elbow is a hinge like the knee, folding the OTHER way: `rotation.x`
   // bends a forearm forward on the negative side, and the carried pose sits at
@@ -498,19 +561,22 @@ export const RAGDOLL_LINKS: Readonly<Partial<Record<BoneJoint, BoneLink>>> = {
     y: [-0.1, 0.1],
     z: [-0.1, 0.1],
   },
+  // A hip is measured off the CHEST, so it takes the waist's share as well as
+  // its own: the chest bladed and turned over planted feet is its yaw, and a
+  // body down on one knee leaning into its rifle is most of a fold.
   hipL: {
     parent: "torso",
     pivot: [-0.12, -0.12, 0],
-    x: [-0.9, 1.4],
-    y: [-0.3, 0.3],
-    z: [-0.15, 0.8],
+    x: [-2.5, 1.1],
+    y: [-0.9, 0.9],
+    z: [-0.45, 0.8],
   },
   hipR: {
     parent: "torso",
     pivot: [0.12, -0.12, 0],
-    x: [-0.9, 1.4],
-    y: [-0.3, 0.3],
-    z: [-0.8, 0.15],
+    x: [-2.5, 1.1],
+    y: [-0.9, 0.9],
+    z: [-0.8, 0.45],
   },
   // The knee is a HINGE and the only joint here with a one-way range: it folds
   // to 2.7 and is allowed a few hundredths the other way for numerical slack,
@@ -647,7 +713,21 @@ export interface SoldierRig {
   kneeR: Joint;
   ankleL: Joint;
   ankleR: Joint;
-  /** The rifle held across the chest. Carried by the torso, not a bone. */
+  /**
+   * The HANDS, at the wrists, and the PELVIS, at the waist. None of the three
+   * is a bone: each hangs off one — a forearm, the chest — by a rotation that
+   * is written with the pose, a hand's so that it stands as the rifle does
+   * whatever the forearm behind it is doing, the pelvis's so that it stands as
+   * the FEET do under a chest that leans and turns. A corpse keeps the last
+   * one written, so a hand falls with its arm, still closed.
+   */
+  handL: Joint;
+  handR: Joint;
+  pelvis: Joint;
+  /**
+   * The rifle. Not a bone: a living body carries it on the chest, and a corpse
+   * in the right HAND, which is still closed on the grip (`rifleInHand`).
+   */
   gun: Joint;
   /**
    * The rocket launcher slung across the back — switched off on every rig
@@ -671,6 +751,8 @@ export interface SoldierRig {
   readonly kit: number;
   /** Every segment, in its kit's order, with the joint each hangs off — see `RigSegment`. */
   readonly segments: readonly RigSegment[];
+  /** The joints the NEAR drawing is skinned to, in `FIGURE_JOINTS`' order (`soldierFigure.ts`). */
+  readonly figure: readonly Joint[];
   /**
    * Whether the body is in the world: the one switch every roster, the death
    * cam and the culling read (`setRigEnabled`). It was the root MESH's own
@@ -802,34 +884,37 @@ function lengthwise(
  * Paint is the read that dies first — at dusk, in mist, or against a bright
  * Coldharbour sky a body is a value and not a hue — and a helmet is the part of
  * a soldier a player sees before any of the rest of them. So the sides differ
- * in the OUTLINE of the head as well as in its colour: Valeguard wear a peaked
- * helmet with a short neck guard, Redline a respirator under a long shroud.
- * Both are drawn in `armor`, so a side pays no mesh for having a face.
+ * in the OUTLINE of the head as well as in its colour, as their figures do up
+ * close (`soldierFigure.ts`): one a peaked helmet over a scarf, the other a
+ * respirator under a flared one, with a hood spread on its shoulders.
  */
 function faceParts(kit: SoldierKit): SegmentLoft[] {
-  const part = (rings: Ring[]): SegmentLoft => ({ color: kit.armor, rings });
+  const part = (color: string, rings: Ring[]): SegmentLoft => ({ color, rings });
   return kit.face === "brim"
     ? [
-        // A peak off the rim shading the visor, and a guard flaring out down
-        // the back of the neck.
-        part([
-          { y: 0.08, w: 0.25, d: 0.09, k: 0.35, z: 0.175 },
-          { y: 0.1, w: 0.27, d: 0.09, k: 0.35, z: 0.165 },
+        part(kit.armor, [
+          { y: 0.132, w: 0.2, d: 0.07, k: 0.45, z: 0.13 },
+          { y: 0.152, w: 0.2, d: 0.07, k: 0.45, z: 0.125 },
         ]),
-        part([
-          { y: 0.03, w: 0.24, d: 0.05, k: 0.3, z: -0.175 },
-          { y: 0.1, w: 0.27, d: 0.06, k: 0.3, z: -0.15 },
+        part(kit.accent, [
+          { y: -0.075, w: 0.2, d: 0.2, k: 0.5, z: 0.004 },
+          { y: -0.03, w: 0.23, d: 0.225, k: 0.5, z: 0.006 },
+          { y: 0.02, w: 0.18, d: 0.18, k: 0.5, z: 0.004 },
         ]),
       ]
     : [
-        // A filter over the mouth, under a shroud that hangs past the collar.
-        part([
-          { y: -0.04, w: 0.11, d: 0.1, k: 0.5, z: 0.13 },
-          { y: 0.035, w: 0.13, d: 0.12, k: 0.5, z: 0.12 },
+        part(kit.armor, [
+          { y: 0.095, w: 0.285, d: 0.325, k: 0.45, z: -0.002 },
+          { y: 0.115, w: 0.25, d: 0.29, k: 0.45, z: -0.002 },
         ]),
-        part([
-          { y: -0.04, w: 0.28, d: 0.06, k: 0.3, z: -0.165 },
-          { y: 0.1, w: 0.27, d: 0.07, k: 0.3, z: -0.15 },
+        part(kit.rubber, [
+          { y: 0.02, w: 0.1, d: 0.1, k: 0.5, z: 0.115 },
+          { y: 0.075, w: 0.1, d: 0.1, k: 0.5, z: 0.11 },
+        ]),
+        part(kit.suit, [
+          { y: -0.115, w: 0.36, d: 0.25, k: 0.5, z: -0.006 },
+          { y: -0.04, w: 0.24, d: 0.21, k: 0.5, z: -0.008 },
+          { y: 0.04, w: 0.19, d: 0.18, k: 0.5, z: -0.012 },
         ]),
       ];
 }
@@ -886,16 +971,7 @@ function buildRig(view: number): SoldierRig {
    * left to give it. It cannot reach a player: the kit is module constants,
    * so the first rig any build makes throws, in every build.
    */
-  const paint = (p: Part, color: string): void => {
-    const slot = KIT_SLOT.get(color.toLowerCase());
-    if (slot === undefined) {
-      throw new Error(
-        `[soldier] ${color} is painted on a rig but is not in KIT_PALETTE: add it to the palette ` +
-          "(an emissive cannot join one, and is a segment of its own, as the visor is)",
-      );
-    }
-    writePaletteIndex(p.geometry, slot);
-  };
+  const paint = (p: Part, color: string): void => writePaletteIndex(p.geometry, kitSlot(color));
 
   /**
    * Builds one limb from a list of boxes, merges it, and hangs it off a joint.
@@ -933,149 +1009,135 @@ function buildRig(view: number): SoldierRig {
     });
   };
 
-  // --- torso: plate carrier, webbing, pack, and the team's bandolier ---
+  // --- the torso: the figure's own masses (`soldierFigure.ts`), a loft where
+  // it has a surface ---
   //
-  // Lofted rather than boxed: the carrier is a V from the shoulders to a
-  // narrower waist, and every corner is cut, which is what stops a body reading
-  // as a stack of cubes beside a world of faceted trees and gabled roofs. It
-  // carries three colours — armor, webbing, accent — and is ONE mesh however
-  // many parts it is cut from and however many of them it is painted in.
+  // Lofted rather than boxed: a V from the shoulders to a narrower waist with
+  // every corner cut. It is ONE segment however many parts it is cut from and
+  // however many colours it is painted in, and it is the LONGEST one a body
+  // has, whose corners are paid at every rank it lands on.
   const torso = tree.add("bot-torso", body);
   torso.position.y = TORSO_Y;
+  const rigged = kit.face === "respirator";
   segment("bot-torso-m", torso, [
-    // The shell: waist, ribs, the broad chest, and the slope into the collar.
+    // The jacket: waist, ribs, chest, and the slope into the neck.
     {
-      color: kit.armor,
+      color: kit.cloth,
       rings: [
-        { y: -0.02, w: 0.34, d: 0.22, k: 0.35 },
-        { y: 0.14, w: 0.38, d: 0.25, k: 0.35 },
-        { y: 0.36, w: 0.46, d: 0.28, k: 0.35 },
-        { y: 0.46, w: 0.44, d: 0.26, k: 0.45 },
-        { y: 0.51, w: 0.3, d: 0.2, k: 0.5 },
+        { y: -0.02, w: 0.32, d: 0.22, k: 0.45 },
+        { y: 0.08, w: 0.3, d: 0.21, k: 0.45 },
+        { y: 0.27, w: 0.35, d: 0.25, k: 0.42 },
+        { y: 0.38, w: 0.36, d: 0.24, k: 0.45 },
+        { y: 0.46, w: 0.26, d: 0.18, k: 0.5 },
       ],
     },
-    // The plate, a trapezoid standing proud of the chest and leaning with it.
+    // The seat, or the smock's skirt over it.
     {
-      color: kit.armor,
+      color: kit.cloth,
+      rings: rigged
+        ? [
+            { y: -0.25, w: 0.4, d: 0.3, k: 0.45, z: -0.005 },
+            { y: -0.03, w: 0.34, d: 0.24, k: 0.45 },
+          ]
+        : [
+            { y: -0.17, w: 0.28, d: 0.2, k: 0.45, z: -0.008 },
+            { y: -0.04, w: 0.34, d: 0.235, k: 0.45, z: -0.006 },
+          ],
+    },
+    // The belt.
+    {
+      color: rigged ? kit.leather : kit.webbing,
       rings: [
-        { y: 0.17, w: 0.3, d: 0.05, k: 0.3, z: 0.135 },
-        { y: 0.43, w: 0.36, d: 0.05, k: 0.3, z: 0.15 },
+        { y: -0.048, w: 0.355, d: 0.25, k: 0.45 },
+        { y: -0.002, w: 0.345, d: 0.245, k: 0.45 },
       ],
     },
-    // The collar the neck stands out of.
+    // The plate carrier, or the chest rig: one block round the ribs and the
+    // row of magazines across the front of it.
     {
-      color: kit.armor,
-      rings: [
-        { y: 0.47, w: 0.3, d: 0.22, k: 0.5 },
-        { y: 0.55, w: 0.25, d: 0.19, k: 0.5 },
-      ],
-    },
-    // Webbing: the hips under the belt (which close the gap the old chest left
-    // above the thighs), the belt, two magazine pouches under the plate, a
-    // canteen on the right hip, the pack, its bedroll, and the antenna off
-    // that. All one mesh with the belt, so the load-out costs what the belt did.
-    {
-      color: kit.webbing,
-      rings: [
-        { y: -0.15, w: 0.32, d: 0.2, k: 0.3 },
-        { y: -0.04, w: 0.36, d: 0.24, k: 0.35 },
-      ],
+      color: rigged ? kit.webbing : kit.armor,
+      rings: rigged
+        ? [
+            { y: 0.07, w: 0.33, d: 0.25, k: 0.45, z: 0.01 },
+            { y: 0.235, w: 0.36, d: 0.27, k: 0.45, z: 0.01 },
+          ]
+        : [
+            { y: 0.09, w: 0.34, d: 0.29, k: 0.42 },
+            { y: 0.29, w: 0.35, d: 0.32, k: 0.42 },
+            { y: 0.41, w: 0.27, d: 0.28, k: 0.42 },
+          ],
     },
     {
-      color: kit.webbing,
-      rings: [
-        { y: -0.05, w: 0.37, d: 0.25, k: 0.35 },
-        { y: 0.06, w: 0.385, d: 0.265, k: 0.35 },
-      ],
+      color: rigged ? kit.clothDark : kit.webbing,
+      rings: rigged
+        ? [
+            { y: 0.066, w: 0.29, d: 0.05, k: 0.3, z: 0.155 },
+            { y: 0.24, w: 0.29, d: 0.05, k: 0.3, z: 0.162 },
+          ]
+        : [
+            { y: 0.1, w: 0.255, d: 0.045, k: 0.3, z: 0.18 },
+            { y: 0.23, w: 0.255, d: 0.045, k: 0.3, z: 0.185 },
+          ],
     },
-    ...[-0.11, 0.11].map(
-      (x): SegmentLoft => ({
-        color: kit.webbing,
-        rings: [
-          { y: 0.07, w: 0.1, d: 0.07, k: 0.25, x, z: 0.15 },
-          { y: 0.2, w: 0.1, d: 0.08, k: 0.25, x, z: 0.155 },
-        ],
-      }),
-    ),
+    // The pack, and what is rolled on it: slung under, or over the top.
     {
-      color: kit.webbing,
+      color: rigged ? kit.clothDark : kit.webbing,
       rings: [
-        { y: 0.0, w: 0.09, d: 0.09, k: 0.5, x: 0.2, z: -0.06 },
-        { y: 0.11, w: 0.09, d: 0.09, k: 0.5, x: 0.2, z: -0.06 },
+        { y: rigged ? 0.08 : 0.1, w: 0.27, d: 0.13, k: 0.35, z: rigged ? -0.18 : -0.205 },
+        { y: rigged ? 0.38 : 0.42, w: 0.26, d: 0.14, k: 0.4, z: rigged ? -0.185 : -0.205 },
       ],
     },
     {
-      color: kit.webbing,
+      color: kit.cloth,
       rings: [
-        { y: 0.1, w: 0.28, d: 0.12, k: 0.3, z: -0.18 },
-        { y: 0.4, w: 0.3, d: 0.14, k: 0.3, z: -0.19 },
+        { y: -0.175, w: 0.1, d: 0.1, k: 0.5 },
+        { y: 0.175, w: 0.1, d: 0.1, k: 0.5 },
       ],
-    },
-    // The bedroll is a roll: an octagon laid along x across the top of the pack.
-    {
-      color: kit.webbing,
-      rings: [
-        { y: -0.16, w: 0.1, d: 0.1, k: 0.5 },
-        { y: 0.16, w: 0.1, d: 0.1, k: 0.5 },
-      ],
-      at: [0, 0.45, -0.19],
+      at: rigged ? [0, 0.425, -0.2] : [0, 0.055, -0.205],
       rot: [0, 0, Math.PI / 2],
     },
-    // The antenna tops out 3 cm above the helmet: a soldier's tell against the
-    // sky, and short enough not to read as a mast.
-    [0.03, 0.34, 0.03, 0.13, 0.62, -0.19, kit.webbing],
-    // The bandolier crosses the chest and stands proud of it front and back,
-    // so the body's share of the team colour is on both faces.
-    [0.075, 0.58, 0.31, -0.02, 0.26, 0, kit.accent, 0.5],
+    // The side's colour: a sash over the rig, or a flash on the plate and one
+    // on the pack; and one's aerial, 3 cm above the helmet.
+    ...(rigged
+      ? ([[0.055, 0.5, 0.29, -0.02, 0.25, 0.012, kit.accent, 0.62]] as SegmentPart[])
+      : ([
+          [0.06, 0.04, 0.34, 0.075, 0.335, 0, kit.accent],
+          [0.1, 0.045, 0.02, 0, 0.345, -0.28, kit.accent],
+          [0.012, 0.44, 0.012, -0.145, 0.58, -0.19, kit.rubber],
+        ] as SegmentPart[])),
   ]);
 
-  // --- head: a domed helmet, the side's own face, and a glowing visor ---
-  //
-  // The helmet is a dome of five rings rather than a cube, flared at the rim,
-  // and the visor now sits UNDER that rim on a face of its own rather than
-  // being painted across the helmet's front — which is the one change that
-  // turns the head from a block into a helmet on somebody.
+  // --- the head: a domed helmet, the side's own face, and a glowing visor ---
   const head = tree.add("bot-head", torso);
   head.position.y = HEAD_ABOVE_TORSO;
   segment("bot-head-m", head, [
     {
       color: kit.armor,
       rings: [
-        { y: 0.085, w: 0.285, d: 0.305, k: 0.4, z: -0.005 },
-        { y: 0.12, w: 0.29, d: 0.31, k: 0.4 },
-        { y: 0.185, w: 0.27, d: 0.29, k: 0.45 },
-        { y: 0.225, w: 0.21, d: 0.23, k: 0.5 },
-        { y: 0.245, w: 0.12, d: 0.13, k: 0.5 },
+        { y: 0.092, w: 0.25, d: 0.285, k: 0.42, z: -0.002 },
+        { y: 0.15, w: 0.242, d: 0.282, k: 0.42 },
+        { y: 0.2, w: 0.205, d: 0.24, k: 0.45 },
+        { y: 0.232, w: 0.14, d: 0.165, k: 0.5 },
+        { y: 0.246, w: 0.06, d: 0.07, k: 0.5 },
       ],
     },
     ...faceParts(kit),
-    // Neck, and the face under the rim: the dark undersuit's balaclava.
+    // The face under the rim, and the neck.
     {
-      color: kit.suit,
+      color: rigged ? kit.rubber : kit.suit,
       rings: [
-        { y: -0.07, w: 0.12, d: 0.12, k: 0.4 },
-        { y: 0.03, w: 0.12, d: 0.12, k: 0.4 },
+        { y: -0.05, w: 0.11, d: 0.12, k: 0.45 },
+        { y: 0.01, w: 0.11, d: 0.17, k: 0.45, z: 0.015 },
+        { y: 0.1, w: 0.15, d: 0.2, k: 0.45, z: 0.01 },
       ],
     },
-    {
-      color: kit.suit,
-      rings: [
-        { y: 0.0, w: 0.15, d: 0.16, k: 0.35, z: 0.015 },
-        { y: 0.1, w: 0.19, d: 0.2, k: 0.35, z: 0.01 },
-      ],
-    },
-    // Chin straps down both cheeks.
-    [0.015, 0.09, 0.02, -0.095, 0.05, 0.02, kit.webbing],
-    [0.015, 0.09, 0.02, 0.095, 0.05, 0.02, kit.webbing],
-    // The helmet band, and the one mesh this rig pays for the team read — the
-    // head is what clears a wall first and is often all there is to shoot at.
-    // It wraps the whole dome now that the visor sits below the rim and there
-    // is nothing on the helmet's front for it to cross.
+    // The helmet band: the head is what clears a wall first and is often all
+    // there is to shoot at.
     {
       color: kit.accent,
       rings: [
-        { y: 0.115, w: 0.296, d: 0.316, k: 0.4 },
-        { y: 0.16, w: 0.288, d: 0.308, k: 0.42 },
+        { y: 0.135, w: 0.254, d: 0.294, k: 0.42 },
+        { y: 0.165, w: 0.244, d: 0.282, k: 0.43 },
       ],
     },
   ]);
@@ -1084,64 +1146,64 @@ function buildRig(view: number): SoldierRig {
   // the visors' table (`VISOR_COLORS`, by the view), and it carries no ink
   // by the glow's mask, which it is drawn into (`noInk`'s intent).
   hang(head, () => {
-    const p = new Part("bot-visor", createBox({ width: 0.15, height: 0.04, depth: 0.05 }));
-    p.position.set(0, 0.058, 0.118);
+    const p = new Part("bot-visor", createBox({ width: 0.138, height: 0.044, depth: 0.05 }));
+    p.position.set(0, 0.114, 0.12);
     writePaletteIndex(p.geometry, view + 1);
     return { name: "bot-visor", geometry: p.geometry, local: worldMatrixOf(p, new Matrix()), emissive: true };
   });
 
-  // --- arms: an upper arm under a team pauldron, an elbow, a forearm and a
-  // gloved hand, both hands solved onto the rifle ---
+  // --- the arms: a sleeve under the side's colour, an elbow, a forearm and a
+  // glove, both wrists solved onto the rifle ---
   /**
-   * The pauldron is `accent` rather than `armor`, which is what makes the
-   * shoulders a team read from every angle for no draw call at all. It is also
-   * the highest thing on the body after the helmet, so it is what shows over a
-   * wall and what a rooftop looks down on.
+   * The shoulder is `accent`, which is what makes the shoulders a team read
+   * from every angle: a plate laid over the arm on one side, a broad band round
+   * it on the other. It is also the highest thing on the body after the helmet,
+   * so it is what shows over a wall and what a rooftop looks down on.
    *
-   * **The forearm is a segment of its own, and that is the one mesh per arm
-   * the elbow costs**: it hangs off a joint the upper arm does not, so it cannot
-   * merge with it. It is drawn in `suit` alone, glove included, so the elbow
-   * is exactly one mesh and not two.
+   * The forearm is a segment of its own, the one split the paint cannot fix: it
+   * hangs off a joint the upper arm does not.
    */
   const upperArm = (out: number): SegmentPart[] => [
     {
-      // A PLATE over the shoulder rather than a knob on it: shallow, wider
-      // than it is tall, and shifted outboard so its lower edge flares off the
-      // arm. The arm is carried raised, so a tall cap here reads as a ball
-      // tipped forward at the rifle.
       color: kit.accent,
-      rings: [
-        { y: -0.045, w: 0.2, d: 0.19, k: 0.3, x: 0.018 * out },
-        { y: 0.02, w: 0.19, d: 0.18, k: 0.35, x: 0.01 * out },
-        { y: 0.05, w: 0.12, d: 0.13, k: 0.5 },
-      ],
+      rings: rigged
+        ? [
+            { y: -0.13, w: 0.134, d: 0.142, k: 0.45 },
+            { y: -0.05, w: 0.142, d: 0.15, k: 0.45 },
+          ]
+        : [
+            { y: -0.105, w: 0.13, d: 0.15, k: 0.4, x: 0.02 * out },
+            { y: 0.0, w: 0.14, d: 0.16, k: 0.42, x: 0.012 * out },
+            { y: 0.03, w: 0.1, d: 0.12, k: 0.5, x: 0.004 * out },
+          ],
     },
     {
-      color: kit.suit,
+      color: kit.cloth,
       rings: [
-        { y: 0.02, w: 0.13, d: 0.13, k: 0.4 },
-        { y: -0.16, w: 0.12, d: 0.125, k: 0.4 },
-        { y: -UPPER_ARM - 0.02, w: 0.1, d: 0.105, k: 0.4 },
+        { y: -UPPER_ARM - 0.02, w: 0.1, d: 0.104, k: 0.45 },
+        { y: -0.12, w: 0.116, d: 0.124, k: 0.45 },
+        { y: 0.01, w: 0.124, d: 0.134, k: 0.45, x: -0.008 * out },
+        { y: 0.055, w: 0.07, d: 0.08, k: 0.5, x: -0.028 * out },
       ],
     },
   ];
   const foreArm = (): SegmentPart[] => [
     {
-      // The elbow pad, standing proud of the joint, into a tapering forearm.
-      color: kit.suit,
+      color: kit.cloth,
       rings: [
-        { y: 0.035, w: 0.105, d: 0.1, k: 0.45, z: -0.005 },
-        { y: -0.05, w: 0.115, d: 0.115, k: 0.4 },
-        { y: -FOREARM, w: 0.085, d: 0.08, k: 0.4 },
+        { y: 0.035, w: 0.1, d: 0.1, k: 0.45, z: -0.004 },
+        { y: -0.06, w: 0.104, d: 0.102, k: 0.45 },
+        { y: -FOREARM + 0.03, w: 0.082, d: 0.082, k: 0.45 },
       ],
     },
     {
-      // The glove: wider across the knuckles than at the wrist.
+      // The glove from its cuff to the knuckles, turned in to the grip.
       color: kit.suit,
       rings: [
-        { y: -FOREARM + 0.01, w: 0.085, d: 0.075, k: 0.3 },
-        { y: -FOREARM - HAND, w: 0.075, d: 0.1, k: 0.35, z: 0.005 },
-        { y: -FOREARM - HAND - 0.04, w: 0.06, d: 0.075, k: 0.4 },
+        { y: -FOREARM + 0.045, w: 0.09, d: 0.088, k: 0.45 },
+        { y: -FOREARM - 0.01, w: 0.074, d: 0.074, k: 0.45, z: 0.004 },
+        { y: -FOREARM - HAND, w: 0.082, d: 0.09, k: 0.4, z: 0.012 },
+        { y: -FOREARM - HAND - 0.045, w: 0.064, d: 0.07, k: 0.45, z: 0.018 },
       ],
     },
   ];
@@ -1158,6 +1220,17 @@ function buildRig(view: number): SoldierRig {
   const [shoulderL, elbowL] = arm("L", -SHOULDER_X);
   const [shoulderR, elbowR] = arm("R", SHOULDER_X);
 
+  const hand = (side: "L" | "R", elbow: Joint): Joint => {
+    const wrist = tree.add(`bot-hand${side}`, elbow);
+    wrist.position.y = -FOREARM;
+    wrist.quaternion = new Quaternion();
+    return wrist;
+  };
+  const handL = hand("L", elbowL);
+  const handR = hand("R", elbowR);
+  const pelvis = tree.add("bot-pelvis", torso);
+  pelvis.quaternion = new Quaternion();
+
   // --- rifle: one merged block held across the chest ---
   const gun = tree.add("bot-gun", torso);
   gun.position.set(...GUN_AT);
@@ -1165,8 +1238,8 @@ function buildRig(view: number): SoldierRig {
   // cheapest detail on the whole model, on the part of it that is held out in
   // front of the body and read against the sky. The long parts are lofted
   // along the bore (`lengthwise`); the magazine and the grip stand vertical,
-  // raked the way a real one is, and the grip sits where `GRIP_R` closes a
-  // fist and the magazine's front edge where `GRIP_L` does.
+  // raked the way a real one is, and the grip sits where `HOLD_R` closes a hand
+  // (`hand.ts`).
   segment("bot-rifle", gun, [
     // Receiver, tapering slightly into the handguard.
     lengthwise(GUN, [
@@ -1177,8 +1250,8 @@ function buildRig(view: number): SoldierRig {
     // Stock: drops a little and deepens toward the butt.
     lengthwise(GUN, [
       { z: -0.14, w: 0.055, h: 0.08, k: 0.3, dy: 0.005 },
-      { z: -0.3, w: 0.06, h: 0.1, k: 0.3, dy: -0.01 },
-      { z: -0.35, w: 0.065, h: 0.12, k: 0.25, dy: -0.015 },
+      { z: -0.26, w: 0.055, h: 0.1, k: 0.3, dy: -0.01 },
+      { z: -0.305, w: 0.055, h: 0.12, k: 0.25, dy: -0.02 },
     ]),
     // Handguard, octagonal, and the barrel and brake out of it.
     lengthwise(GUN, [
@@ -1249,35 +1322,31 @@ function buildRig(view: number): SoldierRig {
 
   // --- legs ---
   /**
-   * Thigh, shin and boot, hung off a hip, a knee and an ankle.
-   *
-   * Lofted like the rest of the body: a thigh that narrows from the hip to the
-   * knee, a shin that swells at the calf and pinches at the ankle, and a boot
-   * whose instep slopes from the toe up into the shaft rather than a brick
-   * with a smaller brick in front of it. The joints are where they always were
-   * — the knee at the bottom of the thigh, the ankle at the bottom of the shin,
-   * the sole at the ankle's -0.07 — so the crouch's solve and the bone table
-   * are unchanged. Each segment still carries ONE colour (armor, suit,
-   * webbing), so the plate on the thigh, the kneepad and the toe cap are
-   * silhouette that costs nothing and a leg is still three meshes.
+   * Thigh, shin and boot, hung off a hip, a knee and an ankle: a thigh that
+   * narrows to the knee, a shin that swells at the calf — trousers bloused on a
+   * boot, or a jackboot to under the knee — and a boot whose instep slopes from
+   * the toe up into the shaft. The knee is at the bottom of the thigh, the ankle
+   * at the bottom of the shin and the sole at the ankle's -0.07, which is what
+   * the crouch's solve and the bone table stand on.
    */
   const leg = (name: string, hip: Joint): [Joint, Joint] => {
+    const out = Math.sign(hip.position.x);
     segment(name, hip, [
       {
-        color: kit.armor,
+        color: kit.cloth,
         rings: [
-          { y: 0.03, w: 0.19, d: 0.2, k: 0.35 },
-          { y: -0.12, w: 0.185, d: 0.2, k: 0.35, z: 0.005 },
-          { y: -0.33, w: 0.15, d: 0.16, k: 0.35, z: 0.01 },
-          { y: -THIGH - 0.01, w: 0.135, d: 0.145, k: 0.4 },
+          { y: -THIGH - 0.01, w: 0.134, d: 0.138, k: 0.45, z: 0.004 },
+          { y: -0.27, w: 0.15, d: 0.16, k: 0.45 },
+          { y: -0.08, w: 0.18, d: 0.2, k: 0.42, x: -0.018 * out, z: -0.004 },
+          { y: 0.04, w: 0.16, d: 0.19, k: 0.45, x: -0.036 * out, z: -0.006 },
         ],
       },
-      // The thigh plate, a tapered slab standing proud of the front.
+      // The cargo pocket.
       {
-        color: kit.armor,
+        color: kit.clothDark,
         rings: [
-          { y: -0.06, w: 0.15, d: 0.04, k: 0.3, z: 0.1 },
-          { y: -0.29, w: 0.125, d: 0.04, k: 0.3, z: 0.09 },
+          { y: -0.27, w: 0.03, d: 0.11, k: 0.3, x: 0.075 * out },
+          { y: -0.13, w: 0.03, d: 0.11, k: 0.3, x: 0.08 * out },
         ],
       },
     ]);
@@ -1285,19 +1354,21 @@ function buildRig(view: number): SoldierRig {
     knee.position.y = -THIGH;
     segment(name, knee, [
       {
-        color: kit.suit,
+        color: rigged ? kit.leather : kit.cloth,
         rings: [
-          { y: 0.02, w: 0.13, d: 0.14, k: 0.4 },
-          { y: -0.12, w: 0.135, d: 0.15, k: 0.4, z: -0.01 },
-          { y: -SHIN, w: 0.1, d: 0.11, k: 0.4 },
+          { y: -SHIN, w: 0.094, d: 0.102, k: 0.45 },
+          { y: rigged ? -0.24 : -0.27, w: rigged ? 0.108 : 0.128, d: rigged ? 0.118 : 0.132, k: 0.45, z: -0.004 },
+          { y: -0.12, w: 0.126, d: 0.138, k: 0.45, z: -0.007 },
+          { y: 0.02, w: 0.134, d: 0.138, k: 0.45, z: 0.005 },
         ],
       },
-      // The kneepad, over the joint so it rides the fold.
+      // The knee pad, over the joint so it rides the fold.
       {
-        color: kit.suit,
+        color: rigged ? kit.leather : kit.armor,
         rings: [
-          { y: 0.06, w: 0.15, d: 0.07, k: 0.4, z: 0.055 },
-          { y: -0.06, w: 0.14, d: 0.08, k: 0.4, z: 0.06 },
+          { y: -0.06, w: 0.09, d: 0.04, k: 0.45, z: 0.075 },
+          { y: 0.0, w: 0.112, d: 0.05, k: 0.45, z: 0.08 },
+          { y: 0.06, w: 0.09, d: 0.04, k: 0.45, z: 0.075 },
         ],
       },
     ]);
@@ -1307,20 +1378,12 @@ function buildRig(view: number): SoldierRig {
       {
         // Sole to shaft in one loft: the rings slide back and shorten as they
         // rise, which is the instep.
-        color: kit.webbing,
+        color: kit.leather,
         rings: [
-          { y: -0.07, w: 0.14, d: 0.26, k: 0.3, z: 0.035 },
-          { y: -0.035, w: 0.135, d: 0.24, k: 0.3, z: 0.03 },
-          { y: 0.0, w: 0.125, d: 0.15, k: 0.35 },
-          { y: 0.07, w: 0.115, d: 0.125, k: 0.35, z: -0.005 },
-        ],
-      },
-      // The toe cap.
-      {
-        color: kit.webbing,
-        rings: [
-          { y: -0.07, w: 0.13, d: 0.08, k: 0.45, z: 0.125 },
-          { y: -0.03, w: 0.11, d: 0.06, k: 0.45, z: 0.12 },
+          { y: -0.07, w: 0.1, d: 0.27, k: 0.4, z: 0.05 },
+          { y: -0.035, w: 0.098, d: 0.25, k: 0.42, z: 0.044 },
+          { y: 0.0, w: 0.09, d: 0.14, k: 0.42, z: 0.01 },
+          { y: 0.1, w: 0.1, d: 0.108, k: 0.45 },
         ],
       },
     ]);
@@ -1338,6 +1401,9 @@ function buildRig(view: number): SoldierRig {
 
   const rig: SoldierRig = {
     tree,
+    handL,
+    handR,
+    pelvis,
     root,
     body,
     torso,
@@ -1357,6 +1423,10 @@ function buildRig(view: number): SoldierRig {
     launcher,
     kit: view,
     segments,
+    figure: [
+      torso, pelvis, head, shoulderL, shoulderR, elbowL, elbowR, handL, handR,
+      hipL, hipR, kneeL, kneeR, ankleL, ankleR, gun, launcher,
+    ],
     // On, as a node is built — every owner switches it at once.
     enabled: true,
     centerHeight,
@@ -1394,6 +1464,7 @@ function buildRig(view: number): SoldierRig {
  * `rotation`; a joint has no quaternion to leak.)
  */
 export function resetSoldierPose(rig: SoldierRig): void {
+  rig.gun.outside = null;
   for (const { node, position } of rig.rest) {
     node.pose = null;
     node.rotation.setAll(0);
@@ -1402,6 +1473,22 @@ export function resetSoldierPose(rig: SoldierRig): void {
   }
   animateSoldier(rig, REST_POSE);
 }
+
+/**
+ * Leaves the rifle in the right hand for as long as this body is a corpse:
+ * from here it stands where the hand does and falls with that arm, instead of
+ * standing up off the chest of a man on his back. Called by the pool as it
+ * takes the body (`RagdollSystem.spawn`), at a pose whose hand is on the grip, so
+ * nothing jumps; `resetSoldierPose` undoes it.
+ */
+export function rifleInHand(rig: SoldierRig): void {
+  const hand = rig.handR.world;
+  const held = new Matrix();
+  rig.gun.outside = () => GUN_IN_HAND.multiplyToRef(hand, held);
+}
+
+/** The rifle's joint in the right hand's frame: the two stand alike, a wrist apart. */
+const GUN_IN_HAND = Matrix.TranslationToRef(-WRIST_R[0], -WRIST_R[1], -WRIST_R[2], new Matrix());
 
 /**
  * Switches a body in or out of the world: the rig's own switch, the one every
@@ -1452,6 +1539,21 @@ export function writeRigDrawing(rig: SoldierRig, out: Float32Array, at: number):
     }
     seg.local.multiplyToRef(seg.joint.world, _meshWorld);
     out.set(_meshWorld.m, o);
+  }
+}
+
+/**
+ * Composes the rig's joints and writes what its NEAR drawing is skinned to
+ * into `out` from `at`: every joint of `rig.figure`, sixteen floats apiece,
+ * and sixteen zeros for one switched off (the launcher). Allocates nothing.
+ */
+export function writeRigFigure(rig: SoldierRig, out: Float32Array, at: number): void {
+  rig.tree.compute();
+  const joints = rig.figure;
+  for (let i = 0; i < joints.length; i++) {
+    const o = at + i * 16;
+    if (jointOn(joints[i])) out.set(joints[i].world.m, o);
+    else out.fill(0, o, o + 16);
   }
 }
 
@@ -1543,6 +1645,17 @@ export function soldierKits(): readonly KitDrawing[] {
   });
 }
 
+const figureDrawings: (FigureDrawing | null)[] = KITS.map(() => null);
+
+/**
+ * Every side's NEAR drawing, by the VIEW: the skinned figure a body is drawn
+ * as while it is near enough to be looked at (`render/FigureDraw.ts`). Built
+ * once, the first time it is asked for.
+ */
+export function soldierFigures(): readonly FigureDrawing[] {
+  return KITS.map((kit, view) => (figureDrawings[view] ??= buildFigure(kit, kitSlot, view + 1)));
+}
+
 /** A segment's drawing out of its merged parts: the merge at identity, or one part in its own frame. */
 function mergeSegment(parts: Part[], name: string): KitSegment {
   // A group of ONE was never merged — it kept its own transform, as the mesh
@@ -1592,15 +1705,15 @@ function kitDrawingOf(segments: readonly KitSegment[]): KitDrawing {
  * worth reading, the hand and the cant are the whole of it.
  */
 const RELOAD_KEYS: readonly (readonly [number, 0 | 1, number, number, number])[] = [
-  [0, 0, ...GRIP_L],
-  [0.12, 0, 0, -0.22, 0.12],
-  [0.24, 1, -0.06, -0.02, 0.36],
-  [0.36, 1, -0.13, 0.12, 0.25],
-  [0.48, 1, -0.13, 0.1, 0.25],
-  [0.63, 0, 0, -0.25, 0.13],
-  [0.72, 0, 0, -0.16, 0.11],
-  [0.84, 0, ...GRIP_L],
-  [1, 0, ...GRIP_L],
+  [0, 0, ...WRIST_L],
+  [0.12, 0, -0.06, -0.24, 0.02],
+  [0.24, 1, -0.12, 0.02, 0.3],
+  [0.36, 1, -0.16, 0.12, 0.23],
+  [0.48, 1, -0.16, 0.1, 0.23],
+  [0.63, 0, -0.06, -0.27, 0.03],
+  [0.72, 0, -0.06, -0.2, 0.02],
+  [0.84, 0, ...WRIST_L],
+  [1, 0, ...WRIST_L],
 ];
 
 const _solved = newSoldierJoints();
@@ -1670,7 +1783,7 @@ function poseSoldier(rig: SoldierRig, j: Readonly<SoldierJoints>): void {
   Matrix.RotationYawPitchRollToRef(j.gunY, j.gunX, j.gunZ, _gunM);
 
   // --- hands ---
-  onRifle(rig, GRIP_R[0], GRIP_R[1], GRIP_R[2], _handR);
+  onRifle(rig, WRIST_R[0], WRIST_R[1], WRIST_R[2], _handR);
   const reload = j.reload;
   if (reload > 0 && reload < 1) {
     let i = 0;
@@ -1682,8 +1795,31 @@ function poseSoldier(rig: SoldierRig, j: Readonly<SoldierJoints>): void {
     reloadKey(rig, b, _keyB);
     Vector3.LerpToRef(_keyA, _keyB, t, _handL);
   } else {
-    onRifle(rig, GRIP_L[0], GRIP_L[1], GRIP_L[2], _handL);
+    onRifle(rig, WRIST_L[0], WRIST_L[1], WRIST_L[2], _handL);
   }
   rig.elbowL.rotation.x = solveArm(-SHOULDER_X, _handL, POLE_L, rig.shoulderL.rotation);
   rig.elbowR.rotation.x = solveArm(SHOULDER_X, _handR, POLE_R, rig.shoulderR.rotation);
+
+  // Each hand stands as the rifle does: the rifle's rotation, less the arm's.
+  Quaternion.RotationYawPitchRollToRef(j.gunY, j.gunX, j.gunZ, _qGun);
+  holdAs(_qGun, rig.shoulderL, rig.elbowL, rig.handL);
+  holdAs(_qGun, rig.shoulderR, rig.elbowR, rig.handR);
+  // And the pelvis as the feet do: the chest's own rotation undone.
+  Quaternion.RotationYawPitchRollToRef(j.torsoY, j.torsoX, j.torsoZ, _q);
+  rig.pelvis.quaternion!.set(-_q.x, -_q.y, -_q.z, _q.w);
+}
+
+const _qGun = new Quaternion();
+const _qArm = new Quaternion();
+const _qElbow = new Quaternion();
+const _qTurn = new Quaternion();
+
+/** Turns `hand`, hung off `elbow`, so that in the chest's frame it stands at `want`. */
+function holdAs(want: Quaternion, shoulder: Joint, elbow: Joint, hand: Joint): void {
+  const s = shoulder.rotation;
+  Quaternion.RotationYawPitchRollToRef(s.y, s.x, s.z, _qArm);
+  Quaternion.RotationYawPitchRollToRef(0, elbow.rotation.x, 0, _qElbow);
+  _qArm.multiplyToRef(_qElbow, _qTurn);
+  _qTurn.set(-_qTurn.x, -_qTurn.y, -_qTurn.z, _qTurn.w);
+  _qTurn.multiplyToRef(want, hand.quaternion!);
 }

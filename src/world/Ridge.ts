@@ -102,6 +102,7 @@ export type RidgeTone =
   | "needle"
   | "needleLit"
   | "leaf"
+  | "leafLit"
   | "bark";
 
 /** One merged run of rim, ready for the world's record. */
@@ -110,7 +111,7 @@ export interface RidgeSegment {
   key: string;
   /**
    * Which tone it takes: the rock, the foot that melts into the floor, or —
-   * on a rim stating `rolling.woods` — one of the four the trees on it wear.
+   * on a rim stating `rolling.woods` — one of the five the trees on it wear.
    * `MapBuilder` owns what each one is painted with.
    */
   tone: RidgeTone;
@@ -410,8 +411,19 @@ function ease(e0: number, e1: number, x: number): number {
  */
 const TREE_AREA = 40;
 
-/** Sides on a far tree. Six, as on the rim's corner fans, is round at range. */
-const TREE_SIDES = 6;
+/**
+ * How far past the boundary a tree is drawn in full, metres; beyond it a conifer
+ * loses a whorl and a broadleaf its limbs and half its clumps. On a map with a
+ * `borderland` the boundary is already a margin past anybody, so the nearest tree
+ * is over a hundred metres off and this is where one is some forty pixels tall.
+ */
+const TREE_FULL = 75;
+
+/** A deterministic 0..1 off a place, for how a tree is SHAPED: `sowWoods`' stream says where one stands. */
+function lay(x: number, z: number, salt: number): number {
+  const h = Math.sin(x * 12.9898 + z * 78.233 + salt * 37.719) * 43758.5453;
+  return h - Math.floor(h);
+}
 
 /** Runs the woods are cut into — see where `ridgeSegments` sows them. */
 const WOOD_RUNS = 5;
@@ -431,17 +443,11 @@ class TreeAccum {
   private readonly positions: number[] = [];
   private readonly indices: number[] = [];
 
-  private ring(
-    x: number,
-    y: number,
-    z: number,
-    r: number,
-    yaw: number,
-    sides = TREE_SIDES,
-  ): number {
+  /** Four points round an axis: a limb's girth, or a clump's shoulder. */
+  private ring(x: number, y: number, z: number, r: number, yaw: number): number {
     const at = this.positions.length / 3;
-    for (let k = 0; k < sides; k++) {
-      const a = yaw + (k / sides) * Math.PI * 2;
+    for (let k = 0; k < 4; k++) {
+      const a = yaw + (k / 4) * Math.PI * 2;
       this.positions.push(x + Math.cos(a) * r, y, z + Math.sin(a) * r);
     }
     return at;
@@ -453,77 +459,91 @@ class TreeAccum {
   }
 
   /** A band between two rings, outward. */
-  private band(lo: number, hi: number, sides = TREE_SIDES): void {
-    for (let k = 0; k < sides; k++) {
-      const k1 = (k + 1) % sides;
+  private band(lo: number, hi: number): void {
+    for (let k = 0; k < 4; k++) {
+      const k1 = (k + 1) % 4;
       this.indices.push(lo + k, lo + k1, hi + k1, lo + k, hi + k1, hi + k);
     }
   }
 
   /** A fan from a ring up to an apex, outward. */
-  private top(ring: number, apex: number): void {
-    for (let k = 0; k < TREE_SIDES; k++) {
-      this.indices.push(ring + k, ring + ((k + 1) % TREE_SIDES), apex);
-    }
-  }
-
-  /** A fan from an apex BELOW a ring up to it, outward and down. */
-  private bottom(apex: number, ring: number): void {
-    for (let k = 0; k < TREE_SIDES; k++) {
-      this.indices.push(apex, ring + ((k + 1) % TREE_SIDES), ring + k);
+  private top(ring: number, apex: number, sides: number): void {
+    for (let k = 0; k < sides; k++) {
+      this.indices.push(ring + k, ring + ((k + 1) % sides), apex);
     }
   }
 
   /**
-   * A bole: four sides, no caps — its foot is sunk and its head is inside
-   * the crown, so neither end is ever seen. Without one a tree at 150 m is a
-   * crown hanging in the air, which is the first thing that reads as wrong.
+   * A bole or a limb: four sides, no caps — its foot is sunk or inside the bole
+   * and its head is inside the crown, so neither end is ever seen. Without a bole
+   * a tree at 150 m is a crown hanging in the air, which is the first thing that
+   * reads as wrong.
    */
-  trunk(x: number, y0: number, z: number, r: number, y1: number): void {
-    const foot = this.ring(x, y0, z, r, 0, 4);
-    const head = this.ring(x, y1, z, r * 0.6, 0, 4);
-    this.band(foot, head, 4);
+  trunk(x0: number, y0: number, z0: number, r: number, x1: number, y1: number, z1: number): void {
+    this.band(this.ring(x0, y0, z0, r, 0), this.ring(x1, y1, z1, r * 0.6, 0));
   }
 
   /**
-   * One cone of a conifer, with a CAP under its skirt. The rim is seen from
-   * below — a hillside rising from the city — and an open skirt looked up
-   * into is a hole showing the hill through the tree.
+   * One whorl of a conifer's boughs: a skirt whose rim runs out to a tip and back
+   * to a notch `boughs` times, the tips hanging, so the tree is ragged down both
+   * sides. Closed underneath, since the rim is seen from below — a hillside rising
+   * from the city — and an open skirt looked up into is a hole showing the hill
+   * through the tree.
    */
-  cone(
+  whorl(
     x: number,
     y0: number,
     z: number,
     r: number,
     y1: number,
     yaw: number,
+    boughs: number,
   ): void {
-    const skirt = this.ring(x, y0, z, r, yaw);
-    this.top(skirt, this.point(x, y1, z));
-    // The cap takes its own ring: sharing the skirt's would average the two
+    const n = boughs * 2;
+    const rim = (): number => {
+      const at = this.positions.length / 3;
+      for (let k = 0; k < n; k++) {
+        const a = yaw + (k / n) * Math.PI * 2;
+        const tip = k % 2 === 0;
+        // No two boughs of a whorl are one length.
+        const out = tip ? r * (0.84 + 0.32 * lay(x + k, z, yaw)) : r * 0.6;
+        this.positions.push(x + Math.cos(a) * out, y0 - (tip ? 0.16 * r : 0), z + Math.sin(a) * out);
+      }
+      return at;
+    };
+    this.top(rim(), this.point(x, y1, z), n);
+    // The underside takes its own rim: sharing the skirt's would average the two
     // normals into a sideways one and light the underside like the flank.
-    const cap = this.ring(x, y0, z, r, yaw);
-    const centre = this.point(x, y0, z);
-    for (let k = 0; k < TREE_SIDES; k++) {
-      this.indices.push(centre, cap + ((k + 1) % TREE_SIDES), cap + k);
+    const under = rim();
+    for (let k = 0; k < n; k += 2) {
+      this.indices.push(under + k + 1, under + k, under + ((k + n - 1) % n));
     }
+    for (let k = 3; k + 2 < n; k += 2) this.indices.push(under + 1, under + k + 2, under + k);
   }
 
   /**
-   * A broadleaf crown: three rings, each turned half a side on the last, so
-   * six sides come out as a faceted ball rather than the diamond two rings
-   * make. Broadest a little under halfway, as a hedgerow ash is.
+   * One clump of a broadleaf's crown: a dome over a ragged rim, heavier above the
+   * rim than below it. A crown is several, standing apart enough for the sky to
+   * come in between them.
    */
-  crown(x: number, y: number, z: number, h: number, yaw: number): void {
-    const step = Math.PI / TREE_SIDES;
-    const base = this.point(x, y + 0.3 * h, z);
-    const a = this.ring(x, y + 0.42 * h, z, 0.3 * h, yaw);
-    const b = this.ring(x, y + 0.6 * h, z, 0.37 * h, yaw + step);
-    const c = this.ring(x, y + 0.82 * h, z, 0.27 * h, yaw);
-    this.bottom(base, a);
-    this.band(a, b);
-    this.band(b, c);
-    this.top(c, this.point(x, y + h, z));
+  clump(x: number, y: number, z: number, r: number, yaw: number): void {
+    const n = 8;
+    const rim = this.positions.length / 3;
+    for (let k = 0; k < n; k++) {
+      const a = yaw + (k / n) * Math.PI * 2;
+      const out = r * (k % 2 === 0 ? 0.98 : 0.76) * (0.9 + 0.2 * lay(x, z + k, yaw));
+      this.positions.push(x + Math.cos(a) * out, y - (k % 2 === 0 ? 0.2 * r : -0.06 * r), z + Math.sin(a) * out);
+    }
+    const crown = this.ring(x, y + 0.66 * r, z, 0.62 * r, yaw + 0.4);
+    // Two of the rim to one of the ring above it.
+    for (let k = 0; k < 4; k++) {
+      const [lo, mid, hi] = [rim + k * 2, rim + k * 2 + 1, rim + ((k * 2 + 2) % n)];
+      const [up, next] = [crown + k, crown + ((k + 1) % 4)];
+      this.indices.push(lo, mid, up, mid, next, up, mid, hi, next);
+    }
+    this.top(crown, this.point(x, y + 0.98 * r, z), 4);
+    const under = this.point(x, y - 0.62 * r, z);
+    for (let k = 0; k < n; k++) this.indices.push(under, rim + ((k + 1) % n), rim + k);
   }
 
   get empty(): boolean {
@@ -537,6 +557,62 @@ class TreeAccum {
     computeNormalsInto(this.positions, this.indices, normals);
     if (import.meta.env.DEV) assertOutsidePlay(this.positions, half);
     return new GeometryBuffer({ positions: this.positions, normals, indices: this.indices });
+  }
+}
+
+/** A spruce: whorls of boughs narrowing to a leader, the upper ones in the light. */
+function conifer(
+  dark: TreeAccum,
+  lit: TreeAccum,
+  bark: TreeAccum,
+  x: number,
+  y: number,
+  z: number,
+  h: number,
+  yaw: number,
+  full: boolean,
+): void {
+  bark.trunk(x, y, z, 0.03 * h, x, y + 0.3 * h, z);
+  const whorls = full ? 4 : 3;
+  const foot = 0.1 + 0.08 * lay(x, z, 1);
+  const wide = 0.24 + 0.07 * lay(x, z, 2);
+  for (let k = 0; k < whorls; k++) {
+    const f = k / whorls;
+    const y0 = y + (foot + (1 - foot) * f * 0.96) * h;
+    const r = wide * h * (1 - 0.8 * f);
+    const y1 = k === whorls - 1 ? y + h : y0 + (full ? 0.36 : 0.44) * h;
+    (f < 0.5 ? dark : lit).whorl(x, y0, z, r, y1, yaw + k * 2.4, full ? 6 : 4);
+  }
+}
+
+/** A broadleaf: a forked bole under clumps that stand apart, the top of the crown in the light. */
+function broadleaf(
+  dark: TreeAccum,
+  lit: TreeAccum,
+  bark: TreeAccum,
+  x: number,
+  y: number,
+  z: number,
+  h: number,
+  yaw: number,
+  full: boolean,
+): void {
+  // Off upright by a little, each its own way: a plumb wood is a planted one.
+  const lean = 0.05 * h * (lay(x, z, 3) - 0.5);
+  const tx = x + Math.cos(yaw) * lean;
+  const tz = z + Math.sin(yaw) * lean;
+  bark.trunk(x, y, z, 0.035 * h, tx, y + 0.55 * h, tz);
+  lit.clump(tx, y + 0.74 * h, tz, 0.24 * h, yaw);
+  const round = full ? 4 : 2;
+  for (let k = 0; k < round; k++) {
+    const a = yaw + ((k + 0.6 * lay(x, z, 4 + k)) / round) * Math.PI * 2;
+    const out = (0.15 + 0.08 * lay(x, z, 8 + k)) * h;
+    const up = (0.42 + 0.24 * lay(x, z, 12 + k)) * h;
+    const r = (full ? 0.19 + 0.05 * lay(x, z, 16 + k) : 0.25) * h;
+    const cx = tx + Math.cos(a) * out;
+    const cz = tz + Math.sin(a) * out;
+    if (full && k % 2 === 0) bark.trunk(x, y + 0.28 * h, z, 0.02 * h, cx, y + up, cz);
+    (up > 0.58 * h ? lit : dark).clump(cx, y + up, cz, r, a);
   }
 }
 
@@ -848,9 +924,9 @@ function assertOutsidePlay(positions: number[], half: number): void {
 }
 
 /**
- * The trees on one segment of a rolling rim, as up to four meshes' worth of
- * geometry — conifer skirts, conifer tops, broadleaf crowns and the boles
- * under all of them.
+ * The trees on one segment of a rolling rim, as up to five surfaces' worth of
+ * geometry — a conifer's lower whorls and its upper, a broadleaf's shaded clumps
+ * and its lit, and the boles under all of them.
  *
  * **Sown per QUAD of the face and weighted by its ground area**, never on a
  * grid of stations: a corner fan is ninety-odd stations at one toe point, so
@@ -891,6 +967,7 @@ function sowWoods(
   const needle = new TreeAccum();
   const needleLit = new TreeAccum();
   const leaf = new TreeAccum();
+  const leafLit = new TreeAccum();
   const bark = new TreeAccum();
   const P = (col: Float64Array, j: number, axis: number): number =>
     col[j * 3 + axis];
@@ -941,16 +1018,12 @@ function sowWoods(
         const h = broad ? 8 + 5 * size : 8 + 8 * size * size;
         // Nothing the rim draws may stand where a player can: the crown's
         // reach, not the trunk's foot, is what `assertOutsidePlay` measures.
-        const r = (broad ? 0.36 : 0.3) * h;
+        const r = (broad ? 0.48 : 0.36) * h;
         if (Math.max(Math.abs(x), Math.abs(z)) - r < half + 0.25) continue;
         const y0 = y - 0.3; // sunk, so no downhill foot floats
-        bark.trunk(x, y0, z, 0.035 * h, y0 + (broad ? 0.5 : 0.3) * h);
-        if (broad) {
-          leaf.crown(x, y0, z, h, yaw);
-        } else {
-          needle.cone(x, y0 + 0.08 * h, z, 0.3 * h, y0 + 0.72 * h, yaw);
-          needleLit.cone(x, y0 + 0.46 * h, z, 0.2 * h, y0 + h, yaw + 0.5);
-        }
+        const full = Math.max(Math.abs(x), Math.abs(z)) - half < TREE_FULL;
+        if (broad) broadleaf(leaf, leafLit, bark, x, y0, z, h, yaw, full);
+        else conifer(needle, needleLit, bark, x, y0, z, h, yaw, full);
       }
     }
   }
@@ -960,6 +1033,7 @@ function sowWoods(
     ["needle", needle],
     ["needleLit", needleLit],
     ["leaf", leaf],
+    ["leafLit", leafLit],
     ["bark", bark],
   ] as const) {
     if (!acc.empty) out.push({ key: `${tone}-${s}`, tone, data: acc.finish(half) });

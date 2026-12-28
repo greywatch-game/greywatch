@@ -95,8 +95,16 @@ const CROUCH_DROP = CONFIG.camera.eyeHeight - CONFIG.player.crouchEyeHeight;
  */
 const CROUCH_LEAN = 0.3;
 
-/** The rifle's joint in the torso's frame. */
-export const GUN_AT: readonly [number, number, number] = [0.1, 0.22, 0.22];
+/**
+ * How far the chest is BLADED at the shoulder, radians: turned right of the
+ * feet, so the butt sits in the right shoulder's pocket, the left shoulder leads
+ * and both hands reach a rifle held out in front of the body. The rifle and
+ * the head turn back by the same, so the bore and the visor hold the look.
+ */
+const BLADE = 0.36;
+
+/** The rifle's joint in the torso's frame: the butt in the shoulder of a bladed chest. */
+export const GUN_AT: readonly [number, number, number] = [0.035, 0.43, 0.4];
 
 /** The muzzle landmark in the rifle's frame — the end of the barrel. */
 export const MUZZLE_AT: readonly [number, number, number] = [0, 0.01, 0.56];
@@ -284,7 +292,7 @@ export function solveSoldier(p: Readonly<SoldierPose>, out: SoldierJoints): Sold
   // toward a shuffle as the body folds — which is also what the stance costs in
   // speed (`player.crouchMoveMult`), arrived at from the animation side.
   const gait = p.moving * (1 - 0.45 * p.crouch);
-  out.bodyY = solveLegs(drop, p, gait, out);
+  out.bodyY = kneel(solveLegs(drop, p, gait, out), drop, p.crouch * (1 - Math.min(1, gait * 2.5)), out);
 
   const fwd = Math.cos(p.heading);
   const side = Math.sin(p.heading);
@@ -293,6 +301,9 @@ export function solveSoldier(p: Readonly<SoldierPose>, out: SoldierJoints): Sold
   const carry = p.carry;
   const low = (1 - p.ready) * (1 - carry);
   const aim = clamp(p.aim, -1.2, 1.2);
+  // The blade opens out as the rifle comes down, and squares up for a sprint
+  // and for the magazine change, whose hand works in front of the chest.
+  const blade = BLADE * (1 - 0.45 * low) * (1 - carry) * (1 - 0.6 * reload);
 
   // --- spine ---
   // Lean into the pace (forward only: nobody leans into a backpedal), take the
@@ -304,32 +315,35 @@ export function solveSoldier(p: Readonly<SoldierPose>, out: SoldierJoints): Sold
   // The shoulders counter-rotate against the leading leg, and roll into a
   // sideways step, both more at a run.
   const counter = -0.06 * gait * (0.35 + p.run) * u * fwd;
-  out.torsoY = p.twist + counter;
+  out.torsoY = p.twist + counter + blade;
   out.torsoZ = -side * 0.08 * gait * (0.3 + p.run);
   // The head takes a share of the twist on top, so the helmet leads the
   // shoulders; it holds the horizon against the gait's counter-rotation; and it
   // takes back most of the leans, so a hunkered or running body's visor — the
   // friend/foe read at range — still faces where it is going. It drops to look
   // at the rifle through a reload.
-  out.headY = p.twist * 0.35 - counter;
-  out.headZ = -out.torsoZ * 0.7;
+  // The blade is taken back whole, and the cheek goes down onto the stock.
+  const weld = p.ready * (1 - carry) * (1 - reload);
+  out.headY = clamp(p.twist * 0.35 - counter - blade, -0.68, 0.68);
+  out.headZ = -out.torsoZ * 0.7 - 0.16 * weld;
   // Clamped inside the ragdoll's neck range, which a body can die at any
   // point of (`RAGDOLL_LINKS`).
-  out.headX = clamp(-aim * 0.45 - lean * 0.6 - gaitLean * 0.8 + 0.35 * reload, -0.48, 0.48);
+  out.headX = clamp(-aim * 0.45 - lean * 0.6 - gaitLean * 0.8 + 0.35 * reload + 0.12 * weld, -0.48, 0.48);
 
   // --- rifle, in the torso's frame ---
-  // Rest is `GUN_AT` with the bore along the torso's +z. Then: the aim's
-  // remainder and the spine's leans cancelled, so the bore holds the look;
-  // muzzle down at low ready; slung across the chest at a sprint; the kick
-  // straight back down the stock with the muzzle climbing; and canted over
+  // Rest is `GUN_AT` with the bore along the LOOK, the blade taken back. Then:
+  // the aim's remainder and the spine's leans cancelled, so the bore holds the
+  // look; the butt out of the shoulder and the muzzle down at low ready; slung
+  // across the chest at a sprint; the kick straight back down the stock with
+  // the muzzle climbing; and dropped in front of the chest and canted over
   // toward the left hand for a reload.
   out.gunX = -aim * 0.45 - lean - gaitLean + 0.05 * p.kick
-    + low * 0.4 + carry * 0.55 - p.kick * 0.2 + reload * 0.5;
-  out.gunY = -low * 0.15 - carry * 0.75 - reload * 0.25;
-  out.gunZ = carry * 0.35 + reload * 0.55;
-  out.gunPX = GUN_AT[0] - carry * 0.06 - reload * 0.04;
-  out.gunPY = GUN_AT[1] - low * 0.02 - carry * 0.06 + reload * 0.02;
-  out.gunPZ = GUN_AT[2] - p.kick * 0.05 - carry * 0.06 - low * 0.02 - reload * 0.05;
+    + low * 0.5 + carry * 0.55 - p.kick * 0.2 + reload * -0.25;
+  out.gunY = -blade - low * 0.1 - carry * 0.85 - reload * 0.2;
+  out.gunZ = carry * 0.4 + reload * 0.5;
+  out.gunPX = GUN_AT[0] + low * 0.035 + carry * 0.06 + reload * 0.03;
+  out.gunPY = GUN_AT[1] - low * 0.13 - carry * 0.19 - reload * 0.11;
+  out.gunPZ = GUN_AT[2] - p.kick * 0.045 - carry * 0.17 - low * 0.05 - reload * 0.08;
   out.reload = p.reload;
   return out;
 }
@@ -389,23 +403,70 @@ function solveLegs(drop: number, p: Readonly<SoldierPose>, gait: number, out: So
     thigh = -psi;
     knee = shin + psi;
   }
+  // Standing still a body is not at attention: the left boot leads, both are
+  // apart and both knees are soft. It goes as the gait comes in, and as the
+  // body folds, whose own legs are the inverse kinematics above.
+  const stand = (1 - Math.min(1, gait * 2.5)) * (1 - p.crouch);
   if (gait < 1e-3) {
-    out.hipLX = thigh;
-    out.hipLZ = 0;
-    out.hipRX = thigh;
-    out.hipRZ = 0;
-    out.kneeL = knee;
-    out.kneeR = knee;
-    out.ankleL = -shin;
-    out.ankleR = -shin;
-    return -drop;
+    out.hipLX = thigh - STANCE.lead * stand;
+    out.hipLZ = -ROLL_TO_X * STANCE.apart * stand;
+    out.hipRX = thigh + STANCE.trail * stand;
+    out.hipRZ = ROLL_TO_X * STANCE.apart * stand;
+    out.kneeL = knee + STANCE.kneeL * stand;
+    out.kneeR = knee + STANCE.kneeR * stand;
+    out.ankleL = -(out.hipLX + out.kneeL);
+    out.ankleR = -(out.hipRX + out.kneeR);
+    if (stand <= 0) return -drop;
+    const reach = Math.max(legReach(out.hipLX, out.kneeL, out.hipLZ), legReach(out.hipRX, out.kneeR, out.hipRZ));
+    return -(LEG_SPAN - reach);
   }
   const fwd = Math.cos(p.heading);
   const side = Math.sin(p.heading);
-  const reachL = stepLeg(-1, p.phase, thigh, knee, fwd, side, p, gait, out);
-  const reachR = stepLeg(1, p.phase + Math.PI, thigh, knee, fwd, side, p, gait, out);
+  const roll = STANCE.apart * stand;
+  const reachL = stepLeg(-1, p.phase, thigh - STANCE.lead * stand, knee + STANCE.kneeL * stand, roll, fwd, side, p, gait, out);
+  const reachR = stepLeg(1, p.phase + Math.PI, thigh + STANCE.trail * stand, knee + STANCE.kneeR * stand, roll, fwd, side, p, gait, out);
   const u = Math.sin(p.phase);
   return -(LEG_SPAN - Math.max(reachL, reachR)) + gait * p.run * 0.04 * u * u;
+}
+
+/**
+ * A body down on one knee, at the hip height a full crouch leaves it: the left
+ * boot flat ahead under a level thigh, the right knee on the ground behind with
+ * its toes tucked. Radians, a joint apiece.
+ */
+const KNEEL = {
+  hipL: -1.72, kneeL: 1.77, ankleL: -0.05, rollL: 0.12,
+  hipR: 0.66, kneeR: 1.09, ankleR: -0.88, rollR: 0.05,
+} as const;
+
+/**
+ * Takes the legs `solveLegs` folded down onto one knee by `still`, 0..1: how
+ * crouched a body is AND how still. A crouch that moves is the squat it was
+ * folded into, which can take a step; one that stops kneels. Returns where
+ * `body` stands, which is the stance's own height at the end of it, so the
+ * head is where the eye is in both.
+ */
+function kneel(bodyY: number, drop: number, still: number, out: SoldierJoints): number {
+  const k = smooth(still);
+  if (k <= 0) return bodyY;
+  const mix = (a: number, b: number): number => a + (b - a) * k;
+  out.hipLX = mix(out.hipLX, KNEEL.hipL);
+  out.hipLZ = mix(out.hipLZ, -ROLL_TO_X * KNEEL.rollL);
+  out.kneeL = mix(out.kneeL, KNEEL.kneeL);
+  out.ankleL = mix(out.ankleL, KNEEL.ankleL);
+  out.hipRX = mix(out.hipRX, KNEEL.hipR);
+  out.hipRZ = mix(out.hipRZ, ROLL_TO_X * KNEEL.rollR);
+  out.kneeR = mix(out.kneeR, KNEEL.kneeR);
+  out.ankleR = mix(out.ankleR, KNEEL.ankleR);
+  return mix(bodyY, -drop);
+}
+
+/** How a body stands: hip pitch ahead and behind, the boots' spread and each knee's give, radians. */
+const STANCE = { lead: 0.3, trail: 0.12, apart: 0.09, kneeL: 0.2, kneeR: 0.16 } as const;
+
+/** A hip's height over its ankle at a hip pitch, a knee fold and a roll. */
+function legReach(hip: number, knee: number, roll: number): number {
+  return (THIGH * Math.cos(hip) + SHIN * Math.cos(hip + knee)) * Math.cos(roll);
 }
 
 /**
@@ -430,6 +491,7 @@ function stepLeg(
   phi: number,
   thigh0: number,
   knee0: number,
+  roll0: number,
   fwd: number,
   side: number,
   p: Readonly<SoldierPose>,
@@ -450,7 +512,7 @@ function stepLeg(
   // one, is cut to a third.
   let lat = along * side;
   if (lat * outboard < 0) lat *= 0.35;
-  const hz = ROLL_TO_X * clamp(lat, -0.4, 0.4);
+  const hz = ROLL_TO_X * clamp(lat + outboard * roll0, -0.4, 0.4);
   // The knee and the ankle are clamped inside their ragdoll ranges
   // (`RAGDOLL_LINKS`): a body can die at any point of a stride, and a crouch
   // already takes both most of the way there before the gait adds its fold.
