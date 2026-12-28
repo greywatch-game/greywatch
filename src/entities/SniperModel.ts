@@ -152,8 +152,11 @@ const BOLT_Z = -0.075;
 const BOLT_REST = 1.92;
 const BOLT_DIR = { x: Math.sin(BOLT_REST), y: Math.cos(BOLT_REST) };
 
+/** The middle of the trigger's face, where the firing finger's pad lies. */
+const TRIGGER = new Vector3(0, -0.134, -0.1135);
 /**
- * Where each hand grips, in weapon-local units.
+ * The firing hand, which a reload turns the weapon about, and each arm's
+ * elbow, in weapon-local units.
  *
  * The trigger hand is further BACK and lower than the DMR's: a raked chassis
  * grip behind a trigger set well back in a long action, and the hand point
@@ -164,7 +167,6 @@ const BOLT_DIR = { x: Math.sin(BOLT_REST), y: Math.cos(BOLT_REST) };
  */
 const GRIP_HAND = new Vector3(0.02, -0.176, -0.205);
 const GRIP_ELBOW = new Vector3(0.27, -0.585, -0.575);
-const SUPPORT_HAND = new Vector3(-0.02, -0.086 + BORE_Y, 0.43);
 const SUPPORT_ELBOW = new Vector3(-0.3, -0.51 + BORE_Y, 0.14);
 
 /**
@@ -625,8 +627,10 @@ export function buildSniper(
     muzzle: new Vector3(0, BORE_Y, 1.01),
     // Matches the `ejectPort` box above — the right side of the action.
     ejectPort: new Vector3(0.045, 0.03, 0.075),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.176, -0.2205) },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: underHandguard(0.012, 0.43) },
+    trigger: TRIGGER,
+    boltKnob: new Vector3(BOLT_DIR.x * 0.094, BORE_Y + BOLT_DIR.y * 0.094, BOLT_Z),
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.118, -0.198, 0.3, TRIGGER) },
+    support: { elbow: SUPPORT_ELBOW, hold: underHandguard(0.012, 0.385) },
     magazine,
     magDrop: magDropAxis(MAG_RAKE),
     // A bolt gun is loaded THROUGH its action: the bolt comes back off the

@@ -114,6 +114,13 @@ export class ViewSegment extends Part {
   surface: SurfaceKind = "none";
   /** Whether its `uvs` are metres on those marks, or it is laid by where its points are. */
   laid = false;
+  /**
+   * The joints it is SKINNED by, or null for a part that is stiff: a hand's
+   * matrices (`handSkeleton.ts`' `poseHand`), rewritten in place every frame it
+   * moves, its `uvs2` naming each vertex's two. Two segments of one arm share
+   * one, and the arrays are shared by every arm of a side.
+   */
+  skin: Float32Array | null = null;
   /** A glass's look (role `"glass"`), set with the role; null for any other. */
   glass: ViewGlass | null = null;
   /** The mesh's `isVisible`: `ViewModel.applyMeshVisibility`'s, read by the evaluation. */

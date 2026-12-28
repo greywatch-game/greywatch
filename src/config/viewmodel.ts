@@ -160,30 +160,17 @@ export const viewmodel = {
      * a slapped-in pistol magazine threw the pistol three centimetres and
      * eight degrees in a hundredth of a second.
      *
-     * `wrist` is how much of the weapon's turn the FIRING wrist takes back.
-     * The arms are children of the weapon, so without it a forearm turns
-     * rigidly with every radian the weapon does: a pistol tipped muzzle-up
-     * swung the firing forearm up into the lens until it filled the frame.
-     * A wrist bends; the forearm stays roughly where it was.
-     *
-     * `grip` is where the support hand holds a magazine, measured off the
-     * magazine itself — `below` its floorplate along the drop axis (negative
-     * is up the body) and `side` across (negative is the left, the camera's
-     * side of a weapon canted for a reload). **Never round the middle**: this
-     * fist is one solid shape, and closed round a magazine's body the body —
-     * deeper front-to-back than the fist — pokes out through the knuckles. A
-     * long magazine is held from the LEFT, low, the palm on its flank the way
-     * a hand coming off a chest rig carries one, so the hand is in the frame
-     * while the magazine goes in; a pistol's, which is all floorplate below
-     * the grip, under the heel of the palm that drives it home. A weapon whose
-     * magazine is held some other way (a belt box, by its flank) states
-     * `WeaponParts.magHand` and this is not read.
+     * `grip` is how the support hand holds a magazine: `round` its body from
+     * the left, the middle of the palm `up` from its floorplate, the way a hand
+     * coming off a chest rig carries one; or by its `floor`, in the palm that
+     * drives it home, which is all there is of a pistol's below the grip and
+     * the only way to lift a belt box. How the hand lies on it and what every
+     * finger does is fitted to the magazine itself (`npm run hands`).
      */
     styles: {
       rifle: {
         heft: 1,
-        wrist: 0.4,
-        grip: { below: -0.07, side: -0.066 },
+        grip: { up: 0.066, how: "round" },
         work: { pos: { x: -0.04, y: 0.03, z: -0.01 }, rot: { x: -0.04, y: -0.2, z: -0.62 } },
         sag: { pos: { x: 0, y: -0.01, z: 0 }, rot: { x: 0.05, y: 0.012, z: 0.05 } },
         meet: { pos: { x: -0.005, y: 0.008, z: 0.004 }, rot: { x: -0.04, y: -0.03, z: -0.08 } },
@@ -197,8 +184,7 @@ export const viewmodel = {
        */
       bullpup: {
         heft: 1,
-        wrist: 0.4,
-        grip: { below: -0.07, side: -0.066 },
+        grip: { up: 0.066, how: "round" },
         work: { pos: { x: -0.03, y: 0.03, z: 0.06 }, rot: { x: 0.26, y: -0.36, z: -0.5 } },
         sag: { pos: { x: 0, y: -0.01, z: 0 }, rot: { x: 0.03, y: 0.01, z: 0.05 } },
         meet: { pos: { x: -0.004, y: 0.006, z: 0.006 }, rot: { x: 0.03, y: -0.03, z: -0.07 } },
@@ -211,8 +197,7 @@ export const viewmodel = {
        */
       pistol: {
         heft: 0.7,
-        wrist: 0.65,
-        grip: { below: 0.03, side: 0 },
+        grip: { up: 0, how: "floor" },
         work: { pos: { x: -0.06, y: 0.02, z: 0.03 }, rot: { x: -0.14, y: -0.3, z: -0.72 } },
         sag: { pos: { x: 0, y: -0.006, z: 0 }, rot: { x: 0.03, y: 0, z: 0.03 } },
         meet: { pos: { x: -0.004, y: 0.006, z: 0 }, rot: { x: -0.05, y: -0.02, z: -0.06 } },
@@ -228,8 +213,7 @@ export const viewmodel = {
        */
       bolt: {
         heft: 1.35,
-        wrist: 0.4,
-        grip: { below: -0.07, side: -0.066 },
+        grip: { up: 0.066, how: "round" },
         work: { pos: { x: -0.04, y: 0.03, z: -0.01 }, rot: { x: -0.03, y: -0.18, z: -0.5 } },
         sag: { pos: { x: 0, y: -0.012, z: 0 }, rot: { x: 0.06, y: 0.012, z: 0.05 } },
         meet: { pos: { x: -0.004, y: 0.008, z: 0.004 }, rot: { x: -0.04, y: -0.03, z: -0.07 } },
@@ -242,8 +226,7 @@ export const viewmodel = {
        */
       belt: {
         heft: 1.8,
-        wrist: 0.35,
-        grip: { below: 0.03, side: 0 },
+        grip: { up: 0, how: "floor" },
         work: { pos: { x: -0.035, y: 0.02, z: -0.01 }, rot: { x: 0.02, y: -0.16, z: -0.42 } },
         sag: { pos: { x: 0, y: -0.016, z: 0 }, rot: { x: 0.07, y: 0.014, z: 0.05 } },
         meet: { pos: { x: -0.004, y: 0.008, z: 0.004 }, rot: { x: -0.05, y: -0.03, z: -0.06 } },
@@ -348,9 +331,9 @@ export const viewmodel = {
      * Dry, AR-pattern: the hand comes off the magazine and up the left flank
      * to stand off the catch (`reach`), is driven into it on `bolt` along the
      * model's `strike` — accelerating, the way a strike does — and rebounds
-     * away and home (`home`). `twist` turns the heel in as it goes.
+     * away and home (`home`).
      */
-    catch: { reach: [0.64, 0.755], twist: -0.22, home: [0.8, 0.95] },
+    catch: { reach: [0.64, 0.755], home: [0.8, 0.95] },
     /**
      * Dry, a charging handle: the hand goes to the knob (`reach`), hooks it,
      * yanks it the length of the model's `pull` (`pull`) and lets it fly on
@@ -364,7 +347,7 @@ export const viewmodel = {
     /**
      * Dry, a bolt gun: the firing hand runs the bolt OPEN off the spent case
      * before the magazine is touched and SHUT on a fresh round after it — the
-     * cycle's own `liftTurn`, `draw` and `cycleHand`, on two windows of this
+     * cycle's own `liftTurn` and `draw`, on two windows of this
      * timeline. The hand goes back to the grip in between, and the bolt stays
      * open while it does.
      */
@@ -380,11 +363,12 @@ export const viewmodel = {
      */
     slide: { close: 0.03, thumb: 0.05 },
     /**
-     * The firing hand pressing the magazine release: a twitch of the wrist,
-     * `len` of the timeline ending just after the magazine moves. Small, and
-     * the only thing that says the magazine was LET GO rather than fell.
+     * The firing hand pressing the magazine release with the first finger (a
+     * pistol's with the thumb): `len` of the timeline ending just after the
+     * magazine moves. Small, and the only thing that says the magazine was LET
+     * GO rather than fell.
      */
-    press: { len: 0.1, rot: { x: -0.07, y: 0.02, z: -0.06 } },
+    press: { len: 0.1 },
     /**
      * The HEAD's part, on the rendered camera — which is how the work comes
      * into view at all. A person changing a magazine keeps the weapon where the
@@ -561,13 +545,6 @@ export const viewmodel = {
      * this symmetric that says it was PUT there rather than parked.
      */
     indexTurn: 0.9,
-    /**
-     * Where the support hand holds the round, relative to its home on the
-     * heat shield and weapon-local — the hand rides this PLUS the round's own
-     * travel from `offerFrom` on, so it is carrying the rocket rather than
-     * arriving with it, exactly as the magazine's hand does.
-     */
-    loadHand: { x: 0.05, y: -0.02, z: 0.3 },
     /** The hand's trip back to the shield, once the motor is home. */
     handHome: [0.78, 0.94],
     /**
@@ -761,19 +738,6 @@ export const viewmodel = {
      */
     draw: 0.09,
     liftTurn: 1.25,
-    /**
-     * Where the trigger hand goes, relative to its home on the grip and
-     * weapon-local — up, out and forward onto the knob. It rides this PLUS the
-     * bolt's own draw from `lift` on, so the hand is pulling the bolt rather
-     * than hovering beside it, exactly as the magazine's hand carries the
-     * magazine.
-     *
-     * One offset shared by every weapon that declares `boltCycle`, which today
-     * is one. A second bolt gun with its handle somewhere else would want the
-     * `WeaponParts.magHand` treatment — a per-weapon override with this as the
-     * fallback — and nothing else here would move.
-     */
-    cycleHand: { x: 0.034, y: 0.128, z: 0.115 },
     /** The hand's trip back to the grip, once the handle is locked down. */
     handHome: [0.78, 0.93],
     /**
@@ -864,6 +828,16 @@ export const viewmodel = {
     weaponPos: { x: 0.02, y: -0.07, z: -0.06 },
     weaponRot: { x: 0.2, y: 0.18, z: -0.24 },
     /**
+     * The same hand on the weapon, which is the one that throws: off it and out
+     * of the frame (`to`, weapon-local) in `leave` seconds, and back on it over
+     * the last `back` of the gesture. The two are one hand and are drawn by two
+     * arms, so they take turns: the throwing one starts up at `leave` and is
+     * down again halfway through `back`, before this one is in the frame.
+     */
+    support: { leave: 0.05, back: 0.15, to: { x: -0.14, y: -0.5, z: -0.14 } },
+    /** The wrist: laid back as the arm cocks, and snapped through as it lets go, radians. */
+    wrist: { back: 0.35, through: 0.55 },
+    /**
      * The throwing hand's three keys, CAMERA-LOCAL and in metres (the arm
      * node carries `scale`, so only its geometry is in model units). The
      * off hand is the LEFT one — the rifle's support hand — so every x here
@@ -871,9 +845,9 @@ export const viewmodel = {
      * separation is half of why the grenade no longer reads as leaving the
      * muzzle.
      *
-     * `rest` is below the frame at both ends of the gesture. `cock` holds the
-     * whole fist and the frag in frame and near the lens, because the one
-     * thing the wind-up has to say is WHAT is about to be thrown — a hand
+     * `rest` is below the frame, fingertips and bottle and all, at both ends
+     * of the gesture. `cock` holds the whole fist and the frag in frame and
+     * near the lens, because the one thing the wind-up has to say is WHAT is about to be thrown — a hand
      * cocked off the left edge is a throw the player never sees loaded.
      * `release` is far out and low, so the whip reads as extension in DEPTH
      * rather than as a slide across the screen.
@@ -888,12 +862,39 @@ export const viewmodel = {
      * corner, and `THROW_ELBOW`'s length is the other half of the same
      * guarantee.
      */
-    handRest: { x: -0.28, y: -0.36, z: 0.6 },
+    handRest: { x: -0.28, y: -0.54, z: 0.6 },
     handRestRot: { x: 0.3, y: 0.3, z: 0 },
     handCock: { x: -0.24, y: 0.04, z: 0.5 },
     handCockRot: { x: -0.3, y: 0.25, z: -0.2 },
     handRelease: { x: -0.18, y: -0.1, z: 0.86 },
     handReleaseRot: { x: 0.35, y: -0.1, z: 0.1 },
+  },
+  /**
+   * The player's own hands (`entities/viewHands.ts`), where no gesture has them.
+   *
+   * - `elbow` — how much of the weapon's own movement (a sway, a sprint, a
+   *   reload's cant) the elbows do NOT make: they belong to the body, so a
+   *   weapon that turns bends the wrists. `carry` is the share of the hand's
+   *   trip off the weapon its elbow makes with it. `wristMax` is as far as a
+   *   wrist bends off its forearm, radians; past it the elbow gives.
+   * - The first finger lies along the weapon until it is aimed or was fired in
+   *   the last `alert` seconds. `snap`/`settle` are the time constants it takes
+   *   up the trigger by, asked to fire or not; `pull`/`letGo` those of each
+   *   pull, and `slack` how far open of the pull it waits, radians.
+   * - `shift` — the hand under the barrel shifting its grip: one finger after
+   *   another lifted by `lift` radians over `time` seconds, `every` so often.
+   */
+  hands: {
+    elbow: 0.55,
+    carry: 0.55,
+    wristMax: 1.15,
+    alert: 1.6,
+    snap: 0.018,
+    settle: 0.1,
+    pull: 0.014,
+    letGo: 0.05,
+    slack: 0.2,
+    shift: { lift: 0.34, time: 1.1, every: [5, 11] },
   },
   /**
    * Sway: the weapon lags the view. Position offsets oppose the turn,

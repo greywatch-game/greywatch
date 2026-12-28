@@ -5265,6 +5265,14 @@ the frame that are load-bearing.
   data on the segment (`ViewSegment.glass`), no material made at all. The CARD by a stage of its own:
   the vertex arithmetic Babylon's default vertex did, and the texel of its
   canvas, clamped, at an alpha of 0.
+- **A HAND and its forearm are SKINNED, and are the only segments that are.** A
+  segment with a `skin` (`ViewSegment.skin`, its joints) is drawn by the cel
+  program's skinned twin (`viewCelProgram`'s second argument, `viewBend`): the
+  bend a near soldier's figure is drawn with, over seventeen joints written after
+  the frame's matrices in the same array, whose first is carried in the draw's own
+  matrix. Both pipelines of a recipe are asked at construction. **At most
+  `MAX_SKINS` of them are drawn in a frame**; a third arm on screen owes that
+  number a look.
 - **In Babylon's group-1 ORDER, because that order settles an equal depth.**
   Group 1's opaque queue sorted by `PainterSortCompare` — the material's
   `uniqueId` — over the order the meshes were dispatched, which was the order

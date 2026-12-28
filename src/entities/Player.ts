@@ -692,6 +692,7 @@ export class Player implements Combatant {
     actionJolt: 0,
     kickDrift: 0,
     kickWeight: 0,
+    trigger: false,
     turnRate: 0,
     pitchRate: 0,
     bobPhase: 0,
@@ -1951,6 +1952,7 @@ export class Player implements Combatant {
     v.actionJolt = this.viewActionJolt;
     v.kickDrift = this.kickDrift;
     v.kickWeight = this.kickWeight;
+    v.trigger = this.triggerHeld || this.burstLeft > 0;
     v.turnRate = this.turnRate;
     v.pitchRate = this.pitchRate;
     v.bobPhase = cam.bobPhase;

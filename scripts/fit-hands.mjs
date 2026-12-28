@@ -1,0 +1,124 @@
+/**
+ * fit-hands.mjs — `npm run hands`: closes every hand in the game on what it
+ * holds and commits how it lies (`src/entities/handFits.ts`).
+ *
+ *   node scripts/fit-hands.mjs [--check] [--only rifle,pistol.grip]
+ *
+ * A model says WHERE it is taken hold of (`weaponKit`'s `onPistolGrip` and the
+ * rest, `handHolds.ts`); how each finger lies is worked out here off the model's
+ * own triangles (`scripts/lib/handSolve.mjs`), because a grip is drawn by its
+ * rings and grooves and no list of angles written by hand stays on one through a
+ * rework. It is done here and not at boot because it is seconds of work.
+ *
+ * `--check` is the build's gate: the fits are worked out again and must be the
+ * committed ones, so a grip cannot be moved out from under a hand. To a
+ * thousandth of a radian and a tenth of a millimetre: `Math.sin` is not the same
+ * to the last bit on every engine.
+ */
+import { writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
+import { fileURLToPath } from "node:url";
+import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
+import { createServer } from "vite";
+import { fitHands } from "./lib/handJobs.mjs";
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const FILE = fileURLToPath(new URL("../src/entities/handFits.ts", import.meta.url));
+
+/** The weapons and the rest, dearest first: one share of the work each. */
+const SHARES = ["pistol", "rifle", "smg", "rpg", "dmr", "sniper", "lmg", "carbine", "soldier", "throw", "mine"];
+
+/** Runs `f` with the game's own modules to hand. */
+async function withGame(f) {
+  const server = await createServer({
+    root: ROOT,
+    configFile: false,
+    logLevel: "silent",
+    server: { middlewareMode: true, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true, include: [] },
+    appType: "custom",
+  });
+  try {
+    return await f((p) => server.ssrLoadModule(p));
+  } finally {
+    await server.close();
+  }
+}
+
+if (!isMainThread) {
+  // One dev server a worker, and shares until there are none.
+  await withGame(async (load) => {
+    for (let what = workerData; what; ) {
+      parentPort.postMessage(await fitHands(load, [what]).then(({ fits, reports }) => ({ fits, reports })));
+      what = await new Promise((next) => parentPort.once("message", next));
+    }
+  });
+  process.exit(0);
+}
+
+const args = process.argv.slice(2);
+const check = args.includes("--check");
+const only = args.includes("--only") ? args[args.indexOf("--only") + 1].split(",") : null;
+
+const t0 = performance.now();
+const queue = (only ?? SHARES).slice();
+const done = new Map();
+const hand = () =>
+  new Promise((resolve, reject) => {
+    let what = queue.shift();
+    const w = new Worker(fileURLToPath(import.meta.url), { workerData: what });
+    w.on("message", (m) => {
+      done.set(what, m);
+      what = queue.shift();
+      w.postMessage(what ?? null);
+      if (!what) resolve();
+    });
+    w.once("error", reject);
+  });
+await Promise.all(Array.from({ length: Math.min(6, availableParallelism(), queue.length) }, hand));
+// In one order whichever finished first.
+const all = Object.assign({}, ...(only ?? SHARES).map((s) => done.get(s).fits));
+const reports = Object.assign({}, ...(only ?? SHARES).map((s) => done.get(s).reports));
+const fits = Object.fromEntries(Object.keys(all).sort().map((k) => [k, all[k]]));
+const had = await withGame((load) => load("/src/entities/handFits.ts")).then((m) => m.HAND_FITS, () => ({}));
+
+const flat = (f) => [...f.wrist.map((v) => v * 10), ...f.turn, ...f.angles, ...(f.ready ?? [])];
+if (check) {
+  const stale = Object.keys({ ...fits, ...had }).filter((k) => {
+    const [a, b] = [fits[k], had[k]];
+    if (!a || !b) return true;
+    const [p, q] = [flat(a), flat(b)];
+    return p.length !== q.length || p.some((v, i) => Math.abs(v - q[i]) > 2e-3);
+  });
+  if (stale.length) {
+    console.error(`\nHands no longer fit what they hold: ${stale.join(", ")}\n\nRun \`npm run hands\`, look at them, and commit the result.\n`);
+    process.exit(1);
+  }
+  console.log(`hands fit all ${Object.keys(fits).length} of their holds (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
+  process.exit(0);
+}
+
+for (const [k, r] of Object.entries(reports)) {
+  console.log(`${k.padEnd(24)} cost ${r.cost.toFixed(4)}  turned ${r.turn.toFixed(2)}  palm on ${(r.palm * 100).toFixed(0)}%${r.reach ? `  trigger off by ${(r.reach * 1000).toFixed(1)} mm` : ""}  ${r.ms.toFixed(0)} ms`);
+}
+const n = (v, d) => String(Number(v.toFixed(d)) + 0);
+const list = (a, d) => `[${a.map((v) => n(v, d)).join(", ")}]`;
+const merged = only ? { ...had, ...fits } : fits;
+const rows = Object.keys(merged).sort().map((k) => [k, merged[k]]).map(([k, f]) => {
+  const ready = f.ready ? `\n    ready: ${list([...f.ready], 4)},` : "";
+  return `  "${k}": {\n    wrist: ${list([...f.wrist], 5)},\n    turn: ${list([...f.turn], 5)},\n    angles: ${list([...f.angles], 4)},${ready}\n  },`;
+});
+writeFileSync(FILE, `/**
+ * handFits.ts — GENERATED by \`npm run hands\` (\`scripts/fit-hands.mjs\`): how
+ * every hand in the game lies on what it holds, worked out against the thing's
+ * own triangles. Never edited: move the hold or the model and run it again.
+ */
+import type { HandFit } from "./hand";
+
+export const HAND_FITS = {
+${rows.join("\n")}
+} as const satisfies Record<string, HandFit>;
+
+export type HandFitId = keyof typeof HAND_FITS;
+`);
+console.log(`\n${Object.keys(fits).length} holds in ${((performance.now() - t0) / 1000).toFixed(1)} s -> src/entities/handFits.ts`);

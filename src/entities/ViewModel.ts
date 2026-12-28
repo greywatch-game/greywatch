@@ -45,11 +45,11 @@
  *   exist for it and must outlive a swap like the muzzle does — the SPENT
  *   magazine, a clone of each rig's magazine that falls or is stripped while
  *   the weapon's own joint comes back as the fresh one, and a PIVOT on both
- *   arms at their own hands, with a quaternion that is identity whenever no
- *   reload is drawn, so a wrist can turn without the forearm swinging round
+ *   arms at their own WRISTS, with a quaternion that is identity whenever no
+ *   gesture is drawn, so a hand can turn without the forearm swinging round
  *   the weapon's origin. The reload's turn of the weapon is applied about the
- *   FIRING HAND, and that hand's wrist gives some of it back
- *   (`turnAboutHand`). And everything the hands hold hangs off a BODY joint
+ *   FIRING HAND (`turnAboutHand`), and the elbows stay with the body
+ *   (`poseElbows`). And everything the hands hold hangs off a BODY joint
  *   that takes the inverse of the head's reload look, so the head tips down to
  *   the work without the work tipping with it; it is at identity on every
  *   frame no reload is drawn, which the kit turntable relies on.
@@ -146,7 +146,6 @@ import {
 } from "./weaponKit";
 import { buildMine } from "./MineModel";
 import { buildRpg } from "./RpgModel";
-import { GeometryBuffer } from "../geometry/buffer";
 import { createPlane, createSphere } from "../geometry/primitives";
 import { Matrix, Quaternion, Vector3, type Vector3Like } from "../math";
 import { Part } from "../world/parts";
@@ -161,11 +160,10 @@ import {
   ViewTree,
   type ViewCamera,
 } from "./viewTree";
-import { OWN_KIT } from "./SoldierModel";
-import type { SurfaceKind } from "../world/surfaceKinds";
-import { FigureMesh, Form, patch, rigid, type PartLook } from "./figure";
-import { drawHand, frameOf, wristOf, type Hold } from "./hand";
-import { mulberry32 } from "../world/rng";
+import type { HandFit } from "./hand";
+import { HAND_FITS, type HandFitId } from "./handFits";
+import { HAND_POSES, placeBottle, THROW_BALL, THROW_HOLDS } from "./handHolds";
+import { boltHand, FingerPlay, ViewHand, type BoltGrip, type PlayInput } from "./viewHands";
 import {
   CARRIED_IDS,
   DEFAULT_WEAPON,
@@ -422,6 +420,8 @@ export interface ViewModelParams {
    * actually went rather than picking its own direction.
    */
   kickDrift: number;
+  /** Whether the trigger is held, or a burst it started is still going: the finger on it. */
+  trigger: boolean;
   /** The carried weapon's share of the kick — `Player.kickWeight`. */
   kickWeight: number;
   /** Smoothed look rates (rad/s) — the weapon trails both. */
@@ -444,8 +444,7 @@ export interface ViewModelParams {
  * built in (its node carries `scale`, exactly as the weapon does). The fist is
  * at the node's origin so the whole gesture can be authored as where the HAND
  * is, and the forearm runs back and outboard from it to an elbow that is
- * rigid — the arm swings as one piece, the same simplification the support
- * hand's trip to the magwell already makes.
+ * rigid: what bends is the wrist (`poseThrowHand`).
  *
  * Its LENGTH is load-bearing rather than anatomical: the forearm stops at a
  * flat cut where a shoulder there is no geometry for would be, so the cut has
@@ -454,32 +453,6 @@ export interface ViewModelParams {
  * corner instead — see the note on the hand keys in `viewmodel.throw`.
  */
 const THROW_ELBOW = new Vector3(-0.22, -0.55, -0.24);
-/**
- * The frag in the fist, in those same model units — so 0.046 m once the node's
- * scale is applied, against `grenade.radius`'s 0.11 in the world. Deliberately
- * not the same number: the thrown body is sized to be NOTICED arriving across
- * a street, and a ball that size held at the lens is a beachball in a glove.
- * What has to match is the read — an olive sphere with a live pip on it.
- */
-const THROW_BALL = 0.075;
-/**
- * The molotov in the same fist, as a uniform scale on `MolotovModel`'s bottle
- * (which is built in metres, about 0.3 m tall) in the arm's model units — so
- * about 0.1 m once the node's scale is applied. A third of the thrown one, for
- * `THROW_BALL`'s reason and harder: at 0.9 the cocked bottle ran from the
- * fist to the top of the frame, and a bottle at the lens is a wine rack.
- */
-const THROW_BOTTLE = 0.52;
-/**
- * How the throwing hand lies on each, about the joint the grenade leaves from:
- * a left hand cocked beside the head, its palm forward and inboard behind the
- * ball, or closed round the bottle's body, thumb up it. The bottle's axis is
- * the way `throwBottle` leans it.
- */
-const THROW_HOLDS: Record<ThrowableId, Hold> = {
-  frag: { at: [0.035, 0.05, 0.05], along: [-0.8, 0.1, 0.6], fingers: [0.2, 0.9, 0.12], radius: THROW_BALL * 0.88, right: false },
-  molotov: { at: [0, 0.05, 0.07], along: [0.3, -0.82, 0.48], fingers: [0.45, 0.5, 0.73], radius: 0.026, right: false },
-};
 /**
  * How far past the release the hand carries on, as a fraction of the whip it
  * just travelled, and the share of the recovery it spends getting there. An
@@ -547,6 +520,11 @@ interface WeaponRig {
    * per rig and nothing per frame.
    */
   triggerArm: Joint;
+  /** The hand and the forearm on each: what its fingers are on, and where its elbow is (`viewHands.ts`). */
+  support: ViewHand;
+  trigger: ViewHand;
+  /** The firing hand on the bolt's knob, or null for a weapon with none. */
+  boltGrip: BoltGrip | null;
   /** This weapon's magazine, or null if it has nothing that comes out. */
   magazine: Joint | null;
   /**
@@ -673,8 +651,11 @@ export class ViewModel {
    * flags.
    */
   private readonly throwHand: Joint;
-  /** The two hands it can be: closed on the ball, and on the bottle. */
-  private readonly throwFists: Record<ThrowableId, Joint>;
+  /** The hand and forearm on it: its rest hold is the ball, its other the bottle. */
+  private readonly throwArm: ViewHand;
+  /** What the fingers of the carried weapon's two hands do of themselves. */
+  private readonly fingers = new FingerPlay();
+  private readonly fingerInput: PlayInput = { trigger: false, aiming: false, away: false, release: 0, thumbs: false, stop: 0 };
   /** Hidden the instant the real grenade leaves; back for the next wind-up. */
   private readonly throwBall: Joint;
   /** The bottle, when the pouch holds molotovs. The same rule as the frag. */
@@ -736,13 +717,12 @@ export class ViewModel {
   private readonly invWorld = Matrix.Identity();
   private readonly turnBefore = Matrix.Identity();
   private readonly turnAfter = Matrix.Identity();
+  /** The carry alone, before anything is laid on it: where the elbows are (`poseElbows`). */
+  private readonly carryPos = new Vector3();
+  private readonly carryRot = new Vector3();
   private readonly pivotScratch = new Vector3();
   private readonly pivotA = new Vector3();
   private readonly pivotB = new Vector3();
-  /** The firing wrist's share of the reload's turn, undone — see `turnAboutHand`. */
-  private readonly turnUndo = Matrix.Identity();
-  private readonly wristQ = Quaternion.Identity();
-  private readonly identityQ = Quaternion.Identity();
   /** The authored hip pose, plus the carried weapon's own length offset. */
   private readonly hipPos: Vector3;
   private readonly hipRot: Vector3;
@@ -795,6 +775,8 @@ export class ViewModel {
    */
   private readonly roundPos = new Vector3();
   private readonly roundRot = new Vector3();
+  private readonly roundTurn = new Quaternion();
+  private readonly still = Quaternion.Identity();
   /** Scratch for the turntable's rotation — built per frame, never allocated. */
   private readonly spinYaw = Matrix.Identity();
   private readonly spinPitch = Matrix.Identity();
@@ -837,30 +819,30 @@ export class ViewModel {
       // one off the weapon. Both sit at identity, so a weapon that never moves
       // a hand is drawn exactly as it was before they existed.
       const triggerArm = tree.joint(`viewmodel_${id}_triggerArm`, root);
-      const arms = [
-        ...buildArm(mats, tree, `${id}_trigger`, parts.grip, triggerArm),
-        ...buildArm(mats, tree, `${id}_support`, parts.support, supportArm),
-      ];
-      // Both arms TURN about their own hands — a wrist, not a shoulder — so a
-      // hand closed on a magazine tilts with it instead of swinging it round
-      // the weapon's origin. A pivot leaves `position` a pure offset, which is
-      // what every gesture already writes. The quaternion is what the reload
-      // writes and is identity everywhere else.
-      supportArm.setPivotPoint(parts.support.hand);
-      triggerArm.setPivotPoint(parts.grip.hand);
-      supportArm.quaternion = Quaternion.Identity();
-      triggerArm.quaternion = Quaternion.Identity();
+      const fit = (what: "grip" | "support" | "mag" | "action"): HandFit | null =>
+        HAND_FITS[`${id}.${what}` as HandFitId] ?? null;
+      // The dry reload's catch or handle is the support hand's, but for a bolt
+      // and a handle on the right flank.
+      const act = parts.reload?.action;
+      const fires = act?.kind === "bolt" || (act?.kind === "handle" && act.arm === "trigger");
+      const trigger = new ViewHand(mats, tree, `${id}_trigger`, triggerArm, true, fit("grip")!, parts.grip.elbow, null, fires ? fit("action") : null);
+      const support = new ViewHand(mats, tree, `${id}_support`, supportArm, false, fit("support")!, parts.support.elbow, fit("mag"), fires ? null : fit("action"));
+      const arms = [...trigger.segments, ...support.segments];
       this.meshes.push(...parts.meshes, ...arms);
       this.arms.push(...arms);
       // Straight down is the default, and it is right for anything standing
       // upright in its well — only a raked magazine has to say otherwise.
       const magDrop = parts.magDrop ? new Vector3().copyFrom(parts.magDrop) : new Vector3(0, -1, 0);
       const magazine = parts.magazine ?? null;
+      const boltGrip: BoltGrip | null =
+        parts.bolt && parts.boltKnob
+          ? { knob: parts.boltKnob, axisY: parts.bolt.parent?.position.y ?? 0, wrist: trigger.wrist("action"), rest: trigger.wrist("hold") }
+          : null;
       let spent: Joint | null = null;
       let reload: ReloadRig | null = null;
       if (magazine) {
         spent = this.cloneMagazine(magazine, parts);
-        reload = this.reloadRig(parts, magazine, magDrop);
+        reload = this.reloadRig(parts, magazine, magDrop, support, trigger, boltGrip);
         magazine.setPivotPoint(reload.magMouth);
         spent.setPivotPoint(reload.magCenter);
       }
@@ -869,6 +851,9 @@ export class ViewModel {
         parts,
         supportArm,
         triggerArm,
+        support,
+        trigger,
+        boltGrip,
         magazine,
         warhead: parts.warhead ?? null,
         bolt: parts.bolt ?? null,
@@ -881,23 +866,19 @@ export class ViewModel {
 
     // The throwing arm: ONE rig shared by every weapon, unlike the two arms
     // above. Where a hand grips is the model's business and is why those are
-    // per-weapon; what this one is closed on is the throwable, so it is drawn
-    // twice, a hand cupped to the ball and one round the bottle, and shows the
-    // one the pouch holds.
+    // per-weapon; what this one is closed on is the throwable, so it has a hold
+    // for the ball and one for the bottle. Both hang off the hand's joint, so
+    // whatever the wrist does they do.
     this.throwHand = tree.joint("viewmodel_throwHand", this.body);
     this.throwHand.scaling.setAll(v.scale);
     this.throwHand.enabled = false;
-    this.throwFists = {
-      frag: tree.joint("view_throwFist_frag", this.throwHand),
-      molotov: tree.joint("view_throwFist_molotov", this.throwHand),
-    };
-    const throwArm = (["frag", "molotov"] as const).flatMap((id) =>
-      buildArm(mats, tree, `throwHand_${id}`, { elbow: THROW_ELBOW, hold: THROW_HOLDS[id] }, this.throwFists[id]),
-    );
+    const throwJoint = tree.joint("view_throwArm", this.throwHand);
+    this.throwArm = new ViewHand(mats, tree, "throwHand", throwJoint, false, HAND_FITS["throw.frag"], THROW_ELBOW, null, HAND_FITS["throw.molotov"]);
+    this.throwArm.loose = HAND_POSES.fling;
     const ball = toSegment(
       new Part("view_throwGrenade", createSphere({ diameter: THROW_BALL * 2, segments: 6 })),
     );
-    this.throwBall = tree.hang(ball, this.throwHand);
+    this.throwBall = tree.hang(ball, throwJoint);
     ball.position.set(...THROW_HOLDS.frag.at);
     ball.material = mats.get("#3f4a33");
     const pip = toSegment(
@@ -910,15 +891,15 @@ export class ViewModel {
     pip.position.set(0.93, 0.16, -0.33).scaleInPlace(THROW_BALL * 0.98);
     pip.material = mats.getEmissive("#ff5a4f");
     pip.metadata = { noInk: true };
-    this.meshes.push(...throwArm, ball, pip);
-    this.arms.push(...throwArm);
+    this.meshes.push(...this.throwArm.segments, ball, pip);
+    this.arms.push(...this.throwArm.segments);
     // The bottle, held by its body with the lit rag up and leaning back over
     // the thumb — the wick is the one detail that has to be in frame at the
     // cock, because it is what says this one is going to be on fire.
-    this.throwBottle = tree.joint("view_throwBottle", this.throwHand);
-    this.throwBottle.position.set(...THROW_HOLDS.molotov.at);
-    this.throwBottle.rotation.set(-0.5, 0, 0.35);
-    this.throwBottle.scaling.setAll(THROW_BOTTLE);
+    this.throwBottle = tree.joint("view_throwBottle", throwJoint);
+    placeBottle(this.throwBottle);
+    // The hand's joint stands off by this much with the bottle in it.
+    this.throwBottle.position.subtractInPlace(this.throwArm.wrist("action")).addInPlace(this.throwArm.wrist("hold"));
     // The bottle is `MolotovModel`'s, the thrown pool's own shape, handed back
     // as segments with the neck, the cloth and the wick under the body: `hang`
     // makes each a joint of its own, unparented, in the order they were hung.
@@ -1031,7 +1012,14 @@ export class ViewModel {
    * furthest point of it back up the drop axis — the top of the magazine, at
    * the lips, which is the part a fresh one is rocked into the well about.
    */
-  private reloadRig(parts: WeaponParts, magazine: Joint, magDrop: Vector3): ReloadRig {
+  private reloadRig(
+    parts: WeaponParts,
+    magazine: Joint,
+    magDrop: Vector3,
+    support: ViewHand,
+    trigger: ViewHand,
+    bolt: BoltGrip | null,
+  ): ReloadRig {
     const min = new Vector3(Infinity, Infinity, Infinity);
     const max = new Vector3(-Infinity, -Infinity, -Infinity);
     for (const m of this.tree.meshesOn(magazine)) {
@@ -1053,23 +1041,17 @@ export class ViewModel {
       reach = Math.max(reach, -Vector3.Dot(corner.subtract(center), magDrop));
     }
     const mouth = center.subtract(magDrop.scale(reach));
-    const support = parts.support;
-    // Where the hand holds a magazine is measured off the magazine too, from
-    // its floorplate, by the style's `grip` — see there for why it is never
-    // round the middle of the body. A weapon whose magazine is not held by
-    // either (a belt box, carried by its flank) says where the hand goes.
-    const style = parts.reload?.style ?? "rifle";
-    const grip = CONFIG.viewmodel.reload.styles[style].grip;
-    const base = center.add(magDrop.scale(reach));
-    const palm = base.add(magDrop.scale(grip.below));
-    palm.x += grip.side;
+    const action = parts.reload?.action ?? null;
+    const works = action?.kind === "handle" && action.arm === "trigger" ? trigger : support;
     return {
-      style,
-      action: parts.reload?.action ?? null,
-      support: copyOf(support.hand),
-      supportForearm: copyOf(support.elbow).subtract(support.hand).normalize(),
+      style: parts.reload?.style ?? "rifle",
+      action,
+      support: support.wrist("hold"),
+      firing: trigger.wrist("hold"),
       grip: copyOf(parts.grip.hand),
-      magHand: parts.magHand ? copyOf(parts.magHand) : palm.subtract(support.hand),
+      magHand: support.wrist("mag").subtract(support.wrist("hold")),
+      actionHand: works.wrist("action"),
+      bolt,
       magDrop,
       magMouth: mouth,
       magCenter: center,
@@ -1506,7 +1488,7 @@ export class ViewModel {
       (1 - reloadW * v.reload.aimBreak) *
       (1 - loadW * l.aimBreak);
 
-    this.poseCarry(p, rig, rp, t);
+    this.poseCarry(p, rp, t);
     this.layerLoad(p, loading, loadW);
     this.layerCycle(p, t, cycling, cycleW);
     this.layerSwap(p);
@@ -1517,7 +1499,7 @@ export class ViewModel {
     this.layerKick(p, t);
     this.layerAction(p, t);
     this.applyPose(t);
-    this.poseHands(p, rig, throwing);
+    this.poseHands(dt, p, rig, throwing);
   }
 
   /**
@@ -1527,7 +1509,6 @@ export class ViewModel {
    */
   private poseCarry(
     p: ViewModelParams,
-    rig: WeaponRig,
     rp: ReloadPose | null,
     t: number,
   ): void {
@@ -1536,6 +1517,8 @@ export class ViewModel {
     // starts mid-sprint bends out of one and into the other with no pop.
     Vector3.LerpToRef(this.hipPos, this.adsPos, t, this.pos);
     this.rot.copyFrom(this.hipRot).scaleInPlace(1 - t);
+    this.carryPos.copyFrom(this.pos);
+    this.carryRot.copyFrom(this.rot);
     this.off.setAll(0);
     const sprintW = p.sprintBlend;
     if (sprintW > 0.001) {
@@ -1548,9 +1531,7 @@ export class ViewModel {
     // which on a rifle is the middle of the receiver: a weapon canted in the
     // hand swings its muzzle and its well round the grip, and one canted about
     // its own centre drags the hand holding it sideways across the frame.
-    if (rp && rig.reload) {
-      this.turnAboutHand(rp, v.reload.styles[rig.reload.style].wrist);
-    }
+    if (rp) this.turnAboutHand(rp);
   }
 
   /**
@@ -1858,21 +1839,83 @@ export class ViewModel {
    * reload writing second is not arbitration; it is the one that has
    * something to say.
    */
-  private poseHands(p: ViewModelParams, rig: WeaponRig, throwing: boolean): void {
+  private poseHands(dt: number, p: ViewModelParams, rig: WeaponRig, throwing: boolean): void {
+    const { support, trigger } = rig;
+    support.settle();
+    trigger.settle();
     this.poseBolt(p, rig);
     if (rig.warhead) this.poseLoad(p, rig, throwing);
     else this.poseReload(p, rig, throwing);
-    const supportArm = rig.supportArm;
     // ...and off the weapon entirely for a throw. The hand that throws IS the
-    // support hand, so leaving it welded to the handguard would put two left
-    // arms on screen at once — and hiding it is what motivates the give in
+    // support hand, so left on the handguard it would put two left arms on
+    // screen at once — and its going is what motivates the give in
     // `layerThrowGive`: the weapon tips because only the firing hand is still
-    // on it.
-    supportArm.enabled = !throwing;
+    // on it. Off a weapon it is busy with (a reload, a rocket) it just goes:
+    // that gesture's own path is not one to leave along.
+    const away = throwing ? this.supportAway(p.throwTime) : 0;
+    const busy = this.reloadPose !== null || (rig.warhead !== null && p.loadPhase < 1);
+    rig.supportArm.enabled = busy ? !throwing : away < 1;
+    if (!busy && (away > 0 || rig.supportArm.position.lengthSquared() > 0)) {
+      const to = CONFIG.viewmodel.throw.support.to;
+      this.wrote(rig.supportArm).position.set(to.x * away, to.y * away, to.z * away);
+      support.cue.open = Math.min(1, away * 3);
+    }
+
+    // --- the fingers, and the arms behind the hands ---
+    const f = this.fingerInput;
+    const rp = this.reloadPose;
+    f.trigger = p.trigger;
+    f.aiming = p.adsBlend > 0.3;
+    f.away = rp !== null || throwing || p.sprintBlend > 0.3 || p.swapBlend > 0 || p.loadPhase < 1 || p.cyclePhase < 1;
+    f.release = rp ? rp.release * rp.work : 0;
+    f.stop = rp ? rp.stop : 0;
+    f.thumbs = rig.reload?.style === "pistol";
+    this.fingers.update(dt, f, trigger, support);
+    this.poseElbows(rig);
+    trigger.pose();
+    if (rig.supportArm.enabled) support.pose();
 
     // --- the throwing arm: the gesture the grenade actually leaves from ---
     this.throwHand.enabled = throwing;
     if (throwing) this.poseThrowHand(p.throwTime);
+  }
+
+  /** How far off the weapon the support hand is, `t` seconds into a throw: 0 on it, 1 out of the frame. */
+  private supportAway(t: number): number {
+    const th = CONFIG.viewmodel.throw;
+    const { leave, back } = th.support;
+    const home = th.windup + th.recover - back;
+    const x = Math.min(1, t / leave);
+    return x * x * (1 - ramp(home, home + back, t));
+  }
+
+  /**
+   * Where the elbows are: the BODY's, so most of what the weapon does off its
+   * carry (a sprint, a sway, a kick, a reload's cant) they do not do with it,
+   * and it is the wrists that bend. Put into the weapon's frame, where the arms
+   * hang: the elbow as the carry has it, through the inverse of the weapon as it
+   * is. A hand that leaves the weapon takes some of its elbow along.
+   */
+  private poseElbows(rig: WeaponRig): void {
+    const h = CONFIG.viewmodel.hands;
+    const c = this.carryRot;
+    const r = this.weapon.rotation;
+    Matrix.RotationYawPitchRollToRef(c.y, c.x, c.z, this.turnBefore);
+    Matrix.RotationYawPitchRollToRef(r.y, r.x, r.z, this.turnAfter);
+    this.turnAfter.invertToRef(this.turnAfter);
+    this.turnBefore.multiplyToRef(this.turnAfter, this.turnBefore);
+    const off = this.pivotA.copyFrom(this.carryPos).subtractInPlace(this.weapon.position).scaleInPlace(1 / this.weapon.scaling.x);
+    Vector3.TransformNormalToRef(off, this.turnAfter, off);
+    this.poseElbow(rig.support, h.elbow, h.carry);
+    this.poseElbow(rig.trigger, h.elbow, h.carry);
+  }
+
+  /** One of them, `turnBefore` and `pivotA` the way from the carry into the weapon's frame. */
+  private poseElbow(hand: ViewHand, share: number, carry: number): void {
+    const rest = hand.elbowRest;
+    const still = Vector3.TransformNormalToRef(rest, this.turnBefore, this.pivotB).addInPlace(this.pivotA);
+    Vector3.LerpToRef(rest, still, share, hand.elbow);
+    hand.elbow.addInPlace(this.pivotB.copyFrom(hand.arm.position).scaleInPlace(carry));
   }
 
   /**
@@ -1885,6 +1928,9 @@ export class ViewModel {
    *   eye is asked to believe the throw on;
    * - the follow-through eases OUT, the arm running down against itself;
    * - the return is a smoothstep, out of frame and forgotten.
+   *
+   * It waits below the frame while the support hand leaves the weapon and is
+   * back there before that hand is: they are one hand.
    */
   private poseThrowHand(t: number): void {
     const th = CONFIG.viewmodel.throw;
@@ -1892,11 +1938,13 @@ export class ViewModel {
     const total = th.windup + th.recover;
     const cockT = th.windup * th.cockFrac;
     const holdT = windup + (total - windup) * THROW_FOLLOW_FRAC;
+    const downT = total - th.support.back * 0.5;
+    const rise = clamp((t - th.support.leave) / (cockT - th.support.leave), 0, 1);
     let a = 0;
     let b = 1;
     let w: number;
     if (t <= cockT) {
-      w = hermite(t / cockT);
+      w = hermite(rise);
     } else if (t <= windup) {
       a = 1;
       b = 2;
@@ -1910,7 +1958,7 @@ export class ViewModel {
     } else {
       a = 3;
       b = 0;
-      w = hermite((t - holdT) / (total - holdT));
+      w = hermite(Math.min(1, (t - holdT) / (downT - holdT)));
     }
     Vector3.LerpToRef(
       this.throwKeys[a].pos,
@@ -1930,10 +1978,20 @@ export class ViewModel {
     // whole thing away. The bottle is the same rule, and only one of the two
     // is ever in the hand.
     const held = t < windup;
-    this.throwFists.frag.enabled = this.throwKind === "frag";
-    this.throwFists.molotov.enabled = this.throwKind === "molotov";
     this.throwBall.enabled = held && this.throwKind === "frag";
     this.throwBottle.enabled = held && this.throwKind === "molotov";
+
+    // The wrist laid back as the arm cocks and snapped through as it lets go,
+    // and the fingers flung open behind the grenade.
+    const hand = this.throwArm;
+    hand.settle();
+    hand.cue.on(this.throwKind === "frag" ? "hold" : "action");
+    this.wrote(hand.arm).position.copyFrom(hand.wrist(this.throwKind === "frag" ? "hold" : "action")).subtractInPlace(hand.wrist("hold"));
+    const back = hermite(rise) * (1 - ramp(windup - 0.05, windup + 0.05, t));
+    const through = ramp(windup - 0.02, windup + 0.07, t) * (1 - ramp(holdT, downT, t));
+    Quaternion.RotationYawPitchRollToRef(0, th.wrist.through * through - th.wrist.back * back, 0, hand.arm.quaternion!);
+    hand.cue.open = ramp(windup - 0.012, windup + 0.045, t) * (1 - 0.5 * ramp(holdT, downT, t));
+    hand.pose();
   }
 
   /**
@@ -2001,7 +2059,7 @@ export class ViewModel {
    * after this and are a few hundredths of a radian, which is error nobody
    * can see on a translation already this small.
    */
-  private turnAboutHand(rp: ReloadPose, wrist: number): void {
+  private turnAboutHand(rp: ReloadPose): void {
     const g = this.pivotScratch.copyFrom(rp.pivot).scaleInPlace(CONFIG.viewmodel.scale);
     Matrix.RotationYawPitchRollToRef(this.rot.y, this.rot.x, this.rot.z, this.turnBefore);
     Vector3.TransformCoordinatesToRef(g, this.turnBefore, this.pivotA);
@@ -2009,21 +2067,6 @@ export class ViewModel {
     Matrix.RotationYawPitchRollToRef(this.rot.y, this.rot.x, this.rot.z, this.turnAfter);
     Vector3.TransformCoordinatesToRef(g, this.turnAfter, this.pivotB);
     this.off.addInPlace(this.pivotA).subtractInPlace(this.pivotB).addInPlace(rp.weaponPos);
-
-    // **The WRIST takes a share of the turn back.** The arms are children of
-    // the weapon, so every radian the weapon turns in the hand, the forearm
-    // behind the hand turns with it — rigid from knuckle to elbow, which is
-    // what a hand on a pistol tipped muzzle-up and a rifle rolled onto its
-    // side both showed: the firing forearm swung up toward the lens until it
-    // filled the frame. A real wrist bends and the forearm stays roughly where
-    // it was. `wrist` of the turn is undone on the firing arm, about its own
-    // hand (`M_before · M_after⁻¹` is the rotation that cancels it for a
-    // child), and the hand turning a little inside the grip is the price —
-    // a closed fist hides it.
-    this.turnAfter.invertToRef(this.turnUndo);
-    this.turnBefore.multiplyToRef(this.turnUndo, this.turnUndo);
-    Quaternion.FromRotationMatrixToRef(this.turnUndo, this.wristQ);
-    Quaternion.SlerpToRef(this.identityQ, this.wristQ, wrist, this.wristQ);
   }
 
   /**
@@ -2066,13 +2109,16 @@ export class ViewModel {
 
     this.wrote(rig.supportArm).position.copyFrom(rp.supportPos);
     rig.supportArm.quaternion?.copyFrom(rp.supportRot);
+    rig.support.cue.copyFrom(rp.support);
+    rig.support.blend = p.reloadBlend;
     // The firing hand and the bolt are the CYCLE's while one is running; the
     // two never overlap, but a cycle can begin on the frame a finished reload
     // is still easing out, and that cycle's hand is the one on the knob.
     if (p.cyclePhase >= 1) {
       this.wrote(rig.triggerArm).position.copyFrom(rp.triggerPos);
-      const turn = rig.triggerArm.quaternion;
-      if (turn) rp.triggerRot.multiplyToRef(this.wristQ, turn);
+      rig.triggerArm.quaternion?.copyFrom(rp.triggerRot);
+      rig.trigger.cue.copyFrom(rp.trigger);
+      rig.trigger.blend = p.reloadBlend;
       const bolt = rig.bolt;
       if (bolt && rp.boltLive) {
         this.wrote(bolt).position.z = -rp.boltDraw;
@@ -2121,7 +2167,7 @@ export class ViewModel {
    *
    * The hand and the bolt are one motion by the construction the other two
    * gestures use: from the lift onward the hand rides EXACTLY the travel the
-   * bolt rides, offset by where a fist sits on a knob, so it is pulling the
+   * bolt rides, closed on the knob (`boltHand`), so it is pulling the
    * thing rather than hovering beside it. Before the lift they part company on
    * purpose — the hand is coming off the grip and the bolt has not moved yet.
    *
@@ -2144,8 +2190,9 @@ export class ViewModel {
       draw =
         c.draw *
         (ramp(c.lift, c.back, ph) - ramp(c.back, c.home, ph));
+      // The hand is on the knob before it lifts.
       turn =
-        c.liftTurn * (ramp(0, c.lift, ph) - ramp(c.home, c.lock, ph));
+        c.liftTurn * (ramp(c.lift * 0.4, c.lift, ph) - ramp(c.home, c.lock, ph));
     }
 
     // The bolt, gated on the cycle being live rather than on an eased weight:
@@ -2171,13 +2218,16 @@ export class ViewModel {
     // over it the way the reload's has, because there is nothing that can
     // interrupt this halfway: the clock under it is the fire cooldown, and
     // everything that would abandon the gesture zeroes that clock instead.
-    const w = cycling
-      ? ramp(0, c.lift, ph) * (1 - ramp(c.handHome[0], c.handHome[1], ph))
-      : 0;
+    const g = rig.boltGrip;
+    if (!g) return;
     const arm = rig.triggerArm;
-    if (w > 0.0001 || arm.position.lengthSquared() > 0) {
-      const o = c.cycleHand;
-      this.wrote(arm).position.set(o.x * w, o.y * w, o.z * w - draw);
+    if (cycling) {
+      const w = ramp(0, c.lift * 0.6, ph) * (1 - ramp(c.handHome[0], c.handHome[1], ph));
+      boltHand(g, turn, draw, w, this.wrote(arm).position, arm.quaternion!);
+      rig.trigger.cue.go("hold", "action", w);
+    } else if (arm.position.lengthSquared() > 0) {
+      this.wrote(arm).position.setAll(0);
+      arm.quaternion!.copyFromFloats(0, 0, 0, 1);
     }
   }
 
@@ -2233,6 +2283,8 @@ export class ViewModel {
         l.offerPos.y * reach,
         l.offerPos.z * reach,
       );
+      // Turned for it on the way, so the hand meets the round as it lies.
+      this.roundRot.set(l.offerRot.x * reach, l.offerRot.y * reach, l.indexTurn * reach);
     } else if (ph < l.alignAt) {
       // Coming up and turning onto the bore. Eased at both ends: this is an
       // arm lifting something heavy into place, not a part travelling on a
@@ -2279,12 +2331,15 @@ export class ViewModel {
     const arm = rig.supportArm;
     const w = reach * (1 - ramp(l.handHome[0], l.handHome[1], ph));
     if (w > 0.0001 || arm.position.lengthSquared() > 0) {
-      const o = l.loadHand;
-      this.wrote(arm).position.set(
-        (o.x + this.roundPos.x) * w,
-        (o.y + this.roundPos.y) * w,
-        (o.z + this.roundPos.z) * w,
-      );
+      // Under the round and turned with it, but for half its roll: a rocket is
+      // indexed by the fingers, not by the arm.
+      const turn = this.roundTurn;
+      Quaternion.RotationYawPitchRollToRef(this.roundRot.y, this.roundRot.x, this.roundRot.z * 0.5, turn);
+      const at = this.wrote(arm).position.copyFrom(rig.support.wrist("mag"));
+      at.rotateByQuaternionToRef(turn, at);
+      at.addInPlace(this.roundPos).subtractInPlace(rig.support.wrist("hold")).scaleInPlace(w);
+      Quaternion.SlerpToRef(this.still, turn, w, arm.quaternion!);
+      rig.support.cue.go("hold", "mag", w);
     }
   }
 }
@@ -2302,160 +2357,6 @@ function addScaled(
   target.x += by.x * w;
   target.y += by.y * w;
   target.z += by.z * w;
-}
-
-/**
- * How much over life an arm is drawn: a weapon in this view is built at about
- * 1.4 units a metre, and a hand true to size closes on half its grip.
- */
-const ARM_SCALE = 1.28;
-
-/** What an arm is painted in, a segment a colour, in the order they are made. */
-const ARM_PAINT = [OWN_KIT.suit, OWN_KIT.webbing, OWN_KIT.cloth, OWN_KIT.clothDark, OWN_KIT.rubber, OWN_KIT.brass] as const;
-/** …and what each of those is made of, for the marks painted on it. */
-const ARM_SURFACE: readonly SurfaceKind[] = ["leather", "canvas", "cloth", "cloth", "none", "none"];
-const [GLOVE, GUARD, SLEEVE, FACING, STRAP, BUCKLE] = ARM_PAINT.map((_, i) => i + 1);
-
-/**
- * One gloved hand plus the forearm running back out of frame, in weapon-local
- * units, a segment a colour — the arm is rigid relative to the weapon (a
- * viewmodel's hands never let go), so there is nothing to animate and every
- * reason to collapse the draw calls. Each weapon gets its own pair, because
- * where a hand sits is the model's business and a shorter gun is held somewhere
- * else entirely.
- *
- * **It is the soldier's own hand and the soldier's own cloth** (`hand.ts`'
- * `drawHand`, `figure.ts`' `Form`, `OWN_KIT`): a player who has just watched a
- * squadmate's glove close on a rifle looks down at their own and has to see the
- * same arm. It is drawn finer, because it is half a metre from the lens.
- *
- * **The hand is laid on what it HOLDS (`GripSpec.hold`) and the wrist BENDS to
- * meet the forearm.** A hand stood in line with its forearm is a fist on a
- * stick, and on a grip that crosses the arm the only one that fits is the other
- * hand, thumb on the wrong side. The forearm runs straight from the wrist that
- * leaves to the elbow, turned so the cuff carries on the back of the hand.
- *
- * It is shaded SMOOTH (`CelMaterialFactory.getSmooth`): the sleeve is a sheet
- * whose folds the bands follow, and a finger is round.
- */
-function buildArm(
-  mats: CelMaterialFactory,
-  tree: ViewTree,
-  name: string,
-  grip: { readonly elbow: Vector3Like; readonly hold: Hold },
-  parent: Joint,
-): ViewSegment[] {
-  const bind = rigid(0);
-  const look = (slot: number): PartLook => ({ slot, bind });
-  const { right } = grip.hold;
-  // Life size about the thing held, and scaled out to the weapon at the end.
-  const hold: Hold = { ...grip.hold, at: [0, 0, 0], radius: grip.hold.radius / ARM_SCALE };
-  const at = new Vector3(...grip.hold.at);
-  const wrist = new Vector3(...wristOf(hold));
-  const reach = new Vector3(grip.elbow.x, grip.elbow.y, grip.elbow.z).subtract(at).scale(1 / ARM_SCALE).subtract(wrist);
-  const len = reach.length();
-
-  // --- the forearm's frame: +y up it from the wrist, +z the palm's side.
-  const lie = frameOf(hold);
-  const ay = reach.scale(1 / len);
-  const az = lie.n.subtract(ay.scale(Vector3.Dot(lie.n, ay))).normalize();
-  const ax = Vector3.Cross(ay, az);
-  const tx = right ? 1 : -1;
-
-  const fist = new FigureMesh([Vector3.Zero()]);
-  drawHand(fist, hold, { glove: look(GLOVE), guard: look(GUARD) }, [0, 0, 0], 12, 0.002);
-  // The glove's own wrist, round the bend from the heel of the hand to the cuff.
-  fist.tube(
-    [wrist.add(lie.d.scale(0.034)), wrist.add(lie.d.scale(0.012)), wrist.add(ay.scale(0.012)), wrist.add(ay.scale(0.04))],
-    [0.0225, 0.0255, 0.0265, 0.027],
-    look(GLOVE),
-    { seg: 18 },
-  );
-
-  const m = new FigureMesh([Vector3.Zero()]);
-  // The cuff, its strap and what closes it. It starts up the forearm, clear of
-  // the bend, and no wider than the glove there, or its rim stands off the
-  // outside of the wrist as a thorn.
-  const cuff = new Form([
-    { y: 0.012, w: 0.0275, f: 0.0275 },
-    { y: 0.022, w: 0.033, f: 0.03 },
-    { y: 0.04, w: 0.041, f: 0.036 },
-    { y: 0.058, w: 0.046, f: 0.041 },
-    { y: 0.064, w: 0.047, f: 0.042 },
-  ]);
-  m.skin(cuff, look(GLOVE), { rows: 12, seg: 26, capTop: -0.012 });
-  m.strap(cuff, look(STRAP), [[0, 0.034], [Math.PI, 0.034], [2 * Math.PI, 0.034]], { w: 0.021, t: 0.004, steps: 26 });
-  const tab = patch(cuff, { theta: Math.PI + 0.5 * tx, y: 0.034, lift: 0.004 });
-  m.slab(tab.place, look(GUARD), { w: 0.034, h: 0.024, t: 0.004, out: tab.out, bevel: 0.0015, round: 0.005, nu: 3, nv: 1 });
-  m.strap(cuff, look(FACING), [[0, 0.059], [Math.PI, 0.059], [2 * Math.PI, 0.059]], { w: 0.009, t: 0.002, steps: 26 });
-
-  // The sleeve: out of the cuff, over the forearm's belly, creased toward the
-  // elbow, which is past the edge of the frame.
-  const rnd = mulberry32(right ? 0x5a1e : 0xe11);
-  const ridges = Array.from({ length: 13 }, (_, i) => ({
-    y: 0.08 + ((i + 0.3 + rnd() * 0.5) / 13) * Math.max(0.1, len - 0.09),
-    a: rnd() * 2 * Math.PI,
-    wide: 0.7 + rnd() * 0.9,
-    amp: 0.0028 + rnd() * 0.0032,
-    lean: (rnd() - 0.5) * 0.045,
-  }));
-  const sleeve = new Form(
-    [
-      { y: 0.042, w: 0.036, f: 0.032 },
-      { y: 0.072, w: 0.045, f: 0.041 },
-      { y: 0.13, w: 0.051, f: 0.047 },
-      { y: Math.max(0.17, len * 0.65), w: 0.058, f: 0.054 },
-      { y: Math.max(0.24, len), w: 0.06, f: 0.056 },
-    ],
-    (theta, y) => {
-      let out = 0;
-      for (const r of ridges) {
-        let d = theta - r.a;
-        d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
-        const up = (y - r.y - r.lean * d) / 0.0095;
-        out += r.amp * Math.exp(-((d / r.wide) ** 2)) * (Math.exp(-up * up) - 0.5 * Math.exp(-((up + 1.7) ** 2)));
-      }
-      return out;
-    },
-  );
-  m.skin(sleeve, look(SLEEVE), { rows: 60, seg: 28 });
-  if (!right) {
-    // A watch on the outside of the wrist, over the sleeve's end.
-    const over = sleeve.grown(0.001, () => 0);
-    m.strap(over, look(STRAP), [[0, 0.088], [Math.PI, 0.088], [2 * Math.PI, 0.088]], { w: 0.017, t: 0.0035, steps: 26 });
-    const dial = patch(over, { theta: Math.PI, y: 0.088, lift: 0.002, stiff: 1 });
-    m.slab(dial.place, look(STRAP), { w: 0.034, h: 0.036, t: 0.009, out: dial.out, bevel: 0.003, round: 0.012, nu: 6, nv: 6 });
-    m.slab((u, v, h) => dial.place(u, v, h + 0.009), look(BUCKLE), { w: 0.022, h: 0.023, t: 0.0012, out: dial.out, bevel: 0.0006, round: 0.009, nu: 6, nv: 6, sink: 0.001 });
-  }
-
-  // Into the weapon's frame, and a segment a colour.
-  const k = ARM_SCALE;
-  const foot = at.add(wrist.scale(k));
-  const [x, y, z] = [ax, ay, az].map((v) => v.scale(k));
-  const forearm = Matrix.FromValues(
-    x.x, x.y, x.z, 0,
-    y.x, y.y, y.z, 0,
-    z.x, z.y, z.z, 0,
-    foot.x, foot.y, foot.z, 1,
-  );
-  const hand = Matrix.FromValues(k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, at.x, at.y, at.z, 1);
-  const paint = new Map<number, GeometryBuffer[]>();
-  for (const [mesh, to] of [[fist, hand], [m, forearm]] as const) {
-    mesh.bySlot().forEach((buffer, slot) => {
-      paint.set(slot, [...(paint.get(slot) ?? []), buffer.bake(to)]);
-    });
-  }
-  const made: ViewSegment[] = [];
-  for (const [slot, buffers] of [...paint].sort((p, q) => p[0] - q[0])) {
-    const color = ARM_PAINT[slot - 1];
-    const seg = segmentOf(`view_${name}_${color.slice(1)}`, buffers[0].merge(buffers.slice(1)));
-    seg.material = mats.getSmooth(color);
-    seg.surface = ARM_SURFACE[slot - 1];
-    seg.laid = true;
-    tree.hang(seg, parent);
-    made.push(seg);
-  }
-  return made;
 }
 
 /**

@@ -79,8 +79,11 @@ const MOUNT: OpticMount = {
  */
 const MAG_RAKE = -0.11;
 
+/** The middle of the trigger's face, where the firing finger's pad lies. */
+const TRIGGER = new Vector3(0, -0.06, -0.0425);
 /**
- * Where each hand grips, in weapon-local units. The trigger hand sits well
+ * The firing hand, which a reload turns the weapon about, and each arm's
+ * elbow, in weapon-local units. The trigger hand sits well
  * forward of the magazine — that is what a bullpup IS — and the support hand
  * is under the handguard, among its finger scallops.
  *
@@ -91,7 +94,6 @@ const MAG_RAKE = -0.11;
  */
 const GRIP_HAND = new Vector3(0.02, -0.123, -0.103);
 const GRIP_ELBOW = new Vector3(0.26, -0.518, -0.473);
-const SUPPORT_HAND = new Vector3(-0.02, -0.068, 0.2);
 const SUPPORT_ELBOW = new Vector3(-0.3, -0.49, -0.08);
 
 /** The magazine's centre along the bore, and its well's. */
@@ -428,8 +430,9 @@ export function buildCarbine(
     muzzle: new Vector3(0, BORE, 0.6),
     // The right-hand port: brass past the ear is what a bullpup costs.
     ejectPort: new Vector3(0.042, BORE + 0.023, -0.225),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.123, -0.112) },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: underHandguard(0.004, 0.2) },
+    trigger: TRIGGER,
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.055, -0.096, 0.18, TRIGGER) },
+    support: { elbow: SUPPORT_ELBOW, hold: underHandguard(0.004, 0.2) },
     magazine,
     magDrop: magDropAxis(MAG_RAKE),
     // A FAMAS has no hold-open: run dry, its bolt is forward on an empty
@@ -441,7 +444,7 @@ export function buildCarbine(
       action: {
         kind: "handle",
         arm: "support",
-        hand: new Vector3(-0.062, 0.052, 0.292),
+        hand: new Vector3(-0.004, 0.073, 0.297),
         pull: new Vector3(0, -0.004, -0.11),
       },
     },

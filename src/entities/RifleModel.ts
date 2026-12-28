@@ -101,10 +101,11 @@ const MOUNT: OpticMount = {
  */
 const CHEEK_TOP = Math.min(0.082, ironSightFloor(MOUNT, CHEEK_FRONT_Z) - CHEEK_GAP);
 
-/** Where each hand grips, in rifle-local units. */
+/** The middle of the trigger's face, where the firing finger's pad lies. */
+const TRIGGER = new Vector3(0, -0.12, -0.092);
+/** The firing hand, which a reload turns the weapon about, and each arm's elbow, in rifle-local units. */
 const GRIP_HAND = new Vector3(0.02, -0.16, -0.165);
 const GRIP_ELBOW = new Vector3(0.26, -0.555, -0.535);
-const SUPPORT_HAND = new Vector3(-0.02, -0.088, 0.445);
 const SUPPORT_ELBOW = new Vector3(-0.3, -0.5, 0.12);
 
 /**
@@ -630,8 +631,9 @@ export function buildRifle(
     // Matches the `ejectPort` box above: brass leaves the right side of the
     // receiver, not the middle of the gun.
     ejectPort: new Vector3(0.05, 0.04, 0.06),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.16, -0.1785) },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: onForegrip(-0.088, 0.452) },
+    trigger: TRIGGER,
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.1, -0.155, 0.3, TRIGGER) },
+    support: { elbow: SUPPORT_ELBOW, hold: onForegrip(-0.03, 0.44, -0.2) },
     magazine,
     magDrop: magDropAxis(MAG_RAKE),
     // A dry SCAR locks its carrier back, and the heel of the support hand
@@ -642,7 +644,7 @@ export function buildRifle(
       style: "rifle",
       action: {
         kind: "catch",
-        hand: new Vector3(-0.088, -0.062, -0.03),
+        hand: new Vector3(-0.0395, -0.05, -0.03),
         strike: new Vector3(0.036, 0.006, 0),
       },
     },

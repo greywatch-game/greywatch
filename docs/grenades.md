@@ -486,7 +486,7 @@ burn-out take the new fire's light away.
   It is outside the ambience RANKING on purpose: there are at most
   `molotov.fires` of them and each lasts eight seconds.
 - **In the fist it is a third of the thrown bottle's size** (`THROW_BOTTLE` in
-  `ViewModel`), for `THROW_BALL`'s reason and harder: at 0.9 the cocked bottle
+  `handHolds.ts`), for `THROW_BALL`'s reason and harder: at 0.9 the cocked bottle
   ran from the fist to the top of the frame.
 
 ### A burn is `"fire"`, and it drops a body

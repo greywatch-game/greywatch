@@ -82,24 +82,18 @@ const TOE = -0.152;
 /** The butt's rear face. */
 const BUTT_Z = -0.575;
 
+/** The middle of the trigger's face, where the firing finger's pad lies. */
+const TRIGGER = new Vector3(0, -0.078, -0.099);
 /**
- * Where each hand grips, in weapon-local units. The firing hand rides back
+ * The firing hand, which a reload turns the weapon about, and each arm's
+ * elbow, in weapon-local units. The firing hand rides back
  * down the raked grip; the support hand is under the deep handguard's middle,
  * behind the carry handle's grip and clear of everything that hangs lower.
  */
 const GRIP_HAND = new Vector3(0.02, -0.14, -0.2);
 const GRIP_ELBOW = new Vector3(0.26, -0.54, -0.57);
-const SUPPORT_HAND = new Vector3(-0.02, -0.11 + BORE_Y, 0.32);
 const SUPPORT_ELBOW = new Vector3(-0.3, -0.53 + BORE_Y, 0.04);
 
-/**
- * Where the support hand holds the box: an OFFSET from its rest on the
- * handguard. A magazine is held by its floor (the default `ReloadGesture`
- * measures off it), and a 200-round box is not — it is carried by its FLANK,
- * so this closes the fist on the box's left side, over its middle, and further
- * outboard than a rifle hand, because the box is twice a magazine's width.
- */
-const MAG_HAND = new Vector3(-0.052, -0.05, -0.28);
 
 /**
  * Builds a cel-styled FN M249 / Minimi. Local +z is the barrel axis, origin at
@@ -626,9 +620,9 @@ export function buildLmg(
     // there together as far as the eye is concerned: there is one brass pool
     // and it throws casings.
     ejectPort: new Vector3(0.046, 0.015, 0.03),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.14, -0.2075) },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: underHandguard(-0.019, 0.32) },
-    magHand: MAG_HAND,
+    trigger: TRIGGER,
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.075, -0.175, 0.35, TRIGGER) },
+    support: { elbow: SUPPORT_ELBOW, hold: underHandguard(-0.019, 0.32) },
     magazine,
     // A Minimi fires from an OPEN bolt and does not hold it back on the last
     // link, so a belt run dry leaves the bolt forward and it has to be charged
@@ -639,7 +633,7 @@ export function buildLmg(
       action: {
         kind: "handle",
         arm: "trigger",
-        hand: new Vector3(0.088, 0.03, 0.108),
+        hand: new Vector3(0.07, 0.039, 0.115),
         pull: new Vector3(0, 0, -0.105),
       },
     },

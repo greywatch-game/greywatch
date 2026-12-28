@@ -301,8 +301,9 @@ Five things are load-bearing:
   reappears on is a jump from nothing to there, and it has to happen far enough
   under the bottom edge that neither the bob nor the tube's own tip can bring
   it into view.
-- **The hand rides the round exactly**, from `offerFrom` to the seat, offset by
-  `loadHand` — where a hand sits on a rocket rather than on a handguard. Before
+- **The hand rides the round exactly**, from `offerFrom` to the seat, on the fit
+  it is held by (`rpg.mag` in `handFits.ts`), turned with it but for half its
+  roll: a rocket is indexed by the fingers, not by the arm. Before
   `offerFrom` the two are the same trip anyway, because the hand is going to
   fetch the thing rather than following it, which is what lets the reach and
   the offer meet with no seam to key.

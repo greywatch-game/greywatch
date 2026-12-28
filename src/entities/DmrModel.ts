@@ -90,13 +90,15 @@ const STOCK_TOP = COMB_TOP - 0.012;
 /** The butt's toe, a stock's depth under the comb. */
 const TOE = COMB_TOP - 0.21;
 
+/** The middle of the trigger's face, where the firing finger's pad lies. */
+const TRIGGER = new Vector3(0, -0.114, -0.1025);
 /**
- * Where each hand grips, in weapon-local units. The support hand sits well
+ * The firing hand, which a reload turns the weapon about, and each arm's
+ * elbow, in weapon-local units. The support hand sits well
  * out along the handguard, short of the bipod stowed under its far end.
  */
 const GRIP_HAND = new Vector3(0.02, -0.164, -0.166);
 const GRIP_ELBOW = new Vector3(0.26, -0.564, -0.541);
-const SUPPORT_HAND = new Vector3(-0.02, -0.08 + BORE_Y, 0.38);
 const SUPPORT_ELBOW = new Vector3(-0.3, -0.5 + BORE_Y, 0.1);
 
 /**
@@ -438,8 +440,9 @@ export function buildDmr(
     muzzle: new Vector3(0, BORE_Y, 0.96),
     // The port on the right of the receiver.
     ejectPort: new Vector3(0.046, 0.04, 0.08),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.164, -0.1825) },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: underHandguard(0.02, 0.38) },
+    trigger: TRIGGER,
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.105, -0.165, 0.18, TRIGGER) },
+    support: { elbow: SUPPORT_ELBOW, hold: underHandguard(0.02, 0.347) },
     magazine,
     magDrop: magDropAxis(MAG_RAKE),
     // An AR-pattern lower: dry, the carrier is held on the catch over the
@@ -449,7 +452,7 @@ export function buildDmr(
       style: "rifle",
       action: {
         kind: "catch",
-        hand: new Vector3(-0.091, -0.062, -0.04),
+        hand: new Vector3(-0.043, -0.05, -0.04),
         strike: new Vector3(0.036, 0.006, 0),
       },
     },

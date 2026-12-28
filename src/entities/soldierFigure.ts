@@ -35,7 +35,8 @@ import {
   type Section,
   type SurfacePoint,
 } from "./figure";
-import { drawHand, HOLD_L, HOLD_R, wristOf } from "./hand";
+import { drawHand } from "./hand";
+import { HAND_FITS } from "./handFits";
 import { drawRifle } from "./soldierRifles";
 import type { SoldierKit } from "./SoldierModel";
 
@@ -141,6 +142,7 @@ interface Looks {
   readonly armor: number;
   readonly webbing: number;
   readonly suit: number;
+  readonly glove: number;
   readonly leather: number;
   readonly rubber: number;
   readonly metal: number;
@@ -165,6 +167,7 @@ export function buildFigure(kit: SoldierKit, slotOf: (hex: string) => number, le
     armor: slotOf(kit.armor),
     webbing: slotOf(kit.webbing),
     suit: slotOf(kit.suit),
+    glove: slotOf(kit.glove),
     leather: slotOf(kit.leather),
     rubber: slotOf(kit.rubber),
     metal: slotOf(kit.metal),
@@ -421,7 +424,7 @@ export function buildFigure(kit: SoldierKit, slotOf: (hex: string) => number, le
         { y: 0.915, w: 0.046, f: 0.045, x: k * SX },
       ],
     );
-    m.skin(cuff, look(s.suit, fore), { rows: 6, seg: 18, capTop: -0.012, capBottom: -0.02 });
+    m.skin(cuff, look(s.glove, fore), { rows: 6, seg: 18, capTop: -0.012, capBottom: -0.02 });
     m.strap(cuff, look(s.webbing, fore), [[0, 0.876], [PI, 0.876], [2 * PI, 0.876]], { w: 0.018, t: 0.004, steps: 16 });
 
     // The elbow, faced: a quilted patch that folds with the sleeve it is sewn
@@ -449,10 +452,10 @@ export function buildFigure(kit: SoldierKit, slotOf: (hex: string) => number, le
     }
 
     // ----- the hand, on the rifle -----
-    const h = k < 0 ? HOLD_L : HOLD_R;
+    const fit = HAND_FITS[`soldier.${smock ? "assault" : "carbine"}.${k < 0 ? "left" : "right"}`];
     const joint = k < 0 ? J.handL : J.handR;
     m.at(joint, () =>
-      drawHand(m, h, { glove: look(s.suit, rigid(joint)), guard: look(smock ? s.leather : s.webbing, rigid(joint)) }, wristOf(h)),
+      drawHand(m, fit, k > 0, { glove: look(s.glove, rigid(joint)), pads: look(smock ? s.leather : s.webbing, rigid(joint)) }),
     );
   }
 

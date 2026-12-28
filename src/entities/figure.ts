@@ -322,6 +322,13 @@ export function patch(form: Form, o: PatchSpec): Patch {
 
 type Grid = readonly (readonly Vector3[])[];
 
+/** A sheet already worked out: its points, the way each faces, and its triangles wound outward. */
+export interface HandSheet {
+  readonly points: readonly Vector3[];
+  readonly normals: readonly Vector3[];
+  readonly tris: readonly (readonly [number, number, number])[];
+}
+
 /** Metres a side of one cell of the webbing's tile (`world/paintTiles.ts`): what parts are set apart by. */
 const CELL = 0.32;
 
@@ -486,6 +493,14 @@ export class FigureMesh {
       const [a, b, c] = flip ? [t[0], t[2], t[1]] : t;
       this.indices.push(id(t, a), id(t, b), id(t, c));
     }
+  }
+
+  /** A sheet handed over whole, its own normals and winding kept: a hand's skin (`handMesh.ts`). */
+  given(s: HandSheet, look: PartLook): void {
+    this.lay();
+    const base = this.vertices;
+    s.points.forEach((p, i) => this.vertex(p, s.normals[i], look, ...boxed(p, s.normals[i])));
+    for (const t of s.tris) this.indices.push(base + t[0], base + t[1], base + t[2]);
   }
 
   /**
@@ -729,14 +744,17 @@ export class FigureMesh {
   /**
    * The mesh split by paint, each slot's own `GeometryBuffer` in slot order:
    * what a drawing with a material a colour takes, the player's own arms.
+   * `bound` keeps each vertex's slot and packed binding in `uvs2`, for a part
+   * whose joints move.
    */
-  bySlot(): Map<number, GeometryBuffer> {
+  bySlot(bound = false): Map<number, GeometryBuffer> {
     const out = new Map<number, GeometryBuffer>();
     for (const slot of [...new Set(this.slots)].sort((a, b) => a - b)) {
       const id = new Map<number, number>();
       const positions: number[] = [];
       const normals: number[] = [];
       const uvs: number[] = [];
+      const uvs2: number[] = [];
       const indices: number[] = [];
       for (const i of this.indices) {
         if (this.slots[i] !== slot) continue;
@@ -746,10 +764,11 @@ export class FigureMesh {
           positions.push(this.positions[i * 3], this.positions[i * 3 + 1], this.positions[i * 3 + 2]);
           normals.push(this.normals[i * 3], this.normals[i * 3 + 1], this.normals[i * 3 + 2]);
           uvs.push(this.uvs[i * 2], this.uvs[i * 2 + 1]);
+          if (bound) uvs2.push(slot, this.binds[i]);
         }
         indices.push(at);
       }
-      out.set(slot, new GeometryBuffer({ positions, normals, uvs, indices }));
+      out.set(slot, new GeometryBuffer({ positions, normals, uvs, uvs2: bound ? uvs2 : null, indices }));
     }
     return out;
   }

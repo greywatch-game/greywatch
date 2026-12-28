@@ -68,40 +68,27 @@ const SIGHT_Y = 0.047;
 const REAR_SIGHT_Z = -0.116;
 const FRONT_SIGHT_Z = 0.118;
 
-/**
- * Where each hand grips, in weapon-local units.
- *
- * The fists are a fixed size across every weapon (`buildArm`), and on a weapon
- * this small that size is most of the grip — which is correct, since a hand
- * does swallow a pistol's grip, but it means the placement is bounded by what
- * the SIGHT PICTURE can afford rather than by anatomy. Hung any higher, the
- * fist's top face is a flat lit plane sitting in the bottom of the notch.
- * Hung LOWER, it is a fist under the gun rather than round it: the point is on
- * the grip's own centre line, halfway down, and the support hand and both
- * elbows moved with it so the forearms keep their angles.
- */
+/** The middle of the trigger's face, where the firing finger's pad lies. */
+const TRIGGER = new Vector3(0, -0.062, -0.037);
+/** The firing hand, which a reload turns the weapon about, and each arm's elbow, in weapon-local units. */
 const GRIP_HAND = new Vector3(0.002, -0.118, -0.127);
 const GRIP_ELBOW = new Vector3(0.237, -0.498, -0.504);
-/**
- * The support hand does not hold a handguard here — there is nothing to hold.
- * It wraps the firing hand instead, which is why it sits inboard of and barely
- * ahead of the trigger hand rather than half a weapon further out. Staggered
- * from it in all three axes on purpose: level with it, the two fists read as
- * one wide slab under the weapon rather than as two hands.
- */
-const SUPPORT_HAND = new Vector3(-0.05, -0.13, -0.086);
 const SUPPORT_ELBOW = new Vector3(-0.302, -0.478, -0.344);
 /**
- * …and what it is closed on is the firing hand's own fingers, round the same
- * axis and outside them, its thumb forward along the frame.
+ * The support hand has no handguard here to hold. It wraps the firing hand
+ * instead: closed on that hand's own fingers, round the same axis and outside
+ * them, its thumb forward along the frame. Low enough that its first finger is
+ * under the trigger guard, which is what keeps the two from being one lump.
  */
 const SUPPORT_HOLD: Hold = {
-  at: [-0.004, -0.13, -0.122],
-  along: [0, -0.97, 0.22],
-  fingers: [0.2, 0.22, 0.95],
-  radius: 0.055,
+  at: [0, -0.158, -0.072],
+  along: [0, -0.98, 0.12],
+  fingers: [0.2, 0.1, 0.97],
+  radius: 0.045,
   right: false,
-  thumbForward: true,
+  turn: [0, 0.5],
+  round: true,
+  thumb: "forward",
 };
 
 /**
@@ -403,8 +390,9 @@ export function buildPistol(
     muzzle: new Vector3(0, 0, 0.16),
     // Matches the `ejectPort` inlay above: the right side of the slide.
     ejectPort: new Vector3(0.024, 0.01, 0.024),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.118, -0.129, 0.031) },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: SUPPORT_HOLD },
+    trigger: TRIGGER,
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.046, -0.1, GRIP_RAKE, TRIGGER, "forward") },
+    support: { elbow: SUPPORT_ELBOW, hold: SUPPORT_HOLD },
     magazine,
     magDrop: magDropAxis(GRIP_RAKE),
     slide,

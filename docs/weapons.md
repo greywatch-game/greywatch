@@ -54,25 +54,11 @@ hung from the camera and posed in camera space — as JOINTS, not nodes, since
 `TransformNode` the weapon used to make is a joint made at the same moment, no
 mesh has a parent, and `drawView` hands each switched-on mesh its joint's world
 once a frame, immediately before the render. **The arms are the player's own
-and are a squadmate's**: the hand is `hand.ts`' `drawHand`, the one the near
-soldier closes on his rifle, and the sleeve a creased `Form` in `SoldierModel`'s
-`OWN_KIT` (`figure.ts`), with a cuff, a wrist strap and a watch on the left.
-`buildArm` draws it finer than a soldier's — twelve sides to a finger — and
-`ARM_SCALE` over life, because a weapon here is built at about 1.4 units a metre
-and a hand true to size closes on half its grip. It is shaded SMOOTH
-(`CelMaterialFactory.getSmooth`), a segment a colour, and rigid on its weapon.
-
-**A hand is laid on what it HOLDS and the wrist bends to meet the arm**
-(`GripSpec.hold`, `buildArm`). A model says what each hand is closed on through
-`weaponKit`'s `onPistolGrip`, `underHandguard` or `onForegrip` — an axis and a
-radius, MEASURED off the model by slicing it there — or a `Hold` of its own (the
-pistol's second hand is round the first one's fingers, thumb forward; the mine's
-two are palm up under its handle). Which hand it is is stated (`Hold.right`) and
-not worked out from the forearm: in line with a forearm that crosses the grip, the
-hand that fits is the other one, thumb on the wrong side. `GripSpec.hand` is still
-the middle of the palm, which is what every gesture measures from and turns the
-arm on, so a hold that moves takes it along. The throwing hand is drawn twice, one
-hand to each throwable (`THROW_HOLDS`).
+and are a squadmate's**: one hand (`handMesh.ts`, `handSkeleton.ts`) and one kit
+(`SoldierModel`'s `OWN_KIT`), drawn `ARM_SCALE` over life because a weapon here is
+built at about 1.4 units a metre and a hand true to size closes on half its grip.
+They are shaded SMOOTH (`CelMaterialFactory.getSmooth`), and how they are built,
+fitted and moved is ["The hand"](#the-hand).
 
 - **The aimed pose is derived, not authored.** `adsPos` cancels the FITTED sight's
   own `sightCenter` offset (times `viewmodel.scale` — the weapon joint's position is
@@ -477,14 +463,11 @@ unrelated things happening at once.
   weapon's origin, which on a rifle is the middle of the receiver. A weapon
   canted in the hand swings its muzzle and its well round the grip; one canted
   about its own centre drags the hand holding it sideways across the frame.
-- **And the firing WRIST takes some of it back** (`styles[].wrist`). The arms
-  are children of the weapon, so a forearm turns rigidly with every radian the
-  weapon does: a pistol tipped muzzle-up swung the firing forearm up into the
-  lens until it filled the frame. A share of the turn is undone on that arm,
-  about its own hand, and the hand turning a little inside the grip is the
-  price — a closed fist hides it. Both arms pivot at their hands for this
-  (`Joint.setPivotPoint`, Babylon's pivot path reproduced), so a pivot is
-  load-bearing: a turn written about the
+- **The hands turn with the weapon and the ELBOWS mostly do not**
+  (`ViewModel.poseElbows`, `viewmodel.hands.elbow`): a reload's cant bends both
+  wrists. Turned whole, a pistol tipped muzzle-up swung the firing forearm up
+  into the lens until it filled the frame. Each arm's joint pivots at its WRIST
+  (`Joint.setPivotPoint`), so a pivot is load-bearing: a turn written about the
   arm's origin swings the whole forearm round the receiver.
 - **A reload BREAKS THE AIM (`reload.aimBreak`, 0.8), and that is geometry
   as much as realism.** Nobody changes a magazine through their optic, and an
@@ -556,17 +539,19 @@ unrelated things happening at once.
   zero speed AND zero acceleration at both ends — where `hermite` starts and
   stops with a finite acceleration, which reads as a motor.
 - **The hand carries the magazine by construction** (`holding`): the arm's
-  offset and turn are the magazine's own transform applied to the hand's grip
+  offset and turn are the magazine's own transform applied to the wrist's place
   on it, so the hand is carrying it rather than travelling beside it, and a
   magazine tilted in the hand tilts the wrist with it.
-- **The hand holds a magazine by its flank or its floor, NEVER round the
-  middle** (`styles[].grip`, measured off the magazine's floorplate, or
-  `WeaponParts.magHand` where neither fits — the M249's box is carried by its
-  flank). The fist is one solid shape, and closed round a magazine's body the
-  body — deeper front-to-back than the fist — pokes out through the knuckles.
-  A long magazine is held from the LEFT, low, which keeps the hand in the frame
-  while it goes in; a pistol's, which is all floorplate below the grip, under
-  the heel of the palm that drives it home.
+- **Every leg of a hand's trip says what it is leaving and what it is going to**
+  (`HandCue`: `hold`, `mag`, `action`), and that is ALL the gesture says of a
+  hand: the wrist turns from one fit to the other over the leg, the fingers let
+  go as it leaves and shut as it arrives (`HandCue.go`). A new leg owes a cue, or
+  the hand travels in the shape of whatever it last held.
+- **A long magazine is held round its body from the left**, `grip.up` from its
+  floorplate, which keeps the hand in the frame while it goes in; a pistol's,
+  which is all floorplate below the grip, and a belt box by the FLOOR, in the
+  palm that drives it home (`styles[].grip`, measured off the magazine by
+  `handHolds.ts`).
 - **The push-pull** (`tug`): seated, the magazine is pulled once to prove it
   latched — the beat every trained shooter does, and the one that says the
   magazine is now part of the weapon, which is pulled with it.
@@ -578,9 +563,8 @@ unrelated things happening at once.
   calls the same thing for the three ways a reload is abandoned with nothing
   left running to do it.
 - **A throw takes the fresh magazine with the hand**, which is the launcher's
-  rule for its rocket: the throwing hand IS the support hand, so the arm is
-  switched off for the throw, and a magazine left drawn would rise into the
-  well on its own.
+  rule for its rocket: the throwing hand IS the support hand, so the arm goes
+  with the throw, and a magazine left drawn would rise into the well on its own.
 
 ### The pistol's slide, and the head
 
@@ -743,8 +727,9 @@ they say what the pattern is for.
   at all (`WeaponRig.triggerArm`, added for this and left at identity on every
   other weapon). A reload is worked by the support hand and a bolt by the firing
   hand, so the two need one posable node each or one of the two gestures is a
-  part moving on its own. From the lift onward the hand rides exactly the travel
-  the bolt rides, which is `poseReload`'s construction for the third time.
+  part moving on its own. The hand is ON the knob before it lifts, and from the
+  lift onward it rides exactly the travel the bolt rides (`boltHand`, the cycle's
+  and the dry reload's both), making a share of the handle's turn with it.
 - **The beats are `Sfx.boltCycle`'s and must move with them**, exactly as the
   reload's are its clacks': `lift`, `back`, `home` and `lock` are four of its
   five events to the frame. It is raised beside `Sfx.shoot` off `Player
@@ -1069,6 +1054,82 @@ put it below the DMR's 166 Hz centroid and above its 0.69 s decay, with `snap`
 weapon read as something a long way off. **Re-run the measurement before quoting
 it**, and add the row then; the harness that produced the table is not in the
 tree, which is the actual reason this paragraph exists rather than a row.
+
+## The hand
+
+Five files, each with one question:
+
+| | |
+| --- | --- |
+| `handSkeleton.ts` | where a hand's seventeen joints are, how far each bends, and what twenty-one ANGLES make of them |
+| `handMesh.ts` | what it looks like: one sheet of glove, bound to those joints, and the pads sewn on it |
+| `hand.ts`, `handHolds.ts` | what it is CLOSED on: a `Hold` says where a thing is taken and which way the fingers go round it |
+| `handFits.ts` | GENERATED (`npm run hands`): where the wrist is and what every joint is bent to, on each of them |
+| `viewHands.ts` | the player's own: which fit a hand is on its way between, what its fingers do of themselves, and the forearm |
+
+- **No finger's angle is authored on a thing that is held.** A fist drawn to a
+  radius floats off a grip that is drawn by its grooves and rings, and any list
+  of angles goes stale at the grip's next rework. A model says WHERE
+  (`onPistolGrip`, `underHandguard`, `onForegrip`, or a `Hold` of its own) and
+  `scripts/lib/handSolve.mjs` brings the palm up against the model's own
+  triangles, shuts each finger joint by joint until the glove touches, puts the
+  first one's pad on the trigger's face (`WeaponParts.trigger`) and lays the
+  thumb. **So a change to a grip, a trigger, a guard, a magazine or a bolt owes
+  `npm run hands`**, and the build fails on a fit that is not what the model
+  gives (`docs/build.md`). Look at it as well: what is measured is that it
+  touches, not that it is how a hand would.
+- **What a guard and a trigger leave room for decides how low a hand is.** The
+  firing hand slides down the grip until its middle finger is under the guard
+  and its first still reaches the trigger. A trigger too far ahead of its grip
+  is one no finger is on: about 0.065 units is a hand's reach.
+- **A hand under a handguard points along the gun more than across it**
+  (`underHandguard`), so the guard lies in the web between the thumb and the first
+  finger and the thumb runs ahead along the near side. Laid square across, the
+  player looks down into an open palm with a thumb stood up on its own beside it,
+  and reads a second RIGHT hand. It is also slid along by its `z` until it clears
+  the bipod ahead and the receiver behind: a heel stopped by either leaves daylight
+  beside the thumb.
+- **Three poses are authored, because they close on nothing** (`HAND_POSES`): a
+  hand on its way, the flat of one struck on a bolt catch, and a finger hooked
+  for a charging handle. The last two are placed by what of them touches.
+- **The mesh is skinned the way a soldier is** (`render/viewProgram.ts`'
+  `viewBend`): each vertex rides two joints whose axes are mixed and squared off,
+  so a knuckle bends and does not pinch. The skin is one sheet out of a distance
+  field, which is what webs the fingers; it is modelled OPEN and bent only by
+  its joints. **The FLESH in it is what says which side is the palm**: the ball of
+  the thumb and the web from its long bone to the first finger's (`FLESH`), carried
+  by both, share by share, or it tears when the thumb opens. A segment with a `skin` is drawn by the cel program's skinned twin,
+  its joints behind the frame's matrices in the one array (`ViewDraw.commit`);
+  the marks on the leather are laid in the open hand, so they stay put.
+- **A gesture moves WRISTS.** Each arm's joint pivots at the wrist of its fit at
+  rest, a path runs between two fits' wrists (`ViewHand.wrist`), and the hand's
+  own turn and fingers are blended between the two fits under it. A gesture that
+  is broken off eases out of all three by one `blend`.
+- **The forearm runs from the wrist to an elbow that is the BODY's**: `hands.elbow`
+  of whatever the weapon does off its carry the elbow does not do, so sway, a
+  sprint, a kick and a cant all bend the wrist. Past `wristMax` the elbow gives.
+  `FOREARM` is long enough that its cut end is out of the frame in every pose,
+  and a new pose owes that a look.
+- **What the fingers do of themselves is `FingerPlay`**: the first lies along the
+  weapon until it is aimed or has lately fired, takes up the trigger, and pulls
+  it for every round (`ViewModelParams.trigger`); it or a pistol's thumb presses
+  the magazine release; the hand under the barrel shifts its grip now and then.
+  All of it is a picture and none of it moves the weapon. Anything added there
+  opens OFF the fit and never past it, or a finger goes through the gun.
+- **A thrown grenade is let go of**: the wrist is laid back as the arm cocks and
+  snapped through at the release, the fingers flung open behind it. The grenade
+  hangs off the hand's joint; `throwHandWorld` reads the joint ABOVE it, so none
+  of that moves where a grenade starts.
+- **The hand that throws and the hand on the handguard are ONE hand drawn by two
+  arms, so they are never both in the frame** (`throw.support`): the one leaves
+  before the other comes up, and is not back until it is down. Anything that moves
+  a rest pose, a timing or a support hold owes that a look, on every weapon.
+- **A soldier's hands are the same mesh, coarser, posed once** (`drawHand`) into
+  his figure. His wrists are where his arms are solved to (`wristOf`), so his fits
+  close the fingers without moving the hand.
+- **The glove is a leather of its own** (`SoldierKit.glove`), lighter than the
+  rifle in it: in the undersuit's near-black a hand on a near-black weapon was
+  not to be made out.
 
 ## The loadout: six weapons, seven optics, sixteen finishes, and a sidearm
 
@@ -2194,9 +2255,11 @@ which belongs to the weapon, goes with the weapon.
   `stowed`, which zeroes `flashT` and disables the root whenever the body is hidden
   — the one funnel every caller already goes through. Anything else transient that
   `PlayerView` parents to the camera owes the same.
-- **Each weapon carries its own arms.** Where a hand grips is the model's business
-  (`WeaponParts.grip`/`support`) and the forearm's geometry is baked along the
-  hand-to-elbow line, so an arm cannot be translated onto a shorter gun.
+- **Each weapon carries its own arms, and all of them are two meshes.** Where a
+  hand grips and where its elbow is are the model's business
+  (`WeaponParts.grip`/`support`); the hand and the forearm are one mesh a side
+  whatever they are on, posed by joints, and `ViewDraw` keeps one copy of any
+  arrays two segments share.
 - **Zoom compensation is a uniform scale about the camera's origin.** Past
   `viewmodel.adsMagReference` the weapon is scaled down *and* drawn proportionally
   closer — `adsPos` and `weapon.scaling` take the same factor — which changes no ray
@@ -2707,8 +2770,8 @@ are built by `shell()`, a ring of slabs each turned to its own facet, rather tha
 stretching a torus. The primitives offer nothing else that would do: a capped
 cylinder has no bore, and an uncapped one is a single-sided shell whose far wall
 disappears exactly when you look through it. Facets cost nothing visually — the cel
-shader flat-shades from screen-space derivatives. `ViewModel`'s arms follow the same
-rule, with the wrinkle `mergeByMaterial` documents: a colour group of **one** part
+shader flat-shades from screen-space derivatives. `mergeByMaterial` documents one
+wrinkle: a colour group of **one** part
 has to be baked by hand (`bakePartTransform`, Babylon's
 `bakeCurrentTransformIntoVertices`), and because that resets the local matrix, the
 part must be detached (`detachPart`, Babylon's `setParent(null)`) first or its

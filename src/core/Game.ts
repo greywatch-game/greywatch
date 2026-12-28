@@ -207,6 +207,7 @@ import {
   throwableShort,
   type ThrowableId,
 } from "../entities/throwables";
+import { HAND_MATRICES } from "../entities/handSkeleton";
 import { segmentBounds, type ViewMesh, type ViewSegment } from "../entities/viewTree";
 import { wornEdges } from "../entities/wornEdges";
 import {
@@ -6751,7 +6752,14 @@ export class Game {
       if (i < 0) i = colours.push(c) - 1;
       return i + 1;
     };
-    const cels = new Set<ReturnType<CelMaterialFactory["celRecipe"]>>();
+    const cels: ReturnType<CelMaterialFactory["celRecipe"]>[] = [];
+    // A skinned segment's bindings, one array a mesh however many arms wear it.
+    const bindings = new Map<ArrayLike<number>, Float32Array>();
+    const bindingsOf = (uvs2: ArrayLike<number>): Float32Array => {
+      let b = bindings.get(uvs2);
+      if (!b) bindings.set(uvs2, (b = Float32Array.from({ length: uvs2.length / 2 }, (_, i) => uvs2[i * 2 + 1])));
+      return b;
+    };
     this.viewCentres = new Float64Array(segments.length * 3);
     // `BoundingSphere.reConstruct`'s centre, off the bounds Babylon held.
     const keepCentre = (seg: ViewSegment, i: number): void => {
@@ -6780,7 +6788,7 @@ export class Game {
         return { kind: "glass", slot: 0, glows: false, tint: [c.r, c.g, c.b, look.alpha], ...arrays };
       }
       const recipe = this.mats.celRecipe(seg.material);
-      if (recipe) cels.add(recipe);
+      cels[i] = recipe;
       const emissive = recipe ? null : (seg.material?.emissiveColor ?? null);
       if (import.meta.env.DEV) {
         // A material our renderer cannot read would draw nothing, silently.
@@ -6802,6 +6810,8 @@ export class Game {
         (emissive.r > 0 || emissive.g > 0 || emissive.b > 0) &&
         seg.metadata?.noGlow !== true;
       if (glows) keepCentre(seg, i);
+      // A hand, bent by its joints: which two each vertex rides is in its `uvs2`.
+      if (seg.skin) return { kind: "cel", slot, glows, tint: null, ...arrays, third: bindingsOf(g.uvs2!), skinned: true };
       // A weapon's part, wearing marks and laid by where it is, wears at its edges.
       if (recipe && seg.surface !== "none" && !seg.laid) {
         const worn = wornEdges(g.positions, arrays.normals, arrays.colors, g.indices);
@@ -6817,7 +6827,8 @@ export class Game {
       this.renderer,
       drawn,
       this.mats.viewEmissiveRecipe(colours),
-      [...cels].filter((r) => r !== null),
+      Array.from(segments, (_, i) => cels[i] ?? null),
+      HAND_MATRICES,
       this.mats.paintTiles(),
       (glow, n) => this.viewPull(glow, n),
       // No round stands at construction: a failure then is the console's.
@@ -6933,6 +6944,7 @@ export class Game {
       draw.matrices.set(v.joint.world.m, k * 16);
       draw.segment[k] = v.slot;
       draw.recipes[k] = this.mats.celRecipe(v.segment.material);
+      draw.skins[k] = v.segment.skin;
     }
     const glassFrom = k;
     for (let j = 0; j < glass; j++, k++) {

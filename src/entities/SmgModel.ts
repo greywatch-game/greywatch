@@ -69,10 +69,11 @@ const MOUNT: OpticMount = {
   reach: 0.39,
 };
 
-/** Where each hand grips, in weapon-local units. */
+/** The middle of the trigger's face, where the firing finger's pad lies. */
+const TRIGGER = new Vector3(0, -0.08, -0.1125);
+/** The firing hand, which a reload turns the weapon about, and each arm's elbow, in weapon-local units. */
 const GRIP_HAND = new Vector3(0.02, -0.124, -0.197);
 const GRIP_ELBOW = new Vector3(0.26, -0.494, -0.537);
-const SUPPORT_HAND = new Vector3(-0.02, -0.08 + BORE_Y, 0.235);
 const SUPPORT_ELBOW = new Vector3(-0.3, -0.48 + BORE_Y, 0.0);
 
 /**
@@ -420,8 +421,9 @@ export function buildSmg(
     root,
     muzzle: new Vector3(0, BORE_Y, 0.5),
     ejectPort: new Vector3(0.036, 0.032, -0.008),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.124, -0.1915) },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: onForegrip(-0.078, 0.245) },
+    trigger: TRIGGER,
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.075, -0.17, 0.34, TRIGGER) },
+    support: { elbow: SUPPORT_ELBOW, hold: onForegrip(-0.03, 0.235, -0.2, 0.044) },
     magazine,
     magDrop: magDropAxis(MAG_RAKE),
     // The MPX locks open on the last round and its catch is where an AR's is,
@@ -430,7 +432,7 @@ export function buildSmg(
       style: "rifle",
       action: {
         kind: "catch",
-        hand: new Vector3(-0.082, -0.048, -0.03),
+        hand: new Vector3(-0.0335, -0.036, -0.03),
         strike: new Vector3(0.034, 0.006, 0),
       },
     },

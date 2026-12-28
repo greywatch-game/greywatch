@@ -173,8 +173,10 @@ const GUN = "#2b2b33";
 export interface SoldierKit {
   /** Plate carrier, helmet and thighs: the hard shell, and most of the body. */
   armor: string;
-  /** Undersuit — sleeves, gloves, shins, neck. The darkest of the three. */
+  /** Undersuit — sleeves, shins, neck. The darkest of the three. */
   suit: string;
+  /** The gloves: a leather lighter than the rifle in them, or a hand on it is not to be made out. */
+  glove: string;
   /** Webbing: belt, pouches, pack, bedroll, antenna, boots. */
   webbing: string;
   /** The uniform, and the darker of its two cloths: flaps, facings, patches. */
@@ -206,6 +208,7 @@ const KITS: readonly SoldierKit[] = [
   {
     armor: "#474436",
     suit: "#272521",
+    glove: "#57442f",
     webbing: "#3a3126",
     cloth: "#5d5640",
     clothDark: "#453f2f",
@@ -222,6 +225,7 @@ const KITS: readonly SoldierKit[] = [
   {
     armor: "#3a4250",
     suit: "#1d2129",
+    glove: "#3b3e45",
     webbing: "#2b303a",
     cloth: "#47505f",
     clothDark: "#323a47",
@@ -277,14 +281,14 @@ const KIT_PALETTE: readonly string[] = [
   GUN,
   ...KITS.flatMap((kit) => [
     kit.armor, kit.suit, kit.webbing, kit.accent, kit.cloth, kit.clothDark,
-    kit.leather, kit.rubber, kit.metal, kit.brass, kit.furniture,
+    kit.leather, kit.rubber, kit.metal, kit.brass, kit.furniture, kit.glove,
   ]),
 ];
 
 /** What each colour of a kit is made of, for the marks painted on a soldier up close, in `KIT_PALETTE`'s order. */
 const KIT_ROLES: readonly SurfaceKind[] = [
   "canvas", "leather", "canvas", "none", "cloth", "cloth",
-  "leather", "none", "gunmetal", "none", "none",
+  "leather", "none", "gunmetal", "none", "none", "leather",
 ];
 
 /**
@@ -1198,7 +1202,7 @@ function buildRig(view: number): SoldierRig {
     },
     {
       // The glove from its cuff to the knuckles, turned in to the grip.
-      color: kit.suit,
+      color: kit.glove,
       rings: [
         { y: -FOREARM + 0.045, w: 0.09, d: 0.088, k: 0.45 },
         { y: -FOREARM - 0.01, w: 0.074, d: 0.074, k: 0.45, z: 0.004 },

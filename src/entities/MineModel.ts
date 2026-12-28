@@ -47,18 +47,18 @@ import type { ViewTree } from "./viewTree";
 /** The plate's outside diameter, in weapon units (~1.4 per metre). */
 const PLATE_DIA = 0.42;
 
-/** Where each hand grips: both under the plate, thumbs on the rim. */
+/** The firing hand, and each arm's elbow. */
 const GRIP_HAND = new Vector3(0.13, -0.13, -0.05);
 const GRIP_ELBOW = new Vector3(0.34, -0.5, -0.34);
-const SUPPORT_HAND = new Vector3(-0.13, -0.13, -0.05);
 const SUPPORT_ELBOW = new Vector3(-0.34, -0.5, -0.34);
-/** Each palm up under its own end of the handle, `side` +1 the right. */
-const underBar = (side: number): Hold => ({
-  at: [side * 0.1, -0.128, 0],
-  along: [-side, 0, 0],
-  fingers: [0, 0.4, 0.92],
-  radius: 0.024,
+/** Each palm up under its own side of the plate, the thumb over the rim, `side` +1 the right. */
+const underPlate = (side: number): Hold => ({
+  at: [side * 0.15, -0.109, -0.02],
+  along: [-side * 0.88, 0, -0.47],
+  fingers: [-side * 0.47, 0, 0.88],
+  radius: 0,
   right: side > 0,
+  thumbAlong: [side * 0.1, 0.9, 0.4],
 });
 
 /**
@@ -101,11 +101,12 @@ export function buildMine(
       Math.cos(a) * PLATE_DIA * 0.42,
     );
   }
-  // The carrying handle, a strap across the underside, and the two lugs it is
-  // slung from. This is what the hands are actually holding.
-  b.box("handle", RUBBER, 0.3, 0.02, 0.05, 0, -0.128, 0);
+  // The carrying handle, a strap across the middle of the underside, and the
+  // two lugs it is slung from: short, so the hands have flat steel to lie on
+  // either side of it.
+  b.box("handle", RUBBER, 0.15, 0.02, 0.05, 0, -0.128, 0);
   for (const side of [-1, 1] as const) {
-    b.box("lug", METAL, 0.03, 0.036, 0.05, side * 0.15, -0.115, 0);
+    b.box("lug", METAL, 0.03, 0.036, 0.05, side * 0.075, -0.115, 0);
   }
   // The arming key, standing off the rim where a thumb reaches it.
   b.box("keyBody", METAL, 0.05, 0.03, 0.03, 0, -0.05, -PLATE_DIA / 2);
@@ -122,8 +123,8 @@ export function buildMine(
     // that reads one gets a point on the object rather than a point in space.
     muzzle: new Vector3(0, 0.02, 0),
     ejectPort: new Vector3(0, 0.02, 0),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: underBar(1) },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: underBar(-1) },
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: underPlate(1) },
+    support: { elbow: SUPPORT_ELBOW, hold: underPlate(-1) },
     sights: { kind: "fixed", sight: "iron", assembly: sight },
     finish,
     meshes: b.meshesOn(root, true),

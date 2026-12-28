@@ -12,8 +12,8 @@
  * draw's bloom colour), `VIEW_GLASS` (the glass's group 1: each glass's
  * colour and alpha), `VIEW_CARD` (the card's group 1: its texture),
  * `VIEW_EMISSIVE_DEFINES` and the modules: a cel variant's
- * (`viewCelProgram`), the two emissive ones (`viewEmissivePrograms`) and the
- * two blended ones (`viewBlendedPrograms`).
+ * (`viewCelProgram`, and its SKINNED twin, a hand's), the two emissive ones
+ * (`viewEmissivePrograms`) and the two blended ones (`viewBlendedPrograms`).
  * Invariants: the vertex and pixel BODIES are the cel material's and the
  * emissive palette's own (`celVertex`, `celFragment`, `EMISSIVE_WORLD_VERTEX`,
  * `EMISSIVE_WORLD_SURFACE`), never restated — what is the viewmodel's here is
@@ -65,7 +65,8 @@ import {
  * so the cel program and the emissive one share one layout and one bind
  * group), `indexData`, every segment's indices rebased onto the arrays, and
  * the frame's matrices, one `mat4x4f` a draw, four `vec4f` columns as
- * Babylon's `Matrix.m` lays them. Seven storage arrays.
+ * Babylon's `Matrix.m` lays them, then the joints of every hand skinned this
+ * frame (`ViewDraw.commit`). Seven storage arrays.
  */
 export const VIEW_GEOMETRY = [
   { kind: "storage", name: "positionData", type: "array<f32>" },
@@ -162,6 +163,48 @@ const CEL_PRELUDE = `${WORLD_PRELUDE}
   vertexOutputs.vEdges = select(vec3f(vertexInputs.uv, uv2Data[vertex].y), vec3f(${FAR.toFixed(1)}), laid);
   vertexOutputs.vFromEye = (instance.world * vec4f(vertexInputs.position, 1.0)).xyz - ${FRAME_BLOCK.var}.camPos;`;
 
+/**
+ * A skinned vertex's turn within its draw's matrix: the figure's own bend
+ * (`figureProgram.ts`) over a hand's joints, which stand after the matrices in
+ * the one array, `base` the first of them and `bind` the vertex's two
+ * (`figure.ts`' `packBind`). Two joints' y and z are mixed and squared off, so a
+ * bent knuckle is a turn and never a pinch.
+ */
+const BEND = /* wgsl */ `
+fn viewBend(base: u32, bind: u32) -> mat4x4f {
+  let at = base + (bind & 31u) * 4u;
+  let to = base + ((bind >> 5u) & 31u) * 4u;
+  let w = f32((bind >> 10u) & 255u) / 255.0;
+  var y = viewMatrices[at + 1u].xyz;
+  var z = viewMatrices[at + 2u].xyz;
+  if (w > 0.0) {
+    y = normalize(mix(y, viewMatrices[to + 1u].xyz, w));
+    z = mix(z, viewMatrices[to + 2u].xyz, w);
+    z = normalize(z - y * dot(y, z));
+  }
+  return mat4x4f(vec4f(cross(y, z), 0.0), vec4f(y, 0.0), vec4f(z, 0.0), vec4f(viewMatrices[at + 3u].xyz, 1.0));
+}
+`;
+
+/**
+ * The cel stage's for a SKINNED segment: the draw's matrix carries where its
+ * joints begin in its first column's fourth, which is 0 in a matrix. A part laid
+ * by where it is, is laid by where it is in the OPEN hand (each joint's origin
+ * there, in its first three columns' fourths), so the marks stay on the leather
+ * as it bends. Nothing skinned has a worn arris.
+ */
+const SKIN_PRELUDE = `
+  let base = u32(viewMatrices[at].w);
+  let bind = u32(uv2Data[vertex].y);
+  let own = base + (bind & 31u) * 4u;
+  instance.world = mat4x4f(vec4f(viewMatrices[at].xyz, 0.0), viewMatrices[at + 1u], viewMatrices[at + 2u], viewMatrices[at + 3u]) * viewBend(base, bind);
+  let marks = uv2Data[vertex].x;
+  let laid = marks >= ${MARKS_LAID.toFixed(1)};
+  let open = vertexInputs.position + vec3f(viewMatrices[own].w, viewMatrices[own + 1u].w, viewMatrices[own + 2u].w);
+  vertexOutputs.vMarks = select(vec4f(open, marks), vec4f(vertexInputs.uv, 0.0, marks), laid);
+  vertexOutputs.vEdges = vec3f(${FAR.toFixed(1)});
+  vertexOutputs.vFromEye = (instance.world * vec4f(vertexInputs.position, 1.0)).xyz - ${FRAME_BLOCK.var}.camPos;`;
+
 /** The same, and the pixel handed its draw (`vBody`): the emissive stage's. */
 const EMISSIVE_PRELUDE = [WORLD_PRELUDE, "  vertexOutputs.vBody = instanceIndex;"].join("\n");
 
@@ -195,14 +238,14 @@ export function viewCelDefines(defines: readonly string[]): readonly string[] {
   return [...defines, ...OWN_MARKS_DEFINES, "CEL_WORN_EDGES"];
 }
 
-/** The cel program for a material's variant (`CelRecipe.defines`), assembled once a variant. */
-export function viewCelProgram(born: readonly string[]): ViewProgram {
+/** The cel program for a material's variant (`CelRecipe.defines`), stiff or skinned, assembled once each. */
+export function viewCelProgram(born: readonly string[], skinned: boolean): ViewProgram {
   const defines = viewCelDefines(born);
-  const key = [...defines].sort().join("+");
+  const key = `${[...defines].sort().join("+")}${skinned ? "/skinned" : ""}`;
   let program = celBuilt.get(key);
   if (program) return program;
   const vertex: VertexProgram = {
-    label: "view-cel-vertex",
+    label: skinned ? "view-skin-vertex" : "view-cel-vertex",
     groups: [[FRAME_BLOCK], [], VIEW_GEOMETRY],
     attributes: CEL_ATTRIBUTES,
     varyings: CEL_VARYINGS,
@@ -212,7 +255,8 @@ export function viewCelProgram(born: readonly string[]): ViewProgram {
     privates: [WORLD_PRIVATE],
     instanced: true,
     pull: { vertex: "vertex", decode: DECODE },
-    prelude: CEL_PRELUDE,
+    prelude: skinned ? SKIN_PRELUDE : CEL_PRELUDE,
+    ...(skinned ? { declarations: BEND } : {}),
   };
   program = {
     vertex: assembleVertex(vertex, defines, FRAME_TARGETS),

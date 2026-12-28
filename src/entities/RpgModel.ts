@@ -135,10 +135,11 @@ const opticOuterAt = (dz: number): number => {
   return opticBore(OPTIC_OCULAR_DZ + i * OPTIC_SEG) / 2 + PRISM_WALL;
 };
 
-/** Where each hand grips, in weapon-local units. */
+/** The middle of the trigger's face, where the firing finger's pad lies. */
+const TRIGGER = new Vector3(0, -0.074, 0.374);
+/** The firing hand, which a reload turns the weapon about, and each arm's elbow, in weapon-local units. */
 const GRIP_HAND = new Vector3(0.015, -0.165, 0.3);
 const GRIP_ELBOW = new Vector3(0.26, -0.55, -0.05);
-const SUPPORT_HAND = new Vector3(-0.01, -0.156, 0.667);
 const SUPPORT_ELBOW = new Vector3(-0.28, -0.516, 0.497);
 
 /**
@@ -201,17 +202,17 @@ export function buildRpg(
   for (let i = 0; i < 4; i++) {
     b.box("gripRib", RUBBER, 0.048, 0.012, 0.02, 0, -0.055 - i * 0.032, 0.026, grip);
   }
-  b.box("guardFront", METAL, 0.014, 0.05, 0.012, 0, -0.062, 0.498);
-  b.box("guardLoop", METAL, 0.014, 0.012, 0.09, 0, -0.09, 0.455);
-  b.box("guardRear", METAL, 0.014, 0.05, 0.012, 0, -0.062, 0.412);
-  b.box("trigger", METAL, 0.01, 0.036, 0.012, 0, -0.072, 0.466);
+  b.box("guardFront", METAL, 0.014, 0.05, 0.012, 0, -0.062, 0.43);
+  b.box("guardLoop", METAL, 0.014, 0.012, 0.11, 0, -0.09, 0.38);
+  b.box("guardRear", METAL, 0.014, 0.05, 0.012, 0, -0.062, 0.334);
+  b.box("trigger", METAL, 0.01, 0.036, 0.012, 0, -0.072, 0.368);
   // The hammer housing the grip hangs off, bridging it to the chamber.
   b.box("housing", BODY, 0.05, 0.06, 0.1, 0, -0.055, 0.29);
 
   // --- the forward grip: the second hand, under the shield ---
   // Toe FORWARD, against the firing grip's toe back — the support grip's sign,
   // and the one place in the kit a hand CLOSES round the raked part rather
-  // than clamping the rail beside it, so `SUPPORT_HAND` was re-derived with it.
+  // than clamping the rail beside it, which its hold is raked by (`onForegrip`).
   const fore = b.pivot("forePivot", 0, -0.075, 0.64, -0.16);
   b.box("foreBody", POLYMER, 0.038, 0.15, 0.05, 0, -0.075, 0, fore);
   b.box("foreCap", RUBBER, 0.042, 0.018, 0.054, 0, -0.148, 0, fore);
@@ -294,8 +295,9 @@ export function buildRpg(
     // picture `fired` for an AT item. The port is the venturi so that anything
     // that reads this landmark reads the end the gas actually leaves by.
     ejectPort: new Vector3(0, 0, -0.15),
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.15, 0.268) },
-    support: { hand: SUPPORT_HAND, elbow: SUPPORT_ELBOW, hold: onForegrip(-0.145, 0.648, 0.028) },
+    trigger: TRIGGER,
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.075, 0.29, 0.3, TRIGGER) },
+    support: { elbow: SUPPORT_ELBOW, hold: onForegrip(-0.075, 0.64, -0.16, 0.075) },
     warhead,
     sights: { kind: "fixed", sight: "prism", assembly: sight },
     finish,
