@@ -11,9 +11,11 @@
  * flash and the cloud shadow, pushing every value of the ring every frame in
  * every state. **It is DRAWN only while a map stands** (`setStanding`): it owes a
  * state with no map nothing, so the menu's frame does no work of ours for it, and
- * what shows there is the clear colour (`docs/states.md`). A map may ask for a STORM or a
- * MOONLIT night in place of all three (`SkySpec`, `render/StormSkyDraw.ts`), whose drift, camera
- * and shadow field are pushed from here in the same way.
+ * what shows there is the clear colour (`docs/states.md`). A map may ask for a STORM, a
+ * MOONLIT night or an ERUPTION in place of all three (`SkySpec`, `render/StormSkyDraw.ts`),
+ * whose drift, camera and shadow field are pushed from here in the same way; an eruption's
+ * light is at a PLACE (`vent`), so which way it lies is taken off the camera every frame, and
+ * its column of ash (`Plume.ts`) climbs by this sky's clock.
  * Invariants: moonDir is negated to align with the shader's light direction;
  * the dome and the disc ride with the camera, composed as Babylon composed a
  * node's, as this frame's main pass begins (`standSky`); the moon is BLENDED and
@@ -33,12 +35,13 @@ import { BACKSIDE, createDisc, createSphere } from "../geometry/primitives";
 import type { GeometryBuffer } from "../geometry/buffer";
 import type { CloudDraw } from "../render/CloudDraw";
 import type { SkyDraw, SkyPiece } from "../render/SkyDraw";
+import type { Plume } from "./Plume";
 import { newStormLook, type StormLook, type StormSkyDraw } from "../render/StormSkyDraw";
 import type { SkyField } from "../render/skyProgram";
 import { anisotropic, type MadeTexture, newCanvas, type TextureMaker } from "../render/TextureMaker";
 import { CloudPaint } from "../shaders/CloudShader";
 import { mulberry32 } from "../world/rng";
-import type { CloudLayerSpec, EnvironmentSpec, MoonlitSpec, PaintedSkySpec, StormSpec } from "../world/environment";
+import type { CloudLayerSpec, EnvironmentSpec, EruptionSpec, MoonlitSpec, PaintedSkySpec, StormSpec } from "../world/environment";
 import { buildCloudRing, type CloudGeometry } from "./cloudMasses";
 import { type CloudShadowArea, CloudShadowRaster, LOBE_STRIDE } from "./cloudShadow";
 
@@ -179,6 +182,8 @@ export class Sky {
   private storm: CloudLayerSpec | null = null;
   private stormLook: StormLook = newStormLook();
   private stormSeconds = 0;
+  /** The crater an eruption's light is at. */
+  private vent: EruptionSpec["vent"]["at"] | null = null;
   /** The way its strokes run over the map. */
   private strokesRun: readonly [number, number] = [0, 1];
 
@@ -198,6 +203,8 @@ export class Sky {
     private readonly pending: PendingData,
     /** Whether either is drawn in fewer taps: the phone's. */
     private readonly stormLite: boolean,
+    /** The ash over a crater, where a map has one: posed here, drawn by `Game`. */
+    private readonly plume: Plume,
   ) {
     const n = CONFIG.sky.clouds.shadow.size;
     // One texture for the life of the process, so its readers are bound to it
@@ -269,11 +276,11 @@ export class Sky {
     paint(look.stormBrightLow, storm.brightLow);
     paint(look.stormOpen, storm.open);
     paint(look.stormRim, storm.rim);
-    this.raiseLayer(storm, look, false, env, mapSize);
+    this.raiseLayer(storm, look, "storm", env, mapSize);
   }
 
-  /** Stands a moonlit night in their place. */
-  private raiseNight(night: MoonlitSpec, env: EnvironmentSpec, mapSize: number): void {
+  /** Stands a moonlit night in their place, or one over a crater. */
+  private raiseNight(night: MoonlitSpec | EruptionSpec, env: EnvironmentSpec, mapSize: number): void {
     const look = newStormLook();
     const paint = (to: Float32Array, hex: string, fourth = 0): void => {
       Color3.FromHexString(hex).toArray(to);
@@ -283,25 +290,33 @@ export class Sky {
     paint(look.nightHigh, night.high);
     paint(look.nightLow, night.low);
     paint(look.nightHalo, night.halo.color, night.halo.strength);
-    paint(look.nightMoon, night.moon.color, (night.moon.radius * Math.PI) / 180);
-    paint(look.nightSeas, night.moon.seas);
     paint(look.nightStar, night.stars.color, night.stars.strength);
     paint(look.nightDust, night.band.color, night.band.strength);
     paint(look.stormDark, night.cloud.heart);
     paint(look.stormMid, night.cloud.thin);
     paint(look.stormBright, night.cloud.silver);
-    this.raiseLayer(night, look, true, env, mapSize);
+    if ("vent" in night) {
+      look.nightVent.set(night.vent.at);
+      paint(look.nightMoon, night.edge);
+      paint(look.nightSeas, night.ash);
+      this.plume.stand(night, env.smoke);
+      this.vent = night.vent.at;
+    } else {
+      paint(look.nightMoon, night.moon.color, (night.moon.radius * Math.PI) / 180);
+      paint(look.nightSeas, night.moon.seas);
+    }
+    this.raiseLayer(night, look, "vent" in night ? "eruption" : "night", env, mapSize);
   }
 
   /** What both owe: the light, the ground its shadow falls on, and the draw. */
-  private raiseLayer(storm: CloudLayerSpec, look: StormLook, night: boolean, env: EnvironmentSpec, mapSize: number): void {
+  private raiseLayer(storm: CloudLayerSpec, look: StormLook, kind: "storm" | "night" | "eruption", env: EnvironmentSpec, mapSize: number): void {
     const cfg = CONFIG.sky.storm;
     look.stormShape.set(storm.shape);
     const bearing = (storm.strokes * Math.PI) / 180;
     const run = [Math.sin(bearing), Math.cos(bearing)] as const;
     look.strokeAxis.set(run);
     this.strokesRun = run;
-    this.stormSeconds = night ? CONFIG.sky.moonlit.opening : cfg.opening;
+    this.stormSeconds = (kind === "storm" ? cfg : kind === "night" ? CONFIG.sky.moonlit : CONFIG.sky.eruption).opening;
     const toLight = Vector3.FromArray(env.lighting.direction).normalize().negate();
     toLight.toArray(look.stormSun);
     look.stormSun[3] = env.fogStart;
@@ -315,7 +330,7 @@ export class Sky {
     this.pending.addPendingData(look);
     const level = Math.hypot(toLight.x, toLight.z);
     const [lx, lz] = [toLight.x / level, toLight.z / level];
-    this.stormDraw.setStorm(look, this.stormLite, night, [lx, lz], [lx * run[0] + lz * run[1], lz * run[0] - lx * run[1]], this.standStorm, (error) => {
+    this.stormDraw.setStorm(look, this.stormLite, kind, [lx, lz], [lx * run[0] + lz * run[1], lz * run[0] - lx * run[1]], this.standStorm, (error) => {
       if (error) console.error("sky: the storm cannot be drawn", error);
       this.pending.removePendingData(look);
     });
@@ -382,6 +397,12 @@ export class Sky {
       look.stormForward[i] = m[8 + i];
     }
     look.stormEye.set([m[12], m[13], m[14]]);
+    // A crater's light is at a place, so which way it is depends on where one stands.
+    if (this.vent) {
+      const [x, y, z] = this.vent;
+      const far = Math.hypot(x - m[12], y - m[13], z - m[14]);
+      look.stormSun.set([(x - m[12]) / far, (y - m[13]) / far, (z - m[14]) / far]);
+    }
   };
 
   /**
@@ -397,8 +418,8 @@ export class Sky {
       this.raiseStorm(spec.storm, env, mapSize);
       return;
     }
-    if (spec.moonlit) {
-      this.raiseNight(spec.moonlit, env, mapSize);
+    if (spec.moonlit || spec.eruption) {
+      this.raiseNight(spec.moonlit ?? spec.eruption, env, mapSize);
       return;
     }
 
@@ -499,6 +520,7 @@ export class Sky {
     if (this.storm) {
       this.stormSeconds = clock ?? this.stormSeconds + dt;
       this.slideStorm();
+      this.plume.blow(this.stormSeconds);
       return;
     }
     const c = CONFIG.sky.clouds;
@@ -566,6 +588,8 @@ export class Sky {
     this.disposables.length = 0;
     this.cloudDraw.clearRing();
     this.stormDraw.clearStorm();
+    this.plume.clear();
+    this.vent = null;
     this.storm = null;
     this.cloudPaint = null;
     this.domeValues = null;

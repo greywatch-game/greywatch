@@ -1,5 +1,5 @@
 /**
- * wgsl/nightSky.ts — A moonlit night: a dark blue sky with its stars, the moon, and a
+ * wgsl/nightSky.ts — A night: a dark blue sky with its stars, the moon, and a
  * thin broken layer of cloud going by in front of them, drawn whole for every pixel of
  * sky on every frame (`render/StormSkyDraw.ts`). The layer is the storm's sheet
  * (`wgsl/stormSky.ts`, `DECK`) painted in the storm's strokes (`wgsl/strokes.ts`), with
@@ -10,6 +10,9 @@
  * stars, the band and the moon stand still, and only the cloud moves; the sky's foot is
  * `hazeBase`, which is what the world fogs to; the alpha is 1, so the ink draws no line
  * on it. `STORM_LITE` is the phone's: the same sky off smaller tiles, without the faintest stars.
+ * `STORM_VENT` is a night over a crater: no moon, the light at a place (`nightVent`), and the
+ * cloud closed over it and down the wind in the ash's own colour, which is what the head of
+ * the column goes to (`systems/Plume.ts`), so the one becomes the other.
  * Never: declares a binding; reads a clock; makes a star twinkle.
  */
 import { CONFIG } from "../../config";
@@ -19,6 +22,7 @@ import { STROKES } from "./strokes";
 const S = CONFIG.sky.storm;
 const N = CONFIG.sky.moonlit;
 const P = CONFIG.sky.strokes;
+const C = CONFIG.sky.eruption.canopy;
 const f = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
 /** The moon's seas as they lie: across and up in shares of its radius, how wide, how tall, how dark. */
@@ -95,6 +99,7 @@ fn faceAt(at: vec2f) -> f32 {
   return sat(0.84 - sea * (0.60 + fine.b * 0.7) + thrown * 0.30 + fine.r * 0.22);
 }
 
+const WIND = vec2f(${CONFIG.wind.dir.map(f).join(", ")});
 fn nightSurface() -> vec4f {
   let at = fragmentInputs.vAt;
   let ray = normalize(uniforms.stormForward.xyz + uniforms.stormRight.xyz * at.x + uniforms.stormUp.xyz * at.y);
@@ -113,8 +118,14 @@ fn nightSurface() -> vec4f {
   // The night behind it: darkest overhead, and lit round the moon.
   var col = mix(uniforms.nightLow.rgb, uniforms.nightHigh.rgb, smoothstep(0.0, 0.42, high));
   col = mix(col, uniforms.nightZenith.rgb, smoothstep(0.25, 0.95, high));
+#ifdef STORM_VENT
+  // Kept close to the crater: orange laid thin over blue is maroon.
+  let glow = 0.04 * pow(near, 12.0) + 0.16 * pow(near, 70.0) + 0.45 * pow(near, 420.0);
+  let dim = 1.0 - sat(1.4 * pow(near, 40.0));
+#else
   let glow = 0.10 * pow(near, 4.0) + 0.20 * pow(near, 26.0) + 0.42 * pow(near, 190.0) + 0.28 * pow(near, 900.0);
   let dim = 1.0 - sat(1.5 * pow(near, 7.0));
+#endif
 
   // The band, across the half of the sky the moon is not in.
   let pole = vec3f(${N.band.pole.map(f).join(", ")});
@@ -139,6 +150,7 @@ fn nightSurface() -> vec4f {
   col += uniforms.nightStar.rgb * stars * (uniforms.nightStar.a * clear);
   col += uniforms.nightHalo.rgb * (uniforms.nightHalo.a * glow) * (1.0 - col);
 
+#ifndef STORM_VENT
   // The moon, square on to the eye and upright.
   let ahead = uniforms.stormForward.xyz;
   let off = ray / max(dot(ray, ahead), 1e-3) - toMoon / max(dot(toMoon, ahead), 1e-3);
@@ -152,12 +164,23 @@ fn nightSurface() -> vec4f {
     let face = mix(uniforms.nightSeas.rgb, uniforms.nightMoon.rgb, faceAt(disc)) * mix(0.80, 1.0, smoothstep(0.0, 0.55, limb));
     col = mix(col, face, 1.0 - smoothstep(radius - pixel, radius + pixel * 0.5, far));
   }
+#endif
 
   // The cloud: the storm's strokes, thin and broken, with the night between them.
   let q0 = laid(p0); let q = swept(q0); let qx = sweptBy(q0, laid(px)); let qy = sweptBy(q0, laid(py));
   let great = textureSampleGrad(stormTexture, stormTextureSampler, heap(p0), px / (TILE * ${f(S.heapScale)}), py / (TILE * ${f(S.heapScale)})).r - 0.5;
+#ifdef STORM_VENT
+  // Ash lies thick over the crater and down the wind from it, and is lit from under.
+  let off = p0 - uniforms.nightVent.xz;
+  let down = dot(off, WIND); let side = dot(off, vec2f(-WIND.y, WIND.x)) + great * 1400.0;
+  let spread = side / (${f(C.wide)} + max(down, 0.0) * ${f(C.spread)});
+  let gathered = ${f(C.fed)} * exp(-spread * spread) * smoothstep(${f(-C.back)}, ${f(-C.back * 0.3)}, down) * exp(-max(down, 0.0) / ${f(C.length)});
+  let under = pow(1.0 + dot(off, off) * ${f(1 / (C.lit * C.lit))}, -1.25);
+#else
+  let gathered = -${f(N.parted)} * pow(near, 60.0);
+#endif
   let mass = great * uniforms.stormShape.y + uniforms.stormShape.x + ${f(N.bank)} * (1.0 - smoothstep(0.05, 0.22, high + great * 0.06))
-    - ${f(N.parted)} * pow(near, 60.0) + bankAt(q, qx, qy) * 0.6;
+    + gathered + bankAt(q, qx, qy) * 0.6;
   // Against a dark sky a tear that goes through is an eye looking out of the cloud.
   const BITE = 0.09;
   let a = coat(q, qx, qy, ${f(P.coats[0])}, uniforms.strokeSlideA.xy, -0.02 - 0.62 * mass, 0.80, BITE);
@@ -170,9 +193,25 @@ fn nightSurface() -> vec4f {
 
   // Dark at its heart, paler where it is thin, silver along the rims the moon finds and where it is behind.
   let through = 0.20 * pow(near, 4.0) + 0.80 * pow(near, 24.0) + 1.1 * pow(near, 170.0);
+#ifdef STORM_VENT
+  let glare = sat(0.8 * through + 0.8 * under);
+#else
   let glare = sat(0.10 + 0.25 * pow(near, 3.0) + 1.4 * through);
+#endif
+#ifdef STORM_VENT
+  // Where it lies thick it is the ash's own colour, which is what the column's head goes to, and it closes the sky.
+  let ashen = smoothstep(0.30, 0.95, gathered + great * 0.5);
+  let heart = mix(uniforms.stormDark.rgb, uniforms.nightSeas.rgb * 0.66, ashen); let thin = mix(uniforms.stormMid.rgb, uniforms.nightSeas.rgb * 1.70, ashen);
+  let belly = mix(uniforms.nightSeas.rgb, uniforms.stormBright.rgb, 0.30 * under * under);
+  col = mix(col, belly, ashen * 0.96);
+#else
   let heart = uniforms.stormDark.rgb; let thin = uniforms.stormMid.rgb;
+#endif
+#ifdef STORM_VENT
+  let lit = mix(uniforms.nightMoon.rgb, uniforms.stormBright.rgb, glare);
+#else
   let lit = mix(mix(thin, uniforms.stormBright.rgb, 0.22), uniforms.stormBright.rgb, glare);
+#endif
   let deep = sat(0.46 - 0.45 * mass);
   col = mix(col, mix(heart, thin, sat(deep + a.tone * 0.5)), a.body * 0.92);
   col = mix(col, mix(heart, thin, sat(deep - 0.30 + a.tone * 0.9)), a.body * smoothstep(0.05, 0.35, a.tone) * 0.6);

@@ -504,6 +504,9 @@ export class CelMaterialFactory {
   private readonly hazeSun = new Float32Array(4);
   private readonly hazeHigh = new Float32Array(3).fill(1);
   private readonly hazeBeam = new Float32Array(4);
+  /** The place on the map the haze's light is at; null for one as far off as the sun, which is the key's own way. */
+  private hazeFrom: readonly [number, number, number] | null = null;
+  private hazeFalloff: number = CONFIG.sky.storm.hazeFalloff;
   private rimColor = new Color3(0.18, 0.2, 0.26);
   private mistColor = new Color3(0.1, 0.12, 0.15);
   // A map with no `wear` block is CLEAN, and the amount is what says so — the
@@ -1442,7 +1445,7 @@ export class CelMaterialFactory {
     rimColor: Color3;
     fogColor: Color3;
     /** The fog toward the light, and how much of it shows there. Absent: `fogColor` all the way round. */
-    hazeSun?: { color: Color3; strength: number; high: Color3; beam: Color3; beamStrength: number };
+    hazeSun?: { color: Color3; strength: number; high: Color3; beam: Color3; beamStrength: number; from?: readonly [number, number, number]; falloff?: number };
     fogStart: number;
     fogEnd: number;
     mistColor: Color3;
@@ -1463,6 +1466,8 @@ export class CelMaterialFactory {
     this.hazeSun.fill(0);
     this.hazeHigh.fill(1);
     this.hazeBeam.fill(0);
+    this.hazeFrom = env.hazeSun?.from ?? null;
+    this.hazeFalloff = env.hazeSun?.falloff ?? CONFIG.sky.storm.hazeFalloff;
     if (env.hazeSun) {
       env.hazeSun.color.toArray(this.hazeSun);
       this.hazeSun[3] = env.hazeSun.strength;
@@ -1568,10 +1573,13 @@ export class CelMaterialFactory {
     out.hazeSun.set(this.hazeSun);
     out.hazeHigh.set(this.hazeHigh);
     out.hazeBeam.set(this.hazeBeam);
-    const level = Math.max(1e-4, Math.hypot(this.lightDir.x, this.lightDir.z));
-    out.hazeBearing[0] = -this.lightDir.x / level;
-    out.hazeBearing[1] = -this.lightDir.z / level;
-    out.hazeBearing[2] = CONFIG.sky.storm.hazeFalloff;
+    const from = this.hazeFrom;
+    const hazeX = from ? from[0] - this.camPos.x : -this.lightDir.x;
+    const hazeZ = from ? from[2] - this.camPos.z : -this.lightDir.z;
+    const level = Math.max(1e-4, Math.hypot(hazeX, hazeZ));
+    out.hazeBearing[0] = hazeX / level;
+    out.hazeBearing[1] = hazeZ / level;
+    out.hazeBearing[2] = this.hazeFalloff;
     out.fogParams[0] = fogState.start;
     out.fogParams[1] = fogState.end;
     this.mistColor.toArray(out.mistColor);

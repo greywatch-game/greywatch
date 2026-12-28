@@ -118,8 +118,11 @@ export interface CloudLayerSpec {
   strokes: number;
   /** The beams that come down through its gaps, over the sky and in the fog alike. */
   shaft: { color: string; strength: number };
-  /** The fog toward the light, how much of it shows there, and what it is multiplied by up against the cloud. */
-  haze: { color: string; strength: number; high: string };
+  /**
+   * The fog toward the light, how much of it shows there, what it is multiplied by up against the cloud, and
+   * the power it falls away by round the compass (absent: `CONFIG.sky.storm.hazeFalloff`).
+   */
+  haze: { color: string; strength: number; high: string; falloff?: number };
   /** The layer's shadow: how lit the ground under it stays, how thick it must be to cast, how soft its edge is. */
   shadow: { lit: number; from: number; soft: number };
 }
@@ -141,21 +144,35 @@ export interface StormSpec extends CloudLayerSpec {
   rim: string;
 }
 
-/** A clear night with a moon in it, and thin broken cloud going by (`wgsl/nightSky.ts`). */
-export interface MoonlitSpec extends CloudLayerSpec {
+/** What a night drawn in code states (`wgsl/nightSky.ts`), whatever it is lit by. */
+export interface NightSpec extends CloudLayerSpec {
   /** The sky behind the cloud: overhead, a third of the way up, and along the horizon. */
   zenith: string;
   high: string;
   low: string;
-  /** The air lit round the moon. */
+  /** The air lit round the moon, or over the crater. */
   halo: { color: string; strength: number };
-  /** The moon, its seas, and its radius in degrees. */
-  moon: { color: string; seas: string; radius: number };
   stars: { color: string; strength: number };
   /** The galactic band. */
   band: { color: string; strength: number };
-  /** The cloud: at its heart, where it is thin, and where the moon is behind it. */
+  /** The cloud: at its heart, where it is thin, and where the moon is behind it or the crater under it. */
   cloud: { heart: string; thin: string; silver: string };
+}
+
+/** A clear night with a moon in it, and thin broken cloud going by. */
+export interface MoonlitSpec extends NightSpec {
+  /** The moon, its seas, and its radius in degrees. */
+  moon: { color: string; seas: string; radius: number };
+}
+
+/** A night over a crater: the column of ash on it (`systems/Plume.ts`) and the cloud that feeds. */
+export interface EruptionSpec extends NightSpec {
+  /** The crater's mouth, in the map's metres, and how wide the ash is where it leaves it. */
+  vent: { at: readonly [number, number, number]; radius: number };
+  /** An edge of the cloud the fire does not reach. */
+  edge: string;
+  /** What the column's smoke goes to at its head: the cloud it feeds. */
+  ash: string;
 }
 
 /**
@@ -163,7 +180,7 @@ export interface MoonlitSpec extends CloudLayerSpec {
  * (`src/systems/Sky.ts`); geometry (dome radius, the cloud ring's spread, drift
  * speeds) lives in `CONFIG.sky`. Omitting it leaves the bare clear colour.
  */
-export type SkySpec = PaintedSkySpec | StormySkySpec | MoonlitSkySpec;
+export type SkySpec = PaintedSkySpec | StormySkySpec | MoonlitSkySpec | EruptionSkySpec;
 
 /** What every sky states: the air's colours, which the glazing and the water mirror whatever is drawn. */
 interface SkyAirSpec {
@@ -216,18 +233,28 @@ interface SkyAirSpec {
 export interface StormySkySpec extends SkyAirSpec {
   storm: StormSpec;
   moonlit?: undefined;
+  eruption?: undefined;
 }
 
 /** A MOONLIT night in their place. */
 export interface MoonlitSkySpec extends SkyAirSpec {
   storm?: undefined;
   moonlit: MoonlitSpec;
+  eruption?: undefined;
+}
+
+/** A mountain on fire under a night, in their place. */
+export interface EruptionSkySpec extends SkyAirSpec {
+  storm?: undefined;
+  moonlit?: undefined;
+  eruption: EruptionSpec;
 }
 
 /** The dome with its stars and its moon, and the ring of clouds. */
 export interface PaintedSkySpec extends SkyAirSpec {
   storm?: undefined;
   moonlit?: undefined;
+  eruption?: undefined;
   /**
    * The colour about forty degrees up, where the dome turns from one end to the
    * other. Absent is halfway between them, which over a warm horizon under a blue
@@ -884,7 +911,7 @@ export function applyEnvironment(
 
   const [dx, dy, dz] = env.lighting.direction;
   const lit = env.lighting;
-  const layer = env.sky?.storm ?? env.sky?.moonlit;
+  const layer = env.sky?.storm ?? env.sky?.moonlit ?? env.sky?.eruption;
   mats.setEnvironment({
     lightDir: new Vector3(dx, dy, dz),
     lightColor: Color3.FromHexString(lit.color).scale(lit.intensity),
@@ -910,6 +937,8 @@ export function applyEnvironment(
       high: Color3.FromHexString(layer.haze.high),
       beam: Color3.FromHexString(layer.shaft.color),
       beamStrength: layer.shaft.strength,
+      from: env.sky?.eruption?.vent.at,
+      falloff: layer.haze.falloff,
     },
     fogStart: env.fogStart,
     fogEnd: env.fogEnd,

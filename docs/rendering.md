@@ -5522,7 +5522,9 @@ at `"beforeAlphaTest"` AHEAD of the pieces** (the billows' meshes were in
 Babylon's opaque queue), and **the mask's after the pieces'**, in the batches'
 own order — the active list's, which the mask's queue kept (one material) —
 each instance's bloom `GlowRules.colour` as `GlowPass` asked it of the mesh,
-by the same vertex module, no depth written, LEQUAL.
+by the same vertex module, no depth written, LEQUAL. The icospheres are drawn INDEXED, so a
+corner its triangles share is lumped once. A second `BlastDraw` is the column of ash over a
+crater ("The eruption").
 
 **The debris (X4.4c): every glass shard and rubble chunk, straight off its
 body's POSE.** A shard is a kit of its own (its eight-cornered prism's
@@ -7709,8 +7711,8 @@ Everything overhead is built at runtime by `src/systems/Sky.ts` from the map's
 `SkySpec`: an equirectangular dome texture (gradient, galactic band, stars, the
 moon's scattering halo), a textured moon disc that feeds the bloom, and a ring
 of faceted cloud masses turning slowly about the eye. A map may ask for a
-STORM or a MOONLIT night in place of all three (`SkySpec` is one of them): "The storm"
-and "The moonlit night", below.
+STORM, a MOONLIT night or an ERUPTION in place of all three (`SkySpec` is one of them): "The
+storm", "The moonlit night" and "The eruption", below.
 
 **The dome is painted assuming something occludes the bottom of it**, and that
 something is the valley rim — so the two are a contract, not neighbours. Stars and
@@ -8413,6 +8415,47 @@ stands a median 8.9 (Lab) from what is behind them, where the dome's night gave 
 at 2560x1600 on a desktop card over the painted dome, with the cloud soft: 0.20-0.33 ms, and
 0.12-0.23 ms for the phone's. Painting it added 0.04-0.15 and 0.02-0.06, the most of it
 facing the moon, and moved the soldiers' contrast not at all.
+
+### The eruption: the explosions' own billows, on a crater
+
+`SkySpec.eruption` is Cinderhaven's: the night above, over a mountain on fire. It has two
+halves and one rule, which is that **the volcano and a shell going off in front of it are
+drawn by one program, in one set of colours**. The first version was a column of soft ash
+painted into the sky. It was good against the sky and wrong in the game, where drawn smoke
+stood in front of it, and the player who refused it said why: a volcano joins the ground to
+the sky, so nothing can be one thing on the ground and another up there. `volcano-blend.jpeg`
+in `reference-media/` is what this one was judged against.
+
+- **The column is real billows at a real place** (`systems/Plume.ts`): instances of an
+  icosphere on the crater, drawn by `wgsl/blast.ts` under `PLUME` in the map's `smoke`
+  colours. They write depth, so the ridge and the houses hide them and the ink finds their
+  edges. From the works, 300 m off, it stands over the player; from the quay it is a
+  landmark. Nothing decides anything by it: no ray, no bot and no server has heard of it.
+- **Where each billow is, is a function of the sky's clock**, in doubles, so it climbs every
+  frame, never steps, and is the same column on every client. One is born small inside the
+  crater and is all wisps before it is born again. `slow` is the shader's clock: at an
+  explosion's own speed a cloud a hundred metres across boils.
+- **A billow is ROUND at this size.** At an explosion's lumps it was mottled granite, eight
+  hundred metres off. Its light is one clean terminator, and the column has a lit side of its
+  own over that (`b.w`), or it is a heap of lit balls. Its pen line is drawn in the shader.
+- **It is modelled by a light of its own** (`column.light`), from the town's side and high,
+  not by the key, which comes from behind it. The fire is on the undersides, and only near
+  the foot: warm all the way up it is a flame.
+- **The head becomes the cloud** by going to `ash` as it climbs, its line with it, while the
+  sheet over the crater and down the wind (`eruption.canopy`) is closed in that same `ash`
+  and lit from under. Without the ceiling the head was a pale lump with stars behind it.
+- **The light is at a PLACE.** Which way the crater lies is taken off the camera every frame
+  (`Sky.standStorm`), and the haze is warm toward it (`CelMaterialFactory.hazeFrom`), not
+  toward the key. There are no beams and no cloud shadow under it: it is lit from below.
+- **It costs pixels and not corners**, so what is saved is pixels: the billows go down
+  nearest first; only those with fire on them (`Plume.burning`, ahead of the rest) are drawn
+  into the glow's mask; and the noise that breaks one into wisps is asked only of one that is
+  breaking, which is why its edge is not bitten before that, as an explosion's is.
+
+Cost at 2560x1600 on a desktop card over the dome and the ring it replaced: 0.9 ms facing the
+mountain, about half of it the column's, and 0.45 ms facing away; the phone's, 0.2-0.4 ms. A
+soldier stands a median 10.7 (Lab) from what is behind them, where the old sky gave 11.4: the
+difference is past 34 m, in the warm haze.
 
 ## The capture zone: laid out in the world, not drawn over it
 

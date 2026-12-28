@@ -1443,6 +1443,10 @@ src/
                         #   render/BlastDraw.ts draws the batches (X4.4c),
                         #   its two icospheres src/geometry/'s (X6.1g).
                         #   Client only
+    Plume.ts            # The column of ash over a crater (SkySpec.eruption):
+                        #   where each billow is by the sky's clock, and what it
+                        #   is drawn with. Drawn by a second render/BlastDraw.ts,
+                        #   the explosions' program under PLUME. Client only
     AntiTankSystem.ts   # The AT kit in the world: the rocket pool (the SECOND
                         #   thing that isn't hitscan), the mine pool, the arm
                         #   clocks and the hull trigger. Owns no blast and has
@@ -2881,10 +2885,11 @@ src/
                         #   and the two fans of beams in it. FAN, their layout
       stormSky.ts       # The storm: the layer, its light, its shadow and the
                         #   beams' two fans; STORM_LITE is the phone's
-      strokes.ts        # The brush strokes both skies' cloud is painted in: the
+      strokes.ts        # The brush strokes every such sky's cloud is painted in: the
                         #   compute bake of their tile, and how a sky reads it
       nightSky.ts       # The moonlit night: the stars, the moon and its seas, and
-                        #   the storm's sheet in thin strokes in front of them
+                        #   the storm's sheet in thin strokes in front of them; and
+                        #   the night over a crater (STORM_VENT)
       stormTile.ts      # The compute bake of the noise tile both are read from, and
                         #   the noise it and the strokes' tile are made of
       celSurface.ts     # The cel fragment's BODY as one function,
@@ -2923,7 +2928,7 @@ src/
       blast.ts          # The blast's BILLOW as plain strings (X4.4c): the
                         #   noise, the lumped vertex stage and the pixel — fire,
                         #   lit smoke, dissolve — and its bloom under GLOW_MASK,
-                        #   one vertex text for both. Babylon-free:
+                        #   one vertex text for both; PLUME is a crater's column. Babylon-free:
                         #   render/blastProgram.ts declares them
       sky.ts            # The dome and the moon as plain strings (X4.5c): what
                         #   StandardMaterial compiled for them (the clamped sum
@@ -3262,7 +3267,8 @@ src/
                         #   back) and again into the glow's mask after the
                         #   pieces'; installed AHEAD of the pieces; its two
                         #   pipelines asked once a session, a failure the
-                        #   round's; installed for a round
+                        #   round's; installed for a round. A second one is the
+                        #   ash over a crater (systems/Plume.ts)
     FlameDraw.ts        # The FIRES as OUR renderer draws them (X4.4d): the
                         #   molotov's one flame and each map's world fires
                         #   on the GPU (setWorld/clearWorld), a fire one draw
@@ -3412,7 +3418,7 @@ src/
     skyProgram.ts       # Their program (X4.5c): the block, the texture, the
                         #   geometry and the index it pulls through, SkyRecipe,
                         #   the blend, one vertex module and three fragments
-    StormSkyDraw.ts     # A STORM or a MOONLIT night (SkySpec.storm, .moonlit) in
+    StormSkyDraw.ts     # A STORM, a MOONLIT night or an ERUPTION (SkySpec) in
                         #   place of the dome, the disc and the ring: its noise tile
                         #   and its strokes, made once a session, one triangle at
                         #   the far plane, and the pass that writes its

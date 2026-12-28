@@ -1,6 +1,6 @@
 /**
- * render/StormSkyDraw.ts — A sky drawn in code, the storm (`wgsl/stormSky.ts`) or the
- * moonlit night (`wgsl/nightSky.ts`), as our renderer draws it:
+ * render/StormSkyDraw.ts — A sky drawn in code, the storm (`wgsl/stormSky.ts`), the
+ * moonlit night or the night over a crater (`wgsl/nightSky.ts`), as our renderer draws it:
  * one triangle at the far plane behind the frame's opaque surfaces, so only sky that
  * shows is paid for, and one small pass that writes the layer's shadow.
  * Owns: `StormSkyDraw` — its pipelines, asked when a storm is first stood; the noise
@@ -69,6 +69,8 @@ const STORM_BLOCK = {
     { name: "nightSeas", type: "vec4f" },
     { name: "nightStar", type: "vec4f" },
     { name: "nightDust", type: "vec4f" },
+    // The crater a night is lit by, where one is.
+    { name: "nightVent", type: "vec4f" },
     // The strokes (`wgsl/strokes.ts`): the way they run, and how far the wind has carried their banks and each coat.
     { name: "strokeAxis", type: "vec4f" },
     { name: "strokeSlideA", type: "vec4f" },
@@ -146,7 +148,7 @@ export class StormSkyDraw {
   }
 
   /**
-   * Stands a storm, or a `night`, drawn with `look`, off smaller tiles if `lite`. The light is
+   * Stands a sky of a `kind`, drawn with `look`, off smaller tiles if `lite`. The light is
    * at `toLight` over the map, and at `toStrokes` along and across the strokes. `stand` writes
    * the camera into it, called as the main pass begins: any earlier and the sky trails a
    * turning head by a frame.
@@ -155,7 +157,7 @@ export class StormSkyDraw {
   setStorm(
     look: StormLook,
     lite: boolean,
-    night: boolean,
+    kind: "storm" | "night" | "eruption",
     toLight: readonly [number, number],
     toStrokes: readonly [number, number],
     stand: () => void,
@@ -165,7 +167,8 @@ export class StormSkyDraw {
     this.stand = stand;
     this.sky = null;
     this.shadow = null;
-    const defines = [...(lite ? ["STORM_LITE"] : []), ...(night ? ["STORM_NIGHT"] : [])];
+    const night = kind !== "storm";
+    const defines = [...(lite ? ["STORM_LITE"] : []), ...(night ? ["STORM_NIGHT"] : []), ...(kind === "eruption" ? ["STORM_VENT"] : [])];
     const varyings = [{ name: "vAt", type: "vec2f" }] as const;
     const ask = (name: string, body: string, surface: string, groups: readonly (readonly Binding[])[], targets: PassTargets, keep: (b: BuiltPipeline) => void): Promise<void> =>
       this.renderer.pipelines
@@ -181,7 +184,7 @@ export class StormSkyDraw {
           if (this.look === look) keep(built);
         });
     void Promise.all([
-      ask(night ? "night-sky" : "storm-sky", night ? NIGHT_SURFACE : STORM_SURFACE, night ? "nightSurface" : "stormSurface", [[FRAME_BLOCK, ...FRAME_TEXTURES], SKY_GROUP], FRAME_TARGETS, (b) => (this.sky = b)),
+      ask(`${kind}-sky`, night ? NIGHT_SURFACE : STORM_SURFACE, night ? "nightSurface" : "stormSurface", [[FRAME_BLOCK, ...FRAME_TEXTURES], SKY_GROUP], FRAME_TARGETS, (b) => (this.sky = b)),
       // Without the frame's group: that binds the very texture this draws into.
       ask("storm-shadow", STORM_SHADOW, "stormShadow", [DECK_GROUP], SHADOW_TARGET, (b) => (this.shadow = b)),
       this.make(this.deck, "storm-tile", STORM_TILE_WGSL, "rgba8unorm", lite, toLight),

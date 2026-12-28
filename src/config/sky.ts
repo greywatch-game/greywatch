@@ -78,6 +78,56 @@ export const sky = {
     shadowReach: 90,
   },
   /**
+   * An ERUPTION (`SkySpec.eruption`): a night over a crater, painted as the moonlit one is, and
+   * the column of ash standing on it (`systems/Plume.ts`).
+   */
+  eruption: {
+    /** As `storm`'s: seconds of wind already blown when it is first stood. */
+    opening: 900,
+    column: {
+      /** Billows in it, and the cuts along an edge of the shape each is; full and light. */
+      billows: 72,
+      billowsLite: 40,
+      facets: 12,
+      facetsLite: 7,
+      /** Metres from the crater to its head, metres each billow is from its middle to its edge up there, and how soon it swells to that. */
+      top: 400,
+      wide: 88,
+      swell: 0.75,
+      /** Seconds a billow takes to climb it, and how much faster it leaves the crater than it arrives. */
+      climb: 85,
+      rush: 1.7,
+      /** Metres it leans down the wind for each it climbs; from what share of its life its head is, how far that is blown and how much wider it is thrown. */
+      lean: 0.16,
+      headFrom: 0.42,
+      head: 260,
+      spread: 2.2,
+      /** Turns, in radians, a billow rolls through on its way up. */
+      roll: 2.4,
+      /** How much slower than an explosion's its lumps and its fire move: it is a hundred times the size. */
+      slow: 0.07,
+      /** Its drawing, where it is not an explosion's (`CONFIG.graphics.blast`). */
+      lump: 0.2,
+      lumpScale: 1.9,
+      ragged: 0.4,
+      /** How hot it leaves the crater and the share of its life it burns for; how much of the fire is on the undersides, and how far up that reaches. */
+      heat: 1.5,
+      hot: 0.075,
+      warm: 1.0,
+      warmTo: 0.13,
+      /** The share of its life after which it breaks into wisps. */
+      wispsFrom: 0.8,
+      /** Where the light that gives it a lit side comes from: the town's side, high and to the left of it. */
+      light: [0.78, 0.55, 0.1],
+    },
+    /**
+     * The ash that lies under the sky for it: how much thicker the cloud is there, metres it
+     * lies up the wind and across it, how much wider with each metre down the wind and how
+     * many metres it goes; and how far from the crater the cloud is lit from under.
+     */
+    canopy: { fed: 1.2, back: 3400, wide: 1700, spread: 0.25, length: 3000, lit: 1700 },
+  },
+  /**
    * The STROKES that cloud is painted in (`wgsl/strokes.ts`), a storm's and a night's, over the
    * sheet `storm` lays. The bearing they run along is the map's (`CloudLayerSpec.strokes`).
    */

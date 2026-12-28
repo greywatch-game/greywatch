@@ -122,6 +122,7 @@ import { MARKS_LAID } from "../render/celFragment";
 import { ViewDraw, type ViewDrawSegment } from "../render/ViewDraw";
 import { PoolDraw, type PoolKit } from "../render/PoolDraw";
 import { BlastDraw } from "../render/BlastDraw";
+import { Plume } from "../systems/Plume";
 import { CloudDraw } from "../render/CloudDraw";
 import { SkyDraw } from "../render/SkyDraw";
 import { StormSkyDraw } from "../render/StormSkyDraw";
@@ -1088,6 +1089,9 @@ export class Game {
    * SCORCH is no part of either: it fades among the panes (`fadeDraw`).
    */
   private readonly blastDraw: BlastDraw;
+  /** The ash over a crater, by the explosions' own program, on a map whose sky has one. */
+  private readonly plume: Plume;
+  private readonly plumeDraw: BlastDraw;
   private readonly debrisDraw: PoolDraw;
   /** What `bloomColour` reads as a batch of billows' material: the fire's body, alpha 1. */
   private blastBloomOf: { readonly emissiveColor: Color3; readonly alpha: number } | null = null;
@@ -2652,6 +2656,9 @@ export class Game {
       blasts.batches.length,
       (into, glowOn) => this.blastPull(into, glowOn),
     );
+    const skyLite = urlFlag("skylite") || matchMedia("(pointer: coarse)").matches;
+    this.plume = new Plume(skyLite);
+    this.plumeDraw = new BlastDraw(this.renderer, [this.plume.shape], this.plume, this.plume.count, 2, (into, glowOn) => this.plumePull(into, glowOn), ["PLUME"]);
     this.blastDrawn = new Int32Array(blasts.batches.length);
     this.blastKeys = new Float64Array(blasts.batches.length);
     // The debris: a kit a SHARD (its vertices rewritten on every cut,
@@ -2783,6 +2790,7 @@ export class Game {
       { name: "pieces", ready: this.pieceDraw.ready },
       { name: "marks", ready: this.markDraw.ready },
       { name: "billows", ready: this.blastDraw.ready },
+      { name: "the ash column", ready: this.plumeDraw.ready },
       { name: "debris", ready: this.debrisDraw.ready },
       { name: "fires", ready: this.flameDraw.ready },
       { name: "the clouds", ready: this.cloudDraw.ready },
@@ -2809,7 +2817,7 @@ export class Game {
     // The sky is painted once here, the boot map's, and re-applied per round
     // alongside the environment; it is DRAWN only while a map stands
     // (`Sky.setStanding`, from `installMap` and `teardownMap`).
-    this.sky = new Sky(this.sceneFrame, this.cloudDraw, this.skyDraw, this.renderer.textureMaker, this.surface, this.stormDraw, this.pending, urlFlag("skylite") || matchMedia("(pointer: coarse)").matches);
+    this.sky = new Sky(this.sceneFrame, this.cloudDraw, this.skyDraw, this.renderer.textureMaker, this.surface, this.stormDraw, this.pending, skyLite, this.plume);
     // The clouds' shadow field, bound once: `Sky` keeps one texture for the
     // life of the process and rewrites it as the ring drifts.
     this.mats.shadows.setCloudShadowMap(this.sky.cloudShadowMap);
@@ -5827,6 +5835,7 @@ export class Game {
     this.pieceDraw.uninstall();
     this.markDraw.uninstall();
     this.blastDraw.uninstall();
+    this.plumeDraw.uninstall();
     this.debrisDraw.uninstall();
     this.flameDraw.uninstall();
     this.zoneDraw.uninstall();
@@ -6047,6 +6056,7 @@ export class Game {
     this.farthestRun.install();
     this.flameDraw.install((reason) => this.worldFailed(reason, owner));
     this.blastDraw.install((reason) => this.worldFailed(reason, owner));
+    this.plumeDraw.install((reason) => this.worldFailed(reason, owner));
     this.pieceDraw.install((reason) => this.worldFailed(reason, owner));
     this.markDraw.install((reason) => this.worldFailed(reason, owner));
     this.debrisDraw.install((reason) => this.worldFailed(reason, owner));
@@ -6082,6 +6092,7 @@ export class Game {
     // after every other draw there. (No shard or chunk is
     // emissive: the debris has no mask.)
     this.blastDraw.installMask();
+    this.plumeDraw.installMask();
     // …and the fires' after the billows', in the same mask order: after
     // every other draw, the billows' last among them.
     this.flameDraw.installMask();
@@ -7241,6 +7252,7 @@ export class Game {
    * frame, beside `drawPieces`.
    */
   private drawBlasts(): void {
+    if (this.plume.standing) this.plumeDraw.commit(this.glowAdmits());
     const draw = this.blastDraw;
     if (!draw.installed) return;
     const batches = this.grenadeFx.blasts.batches;
@@ -7343,6 +7355,42 @@ export class Game {
     }
     into.draws = n;
     into.instances = at;
+  }
+
+  private readonly inSight = (x: number, y: number, z: number, radius: number): boolean => {
+    const planes = this.sceneFrame.frustumPlanes;
+    return !planes || inFrustum(x, y, z, radius, planes);
+  };
+
+  /** The same for the ash over a crater: the billows that burn and then the rest, their fire faded in the bloom as its foot is in the air. */
+  private plumePull(into: BlastDraw, glowOn: boolean): void {
+    const eye = this.cameraSys.camera.globalPosition;
+    const { x, y, z, radius } = this.plume.bounds;
+    if (!this.inSight(x, y, z, radius)) return;
+    const n = this.plume.pose(into, eye, this.inSight);
+    if (n === 0) return;
+    const burning = this.plume.burning;
+    if (glowOn && this.blastBloomOf) {
+      this.blastAt.set(x, y, z);
+      this.bloomColour(this.blastBloomOf, 1 - fogAmountAt(Vector3.Distance(this.blastAt, eye)), this.blastBloom);
+      const bloom = this.blastBloom;
+      for (let k = 0; k < burning; k++) {
+        into.glow[k * 4] = bloom.r;
+        into.glow[k * 4 + 1] = bloom.g;
+        into.glow[k * 4 + 2] = bloom.b;
+        into.glow[k * 4 + 3] = bloom.a;
+      }
+      into.maskOrder[0] = 0;
+      into.masks = burning > 0 ? 1 : 0;
+    }
+    into.drawShape[0] = 0;
+    into.drawFirst[0] = 0;
+    into.drawCount[0] = burning;
+    into.drawShape[1] = 0;
+    into.drawFirst[1] = burning;
+    into.drawCount[1] = n - burning;
+    into.draws = 2;
+    into.instances = n;
   }
 
   /** `blastPull`'s scratch: a batch's centre. */
