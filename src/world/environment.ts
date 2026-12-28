@@ -116,6 +116,8 @@ export interface CloudLayerSpec {
    * enough, so that every one of them has a side to it.
    */
   strokes: number;
+  /** Seconds of its wind already blown when it is first stood, for a map that opens on a moment of its own. Absent is its kind's (`CONFIG.sky`). */
+  opening?: number;
   /** The beams that come down through its gaps, over the sky and in the fog alike. */
   shaft: { color: string; strength: number };
   /**

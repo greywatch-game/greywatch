@@ -3245,8 +3245,8 @@ re-measure the file, and book what is still over it.
 ## 77. The skies drawn in code have never been read on a phone
 
 **Status:** open. What was left when Greyfen took the storm, Hollowmere the moonlit
-night, Cinderhaven the eruption and Harrowmead the fair sky (`docs/rendering.md`, "The storm"
-and the three after it).
+night, Cinderhaven the eruption and Harrowmead and Coldharbour the fair sky
+(`docs/rendering.md`, "The storm" and the three after it).
 
 ### What is measured
 

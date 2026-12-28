@@ -8460,10 +8460,11 @@ difference is past 34 m, in the warm haze.
 
 ### The fair sky: broken cloud over open air, with the sun in it
 
-`SkySpec.fair` is Harrowmead's: a clear summer evening. It is the storm's machine again (the
-sheet, the strokes, the shadow's pass, the beams, `hazeToward`) with a surface of its own
-(`shaders/wgsl/fairSky.ts`) and its own numbers (`CONFIG.sky.fair`), and nothing in it is an
-evening's but the map's colours, so it is what another map with the sun up would ask for.
+`SkySpec.fair` is Harrowmead's, a clear summer evening, and Coldharbour's, an hour before dusk
+over the sea. It is the storm's machine again (the sheet, the strokes, the shadow's pass, the
+beams, `hazeToward`) with a surface of its own (`shaders/wgsl/fairSky.ts`) and its own numbers
+(`CONFIG.sky.fair`), and nothing in it is an evening's but the map's colours, so it is what
+another map with the sun up would ask for.
 
 - **The colours lie round the SUN and not only up the sky**: the horizon's own on the sun's side
   (`low`), another across from it (`across`), cooler as it climbs. On the sun's side it goes up
@@ -8483,11 +8484,22 @@ evening's but the map's colours, so it is what another map with the sun up would
 - **The shafts under the trees are laid over the sky too** (`sky.air`). At the strength the
   painted dome was given they bleached the cloud near the sun, and the sun, to one yellow;
   Harrowmead's intensity went from 1.2 to 0.55, where its wood still fills with gold.
+- **Two maps in one kind of sky are told apart by what the map is made of.** Harrowmead's is
+  gold all the way round because a hay valley is. Coldharbour's keeps a deep blue overhead and
+  cream along the horizon, with the cloud slate at its heart: in the other's gold its grey stone
+  and red brick are one colour. Its smoke is a warm grey, a cool one being steam.
+- **Hills at the fog's end take the haze's `high`.** In the haze's own cream Coldharbour's
+  crests were paler than the cloud behind them, which is a cut-out.
+- **The opening moment may be the map's** (`CloudLayerSpec.opening`): which way the strokes run
+  and how much cloud there is are its own, so one that is good over one town is not over another.
+- **The strokes run down neither spawn's view** (100 on Harrowmead, 80 on Coldharbour), and over
+  a bay they are laid across it. Along them the sky is a fan, on Coldharbour more than anywhere.
 
 Cost at 2560x1600 on a desktop card over the dome and the ring it replaced: 0.3-0.55 ms where the
 sky fills the frame, and the phone's 0.2-0.25; over the village it is under what the view itself
 varies by. A soldier stands a median 10.7 (Lab) from what is behind them, where the old sky gave
-11.2, and the same as before inside 34 m.
+11.2, and the same as before inside 34 m. On Coldharbour it is 0.3-0.4 ms, the phone's under 0.25,
+and the soldiers' 8.8 did not move.
 
 ## The capture zone: laid out in the world, not drawn over it
 

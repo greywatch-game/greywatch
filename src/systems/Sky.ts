@@ -338,7 +338,7 @@ export class Sky {
     const run = [Math.sin(bearing), Math.cos(bearing)] as const;
     look.strokeAxis.set(run);
     this.strokesRun = run;
-    this.stormSeconds = CONFIG.sky[kind === "night" ? "moonlit" : kind].opening;
+    this.stormSeconds = storm.opening ?? CONFIG.sky[kind === "night" ? "moonlit" : kind].opening;
     const toLight = Vector3.FromArray(env.lighting.direction).normalize().negate();
     toLight.toArray(look.stormSun);
     look.stormSun[3] = env.fogStart;

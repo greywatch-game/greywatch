@@ -2322,7 +2322,7 @@ src/
     coldharbour/heights.ts    # GENERATED floor heights — the town in level
                               #   terraces round a low-water harbour cut to a
                               #   wadeable bed. LAZY, like every heights.ts
-    coldharbour/environment.ts# Palette, sun, sky — a clear afternoon, and the
+    coldharbour/environment.ts# Palette, sun, the fair sky off the sea, and the
                               #   first map with no fog wall (`fogEnd: 480`)
     coldharbour/collision.ts  # GENERATED collider boxes (`npm run collision`)
     harrowmead/layout.ts      # The fourth map: a farming village in a green
