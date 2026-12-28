@@ -2334,8 +2334,8 @@ src/
     harrowmead/heights.ts     # GENERATED floor heights (`npm run harrowmead`)
                               #   — rolling hills, level plots and a brook cut
                               #   to a constant wadeable bed. LAZY
-    harrowmead/environment.ts # Palette, sun, sky — high summer, late
-                              #   morning, no fog wall (`fogEnd: 520`)
+    harrowmead/environment.ts # Palette, sun, the fair evening sky — high
+                              #   summer, no fog wall (`fogEnd: 520`)
     harrowmead/collision.ts   # GENERATED collider boxes (`npm run collision`)
     sarab/layout.ts           # The fifth map, and the one ENGINE_UPGRADE.md
                               #   exists for: a desert town, 900 m of play
@@ -2890,6 +2890,8 @@ src/
       nightSky.ts       # The moonlit night: the stars, the moon and its seas, and
                         #   the storm's sheet in thin strokes in front of them; and
                         #   the night over a crater (STORM_VENT)
+      fairSky.ts        # The fair sky: open air with the sun in it, and the
+                        #   storm's sheet in broken strokes going by
       stormTile.ts      # The compute bake of the noise tile both are read from, and
                         #   the noise it and the strokes' tile are made of
       celSurface.ts     # The cel fragment's BODY as one function,
@@ -3418,8 +3420,8 @@ src/
     skyProgram.ts       # Their program (X4.5c): the block, the texture, the
                         #   geometry and the index it pulls through, SkyRecipe,
                         #   the blend, one vertex module and three fragments
-    StormSkyDraw.ts     # A STORM, a MOONLIT night or an ERUPTION (SkySpec) in
-                        #   place of the dome, the disc and the ring: its noise tile
+    StormSkyDraw.ts     # A STORM, a MOONLIT night, an ERUPTION or a FAIR sky (SkySpec)
+                        #   in place of the dome, the disc and the ring: its noise tile
                         #   and its strokes, made once a session, one triangle at
                         #   the far plane, and the pass that writes its
                         #   shadow and its beams into Sky.cloudShadowMap every frame

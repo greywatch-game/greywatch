@@ -3245,7 +3245,8 @@ re-measure the file, and book what is still over it.
 ## 77. The skies drawn in code have never been read on a phone
 
 **Status:** open. What was left when Greyfen took the storm, Hollowmere the moonlit
-night and Cinderhaven the eruption (`docs/rendering.md`, "The storm" and the two after it).
+night, Cinderhaven the eruption and Harrowmead the fair sky (`docs/rendering.md`, "The storm"
+and the three after it).
 
 ### What is measured
 
@@ -3255,8 +3256,9 @@ night and Cinderhaven the eruption (`docs/rendering.md`, "The storm" and the two
   is 0.2 ms under the full one there. The night with its cloud soft cost 0.20-0.33 ms over the
   painted dome it replaced, and its light version 0.12-0.23; painting it added 0.04-0.15 and
   0.02-0.06. The eruption costs 0.9 ms facing the mountain and 0.45 away from it over the dome
-  and the ring it replaced, and its light version 0.2-0.4: the dearest of the three, on one
-  of the two maps that were already hard on a tablet.
+  and the ring it replaced, and its light version 0.2-0.4: the dearest of the four, on one
+  of the two maps that were already hard on a tablet. The fair sky costs 0.3-0.55 ms over the
+  same two where it fills the frame, and its light version 0.2-0.25.
 
 ### What is not
 
@@ -3267,5 +3269,5 @@ taps' slant, one of them of a sixteen-bit tile; a phone's GPU is where either co
 ### How to settle it
 
 A `?gpu&profile` capture on the phone at Greyfen's north-west spawn, facing the light, beside
-one of a map with a painted sky; one at Hollowmere, facing the moon; and one at Cinderhaven,
-from the quay, facing the mountain.
+one of a map with a painted sky; one at Hollowmere, facing the moon; one at Cinderhaven,
+from the quay, facing the mountain; and one at Harrowmead, from Orchard Hill, facing the sun.

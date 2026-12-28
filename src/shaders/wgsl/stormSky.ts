@@ -75,7 +75,7 @@ fn tornAt(high: f32, warm: f32) -> f32 {
 fn shutAt(high: f32) -> f32 { return smoothstep(0.16, 0.60, high); }
 /** What that adds to the sheet's thickness: a bank along the horizon, a tear over it, a lid overhead. */
 fn openedAt(high: f32, warm: f32) -> f32 {
-#ifdef STORM_NIGHT
+#ifdef STORM_OPEN
   return 0.0;
 #endif
   return shutAt(high) * ${f(S.shut)} + (1.0 - smoothstep(${f(S.tear[0])}, ${f(S.tear[1])}, high)) * ${f(S.bank)} - tornAt(high, warm) * ${f(S.torn)};

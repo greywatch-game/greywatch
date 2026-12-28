@@ -636,10 +636,10 @@ that fades into a painted sky (`wgsl/blast.ts`).
 CLOUDS write the depth of a point 7 km out**, ahead of everything blended, so every
 surface must be nearer; **the MOON stands behind that depth**, so a cloud rejects
 it and its bloom, and it paints over the particles. **Nothing on the floor writing
-NO depth is OPAQUE**. **A map may have a STORM, a MOONLIT night or an ERUPTION instead of all
-three** (`SkySpec`; `StormSkyDraw`), and its BEAMS are two sets: far ones on the sky alone, and near ones
-that stand on the map, the only ones drawn over anything on it. **The cloud of all three is
-PAINTED (`wgsl/strokes.ts`) and an explosion's smoke takes the map's `smoke` colours to match
+NO depth is OPAQUE**. **A map may have a STORM, a MOONLIT night, an ERUPTION or a
+FAIR sky instead of all three** (`SkySpec`; `StormSkyDraw`), and its BEAMS are two sets: far
+ones on the sky alone, and near ones that stand on the map, the only ones drawn over
+anything on it. **The cloud of every one is PAINTED (`wgsl/strokes.ts`) and an explosion's smoke takes the map's `smoke` colours to match
 it; the eruption's column IS an explosion's billows (`systems/Plume.ts`, a second `BlastDraw`)**:
 a change to any is judged with a blast in the frame, and along the strokes.
 

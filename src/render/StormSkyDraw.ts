@@ -1,6 +1,7 @@
 /**
  * render/StormSkyDraw.ts — A sky drawn in code, the storm (`wgsl/stormSky.ts`), the
- * moonlit night or the night over a crater (`wgsl/nightSky.ts`), as our renderer draws it:
+ * moonlit night or the night over a crater (`wgsl/nightSky.ts`), or the fair one with the
+ * sun in it (`wgsl/fairSky.ts`), as our renderer draws it:
  * one triangle at the far plane behind the frame's opaque surfaces, so only sky that
  * shows is paid for, and one small pass that writes the layer's shadow.
  * Owns: `StormSkyDraw` — its pipelines, asked when a storm is first stood; the noise
@@ -14,6 +15,7 @@
  * Never: reads a clock, a camera or an environment; draws in a reflection bake.
  */
 import { CONFIG } from "../config";
+import { FAIR_SURFACE } from "../shaders/wgsl/fairSky";
 import { NIGHT_SURFACE } from "../shaders/wgsl/nightSky";
 import { STORM_SHADOW, STORM_SURFACE, STORM_VERTEX } from "../shaders/wgsl/stormSky";
 import { STORM_TILE_WGSL } from "../shaders/wgsl/stormTile";
@@ -59,13 +61,14 @@ const STORM_BLOCK = {
     { name: "stormFlash", type: "vec4f" },
     // The shadow's square: its corner, its side, and how thick a cloud must be to cast.
     { name: "stormArea", type: "vec4f" },
-    // A night's (`wgsl/nightSky.ts`): the sky behind the cloud; the light round the moon, at its strength; the moon, at
-    // its radius in radians, and its seas; the stars and the band, each at its strength.
-    { name: "nightZenith", type: "vec4f" },
-    { name: "nightHigh", type: "vec4f" },
-    { name: "nightLow", type: "vec4f" },
-    { name: "nightHalo", type: "vec4f" },
-    { name: "nightMoon", type: "vec4f" },
+    // An open sky's (`wgsl/nightSky.ts`, `wgsl/fairSky.ts`): the air behind the cloud; the light round the moon or the
+    // sun, at its strength; and that disc, at its radius in radians.
+    { name: "skyZenith", type: "vec4f" },
+    { name: "skyHigh", type: "vec4f" },
+    { name: "skyLow", type: "vec4f" },
+    { name: "skyHalo", type: "vec4f" },
+    { name: "skyDisc", type: "vec4f" },
+    // A night's: the moon's seas; the stars and the band, each at its strength.
     { name: "nightSeas", type: "vec4f" },
     { name: "nightStar", type: "vec4f" },
     { name: "nightDust", type: "vec4f" },
@@ -90,6 +93,15 @@ export type StormLook = Record<StormField, Float32Array>;
 export function newStormLook(): StormLook {
   return Object.fromEntries(STORM_BLOCK.fields.map((f) => [f.name, new Float32Array(4)])) as StormLook;
 }
+
+export type SkyKind = "storm" | "night" | "eruption" | "fair";
+/** What each is painted by: its text, and the function in it. */
+const SURFACES: Record<SkyKind, readonly [string, string]> = {
+  storm: [STORM_SURFACE, "stormSurface"],
+  night: [NIGHT_SURFACE, "nightSurface"],
+  eruption: [NIGHT_SURFACE, "nightSurface"],
+  fair: [FAIR_SURFACE, "fairSurface"],
+};
 
 const SHADOW_TARGET: PassTargets = { colorFormats: ["rg8unorm"], depthFormat: undefined, sampleCount: 1, flipY: true };
 /** `GPUTextureUsage`'s STORAGE_BINDING | TEXTURE_BINDING | RENDER_ATTACHMENT. */
@@ -157,7 +169,7 @@ export class StormSkyDraw {
   setStorm(
     look: StormLook,
     lite: boolean,
-    kind: "storm" | "night" | "eruption",
+    kind: SkyKind,
     toLight: readonly [number, number],
     toStrokes: readonly [number, number],
     stand: () => void,
@@ -167,8 +179,8 @@ export class StormSkyDraw {
     this.stand = stand;
     this.sky = null;
     this.shadow = null;
-    const night = kind !== "storm";
-    const defines = [...(lite ? ["STORM_LITE"] : []), ...(night ? ["STORM_NIGHT"] : []), ...(kind === "eruption" ? ["STORM_VENT"] : [])];
+    const [body, surface] = SURFACES[kind];
+    const defines = [...(lite ? ["STORM_LITE"] : []), ...(kind === "storm" ? [] : ["STORM_OPEN"]), ...(kind === "eruption" ? ["STORM_VENT"] : [])];
     const varyings = [{ name: "vAt", type: "vec2f" }] as const;
     const ask = (name: string, body: string, surface: string, groups: readonly (readonly Binding[])[], targets: PassTargets, keep: (b: BuiltPipeline) => void): Promise<void> =>
       this.renderer.pipelines
@@ -184,7 +196,7 @@ export class StormSkyDraw {
           if (this.look === look) keep(built);
         });
     void Promise.all([
-      ask(`${kind}-sky`, night ? NIGHT_SURFACE : STORM_SURFACE, night ? "nightSurface" : "stormSurface", [[FRAME_BLOCK, ...FRAME_TEXTURES], SKY_GROUP], FRAME_TARGETS, (b) => (this.sky = b)),
+      ask(`${kind}-sky`, body, surface, [[FRAME_BLOCK, ...FRAME_TEXTURES], SKY_GROUP], FRAME_TARGETS, (b) => (this.sky = b)),
       // Without the frame's group: that binds the very texture this draws into.
       ask("storm-shadow", STORM_SHADOW, "stormShadow", [DECK_GROUP], SHADOW_TARGET, (b) => (this.shadow = b)),
       this.make(this.deck, "storm-tile", STORM_TILE_WGSL, "rgba8unorm", lite, toLight),

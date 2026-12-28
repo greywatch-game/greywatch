@@ -1,9 +1,10 @@
 /**
- * config/sky.ts — the sky: the painted one, the storm and the moonlit night.
+ * config/sky.ts — the sky: the painted one, and those drawn in code: the storm, the
+ * moonlit night, the eruption and the fair one.
  * Owns: dome geometry, stars, the moon, and the cloud masses' shape, spread
  * and drift; the storm's layer, its shadow and its beams (`storm`), and what a moonlit
- * night does with the same layer (`moonlit`). It owns no shafts through what stands on the
- * map: those are `CONFIG.graphics.volumetrics`, marched through the shadow volume rather
+ * night, an eruption and a fair sky do with the same layer (`moonlit`, `eruption`, `fair`).
+ * It owns no shafts through what stands on the map: those are `CONFIG.graphics.volumetrics`, marched through the shadow volume rather
  * than smeared out of the moon's own pixels.
  * Contract: `docs/rendering.md`.
  * Gotcha: the dome and the disc ride with the eye, so their radii and
@@ -128,7 +129,7 @@ export const sky = {
     canopy: { fed: 1.2, back: 3400, wide: 1700, spread: 0.25, length: 3000, lit: 1700 },
   },
   /**
-   * The STROKES that cloud is painted in (`wgsl/strokes.ts`), a storm's and a night's, over the
+   * The STROKES that cloud is painted in (`wgsl/strokes.ts`), whatever the sky, over the
    * sheet `storm` lays. The bearing they run along is the map's (`CloudLayerSpec.strokes`).
    */
   strokes: {
@@ -170,6 +171,20 @@ export const sky = {
     stars: { cells: 46, share: 0.55, least: 0.00046, most: 0.00125, fineCells: 130 },
     /** The galactic band: the pole it goes round, and how wide it is, in radians. */
     band: { pole: [0.66, 0.42, 0.62], wide: 0.2 },
+  },
+  /**
+   * A FAIR sky (`wgsl/fairSky.ts`), for a map whose `SkySpec.fair` asks for one: the storm's
+   * sheet and its `strokes`, broken, over open air with the sun in it.
+   */
+  fair: {
+    /** As `storm`'s: seconds of wind already blown when it is first stood. */
+    opening: 3300,
+    /** As `moonlit`'s: how much thicker it lies along the horizon, how much thinner in front of the sun, and how fast the haze at its foot thins with height. */
+    bank: 0.1,
+    parted: 0.3,
+    footFall: 10,
+    /** How far a tear may reach out from an edge of a cloud (`wgsl/strokes.ts`). */
+    bite: 0.14,
   },
   /**
    * Seed for the star field, the galactic band, the moon's maria and the

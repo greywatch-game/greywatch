@@ -165,6 +165,21 @@ export interface MoonlitSpec extends NightSpec {
   moon: { color: string; seas: string; radius: number };
 }
 
+/** A fair sky with the sun in it, and broken cloud going by (`wgsl/fairSky.ts`). */
+export interface FairSpec extends CloudLayerSpec {
+  /** The open air: overhead, halfway up, and along the horizon under the sun and across from it. */
+  zenith: string;
+  high: string;
+  low: string;
+  across: string;
+  /** The air lit round the sun. */
+  halo: { color: string; strength: number };
+  /** Its disc, and that one's radius in degrees. */
+  sun: { color: string; radius: number };
+  /** The cloud: at its heart, where it is thin, and where the light finds it. Each overhead, and `Low`, toward the horizon under the sun. */
+  cloud: { heart: string; heartLow: string; thin: string; thinLow: string; lit: string; litLow: string };
+}
+
 /** A night over a crater: the column of ash on it (`systems/Plume.ts`) and the cloud that feeds. */
 export interface EruptionSpec extends NightSpec {
   /** The crater's mouth, in the map's metres, and how wide the ash is where it leaves it. */
@@ -180,7 +195,7 @@ export interface EruptionSpec extends NightSpec {
  * (`src/systems/Sky.ts`); geometry (dome radius, the cloud ring's spread, drift
  * speeds) lives in `CONFIG.sky`. Omitting it leaves the bare clear colour.
  */
-export type SkySpec = PaintedSkySpec | StormySkySpec | MoonlitSkySpec | EruptionSkySpec;
+export type SkySpec = PaintedSkySpec | StormySkySpec | MoonlitSkySpec | EruptionSkySpec | FairSkySpec;
 
 /** What every sky states: the air's colours, which the glazing and the water mirror whatever is drawn. */
 interface SkyAirSpec {
@@ -234,6 +249,7 @@ export interface StormySkySpec extends SkyAirSpec {
   storm: StormSpec;
   moonlit?: undefined;
   eruption?: undefined;
+  fair?: undefined;
 }
 
 /** A MOONLIT night in their place. */
@@ -241,6 +257,7 @@ export interface MoonlitSkySpec extends SkyAirSpec {
   storm?: undefined;
   moonlit: MoonlitSpec;
   eruption?: undefined;
+  fair?: undefined;
 }
 
 /** A mountain on fire under a night, in their place. */
@@ -248,6 +265,15 @@ export interface EruptionSkySpec extends SkyAirSpec {
   storm?: undefined;
   moonlit?: undefined;
   eruption: EruptionSpec;
+  fair?: undefined;
+}
+
+/** A FAIR sky, with the sun in it, in their place. */
+export interface FairSkySpec extends SkyAirSpec {
+  storm?: undefined;
+  moonlit?: undefined;
+  eruption?: undefined;
+  fair: FairSpec;
 }
 
 /** The dome with its stars and its moon, and the ring of clouds. */
@@ -255,6 +281,7 @@ export interface PaintedSkySpec extends SkyAirSpec {
   storm?: undefined;
   moonlit?: undefined;
   eruption?: undefined;
+  fair?: undefined;
   /**
    * The colour about forty degrees up, where the dome turns from one end to the
    * other. Absent is halfway between them, which over a warm horizon under a blue
@@ -911,7 +938,7 @@ export function applyEnvironment(
 
   const [dx, dy, dz] = env.lighting.direction;
   const lit = env.lighting;
-  const layer = env.sky?.storm ?? env.sky?.moonlit ?? env.sky?.eruption;
+  const layer = env.sky?.storm ?? env.sky?.moonlit ?? env.sky?.eruption ?? env.sky?.fair;
   mats.setEnvironment({
     lightDir: new Vector3(dx, dy, dz),
     lightColor: Color3.FromHexString(lit.color).scale(lit.intensity),

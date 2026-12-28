@@ -116,8 +116,8 @@ fn nightSurface() -> vec4f {
   let px = dpdx(p0); let py = dpdy(p0);
 
   // The night behind it: darkest overhead, and lit round the moon.
-  var col = mix(uniforms.nightLow.rgb, uniforms.nightHigh.rgb, smoothstep(0.0, 0.42, high));
-  col = mix(col, uniforms.nightZenith.rgb, smoothstep(0.25, 0.95, high));
+  var col = mix(uniforms.skyLow.rgb, uniforms.skyHigh.rgb, smoothstep(0.0, 0.42, high));
+  col = mix(col, uniforms.skyZenith.rgb, smoothstep(0.25, 0.95, high));
 #ifdef STORM_VENT
   // Kept close to the crater: orange laid thin over blue is maroon.
   let glow = 0.04 * pow(near, 12.0) + 0.16 * pow(near, 70.0) + 0.45 * pow(near, 420.0);
@@ -148,20 +148,20 @@ fn nightSurface() -> vec4f {
   stars += starsIn(ray, ${f(N.stars.fineCells)}, 0.22 + 0.9 * dust, pixel, ${f(N.stars.least * 0.7)}, ${f(N.stars.least)}) * (0.7 + 1.1 * dust);
 #endif
   col += uniforms.nightStar.rgb * stars * (uniforms.nightStar.a * clear);
-  col += uniforms.nightHalo.rgb * (uniforms.nightHalo.a * glow) * (1.0 - col);
+  col += uniforms.skyHalo.rgb * (uniforms.skyHalo.a * glow) * (1.0 - col);
 
 #ifndef STORM_VENT
   // The moon, square on to the eye and upright.
   let ahead = uniforms.stormForward.xyz;
   let off = ray / max(dot(ray, ahead), 1e-3) - toMoon / max(dot(toMoon, ahead), 1e-3);
   let far = length(off);
-  let radius = uniforms.nightMoon.w;
+  let radius = uniforms.skyDisc.w;
   if (near > 0.9 && far < radius + pixel) {
     // Asked in the picture's own plane, so it is a circle at the frame's edge as in its middle.
     let east = normalize(cross(vec3f(0.0, 1.0, 0.0), toMoon));
     let disc = normalize(vec2f(dot(off, east), dot(off, cross(toMoon, east))) + 1e-7) * far / radius;
     let limb = sqrt(max(1.0 - dot(disc, disc), 0.0));
-    let face = mix(uniforms.nightSeas.rgb, uniforms.nightMoon.rgb, faceAt(disc)) * mix(0.80, 1.0, smoothstep(0.0, 0.55, limb));
+    let face = mix(uniforms.nightSeas.rgb, uniforms.skyDisc.rgb, faceAt(disc)) * mix(0.80, 1.0, smoothstep(0.0, 0.55, limb));
     col = mix(col, face, 1.0 - smoothstep(radius - pixel, radius + pixel * 0.5, far));
   }
 #endif
@@ -208,7 +208,7 @@ fn nightSurface() -> vec4f {
   let heart = uniforms.stormDark.rgb; let thin = uniforms.stormMid.rgb;
 #endif
 #ifdef STORM_VENT
-  let lit = mix(uniforms.nightMoon.rgb, uniforms.stormBright.rgb, glare);
+  let lit = mix(uniforms.skyDisc.rgb, uniforms.stormBright.rgb, glare);
 #else
   let lit = mix(mix(thin, uniforms.stormBright.rgb, 0.22), uniforms.stormBright.rgb, glare);
 #endif

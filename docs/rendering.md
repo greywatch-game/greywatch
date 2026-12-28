@@ -7711,8 +7711,8 @@ Everything overhead is built at runtime by `src/systems/Sky.ts` from the map's
 `SkySpec`: an equirectangular dome texture (gradient, galactic band, stars, the
 moon's scattering halo), a textured moon disc that feeds the bloom, and a ring
 of faceted cloud masses turning slowly about the eye. A map may ask for a
-STORM, a MOONLIT night or an ERUPTION in place of all three (`SkySpec` is one of them): "The
-storm", "The moonlit night" and "The eruption", below.
+STORM, a MOONLIT night, an ERUPTION or a FAIR sky in place of all three (`SkySpec` is one of
+them): "The storm", "The moonlit night", "The eruption" and "The fair sky", below.
 
 **The dome is painted assuming something occludes the bottom of it**, and that
 something is the valley rim — so the two are a contract, not neighbours. Stars and
@@ -8002,9 +8002,10 @@ the frame's `camPos`, and its `world` is composed as Babylon composes a node's
   peach against a peach sky. The same flatness is why **the lining asks for a LEVEL
   normal as well as a grazing one**: seen almost edge-on, a flat lump's whole top
   and belly graze the view, and a graze-only lining went over all of them.
-- **What still washes a cloud out next to the sun on Harrowmead is the SHAFTS, not
-  this shader** — measured by switching `Volumetrics` off at the same frozen
-  vantage, where the same clouds stand clear. That is the map's `air` tuning.
+- **What washes a cloud out next to the sun is the SHAFTS, not this shader** — measured
+  on Harrowmead, under the ring, by switching `Volumetrics` off at the same frozen
+  vantage, where the same clouds stood clear. That is the map's `air` tuning, and it is
+  why Harrowmead's was halved with its painted sky ("The fair sky").
 - The palette is the map's `SkySpec`: `cloudColor` the shadow side before the dome
   takes its share, `cloudLitColor` the lit one, `cloudLitStrength` how far a lit
   facet goes toward it, `cloudCover` the share of the ring's count.
@@ -8381,9 +8382,9 @@ at most 0.12, facing the light, and nothing overhead. A phone's own reading is o
 and its drift, the shadow's pass, both fans of beams, `hazeToward` — with another surface
 (`shaders/wgsl/nightSky.ts`) and its own numbers (`CONFIG.sky.moonlit`). Its cloud is
 PAINTED in the storm's strokes, by every rule above, with the night between them; its
-smoke has colours of its own (`EnvironmentSpec.smoke`). The define `STORM_NIGHT` is what the
-two share a shadow pass by: a night's sheet is not torn, banked or closed by where it is
-seen from (`openedAt` is 0).
+smoke has colours of its own (`EnvironmentSpec.smoke`). The define `STORM_OPEN` is what every sky
+but the storm shares its shadow pass by: an open sky's sheet is not torn, banked or closed by
+where it is seen from (`openedAt` is 0).
 
 - **A tear may not go through a cloud here** (`coat`'s `bite`). A storm's opens on more
   cloud and is a stroke; against a dark sky it is an eye looking out, so on this map a tear
@@ -8456,6 +8457,37 @@ Cost at 2560x1600 on a desktop card over the dome and the ring it replaced: 0.9 
 mountain, about half of it the column's, and 0.45 ms facing away; the phone's, 0.2-0.4 ms. A
 soldier stands a median 10.7 (Lab) from what is behind them, where the old sky gave 11.4: the
 difference is past 34 m, in the warm haze.
+
+### The fair sky: broken cloud over open air, with the sun in it
+
+`SkySpec.fair` is Harrowmead's: a clear summer evening. It is the storm's machine again (the
+sheet, the strokes, the shadow's pass, the beams, `hazeToward`) with a surface of its own
+(`shaders/wgsl/fairSky.ts`) and its own numbers (`CONFIG.sky.fair`), and nothing in it is an
+evening's but the map's colours, so it is what another map with the sun up would ask for.
+
+- **The colours lie round the SUN and not only up the sky**: the horizon's own on the sun's side
+  (`low`), another across from it (`across`), cooler as it climbs. On the sun's side it goes up
+  by way of the other's rose, because yellow straight into blue is khaki. How far round one is
+  looking is taken off the ray as it is, not off its bearing, or it comes to a pinwheel overhead.
+- **Warm cloud on cool air is what makes it an evening.** Cloud and air both in the map's amber
+  was tried first and was a tan wash with streaks in it. The blue is the one the shade on the
+  ground is lit by, and it is kept high; most of what a player sees is the lower half, and gold.
+- **A cloud between the eye and the sun is dark with a burning rim, and one across the sky from
+  it shows its lit face.** Both in one tone is a grey day.
+- **The great strokes' soft edge is narrower than a storm's.** There it goes into more cloud;
+  against open air a wide one is a blur among brushwork.
+- **The sun is drawn in the picture's plane**, as the moon is, with a white-hot core laid over
+  the cloud as well, since a sun does burn through a thin one. It is in no glow mask.
+- **The beams are on the sun's side alone.** Across the sky from it one is a stripe with nothing
+  to come from.
+- **The shafts under the trees are laid over the sky too** (`sky.air`). At the strength the
+  painted dome was given they bleached the cloud near the sun, and the sun, to one yellow;
+  Harrowmead's intensity went from 1.2 to 0.55, where its wood still fills with gold.
+
+Cost at 2560x1600 on a desktop card over the dome and the ring it replaced: 0.3-0.55 ms where the
+sky fills the frame, and the phone's 0.2-0.25; over the village it is under what the view itself
+varies by. A soldier stands a median 10.7 (Lab) from what is behind them, where the old sky gave
+11.2, and the same as before inside 34 m.
 
 ## The capture zone: laid out in the world, not drawn over it
 
