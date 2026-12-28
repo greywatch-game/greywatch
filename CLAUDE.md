@@ -635,8 +635,8 @@ EMISSIVE palette's **1** and the dome's are deliberate: do not "fix" them.
 CLOUDS write the depth of a point 7 km out**, ahead of everything blended, so every
 surface must be nearer; **the MOON stands behind that depth**, so a cloud rejects
 it and its bloom, and it paints over the particles. **Nothing on the floor writing
-NO depth is OPAQUE**. **A map may have a STORM instead of all three** (`SkySpec.storm`,
-`StormSkyDraw`), and its BEAMS are two sets: far ones on the sky alone, and near ones
+NO depth is OPAQUE**. **A map may have a STORM or a MOONLIT night instead of all three**
+(`SkySpec.storm`, `.moonlit`; `StormSkyDraw`), and its BEAMS are two sets: far ones on the sky alone, and near ones
 that stand on the map, the only ones drawn over anything on it.
 
 **The world is OPAQUE with exactly one exception, and it is glazing.** Glass you

@@ -2295,7 +2295,7 @@ src/
     hollowmere/heights.ts     # GENERATED floor heights (`npm run hollowmere`).
                               #   Reached via MapDef.heights, a LAZY import —
                               #   a map's grid is not in the main bundle
-    hollowmere/environment.ts # Palette, fog, mist, particles — night
+    hollowmere/environment.ts # Palette, fog, mist, particles, the moonlit night
     hollowmere/collision.ts   # GENERATED collider boxes (`npm run collision`)
     greyfen/layout.ts         # The second map: a jungle valley with a
                               #   plantation at its heart — the manor on C, a
@@ -2881,7 +2881,9 @@ src/
                         #   and the two fans of beams in it. FAN, their layout
       stormSky.ts       # The storm: the layer, its light, its shadow and the
                         #   beams' two fans; STORM_LITE is the phone's
-      stormTile.ts      # The compute bake of the one noise tile it is read from
+      nightSky.ts       # The moonlit night: the stars, the moon and its seas, and
+                        #   the storm's sheet thin and broken in front of them
+      stormTile.ts      # The compute bake of the one noise tile both are read from
       celSurface.ts     # The cel fragment's BODY as one function,
                         #   celSurface(): every term the cel material lights a
                         #   pixel with. Babylon-free; included by
@@ -3407,8 +3409,8 @@ src/
     skyProgram.ts       # Their program (X4.5c): the block, the texture, the
                         #   geometry and the index it pulls through, SkyRecipe,
                         #   the blend, one vertex module and three fragments
-    StormSkyDraw.ts     # A STORM (SkySpec.storm) in place of the dome, the disc
-                        #   and the ring: its noise tile, made once a session, one
+    StormSkyDraw.ts     # A STORM or a MOONLIT night (SkySpec.storm, .moonlit) in
+                        #   place of the dome, the disc and the ring: its noise tile, made once a session, one
                         #   triangle at the far plane, and the pass that writes its
                         #   shadow and its beams into Sky.cloudShadowMap every frame
     CloudDraw.ts        # The sky's cloud RING as OUR renderer draws it (X4.5b):

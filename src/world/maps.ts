@@ -119,7 +119,7 @@ const HOLLOWMERE: MapDef = {
   id: "hollowmere",
   name: "Hollowmere",
   blurb:
-    "A drowned village under a night fog. Lanes and walled yards make every " +
+    "A drowned village by moonlight. Lanes and walled yards make every " +
     "flag a short fight, and the mist closes the long ones down.",
   layout: HollowmereLayout,
   environment: HollowmereEnvironment,

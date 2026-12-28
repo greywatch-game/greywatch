@@ -1,5 +1,6 @@
 /**
- * render/StormSkyDraw.ts — The storm (`wgsl/stormSky.ts`) as our renderer draws it:
+ * render/StormSkyDraw.ts — A sky drawn in code, the storm (`wgsl/stormSky.ts`) or the
+ * moonlit night (`wgsl/nightSky.ts`), as our renderer draws it:
  * one triangle at the far plane behind the frame's opaque surfaces, so only sky that
  * shows is paid for, and one small pass that writes the layer's shadow.
  * Owns: `StormSkyDraw` — its pipelines, asked when a storm is first stood; the noise
@@ -13,6 +14,7 @@
  * Never: reads a clock, a camera or an environment; draws in a reflection bake.
  */
 import { CONFIG } from "../config";
+import { NIGHT_SURFACE } from "../shaders/wgsl/nightSky";
 import { STORM_SHADOW, STORM_SURFACE, STORM_VERTEX } from "../shaders/wgsl/stormSky";
 import { STORM_TILE_WGSL } from "../shaders/wgsl/stormTile";
 import { WGSL_CHUNKS } from "../shaders/wgsl/chunks";
@@ -56,6 +58,16 @@ const STORM_BLOCK = {
     { name: "stormFlash", type: "vec4f" },
     // The shadow's square: its corner, its side, and how thick a cloud must be to cast.
     { name: "stormArea", type: "vec4f" },
+    // A night's (`wgsl/nightSky.ts`): the sky behind the cloud; the light round the moon, at its strength; the moon, at
+    // its radius in radians, and its seas; the stars and the band, each at its strength.
+    { name: "nightZenith", type: "vec4f" },
+    { name: "nightHigh", type: "vec4f" },
+    { name: "nightLow", type: "vec4f" },
+    { name: "nightHalo", type: "vec4f" },
+    { name: "nightMoon", type: "vec4f" },
+    { name: "nightSeas", type: "vec4f" },
+    { name: "nightStar", type: "vec4f" },
+    { name: "nightDust", type: "vec4f" },
   ],
 } as const satisfies Binding;
 const STORM_TEXTURE = { kind: "sampled", name: "stormTexture", type: "texture_2d<f32>" } as const satisfies Binding;
@@ -114,13 +126,14 @@ export class StormSkyDraw {
   }
 
   /**
-   * Stands a storm drawn with `look`, in fewer taps if `lite`. `stand` writes the camera into it, called as
+   * Stands a storm, or a `night`, drawn with `look`, in fewer taps if `lite`. `stand` writes the camera into it, called as
    * the main pass begins: any earlier and the sky trails a turning head by a frame.
    * `ready` is told once its texture is whole, or that it failed.
    */
   setStorm(
     look: StormLook,
     lite: boolean,
+    night: boolean,
     toLight: readonly [number, number],
     stand: () => void,
     ready: (error: unknown) => void,
@@ -129,7 +142,7 @@ export class StormSkyDraw {
     this.stand = stand;
     this.sky = null;
     this.shadow = null;
-    const defines = lite ? ["STORM_LITE"] : [];
+    const defines = [...(lite ? ["STORM_LITE"] : []), ...(night ? ["STORM_NIGHT"] : [])];
     const own = [STORM_BLOCK, STORM_TEXTURE] as const;
     const varyings = [{ name: "vAt", type: "vec2f" }] as const;
     const ask = (name: string, body: string, surface: string, groups: readonly (readonly Binding[])[], targets: PassTargets, keep: (b: BuiltPipeline) => void): Promise<void> =>
@@ -146,7 +159,7 @@ export class StormSkyDraw {
           if (this.look === look) keep(built);
         });
     void Promise.all([
-      ask("storm-sky", STORM_SURFACE, "stormSurface", [[FRAME_BLOCK, ...FRAME_TEXTURES], own], FRAME_TARGETS, (b) => (this.sky = b)),
+      ask(night ? "night-sky" : "storm-sky", night ? NIGHT_SURFACE : STORM_SURFACE, night ? "nightSurface" : "stormSurface", [[FRAME_BLOCK, ...FRAME_TEXTURES], own], FRAME_TARGETS, (b) => (this.sky = b)),
       // Without the frame's group: that binds the very texture this draws into.
       ask("storm-shadow", STORM_SHADOW, "stormShadow", [own], SHADOW_TARGET, (b) => (this.shadow = b)),
       this.make(lite, toLight),

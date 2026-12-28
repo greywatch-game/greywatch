@@ -32,7 +32,8 @@ struct Corner { @builtin(position) position: vec4f, @location(0) vAt: vec2f }
 }
 `;
 
-const DECK = /* wgsl */ `
+/** The sheet: where a ray meets it, and how thick it is at a place. A night's cloud is the same one (`wgsl/nightSky.ts`). */
+export const DECK = /* wgsl */ `
 const BASE: f32 = ${f(S.base)};
 const EARTH: f32 = ${f(S.curve)};
 
@@ -71,6 +72,9 @@ fn tornAt(high: f32, warm: f32) -> f32 {
 fn shutAt(high: f32) -> f32 { return smoothstep(0.16, 0.60, high); }
 /** What that adds to the sheet's thickness: a bank along the horizon, a tear over it, a lid overhead. */
 fn openedAt(high: f32, warm: f32) -> f32 {
+#ifdef STORM_NIGHT
+  return 0.0;
+#endif
   return shutAt(high) * ${f(S.shut)} + (1.0 - smoothstep(${f(S.tear[0])}, ${f(S.tear[1])}, high)) * ${f(S.bank)} - tornAt(high, warm) * ${f(S.torn)};
 }
 `;

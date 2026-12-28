@@ -31,7 +31,7 @@ nothing in `src/`), since `npm run maps:check` re-runs one for every row in
 `collision-hash.mjs`'s `MAPS` and fails the build on a map without it — the
 generators being the only way to author a map (`BABYLON_EXIT.md` X5.3,
 `docs/build.md`).
-The shipped maps are **Hollowmere** (night), **Greyfen** (a jungle morning under
+The shipped maps are **Hollowmere** (a moonlit night), **Greyfen** (a jungle morning under
 a breaking storm), **Coldharbour** (a harbour town on a bay before dusk), **Harrowmead** (a
 farming vale at sunset in high summer), **Sarab** (a desert town an hour
 before noon), **Cinderhaven** (a harbour town on a volcanic island, at

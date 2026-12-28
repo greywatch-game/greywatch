@@ -1,9 +1,10 @@
 /**
- * config/sky.ts — the sky: the painted one, and the storm.
+ * config/sky.ts — the sky: the painted one, the storm and the moonlit night.
  * Owns: dome geometry, stars, the moon, and the cloud masses' shape, spread
- * and drift; and the storm's layer, its shadow and its beams (`storm`). It owns no
- * shafts through what stands on the map: those are `CONFIG.graphics.volumetrics`, marched through the shadow
- * volume rather than smeared out of the moon's own pixels.
+ * and drift; the storm's layer, its shadow and its beams (`storm`), and what a moonlit
+ * night does with the same layer (`moonlit`). It owns no shafts through what stands on the
+ * map: those are `CONFIG.graphics.volumetrics`, marched through the shadow volume rather
+ * than smeared out of the moon's own pixels.
  * Contract: `docs/rendering.md`.
  * Gotcha: the dome and the disc ride with the eye, so their radii and
  * heights are angular conveniences, not reachable places. The CLOUDS do not:
@@ -92,6 +93,35 @@ export const sky = {
     near: { steps: 28, stepsLite: 14, tile: 230, second: 1.25, blur: 3, group: 0.45, cut: 1.5, slip: 0.03, thin: -0.33, thick: -0.13, from: 0.03, to: 0.27, shaded: 0.45 },
     /** Its shadow on the ground: the square's side past the map's own, and texels across it. */
     shadowReach: 90,
+  },
+  /**
+   * The MOONLIT night (`wgsl/nightSky.ts`), for a map whose `SkySpec.moonlit` asks for
+   * one: the storm's sheet (`storm` above has its height, its tile and its drift), thin and
+   * broken, over a sky with a moon and stars in it.
+   */
+  moonlit: {
+    /** As `storm`'s: seconds of wind already blown when it is first stood, which opens it with the moon clear. */
+    opening: 720,
+    /** As `storm`'s: how far its lumps hang, the steps up through them, how hard the light rakes it, how fast it eats light. */
+    sag: 360,
+    sagSteps: 8,
+    sagStepsLite: 4,
+    rake: 1.15,
+    absorb: 3.4,
+    /** How thick the cloud is where it begins to hide the sky, and where it hides it all. */
+    edge: [-0.1, 0.36],
+    /** How much thicker it lies along the horizon, and how much thinner in front of the moon, which is seldom hidden for it. */
+    bank: 0.12,
+    parted: 0.3,
+    /** How fast the haze at the sky's foot thins with height. */
+    footFall: 9,
+    /**
+     * The stars: cells along a side of the cube they are laid on, the share of those with
+     * one, and the smallest and the widest, in radians; and the cells of the faint ones.
+     */
+    stars: { cells: 46, share: 0.55, least: 0.00046, most: 0.00125, fineCells: 130 },
+    /** The galactic band: the pole it goes round, and how wide it is, in radians. */
+    band: { pole: [0.66, 0.42, 0.62], wide: 0.2 },
   },
   /**
    * Seed for the star field, the galactic band, the moon's maria and the

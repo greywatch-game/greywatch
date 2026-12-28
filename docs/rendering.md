@@ -7703,8 +7703,9 @@ before its round gets there is what makes a slowed tracer read as fake. One
 Everything overhead is built at runtime by `src/systems/Sky.ts` from the map's
 `SkySpec`: an equirectangular dome texture (gradient, galactic band, stars, the
 moon's scattering halo), a textured moon disc that feeds the bloom, and a ring
-of faceted cloud masses turning slowly about the eye. A map may ask for a STORM in
-place of all three (`SkySpec` is one or the other): "The storm", below.
+of faceted cloud masses turning slowly about the eye. A map may ask for a
+STORM or a MOONLIT night in place of all three (`SkySpec` is one of them): "The storm"
+and "The moonlit night", below.
 
 **The dome is painted assuming something occludes the bottom of it**, and that
 something is the valley rim — so the two are a contract, not neighbours. Stars and
@@ -8339,6 +8340,38 @@ more of them and bleaches everything toward the sun.
 **A phone draws it in fewer steps** (`STORM_LITE`: any page whose pointer is a finger, or
 `?skylite`), from the same tile, palette and drift. Cost at 2560x1600 on a desktop card,
 sky, shadow and both fans: 0.2-0.3 ms. A phone's own reading is owed (`FINDINGS.md` 77).
+
+### The moonlit night: the same sheet, thin, over a sky with a moon in it
+
+`SkySpec.moonlit` is Hollowmere's. It is the storm's machine whole — the sheet, its tile
+and its drift, the shadow's pass, both fans of beams, `hazeToward` — with another surface
+(`shaders/wgsl/nightSky.ts`) and its own numbers (`CONFIG.sky.moonlit`). The define
+`STORM_NIGHT` is what the two share a shadow pass by: a night's sheet is not torn, banked
+or closed by where it is seen from (`openedAt` is 0).
+
+- **Everything small is sized in ANGLES and never under a pixel.** The painted dome's stars
+  are texels, soft at any size and dashes overhead, where its columns meet. These are laid
+  one to a cell on a cube round the eye and drawn per pixel, so they are points in every
+  direction and at every render size. None twinkles: a light moving by itself in a still sky
+  reads as a fault.
+- **The moon is drawn in the picture's plane** and not as a cap of the sphere, so it is a
+  circle at the frame's edge as in its middle. Its seas are the real ones, in their places,
+  run together and broken along the shore. They are a grey LIGHTER than the lit air round
+  the disc: at that air's own tone they are holes in it.
+- **The glow round the moon is kept close to it.** A wide one was tried first, and the
+  south-east was a blue day with a moon in it. The light goes into the cloud instead:
+  silver where it is thin and the moon behind it, dark at its heart.
+- **The cloud is thinner in front of the moon** (`parted`), so the thing the sky is lit by is
+  seldom hidden for long.
+- **The galactic band is mostly the density of the faint stars.** As dust, over a roof, it
+  is smoke.
+- **There is no disc in the bloom** and nothing in the glow's mask: the halo is in the
+  picture, behind the cloud.
+
+The key went from 0.78 to 1.35 with it, for the ground to have a moonlit side: a soldier
+stands a median 8.9 (Lab) from what is behind them, where the painted night gave 6.8. Cost
+at 2560x1600 on a desktop card over the painted dome: 0.20-0.33 ms, and 0.12-0.23 ms for
+the phone's.
 
 ## The capture zone: laid out in the world, not drawn over it
 

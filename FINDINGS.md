@@ -3242,16 +3242,17 @@ re-measure the file, and book what is still over it.
 
 ---
 
-## 77. The storm sky has never been read on a phone, and its clouds are brushed at full size
+## 77. The skies drawn in code have never been read on a phone, and the storm's clouds are brushed at full size
 
-**Status:** open. Two threads left when Greyfen took the storm (`docs/rendering.md`,
-"The storm").
+**Status:** open. Two threads left when Greyfen took the storm and Hollowmere the moonlit
+night (`docs/rendering.md`, "The storm" and "The moonlit night").
 
 ### What is measured
 
 - On a desktop card (RTX 4070 Ti SUPER, 2560x1600, held at full clock) the sky, its shadow
   and both fans of beams cost 0.2-0.3 ms of a 3-4 ms frame; the light version
-  0.1 ms or less.
+  0.1 ms or less. The night costs 0.20-0.33 ms over the painted dome it replaced, and its
+  light version 0.12-0.23.
 - At full size the clouds carry a fine sideways grain where the reference picture
   (`reference-media/sky-example.jpeg`) has rounded billows.
 
@@ -3263,4 +3264,4 @@ steps of two or three reads, and a phone's GPU is where that could show.
 ### How to settle it
 
 A `?gpu&profile` capture on the phone at Greyfen's north-west spawn, facing the light, beside
-one of a map with no storm.
+one of a map with a painted sky; and one at Hollowmere, facing the moon.

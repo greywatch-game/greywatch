@@ -107,23 +107,10 @@ export interface ParticleSpec {
   volume?: number;
 }
 
-/**
- * One heavy, broken layer of cloud over the map (`wgsl/stormSky.ts`), drawn in
- * place of the dome, the disc and the ring. Its tones come in pairs: overhead, and
- * `Low`, toward the horizon under the light.
- */
-export interface StormSpec {
+/** What every sky drawn in code states: its one layer of cloud, and what that does to the light and the air. */
+export interface CloudLayerSpec {
   /** How much of the sky it covers, then the heaps', the billows' and the wisps' share of that. */
   shape: readonly [number, number, number, number];
-  dark: string;
-  darkLow: string;
-  mid: string;
-  midLow: string;
-  bright: string;
-  brightLow: string;
-  /** What is seen through a tear overhead; and low down, at the rim of a break, whose heart is `brightLow`. */
-  open: string;
-  rim: string;
   /** The beams that come down through its gaps, over the sky and in the fog alike. */
   shaft: { color: string; strength: number };
   /** The fog toward the light, how much of it shows there, and what it is multiplied by up against the cloud. */
@@ -133,11 +120,45 @@ export interface StormSpec {
 }
 
 /**
+ * One heavy, broken layer of cloud over the map (`wgsl/stormSky.ts`), drawn in
+ * place of the dome, the disc and the ring. Its tones come in pairs: overhead, and
+ * `Low`, toward the horizon under the light.
+ */
+export interface StormSpec extends CloudLayerSpec {
+  dark: string;
+  darkLow: string;
+  mid: string;
+  midLow: string;
+  bright: string;
+  brightLow: string;
+  /** What is seen through a tear overhead; and low down, at the rim of a break, whose heart is `brightLow`. */
+  open: string;
+  rim: string;
+}
+
+/** A clear night with a moon in it, and thin broken cloud going by (`wgsl/nightSky.ts`). */
+export interface MoonlitSpec extends CloudLayerSpec {
+  /** The sky behind the cloud: overhead, a third of the way up, and along the horizon. */
+  zenith: string;
+  high: string;
+  low: string;
+  /** The air lit round the moon. */
+  halo: { color: string; strength: number };
+  /** The moon, its seas, and its radius in degrees. */
+  moon: { color: string; seas: string; radius: number };
+  stars: { color: string; strength: number };
+  /** The galactic band. */
+  band: { color: string; strength: number };
+  /** The cloud: at its heart, where it is thin, and where the moon is behind it. */
+  cloud: { heart: string; thin: string; silver: string };
+}
+
+/**
  * The night-sky palette. Everything here is baked or tinted by `Sky`
  * (`src/systems/Sky.ts`); geometry (dome radius, the cloud ring's spread, drift
  * speeds) lives in `CONFIG.sky`. Omitting it leaves the bare clear colour.
  */
-export type SkySpec = PaintedSkySpec | StormySkySpec;
+export type SkySpec = PaintedSkySpec | StormySkySpec | MoonlitSkySpec;
 
 /** What every sky states: the air's colours, which the glazing and the water mirror whatever is drawn. */
 interface SkyAirSpec {
@@ -189,11 +210,19 @@ interface SkyAirSpec {
 /** A STORM in place of the dome, the disc and the ring. */
 export interface StormySkySpec extends SkyAirSpec {
   storm: StormSpec;
+  moonlit?: undefined;
+}
+
+/** A MOONLIT night in their place. */
+export interface MoonlitSkySpec extends SkyAirSpec {
+  storm?: undefined;
+  moonlit: MoonlitSpec;
 }
 
 /** The dome with its stars and its moon, and the ring of clouds. */
 export interface PaintedSkySpec extends SkyAirSpec {
   storm?: undefined;
+  moonlit?: undefined;
   /**
    * The colour about forty degrees up, where the dome turns from one end to the
    * other. Absent is halfway between them, which over a warm horizon under a blue
@@ -833,6 +862,7 @@ export function applyEnvironment(
 
   const [dx, dy, dz] = env.lighting.direction;
   const lit = env.lighting;
+  const layer = env.sky?.storm ?? env.sky?.moonlit;
   mats.setEnvironment({
     lightDir: new Vector3(dx, dy, dz),
     lightColor: Color3.FromHexString(lit.color).scale(lit.intensity),
@@ -852,12 +882,12 @@ export function applyEnvironment(
     skyZenithColor: Color3.FromHexString(env.sky?.zenithColor ?? env.skyColor),
     rimColor: Color3.FromHexString(lit.rimColor).scale(lit.rimIntensity),
     fogColor: Color3.FromHexString(env.fogColor),
-    hazeSun: env.sky?.storm && {
-      color: Color3.FromHexString(env.sky.storm.haze.color),
-      strength: env.sky.storm.haze.strength,
-      high: Color3.FromHexString(env.sky.storm.haze.high),
-      beam: Color3.FromHexString(env.sky.storm.shaft.color),
-      beamStrength: env.sky.storm.shaft.strength,
+    hazeSun: layer && {
+      color: Color3.FromHexString(layer.haze.color),
+      strength: layer.haze.strength,
+      high: Color3.FromHexString(layer.haze.high),
+      beam: Color3.FromHexString(layer.shaft.color),
+      beamStrength: layer.shaft.strength,
     },
     fogStart: env.fogStart,
     fogEnd: env.fogEnd,

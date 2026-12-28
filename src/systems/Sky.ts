@@ -11,8 +11,8 @@
  * flash and the cloud shadow, pushing every value of the ring every frame in
  * every state. **It is DRAWN only while a map stands** (`setStanding`): it owes a
  * state with no map nothing, so the menu's frame does no work of ours for it, and
- * what shows there is the clear colour (`docs/states.md`). A map may ask for a STORM in
- * place of all three (`SkySpec.storm`, `render/StormSkyDraw.ts`), whose drift, camera
+ * what shows there is the clear colour (`docs/states.md`). A map may ask for a STORM or a
+ * MOONLIT night in place of all three (`SkySpec`, `render/StormSkyDraw.ts`), whose drift, camera
  * and shadow field are pushed from here in the same way.
  * Invariants: moonDir is negated to align with the shader's light direction;
  * the dome and the disc ride with the camera, composed as Babylon composed a
@@ -38,7 +38,7 @@ import type { SkyField } from "../render/skyProgram";
 import { anisotropic, type MadeTexture, newCanvas, type TextureMaker } from "../render/TextureMaker";
 import { CloudPaint } from "../shaders/CloudShader";
 import { mulberry32 } from "../world/rng";
-import type { EnvironmentSpec, PaintedSkySpec, StormSpec } from "../world/environment";
+import type { CloudLayerSpec, EnvironmentSpec, MoonlitSpec, PaintedSkySpec, StormSpec } from "../world/environment";
 import { buildCloudRing, type CloudGeometry } from "./cloudMasses";
 import { type CloudShadowArea, CloudShadowRaster, LOBE_STRIDE } from "./cloudShadow";
 
@@ -175,10 +175,10 @@ export class Sky {
   /** What the two tones are set to this frame — written into, never minted. */
   private readonly shadeOut = new Color3();
   private readonly litOut = new Color3();
-  /** The storm standing (`SkySpec.storm`), what it is drawn with and how long it has blown; null under any other sky. */
-  private storm: StormSpec | null = null;
+  /** The storm or the moonlit night standing, what it is drawn with and how long it has blown; null under a painted sky. */
+  private storm: CloudLayerSpec | null = null;
   private stormLook: StormLook = newStormLook();
-  private stormSeconds: number = CONFIG.sky.storm.opening;
+  private stormSeconds = 0;
 
   constructor(
     /** The frame: its camera and the six planes it culls against (`core/SceneFrame.ts`, the scene's until `BABYLON_EXIT.md` X6.1f). */
@@ -191,10 +191,10 @@ export class Sky {
     private readonly textures: TextureMaker,
     /** The canvas: the render size the clouds' depth line is derived at (`core/CanvasSurface.ts`, `BABYLON_EXIT.md` X5.4h). */
     private readonly surface: Pick<CanvasSurface, "getRenderWidth" | "getRenderHeight">,
-    /** The storm's draw, and what waits on its texture. */
+    /** The storm's draw and the night's, and what waits on its texture. */
     private readonly stormDraw: StormSkyDraw,
     private readonly pending: PendingData,
-    /** Whether a storm is drawn in fewer taps: the phone's. */
+    /** Whether either is drawn in fewer taps: the phone's. */
     private readonly stormLite: boolean,
   ) {
     const n = CONFIG.sky.clouds.shadow.size;
@@ -257,7 +257,6 @@ export class Sky {
 
   /** Stands a storm in place of the dome, the disc and the ring. */
   private raiseStorm(storm: StormSpec, env: EnvironmentSpec, mapSize: number): void {
-    const cfg = CONFIG.sky.storm;
     const look = newStormLook();
     const paint = (to: Float32Array, hex: string): void => void Color3.FromHexString(hex).toArray(to);
     paint(look.stormDark, storm.dark);
@@ -268,7 +267,35 @@ export class Sky {
     paint(look.stormBrightLow, storm.brightLow);
     paint(look.stormOpen, storm.open);
     paint(look.stormRim, storm.rim);
+    this.raiseLayer(storm, look, false, env, mapSize);
+  }
+
+  /** Stands a moonlit night in their place. */
+  private raiseNight(night: MoonlitSpec, env: EnvironmentSpec, mapSize: number): void {
+    const look = newStormLook();
+    const paint = (to: Float32Array, hex: string, fourth = 0): void => {
+      Color3.FromHexString(hex).toArray(to);
+      to[3] = fourth;
+    };
+    paint(look.nightZenith, night.zenith);
+    paint(look.nightHigh, night.high);
+    paint(look.nightLow, night.low);
+    paint(look.nightHalo, night.halo.color, night.halo.strength);
+    paint(look.nightMoon, night.moon.color, (night.moon.radius * Math.PI) / 180);
+    paint(look.nightSeas, night.moon.seas);
+    paint(look.nightStar, night.stars.color, night.stars.strength);
+    paint(look.nightDust, night.band.color, night.band.strength);
+    paint(look.stormDark, night.cloud.heart);
+    paint(look.stormMid, night.cloud.thin);
+    paint(look.stormBright, night.cloud.silver);
+    this.raiseLayer(night, look, true, env, mapSize);
+  }
+
+  /** What both owe: the light, the ground its shadow falls on, and the draw. */
+  private raiseLayer(storm: CloudLayerSpec, look: StormLook, night: boolean, env: EnvironmentSpec, mapSize: number): void {
+    const cfg = CONFIG.sky.storm;
     look.stormShape.set(storm.shape);
+    this.stormSeconds = night ? CONFIG.sky.moonlit.opening : cfg.opening;
     const toLight = Vector3.FromArray(env.lighting.direction).normalize().negate();
     toLight.toArray(look.stormSun);
     look.stormSun[3] = env.fogStart;
@@ -281,7 +308,7 @@ export class Sky {
     this.storm = storm;
     this.pending.addPendingData(look);
     const level = Math.hypot(toLight.x, toLight.z);
-    this.stormDraw.setStorm(look, this.stormLite, [toLight.x / level, toLight.z / level], this.standStorm, (error) => {
+    this.stormDraw.setStorm(look, this.stormLite, night, [toLight.x / level, toLight.z / level], this.standStorm, (error) => {
       if (error) console.error("sky: the storm cannot be drawn", error);
       this.pending.removePendingData(look);
     });
@@ -341,6 +368,10 @@ export class Sky {
     if (!spec) return;
     if (spec.storm) {
       this.raiseStorm(spec.storm, env, mapSize);
+      return;
+    }
+    if (spec.moonlit) {
+      this.raiseNight(spec.moonlit, env, mapSize);
       return;
     }
 
