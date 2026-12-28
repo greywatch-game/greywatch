@@ -126,7 +126,9 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
    * for why the far end moved — so the cone at 888 m arrives as a silhouette
    * with 31% of its own colour left in it rather than as a wall of nothing.
    */
-  fogColor: "#2b1f38",
+  // Slate and not violet, which is the SKY's to be: this is what the hills across the
+  // bay are drawn in and what the sea lies under, so a violet one is a purple island.
+  fogColor: "#212432",
   fogStart: 80,
   fogEnd: 1250,
   /**
@@ -157,7 +159,7 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
    * band across their feet, and the ramp's own 6 m dead zone keeps your boots
    * out of it.
    */
-  mistColor: "#2d2240",
+  mistColor: "#252838",
   mistHeight: 5,
   mistStrength: 0.38,
   /**
@@ -208,7 +210,7 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
      * turned from the mountain is where people stand: held at half this, over half
      * of the ground by the chapel was under 16 of 255.
      */
-    ambientColor: "#34385c",
+    ambientColor: "#364258",
     ambientIntensity: 0.8,
     /**
      * The sky's own fill, applied by `n.y`, and the cold half of the split.
@@ -221,7 +223,7 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
      * and without this the ground would be the darkest thing in the frame
      * rather than the thing you navigate by.
      */
-    skyLightColor: "#4a6aa8",
+    skyLightColor: "#4a7098",
     skyLightIntensity: 0.5,
     /**
      * The rim, and on this map it is a legibility term rather than a look: a
@@ -334,8 +336,8 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
    */
   sky: {
     zenithColor: "#0a081c",
-    midColor: "#1a1233",
-    horizonColor: "#352240",
+    midColor: "#181331",
+    horizonColor: "#2e2640",
     starColor: "#cfe0ff",
     starCount: 1500,
     starBrightness: 0.95,
@@ -431,6 +433,9 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
   grade: {
     vignette: 0.45,
     grain: 0.028,
+    // Under the shipped push: everything here is dark and faintly blue, which is what a
+    // vibrance pushes hardest, and the only colour that should shout is the fire's.
+    vivid: 1.2,
     shade: { color: "#6a74b0", tint: 0.15, open: 0.75 },
     glow: { color: "#ffb070", tint: 0.2 },
   },

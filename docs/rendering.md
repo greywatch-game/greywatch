@@ -6225,7 +6225,7 @@ all in the counter this finding is named after. Not chased.
 - **A change to a map's light is judged by whether a body can still be SEEN in it.**
   Measured when the seven were last set, as the Lab distance between a soldier's pixels
   and what is behind them, two a side at 15 and 40 m in four eye-level views a map: a
-  median of 12.3 before and 15.4 after over 100 bodies, those under 5 from 6 to 2.
+  median of 12.3 before and 15.0 after over 100 bodies, those under 5 from 6 to 2.
 - **Chromatic aberration is 0 on every map, and there is no small amount of it.**
   The pass reads its input NEAREST, so a part of under a pixel is one whole pixel of
   hard red against hard cyan, and a larger one draws a night map's lamp post three
