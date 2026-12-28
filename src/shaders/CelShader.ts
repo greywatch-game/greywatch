@@ -494,12 +494,19 @@ export class CelMaterialFactory {
   private ambientColor = new Color3(0.16, 0.18, 0.24);
   private skyLightColor = new Color3(0.08, 0.11, 0.18);
   /**
-   * The top of the sky dome, as glazing reflects it — a picture of the sky
+   * The top of the sky, as glazing reflects it — a picture of the sky
    * rather than the light it throws, which is what `skyLightColor` above is
    * and why the two are different values. Falls back to the map's flat
-   * `skyColor` when it states no dome at all (`world/environment.ts`).
+   * `skyColor` when it states no sky at all (`world/environment.ts`).
    */
   private skyZenithColor = new Color3(0.1, 0.14, 0.22);
+  /** What the fog is toward the light (`wgsl/haze.ts`); w 0, the fog alone. */
+  private readonly hazeSun = new Float32Array(4);
+  private readonly hazeHigh = new Float32Array(3).fill(1);
+  private readonly hazeBeam = new Float32Array(4);
+  /** The place on the map the haze's light is at; null for one as far off as the sun, which is the key's own way. */
+  private hazeFrom: readonly [number, number, number] | null = null;
+  private hazeFalloff: number = CONFIG.sky.storm.hazeFalloff;
   private rimColor = new Color3(0.18, 0.2, 0.26);
   private mistColor = new Color3(0.1, 0.12, 0.15);
   // A map with no `wear` block is CLEAN, and the amount is what says so — the
@@ -1437,6 +1444,8 @@ export class CelMaterialFactory {
     skyZenithColor: Color3;
     rimColor: Color3;
     fogColor: Color3;
+    /** The fog toward the light, and how much of it shows there. Absent: `fogColor` all the way round. */
+    hazeSun?: { color: Color3; strength: number; high: Color3; beam: Color3; beamStrength: number; from?: readonly [number, number, number]; falloff?: number };
     fogStart: number;
     fogEnd: number;
     mistColor: Color3;
@@ -1454,6 +1463,18 @@ export class CelMaterialFactory {
     this.skyZenithColor = env.skyZenithColor;
     this.rimColor = env.rimColor;
     fogState.color.copyFrom(env.fogColor);
+    this.hazeSun.fill(0);
+    this.hazeHigh.fill(1);
+    this.hazeBeam.fill(0);
+    this.hazeFrom = env.hazeSun?.from ?? null;
+    this.hazeFalloff = env.hazeSun?.falloff ?? CONFIG.sky.storm.hazeFalloff;
+    if (env.hazeSun) {
+      env.hazeSun.color.toArray(this.hazeSun);
+      this.hazeSun[3] = env.hazeSun.strength;
+      env.hazeSun.high.toArray(this.hazeHigh);
+      env.hazeSun.beam.toArray(this.hazeBeam);
+      this.hazeBeam[3] = env.hazeSun.beamStrength;
+    }
     fogState.start = env.fogStart;
     fogState.end = env.fogEnd;
     // The passes that never run the cel shader read the same band, which is
@@ -1549,6 +1570,10 @@ export class CelMaterialFactory {
     this.skyZenithColor.toArray(out.skyZenithColor);
     this.rimColor.toArray(out.rimColor);
     fogState.color.toArray(out.fogColor);
+    out.hazeSun.set(this.hazeSun);
+    out.hazeHigh.set(this.hazeHigh);
+    out.hazeBeam.set(this.hazeBeam);
+    this.fillHazeBearing(out, this.camPos);
     out.fogParams[0] = fogState.start;
     out.fogParams[1] = fogState.end;
     this.mistColor.toArray(out.mistColor);
@@ -1603,12 +1628,23 @@ export class CelMaterialFactory {
     out.celPalette.set(this.palette);
   }
 
+  /** Which way the haze's light is from `eye`: the key's own way, or toward the place it is at. */
+  private fillHazeBearing(out: FrameUniforms, eye: Vector3Like): void {
+    const from = this.hazeFrom;
+    const x = from ? from[0] - eye.x : -this.lightDir.x;
+    const z = from ? from[2] - eye.z : -this.lightDir.z;
+    const level = Math.max(1e-4, Math.hypot(x, z));
+    out.hazeBearing[0] = x / level;
+    out.hazeBearing[1] = z / level;
+    out.hazeBearing[2] = this.hazeFalloff;
+  }
+
   /**
    * A reflection probe's frame for our renderer's bake (`render/ProbeBake.ts`,
    * `BABYLON_EXIT.md` X3.6c), the only bake there is since X3.7c:
    * `fillFrame`'s, with what a bake changes stated HERE — the eye at the
-   * probe, the opaque alpha 1 and the clouds' shadow held off
-   * (`ShadowBindings.fillFrame`'s `bake`). The eye is PASSED, never
+   * probe and the haze's bearing from it, the opaque alpha 1, and the clouds'
+   * shadow (`ShadowBindings.fillFrame`'s `bake`) and the beams held off. The eye is PASSED, never
    * borrowed: nothing the factory holds moves for it.
    */
   fillBakeFrame(out: FrameUniforms, eye: Vector3Like): void {
@@ -1616,7 +1652,11 @@ export class CelMaterialFactory {
     out.camPos[0] = eye.x;
     out.camPos[1] = eye.y;
     out.camPos[2] = eye.z;
+    this.fillHazeBearing(out, eye);
     out.opaqueAlpha[0] = 1;
+    // The beams are held off as the clouds' shadow is (`ShadowBindings.fillFrame`): they
+    // move, and are laid round the player's eye, and a cube is baked once.
+    out.hazeBeam[3] = 0;
   }
 
   /**

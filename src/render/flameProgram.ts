@@ -29,6 +29,7 @@
  * Never: imports Babylon; restates the body.
  * Contract: `docs/rendering.md`, "The fire", and `docs/grenades.md`.
  */
+import { WGSL_CHUNKS } from "../shaders/wgsl/chunks";
 import { FLAME_SHARED, FLAME_SURFACE, FLAME_VERTEX } from "../shaders/wgsl/flame";
 import { FRAME_BLOCK, FRAME_TEXTURES } from "./frame";
 import { FRAME_TARGETS, GLOW_TARGETS } from "./targets";
@@ -159,7 +160,7 @@ export function flamePrograms(): FlamePrograms {
         label: glow ? "flame-glow-fragment" : "flame-fragment",
         groups: [[FRAME_BLOCK, ...FRAME_TEXTURES], [FLAME_BLOCK]],
         varyings: FLAME_VARYINGS,
-        includes: {},
+        includes: WGSL_CHUNKS,
         body: `${FLAME_SHARED}\n${FLAME_SURFACE}`,
         surface: "flameSurface",
       },

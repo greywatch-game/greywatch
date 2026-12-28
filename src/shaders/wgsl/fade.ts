@@ -65,6 +65,7 @@ fn fadeVertex() {
  * `glowColor` was.
  */
 export const FADE_SURFACE = /* wgsl */ `
+#include<celHaze>
 fn fadeSurface() -> vec4f {
 #ifdef GLOW_MASK
   return fragmentInputs.vGlow;
@@ -84,7 +85,7 @@ fn fadeSurface() -> vec4f {
   color = vec4f(color.rgb, color.a * fragmentInputs.vLook.y);
 #ifdef FADE_FOG
   let t = clamp((distance(fragmentInputs.vPosW, uniforms.camPos) - uniforms.fogRange.x) * uniforms.fogRange.y, 0.0, 1.0);
-  color = vec4f(mix(color.rgb, uniforms.fogColor, t * t), color.a);
+  color = vec4f(mix(color.rgb, hazeToward(fragmentInputs.vPosW - uniforms.camPos), t * t), color.a);
 #endif
   return color;
 #endif

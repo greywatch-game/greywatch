@@ -73,16 +73,11 @@ and its shore still playing.
 **Nothing is left behind the title card, the SKY included: it owes the menu
 nothing** (decided by the owner 2026-11-02, `BABYLON_EXIT.md` X4.5a; acted on at
 X4.5c, whose picture-change commit has the before and after). **The sky is drawn
-only while a map stands** (each draw's `Active`, `Sky.setStanding` from
+only while a map stands** (the draw's `Active`, `Sky.setStanding` from
 `Game.installMap` and `teardownMap`), so the menu's frame does no work of ours
-(`Renderer`'s header). Under the photograph, the settings and the lobby over the menu
-that is byte-equal to the frame with the sky. Under the kit screen it is too but where
-a cloud stood behind the weapon: the ring's coverage of 0 let the ink draw there, the
-dome's 1 does not, so **the old picture's stroke varied with the cloud and the new one
-does not** (the owner's, 2026-11-03: Coldharbour's ring at the parent, 35 to 209 px up to
-73/255 at five of eight turns, the first about 5 minutes on the menu; Hollowmere, with no
-ring, none). The clouds' SHADOW is not undrawn with them: it still falls on the kit stage
-and darkens the weapon as it crosses (`BABYLON_EXIT.md` X4.5c).
+(`Renderer`'s header). Under the photograph, the settings, the lobby and the kit screen
+over the menu that is byte-equal to the frame with the sky. The clouds' SHADOW stands
+where the last frame of a round left it, on the kit stage as everywhere.
 
 **The sky's absence shows in six windows**: the boot's fade (the photograph is fully
 opaque ~480 ms after the boot screen comes off, a figure off a local dev server: a phone's cold fetch is
@@ -108,9 +103,9 @@ change, the owner's decision (`BABYLON_EXIT.md` row "X5.2, the boot canvas": acc
 plan designs it, no stand-in). **At the boot
 that is the boot map's `skyColor`** (`applyClearColor`, from `Game`'s
 constructor, the one write, which `applyEnvironment` goes through too):
-`Game.mapDef` is `readMap()`, `applySky` paints that map and `showMenu`
+`Game.mapDef` is `readMap()`, `applySky` stands that map's and `showMenu`
 photographs it, so until the player steps the reel the boot's fade is the RIGHT
-map's colour. **Its alpha is 1**, what the dome wrote over the same pixels: the
+map's colour. **Its alpha is 1**, what the sky writes over the same pixels: the
 frame's alpha is `CelInk`'s coverage, the kit card leaves it as it found it, and a
 clear of 0 would ink the half of the weapon's outline that lies on the card, a
 change to the kit screen over the menu that none of these windows is. The owner kept
@@ -194,12 +189,13 @@ of the same wait rather than a wait of its own, on purpose: `go` and
 exists. **It is a WAIT and draws nothing for a pipeline's sake**
 (`render/PipelineCache.ts`, handed in as `CompileProgress`): the round's
 DECLARED list (`Game.roundPipelines` — the bodies, the hulls, the weapon, the
-bodies' shadow map, the lamps' proxies, every effect pool of ours, the sky, the
-clouds, the ash, the glow's blur, the post chain and the irradiance volume's
+bodies' shadow map, the lamps' proxies, every effect pool of ours, the
+ash, the glow's blur, the post chain and the irradiance volume's
 five compute pipelines (`BABYLON_EXIT.md` X5.1b), each asked once at `Game`'s
 construction, waited on by name: a cap reached names those unsettled) and the
 map's own, asked as its install built them (the lamps' atlas's CASTERS among
-them). They compile off the frame, so drawing does not hurry them, but a group
+them), and the map's SKY, by name (`StormSkyDraw.ready`: its pipelines and the
+two tiles it is painted out of). They compile off the frame, so drawing does not hurry them, but a group
 of ours still compiling draws NOTHING — so the round must not open on one — and
 nothing of ours is POSED for one (`BABYLON_EXIT.md` X4.4e: the `warm(on)` poses
 of the pools that are ours became that list). **Until X5.4c it also had

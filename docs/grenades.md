@@ -205,7 +205,17 @@ points and normals are `Vector3Like` and read through their fields.
 - **The dust is the map's FLOOR, lit** — `floorColor` pulled a little under
   half way to a pale dust, as an ALBEDO the shader multiplies by the map's light
   exactly as the ground under it is, so a night map's dust is as dark as its
-  street without being told. Smoke is soot on every map.
+  street without being told. Smoke is soot, but where a map paints it.
+- **A map may paint its smoke in its SKY's colours** (`EnvironmentSpec.smoke`;
+  every shipped map does), because painted cloud stands behind it
+  (`docs/rendering.md`, "The storm"). Then the smoke is four near tones, not the light's two and a thin third, in long
+  arcs round the billow with their edges broken across its lumps; and as it climbs cold
+  against the cloud it gives up its contrast to `away` and its ink line with it, and is
+  cloud. The fire, the shapes, the sizes and the times are the same. **The five colours are
+  chosen by eye for the map**: worked out from its sky they were purple smoke on Cinderhaven
+  and blue on Hollowmere. A map that states none draws soot, lit as above. **Cinderhaven's
+  volcano is these billows too**, in these colours (`systems/Plume.ts`; `docs/rendering.md`, "The
+  eruption"), so a change to the billow is looked at there as well.
 
 **A slot is ONE BATCH, and one draw** — its billows instances of the icosphere
 (`BillowBatch`), so a blast is one draw call (and one glow-mask draw) however

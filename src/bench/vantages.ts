@@ -370,9 +370,9 @@ export const DIFF_VANTAGES: Readonly<Record<string, readonly Vantage[]>> = {
     // gains no stop.
     {
       id: "sky-moon",
-      of: "the full moon straight overhead of the frame's middle from the farm lane, its halo and the stars round it, the farmstead's roof against the bottom of the sky — the one disc in the set with no cloud on the map to cross it",
+      of: "the full moon straight overhead of the frame's middle from the farm lane, its halo and the stars round it, the farmstead's roof against the bottom of the sky",
       proves:
-        "the MOON (X4.5c): the blended disc on its painted emissive and opacity texture and its boost, the dome's painted halo at the matching uv, and the disc's BLOOM through the glow (no fog fade: its mask draw states none, `SkyDraw`) against a roof's depth, at a `fogEnd` of 78 where any fade would delete it",
+        "the MOONLIT sky (`wgsl/nightSky.ts`): the moon's face and its seas, the light round it, the stars, and the cloud's strokes silver near it, all behind a roof",
       pos: [52, 0.35, 62],
       target: [98, 62.35, -2],
     },
@@ -380,7 +380,7 @@ export const DIFF_VANTAGES: Readonly<Record<string, readonly Vantage[]>> = {
       id: "sky-motes",
       of: "the same moon closed up, ash in the air all round and in front of it (the map's mote field gathered into 24 m on the eye and held)",
       proves:
-        "the moon's ORDER against the particles (X4.5c): the order was Babylon's, a group's particles drawn BEFORE its blended meshes, and ours keeps it — every field at `particles`, ahead of the moon's `beforeBlended` — so a mote in front of the disc is painted over by it and one beside it is not",
+        "the PARTICLES over the sky: every field draws at `particles`, behind the sky's `afterSurfaces`, so a mote in front of the moon is seen against it",
       pos: [52, 0.35, 62],
       target: [98, 62.35, -2],
       fov: 24,
@@ -575,17 +575,17 @@ export const DIFF_VANTAGES: Readonly<Record<string, readonly Vantage[]>> = {
     // the benchmark gains no stop.
     {
       id: "sky-disc",
-      of: "the low sun over the sea from twelve metres above the town's west edge, its halo and bloom in a bright sky, clouds beside it and the wooded headland under it",
+      of: "the low sun over the sea from twelve metres above the town's west edge, its halo in a bright sky, clouds beside it and the wooded headland under it",
       proves:
-        "the disc and its bloom on a DAY map (X4.5c), where the dome is bright and the disc's boost is what still reads against it, and the ring's lit undersides beside it (X4.5b)",
+        "the FAIR sky toward its sun (`wgsl/fairSky.ts`): the disc, the light round it and the cloud's lit edges beside it",
       pos: [-150, 12, -26],
       target: [-214.6, 52.7, -90.6],
     },
     {
       id: "sky-ring",
-      of: "the cloud ring over the town from the same eye, looking east along the avenue, banks standing on the horizon behind the roofs and the harbour cranes",
+      of: "the sky over the town from the same eye, away from the sun, looking east along the avenue, cloud down to the horizon behind the roofs and the harbour cranes",
       proves:
-        "the CLOUDS on a day map (X4.5b): lit and shaded facets against the dome down to the horizon, every roof in front of them by the 7 km depth they write, and their order against the opaque world",
+        "the FAIR sky away from its sun: the cloud's shaded strokes down to the haze at the sky's foot, and every roof in front of them",
       pos: [-150, 12, -26],
       target: [150, 50, -26],
     },
@@ -931,25 +931,25 @@ export const DIFF_VANTAGES: Readonly<Record<string, readonly Vantage[]>> = {
     },
     {
       id: "sky-ring",
-      of: "the cloud ring at night from 35 cm off the floor north-east of the town: lit heaps on the horizon behind the lighthouse and the island's far ridge, the disc clear above them",
+      of: "the night sky from 35 cm off the floor north-east of the town, across the island to the mountain: the lighthouse and the far ridge against it",
       proves:
-        "the CLOUDS on the night map (X4.5b): the crater's light on one side of every heap against a violet dome, standing on a horizon ~1 km off",
+        "the ERUPTION's sky from a kilometre off (`wgsl/nightSky.ts`, `STORM_VENT`): the cloud lit from under toward the crater and dark away from it",
       pos: [250, 0.35, 404],
       target: [-200, 60, -100],
     },
     {
       id: "sky-far",
-      of: "the mountain's ridge from the town's quay, 680 to 740 m off, its top against the dome behind a crane and a boathouse",
+      of: "the mountain's ridge from the town's quay, 680 to 740 m off, its top against the sky behind a crane and a boathouse",
       proves:
-        "something past 600 m against the sky (X4.5c): the dome stands at `domeRadius` 600 m with the eye and writes no depth, so it is right only because it is drawn BEFORE this ridge — drawn after it, the dome passes the depth test and paints over it",
+        "far ground against the sky: the sky stands at the far plane, so whatever the map draws hides it, and the ridge's haze meets the sky's",
       pos: [-90, 1.7, 300],
       target: [-160, 40, -300],
     },
     {
       id: "sky-flash",
-      of: "the same horizon as `sky-ring` under a lightning flash near its peak, the dome and the clouds lifted, every ridge and lighthouse black against them",
+      of: "the same horizon as `sky-ring` under a lightning flash near its peak, the whole sky lifted, every ridge and lighthouse black against it",
       proves:
-        "the flash on the dome (X4.5c: `Sky.setFlash` through the dome's emissive colour, which `wgsl/sky.ts` adds over its texture, as a `StandardMaterial` did) and through the clouds' two lit tones (X4.5b) — the map's own seeded strike, read off its schedule at a clock of 28.484 s",
+        "the flash on the sky (`Sky.setFlash`) — the map's own seeded strike, read off its schedule at a clock of 28.484 s",
       pos: [250, 0.35, 404],
       target: [-200, 60, -100],
       strike: 28.484,

@@ -1,7 +1,7 @@
 /**
  * coldharbour/environment.ts — Coldharbour's EnvironmentSpec: palette, the
- * long-range haze that stands in for fog, a low afternoon sun, the shafts it
- * throws, a warm dust field, and the sea off its southern side. Pure data —
+ * long-range haze that stands in for fog, a low afternoon sun, the fair sky it
+ * stands in, the shafts it throws, a warm dust field, and the sea off its southern side. Pure data —
  * consumed by
  * applyEnvironment/Sky/Volumetrics/Atmosphere. Fixture light POSITIONS live in
  * layout.ts.
@@ -373,75 +373,42 @@ export const ColdharbourEnvironment: EnvironmentSpec = {
     drift: [0.78, 0.63],
   },
   /**
-   * An hour before dusk: a warm low sun with a disc, high cloud lit from
-   * underneath, and a deep blue still holding at the zenith.
+   * The cloud's own tones, greyer than the lit town and warm only where the sun is on it. A
+   * cooler set than this comes out white in a blue sky and is steam.
+   */
+  smoke: { deep: "#45423f", shade: "#676460", body: "#8a8379", lit: "#ccb48f", away: "#9a9d9d" },
+  /**
+   * An hour before dusk over the sea (`wgsl/fairSky.ts`; `docs/rendering.md`, "The fair sky"):
+   * a deep blue still holding overhead, cream along the horizon, and broken cloud coming in off
+   * the water, slate at its heart and pale where the sun is on it. It is the cool one of the
+   * evenings: Harrowmead's is gold because a hay valley is, and in that light this town's grey
+   * stone and red brick would be one colour.
    */
   sky: {
+    // What the glazing, the water and the shafts are tinted with; the sky itself is `fair`.
     zenithColor: "#3a68a8",
-    // Blue already, forty degrees up: halfway from that zenith to a cream horizon
-    // is a green-grey, which was the colour of this sky from any street.
-    midColor: "#93aabf",
-    // Close to `fogColor`, so the dome melts into the hazed rim rather than
-    // cutting against it — the one hard requirement `SkySpec` states.
     horizonColor: "#d8c8a8",
-    starColor: "#ffffff",
-    starCount: 0,
-    starBrightness: 0,
-    moonColor: "#fff0cf",
     moonGlowColor: "#ffd9a2",
-    // milkyWayColor omitted — it is not dark yet.
-    /**
-     * **The cloud is the largest single answer to "nothing moves" on this map,
-     * and it costs one draw**: the whole ring is one mesh, turning about the eye
-     * at `CONFIG.sky.clouds.driftDegPerSec`. 0.62 of the ring's count — the
-     * number carried over from the old noise decks' opacity, which is why it
-     * sits where Hollowmere's 0.72 made it precedent.
-     *
-     * The contrast between a cool shadowed side and a warm lit one is what
-     * makes a faceted mass read as a SHAPE, and the light is asked of each
-     * facet's world normal, so a cloud coming round into the sun lights on its
-     * sun side wherever the drift has carried it. The ring's lowest bases are
-     * at 6 degrees, so at this hour a bank passes IN FRONT OF the 24-degree sun
-     * and hides the disc by depth.
-     */
-    cloudColor: "#9aa6b4",
-    cloudCover: 0.62,
-    cloudLitColor: "#ffe0b0",
-    cloudLitStrength: 0.82,
-    /**
-     * The disc comes back, at 14 rather than `CONFIG.sky.moonRadius`'s 32.
-     *
-     * 32 at `moonDistance` 595 subtends 3.1 degrees, which is a moon; 14
-     * subtends 1.35, which with `moonEmissiveBoost` and the glow's kernel
-     * reads as a small fierce sun with a bloom around it. It is also what makes
-     * the shafts possible at all rather than merely permitted: they need a core
-     * in the frame brighter than anything in the world by a margin, and a halo
-     * on its own does not give one.
-     */
-    discRadius: 14,
-    /**
-     * 0.3 -> 0.6. With no disc the halo WAS the sun and had to be restrained;
-     * with a disc it goes back to being the air around it, and at this hour
-     * that air is the brightest thing in the sky by a long way. `haloRadius` is
-     * 0.42 of the dome's height, so centred at 24 degrees it fills the
-     * south-west sky and bleeds below the horizon, where the rim occludes it.
-     */
-    haloStrength: 0.6,
-    /**
-     * Thin air over a business district at midday — the least of any shipped
-     * map bar Sarab. What it is protecting against is different now but points
-     * the same way: the old worry was a lit sky being half the frame and the
-     * accumulation washing, and this pass's is simply that clear daytime air
-     * over a pale city has no business reading as fog.
-     *
-     * Carried by ratio from the screen-space pass (0.5 of its own 1.3) and
-     * untuned against the march — see `SkySpec.air`. **The bracketed luminance
-     * threshold that used to be the long half of this comment is GONE rather
-     * than converted**, and with it the reason `fogColor` and `mistColor` are
-     * pinned to the same luma — that pairing now stands on the fog's own
-     * argument further up this file, not on an occlusion test.
-     */
+    /** Thin: clear air over a pale town has no business reading as fog, and the shafts are laid over the cloud as well. */
     air: { intensity: 0.38 },
+    fair: {
+      // Neither spawn looks down them (135 and 315), and the bay, which is what this sky is seen over, has them lying across it.
+      strokes: 80,
+      shape: [0.09, 1.7, 1.45],
+      // The sun behind the edge of a cloud, with its beams coming down over the harbour.
+      opening: 4100,
+      zenith: "#4c709c",
+      high: "#9fb0bb",
+      low: "#f1d09a",
+      across: "#e2c8a9",
+      halo: { color: "#ffe8b8", strength: 1 },
+      sun: { color: "#fffdf4", radius: 1.15 },
+      cloud: { heart: "#717d8a", heartLow: "#6c6b70", thin: "#c6bfb4", thinLow: "#cfb693", lit: "#ffeed0", litLow: "#ffe9ba" },
+      shaft: { color: "#ffe6b4", strength: 0.9 },
+      // `high` is the hills': in the haze's own cream their crests are paler than the cloud behind them.
+      haze: { color: "#e4c999", strength: 1, high: "#c9ced4" },
+      shadow: { lit: 0.76, from: 0.6, soft: 0.3 },
+    },
   },
   /**
    * The grade comes up a little, and only a little. A vignette that reads as

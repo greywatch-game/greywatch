@@ -1,66 +1,37 @@
 /**
- * greyfen/environment.ts — Greyfen's EnvironmentSpec: palette, fog, sun light,
- * the shafts it throws through the canopy, sky, water, drifting spores. Pure
- * data — consumed by applyEnvironment/Sky/Volumetrics/WaterSystem/Atmosphere.
+ * greyfen/environment.ts — Greyfen's EnvironmentSpec: palette, fog, sun light, the
+ * storm over it and the beams that come through, water, drifting spores. Pure data —
+ * consumed by applyEnvironment/Sky/Volumetrics/WaterSystem/Atmosphere.
  * Fixture light POSITIONS live in layout.ts, not here.
  */
 import type { EnvironmentSpec } from "../environment";
 
 /**
- * Greyfen: the same drowned valley, an hour or two after sunrise, with the sun
- * off the eastern rim and burning down through the canopy.
+ * Greyfen: a drowned jungle valley an hour or two after sunrise, under one heavy layer
+ * of storm that is breaking up. Slate overhead, gold low down on the sun's side, and
+ * the light coming through the breaks and standing in the air as beams.
  *
- * ## The hour, which is what everything else here follows from
+ * ## What everything else here follows from
  *
- * This map shipped as an OVERCAST first light — a white lid of cloud, no disc,
- * no shafts, and a light budget of ambient 0.7 plus sky fill 0.3 against a key
- * of 1.12. Every one of those was internally consistent and the set of them was
- * wrong about the setting, in exactly the way Coldharbour's own file describes
- * from the other end: under a flat dome there is nothing for atmosphere to be
- * made OF, and there is nothing for a KEY light to be brighter than.
+ * **The beams are the picture, and a beam shows only against something darker.** So the
+ * fog is DARK and muted rather than the bright wall a clear morning would make of it:
+ * bright, it leaves the beams nothing to be brighter than and stands in front of a storm
+ * looking lit from nowhere. What that costs is contrast at range — a soldier past 34 m
+ * stands out about 40% less than against a bright fog — and that is ACCEPTED: this is a
+ * foggy jungle, and a bot opens fire at 55 m whatever the air is doing.
  *
- * Two symptoms, and they were the same cause:
+ * **The warmth lives in the KEY and in the air toward the light**, never in the albedos:
+ * the fog is a grey-green by itself and turns to a dull gold on the sun's side
+ * (`storm.haze`), so which way the light is can be read off the mist from anywhere.
  *
- * - **No shafts.** `discRadius: 0` suppresses the disc and, through the
- *   moon-direction contract `Sky` and the shafts shared, the light shafts with
- *   it. A shaft broken by a canopy is the single most iconic jungle image there
- *   is, and this map already had the canopy to break it — five belts of
- *   hardwoods whose lowest frond hangs at 9 m with a mid-story of veils under
- *   that. The overcast premise was the only thing in the way.
- * - **Flat light.** Ambient and sky fill together put 0.62 of every up-facing
- *   albedo and 0.50 of every vertical one on screen before the key light was
- *   consulted, so a trunk's sunward face and its shaded face differed by 2.1x
- *   and the hardwoods came out as pale grey-green concrete. A jungle wants the
- *   opposite: a dark floor with bright gaps punched in it.
+ * ## What is the map's and not the weather's
  *
- * So the ambient gives way (0.7 -> 0.24) and the key takes what it gave up
- * (1.12 -> 1.55). On the same bark that is 2.1x becoming 9x, which is the whole
- * of the second symptom. The FIRST is what the ambient buys as well as the
- * trunks: the light shafts used to do their occlusion in LUMINANCE with no
- * depth pass, so they only separated sky from world on a map whose world was
- * darker than its sky. `Volumetrics` asks the shadow map and no longer cares —
- * but a canopy that reads as unlit against a lit sky is still what this map is,
- * and the ambient is still where that is decided.
+ * **`fogEnd` is 78.** `FOG_WALL` in `config/fogWall.ts` is the same number as the body
+ * draw distance and the ragdoll gate, and it is what `bots.perception.engageRange` (55)
+ * and `audio.maxDistance` (70) are sized against. It is also the band the near beams
+ * stand in (`CONFIG.sky.storm.near`).
  *
- * ## What did NOT move
- *
- * **`fogEnd` stays at 78.** `FOG_WALL` in `config/fogWall.ts` is the same
- * number as the body draw distance and the ragdoll gate, and it is
- * also what `bots.perception.engageRange` (55) and `audio.maxDistance` (70)
- * were sized against. Coldharbour is the map that moved them, at the cost of a
- * layout built around the move; this valley is a fog that happens to be lit, so
- * none of them move. What the new hour wanted from depth it got from the light
- * instead of from distance.
- *
- * **`fogColor` stays green and stays bright.** Its own note below is still the
- * governing one — the haze is what a silhouette at 60 m is read against, and
- * the green is reconstructing a depth cue the geometry cannot give away. It is
- * also, now, the floor of the shaft threshold's bracket, which is a second
- * reason not to touch it.
- *
- * **`floorColor` stays dark.** The temptation on dropping the sun is to lift
- * the albedo back, and Coldharbour's file names it: the warm term in this frame
- * is the KEY, and warming the ground underneath it double-counts the hour.
+ * **The light's bearing** is a fairness decision; see `lighting.direction`.
  */
 export const GreyfenEnvironment: EnvironmentSpec = {
   /**
@@ -118,66 +89,35 @@ export const GreyfenEnvironment: EnvironmentSpec = {
   // into `floorColor`, so it follows the soil rather than the rock above it.
   ridgeScreeColor: "#55503c",
   accentColor: "#7fe0a0",
-  // Moved with the fog. Only the clear colour, so it shows where the dome
-  // does not — but a blue backdrop behind a green wall is a seam waiting to
-  // be found.
-  skyColor: "#b3c1a6",
+  // Only the clear colour: it shows where the storm's draw does not, which is nowhere
+  // once its texture is made.
+  skyColor: "#6b7385",
   /**
-   * The haze is the light here, the same way the fog was the moonlight on
-   * Hollowmere — but it is a bright wall rather than a dark one, so a
-   * silhouette at 60 m reads as a dark shape against pale air instead of a
-   * pale shape against dark. `fogStart` is pushed out because a bright fog
-   * that begins too near flattens the middle distance into nothing.
+   * The air away from the light: a dim grey-green. Under a storm the fog is not what
+   * lights this map, it is what the beams are seen in, so it sits at about the tone of
+   * the trunks it closes over and lets the wood behind go into the murk.
    *
-   * **It is GREEN, and that is doing a job the geometry cannot.** It was a
-   * cold blue-grey, which is honest about what air is and wrong about what a
-   * jungle looks like. What actually makes a rainforest read green at distance
-   * is not the air — it is that every sight line past thirty metres passes
-   * through several layers of leaf, so each plane arrives greener and hazier
-   * than the last. This engine cannot give that away: fog is one flat colour
-   * per pixel, resolved against distance, and the world beyond the near belt is
-   * spaced trunks with sky between them. A neutral fog therefore washed every
-   * far tree to white and threw away the one depth cue the setting owns. Tinting
-   * the wall itself is the cheap reconstruction of it, and at this range it is
-   * indistinguishable from the real thing.
+   * **It is GREEN, and that is doing a job the geometry cannot.** What makes a
+   * rainforest read green at distance is that every sight line past thirty metres passes
+   * through several layers of leaf, so each plane arrives greener and hazier than the
+   * last. Fog is one flat colour per pixel and the wood past the near belt is spaced
+   * trunks, so tinting the wall itself is the cheap reconstruction of it. Held to a
+   * green-GREY: a saturated green stops reading as distance and starts reading as gas.
    *
-   * Held to a green-GREY. A saturated green here stops reading as distance and
-   * starts reading as gas, and the luminance stays near what the blue-grey had
-   * (188 against 202) because the note above is still the governing one: this
-   * fog is the light, and a silhouette at 60 m has to stay a dark shape on a
-   * pale field. It comes down slightly rather than not at all, which is worth
-   * a little body in the middle distance.
-   *
-   * **Luma 0.737, and that number is now load-bearing twice.** Every distant
-   * surface on the map asymptotes to exactly this colour, so it is the
-   * brightest thing in the frame that is not sky. That used to make it the
-   * floor of the light shafts' luminance bracket, which is gone with the
-   * threshold; what survives is that the ground mist is held under it, so the
-   * two read as one distance rather than two.
-   *
-   * `SkySpec.horizonColor` moves with it — see its own contract, which requires
-   * it to sit near this or the dome cuts a line against the fogged ridge — and
-   * so does `skyColor`, which is what shows where the dome does not.
+   * Toward the sun it is `storm.haze` instead, and higher up either is multiplied by
+   * `storm.haze.high` (`wgsl/haze.ts`).
    */
-  fogColor: "#b5c4a4",
+  fogColor: "#7c8680",
   fogStart: 34,
   fogEnd: 78,
   /**
-   * Follows the fog, and stays the paler of the two: this is the layer nearest
-   * the ground, where the light has the least depth of air to cross.
-   *
-   * Luma 0.787, which is above `fogColor` and still under the shaft threshold —
-   * and it can never be reached anyway. The mist is a `mix` toward this at
-   * `mistStrength`, so it pulls a bright surface DOWN as readily as it lifts a
-   * dark one; 0.787 is the ceiling of a term that peaks at 0.28 of the way
-   * there. What it is allowed to do, and does far more of now, is separate a
-   * dark forest floor from the pale wall behind it.
+   * Follows the fog and stays the warmer of the two: the layer nearest the ground, a
+   * `mix` toward this at `mistStrength`, so it pulls a bright surface down as readily as
+   * it lifts a dark one.
    */
-  mistColor: "#c4cfb4",
+  mistColor: "#837f70",
   mistHeight: 2.4,
-  // Ground mist survives the sunrise — it is the one bit of Hollowmere's
-  // weather that belongs to a wet morning as much as to a night, and it is the
-  // half of the atmosphere the shafts are struck THROUGH.
+  // The half of the atmosphere the shafts through the canopy are struck in.
   mistStrength: 0.28,
   /**
    * The wettest map here, and the strongest wear in the rotation at 0.70: a
@@ -192,13 +132,10 @@ export const GreyfenEnvironment: EnvironmentSpec = {
   wear: { color: "#241f14", amount: 0.70 },
   lighting: {
     /**
-     * Warm, because a sun two hours up is warm and because the warmth has to
-     * live in the KEY rather than in the albedos it lands on — see
-     * `floorColor`. Not as far over as Coldharbour's dusk (`#ffd9a0`): this is
-     * a morning, and past about here the green world under it starts reading as
-     * yellow rather than as lit.
+     * Gold: the light that has come through a break in the storm. The warmth has to live
+     * in the KEY rather than in the albedos it lands on — see `floorColor`.
      */
-    color: "#ffeec9",
+    color: "#ffe0ae",
     /**
      * 1.12 -> 1.55, and every bit of it came out of the ambient below.
      *
@@ -271,9 +208,10 @@ export const GreyfenEnvironment: EnvironmentSpec = {
      * Coldharbour (0.48), because a city has interiors to keep legible and a
      * forest floor is supposed to be dark. Dark and not black: at 0.24 a quarter
      * of a glade at eye level was under 17 of 255, and a body lying in it was
-     * nothing at all.
+     * nothing at all — and higher again under a storm, whose own shadow takes the key off
+     * half the map at a time (`storm.shadow`).
      *
-     * **GREEN now, and the split with the sky fill below is the point.** A
+     * **A grey GREEN, and the split with the sky fill below is the point.** A
      * shaded surface under a canopy is lit by two different things: skylight
      * through the gaps, which is blue and arrives from ABOVE, and light that
      * came through a leaf on its way, which is green and arrives from
@@ -283,8 +221,8 @@ export const GreyfenEnvironment: EnvironmentSpec = {
      * buys is that undersides, trunk backs and the inside of every hut go
      * green while the ground and the fronds above them stay cool.
      */
-    ambientColor: "#5d7f74",
-    ambientIntensity: 0.36,
+    ambientColor: "#6a7d80",
+    ambientIntensity: 0.44,
     /**
      * Skylight through the canopy gaps: cool, weak, and applied by `n.y`, so it
      * lands full on the floor and the fronds and nothing at all underneath.
@@ -299,9 +237,7 @@ export const GreyfenEnvironment: EnvironmentSpec = {
      * surface the shadow map is drawing a pattern on — lifting it to the city's
      * would fill the pattern in.
      *
-     * Bluer than the overcast dome it used to describe (`#c4cdd6`), because
-     * there is a real sky up there now and the ambient beside it has taken the
-     * green.
+     * Blue, because the ambient beside it has taken the green.
      */
     skyLightColor: "#8fc4dc",
     skyLightIntensity: 0.28,
@@ -386,135 +322,54 @@ export const GreyfenEnvironment: EnvironmentSpec = {
     riseSpeed: 0.12,
     drift: [0.17, 0.14],
   },
+  /** The storm's own tones, browner than they are up there, and its slate where the smoke climbs into it. */
+  smoke: { deep: "#424045", shade: "#5f5651", body: "#9c8871", lit: "#f1c88e", away: "#485166" },
   /**
-   * Two hours after sunrise: a small fierce sun with a broken deck of cloud
-   * drifting across it, and a morning blue holding above the haze.
-   *
-   * The whole block used to read "an overcast dawn: no disc, no stars, and a
-   * low sun's warmth smeared across a white lid of cloud". What made that
-   * premise expensive is that `discRadius: 0` does not merely omit a disc — it
-   * hands out a zero direction, which is the contract `Sky.clear()`
-   * documents for "nothing to converge on", and takes the shafts off the camera
-   * with it. So the lid was buying an overcast look at the price of the one
-   * image this map is best placed in the whole game to make.
+   * One layer of storm, painted in code and never the same twice (`wgsl/stormSky.ts`;
+   * `docs/rendering.md`, "The storm"). The first three colours are what the glazing and
+   * the water mirror and the shafts under the canopy are tinted with; the sky itself is
+   * `storm`.
    */
   sky: {
-    // A real morning blue, and it has somewhere to be now that the deck is
-    // broken. Held well under the halo it is seen beside — luma 0.51, so it
-    // cannot reach the shaft threshold from any angle, and the ~0.29 it sits
-    // below the horizon band is what gives the dome a gradient to read as
-    // depth rather than as a lid.
-    zenithColor: "#5a8cb8",
-    midColor: "#93bcc0",
-    // Required to sit near `fogColor` (see `SkySpec`), so it moved with it —
-    // and kept the ~17 of luminance it had over the fog, which is what makes
-    // the band read as the brightest part of the sky rather than as more wall.
-    horizonColor: "#c6d3b6",
-    starColor: "#ffffff",
-    starCount: 0,
-    starBrightness: 0,
-    // The sun's own disc: hotter and whiter than the halo around it, which is
-    // what a disc has to be to survive `moonEmissiveBoost` and the glow
-    // without turning into a cream blob.
-    moonColor: "#fff6dc",
+    zenithColor: "#5b6375",
+    horizonColor: "#c9b594",
+    moonGlowColor: "#ffd796",
     /**
-     * The air around the disc — and, through `Game.applySky`, the tint on the
-     * shafts themselves, which is why it is the warmest thing in the block.
-     * Luma 0.902: this is the ceiling of `rays.threshold`'s bracket, since it
-     * is the dimmest thing the shafts are allowed to radiate from.
-     */
-    moonGlowColor: "#ffe4b0",
-    // milkyWayColor omitted — a galactic band two hours after sunrise.
-    /**
-     * The lid comes apart. 0.92 -> 0.55, which is what turns an overcast into
-     * broken cloud with sky behind it — a share of the ring's count now rather
-     * than an alpha, and the ring's bases start at 6 degrees, so a bank still
-     * passes IN FRONT OF a sun at 28 degrees. The shadow side cools and
-     * darkens to match: a cloud that is not the light source is the shadowed
-     * half of one, and it needs to be darker than the halo behind it or the sky
-     * has no depth at all.
-     */
-    cloudColor: "#aab6be",
-    cloudCover: 0.55,
-    // The lit side — every facet turned toward the sun. Warmer and much
-    // stronger than the overcast version, because there is now a direction for
-    // it to be lit FROM.
-    cloudLitColor: "#ffeed2",
-    cloudLitStrength: 0.75,
-    /**
-     * The disc comes back, at 14 rather than `CONFIG.sky.moonRadius`'s 32 —
-     * Coldharbour's number and Coldharbour's derivation. 32 at `moonDistance`
-     * 595 subtends 3.1 degrees, which is a moon; 14 subtends 1.35, which with
-     * `moonEmissiveBoost` and the glow's kernel reads as a small fierce
-     * sun. It is also what makes the shafts possible rather than merely
-     * permitted: they need a core in frame brighter than anything in the world
-     * by a margin, and a halo on its own does not give one.
-     */
-    discRadius: 14,
-    /**
-     * 0.34 -> 0.42, and this one was BRACKETED by photograph rather than
-     * argued, because it is doing two jobs that pull against each other.
-     *
-     * With no disc the halo WAS the sun; with a disc it goes back to being the
-     * air around it — and it is also the SOURCE the shafts are struck from,
-     * since `rays.threshold` only passes what is brighter than 0.82 and on
-     * this map that is the disc plus whatever the halo lifts near it.
-     * `haloRadius` is 0.42 of the dome's HEIGHT, so whatever this number does
-     * it does across tens of degrees of sky.
-     *
-     * - **0.55 was too much.** The dome under it is already luma ~0.72 at this
-     *   elevation, so everything inside about 56% of that radius saturates and
-     *   the whole north-east comes back as one white blob with the disc lost
-     *   inside it — which is the overcast lid this file's header just got rid
-     *   of, drawn brighter.
-     * - **0.26 was too little.** The sun read beautifully, a distinct hot disc
-     *   with a modest glow measured falling to 0.76 at 140 px. But the region
-     *   over the threshold shrank with it and the shafts lost their fan: a
-     *   frond 80 px off the sun took +0.03 at `intensity` 0.8, against +0.09 at
-     *   this value, and the beams stopped reaching past the crown.
-     *
-     * So 0.42: a core that still reads as a disc, with enough lifted air around
-     * it to be a source. Under Coldharbour's 0.6 because the halo here competes
-     * with a fog wall at luma 0.737 rather than with a haze that starts at
-     * 130 m — the sky's advantage over the world is smaller on this map, and
-     * the halo is the term that would spend it.
-     */
-    haloStrength: 0.42,
-    /**
-     * **The thickest air in the tree, and the one carried value that deserves
-     * the least trust.** A flooded jungle valley wanting more haze than a city
-     * or a desert is a sound premise and the ordering is worth keeping — but
-     * the number's ORIGINAL argument does not survive at all, and that is worth
-     * saying rather than quietly inheriting.
-     *
-     * It was 2.0 against the screen-space pass's own 1.3 because that pass had
-     * three failure modes a canopy triggered: the source was small (only the
-     * disc and its halo crossed the threshold, the rest of the sky being within
-     * 0.07 of the fog wall), the walk was eaten (a tap covered part of the way
-     * to the sun and most of that was trunk and frond), and `decay` ran on
-     * BLOCKED taps too, so a beam starting behind a crown arrived at a fraction
-     * of an open one's weight. **Not one of those three exists in a march.** It
-     * steps world-space metres, asks the shadow map per step, and an occluded
-     * step simply contributes nothing.
-     *
-     * So 1.54 is the old ratio and nothing more. If any map's air is wrong on
-     * the first look pass, expect it to be this one.
+     * The shafts through the canopy, as a share of the config's. Left where it is on
+     * purpose: turned up, it draws no more shafts, it only bleaches everything toward the
+     * sun, soldiers with it. The light in this map's air is `storm.shaft`.
      */
     air: { intensity: 1.54 },
+    storm: {
+      // Across the sun, which is at 43: from the north-west spawn they fall away to the right.
+      strokes: 155,
+      // A little under half the sky is cloud before the tears and the bank have their say.
+      shape: [0.46, 1.5, 1.55],
+      // Slate where the layer is thick, and browner low down on the sun's side.
+      dark: "#2f3648",
+      darkLow: "#4a4443",
+      mid: "#66728a",
+      midLow: "#85776a",
+      bright: "#e6e3db",
+      // A break low down: its heart nearly white, its rim the gold of the light.
+      brightLow: "#fff0c8",
+      rim: "#efc488",
+      open: "#809eb3",
+      shaft: { color: "#ffd790", strength: 0.95 },
+      // Dull on purpose: the header has why. `high` keeps the bank of cloud and the far
+      // palms dark behind the beams.
+      haze: { color: "#7a6c52", strength: 1, high: "#b4b4b0" },
+      // The layer's shadow, drifting over the ground: soft, and never deep enough to hide in.
+      shadow: { lit: 0.74, from: 0.75, soft: 0.3 },
+    },
   },
   /**
-   * The grade the map is seen through.
-   *
-   * Hollowmere's heavy vignette is dread; on a bright frame the same number
-   * reads as a lens fault.
-   *
-   * The vignette comes up a little with the hour, and only a little. This is
-   * the hour a real camera vignettes and flares, so the same term that read as
-   * a fault under a flat dome now reads as a lens — but the player can turn the
-   * grade off entirely, so nothing here may be load-bearing.
+   * The grade the map is seen through. The vignette is a storm's, heavier than a bright
+   * map would carry, but the player can turn the grade off entirely, so nothing here may
+   * be load-bearing.
    */
   grade: {
-    vignette: 0.26,
+    vignette: 0.34,
     grain: 0.02,
     // Teal under the canopy, a little straw where the sun gets through it.
     shade: { color: "#5f9aa8", tint: 0.3, open: 0.6 },

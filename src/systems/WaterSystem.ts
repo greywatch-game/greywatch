@@ -536,12 +536,12 @@ function fillShared(values: WaterShared, env: EnvironmentSpec): void {
   color(values.mistColor, env.mistColor);
   values.mistParams[0] = env.mistHeight;
   values.mistParams[1] = env.mistStrength;
-  // The top of the dome the mirror returns, taken exactly where the
+  // The top of the sky the mirror returns, taken exactly where the
   // glazing takes it (`applyEnvironment`) so two mirrors on one map cannot
   // describe two different skies.
   color(values.skyZenithColor, env.sky?.zenithColor ?? env.skyColor);
   // And the band under it, which is what a horizontal mirror mostly
-  // returns. A map with no sky spec has no dome either, so both ends of
+  // returns. A map that states no sky has no band either, so both ends of
   // the gradient fall back to the flat sky colour and `domeAt` degrades
   // to what the glazing has always drawn.
   color(values.skyHorizonColor, env.sky?.horizonColor ?? env.skyColor);

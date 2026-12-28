@@ -2098,7 +2098,7 @@ is one machine's:
   **42-47% of pixels**, which swamps anything being looked for. The grade's grain
   is by far the largest — it is re-hashed every frame at ~14 LSB, so
   `g.post.setEnabled(false)` on its own takes the floor to **0.00%**. The ash is
-  next (see below), and `g.sky.update = () => {}` pins the cloud decks, which
+  next (see below), and `g.sky.update = () => {}` holds the clouds, which
   drift even under the pause lid because `sky.update` is called from `tick`
   OUTSIDE `updateGameplay`. Check the floor by grabbing twice and diffing before
   trusting any measurement; a method that cannot reach zero is not measuring what
@@ -2119,7 +2119,7 @@ is one machine's:
     frame cannot agree with itself between two boots however carefully time is
     pinned; and a cube probe is refresh-ONCE, baked in the frame after
     `installMap`, so the water and the glazing go on reflecting a world with
-    the wind and the cloud decks wherever that particular boot had left them.
+    the wind wherever that particular boot had left it.
     Measured before both were held: 0.00/255 on the two maps with no lamps, up
     to 1.0 on a lamp-lit street and 0.72 across a marsh that is half water —
     with every clock, phase and uniform already provably identical, which is

@@ -35,7 +35,7 @@ import { MAX_POINT_LIGHTS } from "./celSurface";
  *   the baked bed-depth map, lit by the same banded key and ambient as the
  *   ground it sits in — banded on the SWELL's normal, so the tone patches are
  *   the shapes of the waves rather than of the chop;
- * - the **mirror**, the map's own dome with the light's glare in it, and a
+ * - the **mirror**, the map's own sky with the light's glare in it, and a
  *   picture of the world out of the cube `ReflectionSystem` bakes per body —
  *   `celProbe`, never `celProbeBox` — following the swell and only part of
  *   the chop;
@@ -283,6 +283,7 @@ const TAU: f32 = 6.2831853;
 #include<celShadow>
 #include<celProbe>
 #include<celDither>
+#include<celHaze>
 
 ${WAVES}
 ${BED_UV}
@@ -385,19 +386,19 @@ fn rotorWash(p: vec2f, footprint: f32) -> Wash {
 }
 
 /**
- * The map's own sky, at an elevation, and it is the SAME gradient 'Sky'
- * paints onto the dome — the four stops read off 'paintDomeTexture'. A
+ * The map's own sky, at an elevation: its zenith, its horizon colour in a band
+ * low down, and the haze at its foot. A plain
  * two-colour lerp is what a mirror this big cannot use: a pond is a third of
  * the screen and its Fresnel is 1 at every angle a player looks at it from,
  * so whatever this function returns IS the water.
  */
-fn domeAt(y: f32) -> vec3f {
-  let v = acos(clamp(y, -1.0, 1.0)) * 0.3183099; // /PI: 0 zenith, 0.5 horizon
+fn domeAt(d: vec3f) -> vec3f {
+  let v = acos(clamp(d.y, -1.0, 1.0)) * 0.3183099; // /PI: 0 zenith, 0.5 horizon
   let mid = mix(uniforms.skyZenithColor, uniforms.skyHorizonColor, 0.5);
   if (v < 0.28) { return mix(uniforms.skyZenithColor, mid, v / 0.28); }
   if (v < 0.43) { return mix(mid, uniforms.skyHorizonColor, (v - 0.28) / 0.15); }
   return mix(uniforms.skyHorizonColor,
-    mix(uniforms.skyHorizonColor, uniforms.fogColor, 0.6),
+    mix(uniforms.skyHorizonColor, hazeToward(d), 0.6),
     (v - 0.43) / 0.07);
 }
 
@@ -480,7 +481,7 @@ fn waterSurface() -> vec4f {
   // A ripple steep enough to aim the ray under the horizon returns the
   // underside of the map; clamp it to a grazing sky instead.
   let mirrored = normalize(vec3f(seen.x, max(seen.y, 0.02), seen.z));
-  var sky = domeAt(mirrored.y);
+  var sky = domeAt(mirrored);
   // The light's own glare, soft and broad — what the sky itself looks like
   // round the sun, reflected. The hard light is below, cut on the waves.
   sky += uniforms.lightColor * uniforms.haloStrength
@@ -652,7 +653,7 @@ fn waterSurface() -> vec4f {
   let fog = clamp(
     (viewDist - uniforms.fogParams.x)
       / (uniforms.fogParams.y - uniforms.fogParams.x), 0.0, 1.0);
-  col = mix(col, uniforms.fogColor, fog * fog);
+  col = mix(col, hazeToward(posW - uniforms.camPos), fog * fog);
 
   // Alpha 0, for the reason the grass writes 0: the frame's alpha channel is
   // TRANSLUCENT COVERAGE and the water is opaque. See CelInk.

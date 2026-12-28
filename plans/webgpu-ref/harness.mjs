@@ -1409,19 +1409,12 @@ export function freeze(page, set = FREEZE_SET, { windTime = 0, turn = 0, strike 
       if (flash) post.flash(true);
     }
     if (f.includes("sky")) {
-      // **The cloud ring's TURN is the sky's clock** — `Sky.update`
-      // accumulates it from boot offline, and the clouds' shadow on the ground
-      // is stepped off it — so it is a constant like the others, pushed once
-      // through the real updater before it is halted. The shadow's fields are
-      // re-primed at that turn rather than left mid-crossfade, and the lumps
-      // re-sorted for it. (This line used to zero two cloud textures' scroll
-      // offsets, which no longer exist: the clouds became a ring of masses
-      // standing in the world, the bank was not re-taken, and the turn went
-      // unpinned.)
-      g.sky.turn = 0;
-      g.sky.shadowPrimed = false;
-      g.sky.sortedTurn = Infinity;
-      window.__refThaw.sky.call(g.sky, 0, g.cameraSys.camera.position, null);
+      // **The seconds the wind has blown are the sky's clock** (`Sky.update`
+      // counts them from the round's start, offline), and the clouds' shadow and
+      // the beams are drawn off it, so it is a constant like the others, pushed
+      // once through the real updater before it is halted.
+      g.sky.stormSeconds = 1000;
+      window.__refThaw.sky.call(g.sky, 0, null);
       g.sky.update = () => {};
     }
     // Belt and braces rather than a clock: `Volumetrics.update` is a pure read

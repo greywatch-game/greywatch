@@ -11,7 +11,7 @@
  * of every program, `FrameContext.frameGroup`, handed to a prepare as to a
  * draw), the `PipelineCache`, the frame's targets (`targets`, `FrameTargets`)
  * and the descriptors of the passes it records into them, the `FrameDraw`s at
- * each of the seven points they may be drawn at and those drawn in the glow's
+ * each of the six points they may be drawn at and those drawn in the glow's
  * mask — first (`addGlowMask`, and behind those `addGlowMaskBlended`) or last
  * (`addGlowMaskLate`) — each with the predicate that
  * says whether it has anything to draw this frame (`Active`), the
@@ -82,16 +82,10 @@
  * pass of the frame's anywhere but the host's prepare encoder.
  * Contract: `docs/rendering.md`, "Our renderer's frame".
  *
- * WHERE A DRAW LANDS, at one of seven points of the main pass, six of them
+ * WHERE A DRAW LANDS, at one of six points of the main pass, five of them
  * named for rendering group 0 (the world) as Babylon's queues ordered it
  * (`DrawPoint`), which come in this order in every frame, recorded together at
  * the end of the draw phase (`end`):
- * - `"first"`: as the pass starts, ahead of everything of the host's. A draw
- *   that writes no depth and is MEANT to be painted over belongs here: anything
- *   drawn after a depthless sky must be nearer than it or the sky paints over it,
- *   and anything before it spends shading the sky covers. It is the dome's
- *   (`SkyDraw`, `BABYLON_EXIT.md` X4.5c, added at construction and so first of
- *   the list); an empty list asks nothing of the pass.
  * - `"beforeAlphaTest"`: after the group's opaque meshes and before its
  *   ALPHA-TESTED ones — or, in a frame with none of those, immediately ahead
  *   of `"opaque"`. An opaque draw that something at `"opaque"`
@@ -102,19 +96,17 @@
  *   one nearest-first run of the zones, the blades and the water (`NearestRun`,
  *   X4.6d), what stood in Babylon's opaque list's place, which held only the
  *   `backed` panes in a round by then and tied with nothing in it. The world's other
- *   opaque draws go here too, AHEAD of the floor (`WorldBlocks`): the point
- *   is after the sky dome, which writes no depth, and a building drawn
- *   before the floor behind it spares that floor its shading. The emissive
+ *   opaque draws go here too, AHEAD of the floor (`WorldBlocks`): a building
+ *   drawn before the floor behind it spares that floor its shading. The emissive
  *   palette goes FIRST in that one draw, where Babylon's opaque queue had
  *   it ahead of every surface of ours, so an equal-depth tie with its own
  *   wall goes the way it went.
  * - `"afterSurfaces"`: right behind the whole of `"beforeAlphaTest"`, whatever
  *   order anything was added in, and still ahead of the alpha-tested list: the
  *   one place that is after EVERY opaque surface, the host's and ours, and
- *   before everything blended, the turf included. It is the clouds'
- *   (`CloudDraw`, `BABYLON_EXIT.md` X4.5b), who write a far depth: drawn before
- *   a surface they pass where it has not written yet, and drawn after the turf,
- *   which writes no depth, they paint over any of it against the sky.
+ *   before everything blended, the turf included. It is the SKY's
+ *   (`StormSkyDraw`), drawn at the far plane: only the pixels no surface covers
+ *   are shaded, and what writes no depth lies over it.
  * - `"opaque"`: after the group's opaque and alpha-tested meshes and before
  *   anything blended in it — its particles and its transparent meshes. It is the
  *   turf's (`GrassDraw`, `BABYLON_EXIT.md` X4.6c). No
@@ -127,12 +119,10 @@
  *   the host draws in the group: where the host's group drew its PARTICLES —
  *   every field of the game's is ours (`ParticleDraw`, `BABYLON_EXIT.md` X4.7c
  *   the ash, X4.7d the rotor wash), behind the turf, which is added at
- *   `"opaque"` at every install, and ahead of the moon.
- * - `"beforeBlended"`: after the group's sprites and particles and ahead of its
- *   transparent meshes. It is the moon's (`SkyDraw`, `BABYLON_EXIT.md` X4.5c), a
- *   blended draw that writes no depth and was the first of that list by distance:
- *   so it paints over the particles in front of it, and everything else that
- *   blends paints over it.
+ *   `"opaque"` at every install.
+ * - `"beforeBlended"`: after the group's sprites and particles: where whatever
+ *   blends and writes no depth goes in ONE farthest-first run (`FarthestRun`),
+ *   so it lies over the particles.
  * - `"afterGroup"`: after the group has been queued whole — its blended
  *   queue included — and before any group above it (none holds anything
  *   since `BABYLON_EXIT.md` X4.3d). The player's whole WEAPON is drawn here
@@ -226,7 +216,6 @@ export interface RendererOptions {
 
 /** Where in the main pass a `FrameDraw` is drawn — see the header. */
 export type DrawPoint =
-  | "first"
   | "beforeAlphaTest"
   | "afterSurfaces"
   | "opaque"
@@ -270,7 +259,6 @@ export class Renderer {
   private readonly frameBindings: HostBindGroup;
 
   /** In the order added, one list per point. Arrays, so a frame's walk allocates no iterator. */
-  private readonly firstDraws: FrameDraw[] = [];
   private readonly beforeAlpha: FrameDraw[] = [];
   private readonly surfaced: FrameDraw[] = [];
   private readonly opaque: FrameDraw[] = [];
@@ -278,7 +266,6 @@ export class Renderer {
   private readonly blended: FrameDraw[] = [];
   private readonly after: FrameDraw[] = [];
   /** Each list's predicates, index for index (null: always active). */
-  private readonly firstActive: (Active | null)[] = [];
   private readonly beforeAlphaActive: (Active | null)[] = [];
   private readonly surfacedActive: (Active | null)[] = [];
   private readonly opaqueActive: (Active | null)[] = [];
@@ -409,8 +396,6 @@ export class Renderer {
    */
   add(draw: FrameDraw, at: DrawPoint = "afterGroup", active?: Active): () => void {
     switch (at) {
-      case "first":
-        return hang(this.firstDraws, this.firstActive, draw, active);
       case "beforeAlphaTest":
         return hang(this.beforeAlpha, this.beforeAlphaActive, draw, active);
       case "afterSurfaces":
@@ -475,11 +460,8 @@ export class Renderer {
   /**
    * Draws `draw` in the glow's MASK pass from the next frame on, until the
    * returned function is called: where `addGlowMask`'s go and behind every one of
-   * them, whatever order anything was added in. A draw that was first of the
-   * mask's BLENDED list belongs here: only Babylon's mask-opaque meshes lay
-   * between the two places (none since X5.3c), and each of those wrote the
-   * depth a blended draw at its pixel is rejected by, so neither order was seen
-   * (the moon, `SkyDraw`, `BABYLON_EXIT.md` X4.5c).
+   * them, whatever order anything was added in: what the main pass draws at
+   * `"beforeBlended"` (`FarthestRun`), whose blooms go down in the same order.
    */
   addGlowMaskBlended(draw: FrameDraw, active?: Active): () => void {
     return hang(this.maskBlendedDraws, this.maskBlendedActive, draw, active);
@@ -569,7 +551,6 @@ export class Renderer {
 
   dispose(): void {
     this.hook.dispose();
-    this.firstDraws.length = 0;
     this.beforeAlpha.length = 0;
     this.surfaced.length = 0;
     this.opaque.length = 0;
@@ -585,7 +566,6 @@ export class Renderer {
     this.maskBlendedActive.length = 0;
     this.maskLateDraws.length = 0;
     this.maskLateActive.length = 0;
-    this.firstActive.length = 0;
     this.beforeAlphaActive.length = 0;
     this.surfacedActive.length = 0;
     this.opaqueActive.length = 0;
@@ -607,7 +587,6 @@ export class Renderer {
     // nothing of ours committed skips everything below, and the next frame
     // that has something fills, uploads and refreshes in full.
     this.filled =
-      anyActive(this.firstDraws, this.firstActive) ||
       anyActive(this.beforeAlpha, this.beforeAlphaActive) ||
       anyActive(this.surfaced, this.surfacedActive) ||
       anyActive(this.opaque, this.opaqueActive) ||
@@ -673,11 +652,10 @@ export class Renderer {
     encoder.beginRenderPass(this.clearPass).end();
     const pass = encoder.beginRenderPass(this.mainPass);
     if (filled) {
-      // The seven points in their order (the header): `"first"`, then
+      // The six points in their order (the header):
       // `"beforeAlphaTest"` and `"afterSurfaces"`, `"opaque"` and
       // `"particles"`, `"beforeBlended"`, and `"afterGroup"` — each list
       // asked through its own field, so an instrument may wrap one.
-      if (this.firstDraws.length > 0) this.runFirst(pass);
       if (this.beforeAlpha.length + this.surfaced.length > 0) this.runBeforeAlpha(pass);
       if (this.opaque.length + this.particles.length > 0) this.runOpaque(pass);
       if (this.blended.length > 0) this.runBlended(pass);
@@ -693,11 +671,6 @@ export class Renderer {
     const refusals = this.refusals;
     for (let i = 0; i < refusals.length; i++) refusals[i]();
   }
-
-  private readonly runFirst = (pass: GPURenderPassEncoder): void => {
-    const draws = this.firstDraws;
-    for (let i = 0; i < draws.length; i++) draws[i](pass, this.ctx);
-  };
 
   /** `"beforeAlphaTest"`'s list and then `"afterSurfaces"`'s: one slot of the host's. */
   private readonly runBeforeAlpha = (pass: GPURenderPassEncoder): void => {

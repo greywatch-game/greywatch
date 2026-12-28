@@ -25,8 +25,8 @@
  * front-to-back order, the active list's order for the mask, `GlowRules`),
  * pulled once a frame inside the render (`pull`, in the prepare, off the
  * camera the render placed), and drawn on that frame, nothing else; a batch
- * is ONE draw — `pass.draw(its shape's index count, its count, its shape's
- * first index, its first instance)` — so its instances go down in the order
+ * is ONE draw — `pass.drawIndexed(its shape's index count, its count, its
+ * shape's first index, 0, its first instance)` — so its instances go down in the order
  * `BillowBatch` pushed them, as a thin-instanced mesh's did, and the draws in
  * the order pulled; the main pass's draws are at `"beforeAlphaTest"`, where
  * Babylon's opaque queue — the billows' meshes among it until X4.4c — had
@@ -42,6 +42,7 @@
  * main pass or mask while it is installed — never inside the render's
  * commands (the caller defers it, `Game.worldFailed`); nothing here allocates
  * on a frame.
+ * A second one draws the ash over a crater (`systems/Plume.ts`), its program's `PLUME`.
  * Never: imports Babylon; reads a batch, a node or a material; draws while not
  * installed (the menu).
  * Contract: `docs/rendering.md`, "The pools, ours".
@@ -68,9 +69,6 @@ export interface BlastShapeArrays {
  * `masks`, `instances`) — the blooms (`glow`) only when `glowOn`.
  */
 export type BlastPull = (into: BlastDraw, glowOn: boolean) => void;
-
-/** The block's variant: its fields are unguarded. */
-const BLOCK_DEFINES: readonly string[] = [];
 
 export class BlastDraw {
   /** The most instances one frame may draw. */
@@ -115,6 +113,7 @@ export class BlastDraw {
   private readonly warmthBuffer: GPUBuffer;
   private readonly glowBuffer: GPUBuffer;
   private readonly geometry: HostBindGroup;
+  private readonly indexBuffer: GPUBuffer;
   private readonly block: UniformBlockBuffer;
   private readonly material: HostBindGroup;
   private main: BuiltPipeline | null = null;
@@ -138,6 +137,8 @@ export class BlastDraw {
     capacity: number,
     maxDraws: number,
     private readonly pull: BlastPull,
+    /** `PLUME` for a crater's column (`systems/Plume.ts`), and nothing for an explosion. */
+    defines: readonly string[] = [],
   ) {
     const device = renderer.device;
     this.device = device;
@@ -200,7 +201,6 @@ export class BlastDraw {
     this.glowBuffer = frameBuffer("bloom", this.glow.byteLength);
     this.geometry = new HostBindGroup(device, "blasts: geometry", BLAST_GEOMETRY, [], {
       positionData: storage("positions", positions),
-      indexData: storage("indices", indices),
       blastMatrices: this.matrixBuffer,
       blastBillows: this.billowBuffer,
       blastWarmth: this.warmthBuffer,
@@ -208,13 +208,17 @@ export class BlastDraw {
     });
     // No textures: resolved once, whole for good.
     this.geometry.refresh({});
-    this.block = new UniformBlockBuffer(device, BLAST_BLOCK, BLOCK_DEFINES, "blasts: material");
-    this.material = new HostBindGroup(device, "blasts: material", [BLAST_BLOCK], BLOCK_DEFINES, {
+    this.indexBuffer = device.createBuffer({ label: "blasts: indices", size: indices.byteLength, usage: GPUBufferUsage.INDEX, mappedAtCreation: true });
+    new Uint32Array(this.indexBuffer.getMappedRange()).set(indices);
+    this.indexBuffer.unmap();
+    this.owned.push(this.indexBuffer);
+    this.block = new UniformBlockBuffer(device, BLAST_BLOCK, defines, "blasts: material");
+    this.material = new HostBindGroup(device, "blasts: material", [BLAST_BLOCK], defines, {
       [BLAST_BLOCK.var]: this.block.buffer,
     });
     this.material.refresh({});
 
-    const programs = blastPrograms();
+    const programs = blastPrograms(defines);
     const ask = (
       program: { readonly vertex: AssembledVertex; readonly fragment: AssembledModule },
       targets: PassTargets,
@@ -366,7 +370,7 @@ export class BlastDraw {
     this.bind(pass, main, ctx);
     for (let d = 0; d < this.draws; d++) {
       const shape = this.drawShape[d];
-      pass.draw(this.shapeCount[shape], this.drawCount[d], this.shapeFirst[shape], this.drawFirst[d]);
+      pass.drawIndexed(this.shapeCount[shape], this.drawCount[d], this.shapeFirst[shape], 0, this.drawFirst[d]);
     }
     this.stats.drawn = this.draws;
   };
@@ -380,7 +384,7 @@ export class BlastDraw {
     for (let k = 0; k < this.masks; k++) {
       const d = this.maskOrder[k];
       const shape = this.drawShape[d];
-      pass.draw(this.shapeCount[shape], this.drawCount[d], this.shapeFirst[shape], this.drawFirst[d]);
+      pass.drawIndexed(this.shapeCount[shape], this.drawCount[d], this.shapeFirst[shape], 0, this.drawFirst[d]);
     }
     this.stats.masked = this.masks;
   };
@@ -400,6 +404,7 @@ export class BlastDraw {
     pass.setBindGroup(0, ctx.frameGroup(built.groups[0])!);
     pass.setBindGroup(1, this.material.get(built.groups[1])!);
     pass.setBindGroup(2, this.geometry.get(built.groups[2])!);
+    pass.setIndexBuffer(this.indexBuffer, "uint32");
   }
 
   /** `Renderer.onRefused`: the main pass drew nothing of ours, these billows included. */

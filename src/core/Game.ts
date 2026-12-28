@@ -84,8 +84,7 @@
  * without it a glow is the last thing left when the world around it has gone
  * to fog — one statement each, `glowAdmits` and `bloomColour`, asked by every
  * draw of ours into the glow's mask (the emissive palette's `WorldGlow`, the
- * visors, the pieces, the billows, the fires) and of the moon by `SkyDraw`,
- * which `admits` alone reaches, a moon having no fade),
+ * visors, the pieces, the billows, the fires)),
  * ShadowSystem wiring (told per round when the handover has its casters),
  * WorldCulling wiring (the map filed per install, the eye pushed from `tick` in
  * every state beside the shader's own — it decides how much of the map is
@@ -122,8 +121,8 @@ import { MARKS_LAID } from "../render/celFragment";
 import { ViewDraw, type ViewDrawSegment } from "../render/ViewDraw";
 import { PoolDraw, type PoolKit } from "../render/PoolDraw";
 import { BlastDraw } from "../render/BlastDraw";
-import { CloudDraw } from "../render/CloudDraw";
-import { SkyDraw } from "../render/SkyDraw";
+import { Plume } from "../systems/Plume";
+import { StormSkyDraw } from "../render/StormSkyDraw";
 import { GrassDraw } from "../render/GrassDraw";
 import { ZoneDraw } from "../render/ZoneDraw";
 import { WaterDraw } from "../render/WaterDraw";
@@ -614,12 +613,7 @@ function burstSpacing(rounds: number): number {
  * Systems never import each other — `Game` is the only place they meet, and
  * cross-system behavior belongs in this wiring rather than in an import.
  */
-/** A failure of the clouds with no round standing is the console's (`CloudDraw.onFailed`). */
-function cloudsFailedOverMenu(reason: string): void {
-  console.error(`[sky] the clouds cannot be drawn — ${reason}`);
-}
-
-/** …and of the dome and the moon (`SkyDraw.onFailed`). */
+/** A failure of the sky with no round standing is the console's (`StormSkyDraw.onFailed`). */
 function skyFailedOverMenu(reason: string): void {
   console.error(`[sky] the sky cannot be drawn — ${reason}`);
 }
@@ -986,15 +980,8 @@ export class Game {
    * console's otherwise.
    */
   private readonly viewDraw: ViewDraw;
-  /**
-   * The cloud ring's draw, OUR renderer's for the SESSION, as the weapon's
-   * is: `Sky` stands each ring on it and writes it each
-   * order. Whoever hears of a failure is `onFailed`'s, as the weapon's, but only
-   * while a ring stands: a map stating none has no draw to refuse it for.
-   */
-  private readonly cloudDraw: CloudDraw;
-  /** The dome's and the moon's draws, on the same terms. */
-  private readonly skyDraw: SkyDraw;
+  /** The sky's draw, for the SESSION: `Sky` stands each map's on it. */
+  private readonly stormDraw: StormSkyDraw;
   /** `drawView`'s scratch: this frame's evaluated segments in drawing order, and the sort's keys. */
   private readonly viewDrawn: ViewMesh[] = [];
   private viewOrder = new Int32Array(0);
@@ -1085,6 +1072,9 @@ export class Game {
    * SCORCH is no part of either: it fades among the panes (`fadeDraw`).
    */
   private readonly blastDraw: BlastDraw;
+  /** The ash over a crater, by the explosions' own program, on a map whose sky has one. */
+  private readonly plume: Plume;
+  private readonly plumeDraw: BlastDraw;
   private readonly debrisDraw: PoolDraw;
   /** What `bloomColour` reads as a batch of billows' material: the fire's body, alpha 1. */
   private blastBloomOf: { readonly emissiveColor: Color3; readonly alpha: number } | null = null;
@@ -1371,7 +1361,7 @@ export class Game {
   /**
    * The page's READINESS (`core/PendingData.ts`, the scene's pending data
    * ported): what is still being waited on — the water's foam mask while it
-   * decodes — and `isReady`, whether anything is. Read
+   * decodes, a sky not whole yet — and `isReady`, whether anything is. Read
    * by nothing in the game; public for the frame adapter's `ready`
    * (`scripts/lib/frameAdapter.mjs`), which the bank, `npm run shots` and the
    * skills' scripts wait on.
@@ -2228,9 +2218,7 @@ export class Game {
     // lamp — so the base pass and the bloom are attenuated separately, and the
     // bloom is by far the larger term. It does NOT reproduce an emissive
     // texture's `level`, which is sound only while nothing in this game pairs a
-    // texture with a glow: the moon is the one textured emissive, and it is no
-    // mesh here (`SkyDraw`). It is also the one glowing thing that must never
-    // fog, not being in the valley, so it is handed no fade at all.
+    // texture with a glow.
     // The blur and the box filter are OUR draws, declared at the
     // device pixel ratio the page boots at; and every pass of the
     // glow is our renderer's, on its own targets (`Renderer.targets`): the
@@ -2649,6 +2637,9 @@ export class Game {
       blasts.batches.length,
       (into, glowOn) => this.blastPull(into, glowOn),
     );
+    const skyLite = urlFlag("skylite") || matchMedia("(pointer: coarse)").matches;
+    this.plume = new Plume(skyLite);
+    this.plumeDraw = new BlastDraw(this.renderer, [this.plume.shape], this.plume, this.plume.count, 2, (into, glowOn) => this.plumePull(into, glowOn), ["PLUME"]);
     this.blastDrawn = new Int32Array(blasts.batches.length);
     this.blastKeys = new Float64Array(blasts.batches.length);
     // The debris: a kit a SHARD (its vertices rewritten on every cut,
@@ -2721,8 +2712,7 @@ export class Game {
     );
     // …and what all five drew (`ProfileReport.pools`), which no other counter
     // counts: every tracer, mark, thrown or laid body and case, every billow,
-    // shard and chunk, every fire, the cloud ring, the dome and the moon, the
-    // rings and the flags, the grass, the water, the glazing, every spark,
+    // shard and chunk, every fire, the sky, the rings and the flags, the grass, the water, the glazing, every spark,
     // disc, scorch and blob (pools, those last four, but the rest's draws owe
     // the sum too), and the ash and the rotor wash (a draw a field, no pool).
     this.prof.setPools(() => ({
@@ -2732,8 +2722,7 @@ export class Game {
         this.blastDraw.stats.drawn +
         this.debrisDraw.stats.drawn +
         this.flameDraw.stats.drawn +
-        this.cloudDraw.stats.drawn +
-        this.skyDraw.stats.drawn +
+        this.stormDraw.stats.drawn +
         this.zoneDraw.stats.drawn +
         this.grassDraw.stats.blades +
         this.grassDraw.stats.turf +
@@ -2746,15 +2735,13 @@ export class Game {
         this.pieceDraw.stats.masked +
         this.blastDraw.stats.masked +
         this.flameDraw.stats.masked +
-        this.skyDraw.stats.masked +
         this.fadeDraw.stats.masked,
       instances: this.pieceDraw.stats.instances,
       marks: this.markDraw.stats.instances,
       billows: this.blastDraw.stats.instances,
       debris: this.debrisDraw.stats.instances,
       fires: this.flameDraw.stats.drawn,
-      clouds: this.cloudDraw.stats.drawn,
-      sky: this.skyDraw.stats.drawn,
+      sky: this.stormDraw.stats.drawn,
       zones: this.zoneDraw.stats.drawn,
       grass: this.grassDraw.stats.blades + this.grassDraw.stats.turf,
       water: this.waterDraw.stats.drawn,
@@ -2762,10 +2749,7 @@ export class Game {
       fades: this.fadeDraw.stats.drawn,
       particles: this.particleDraw.stats.drawn,
     }));
-    // The sky's ring is OUR renderer's, its dome and moon too, and
-    // `Sky` is handed them below.
-    this.cloudDraw = new CloudDraw(this.renderer, cloudsFailedOverMenu);
-    this.skyDraw = new SkyDraw(this.renderer, () => this.glowAdmits(), skyFailedOverMenu);
+    this.stormDraw = new StormSkyDraw(this.renderer, () => this.sky.cloudShadowMap, skyFailedOverMenu);
     // The list itself — see the field. Every entry's asks were made by its
     // constructor, above; this states them, in one place.
     this.roundPipelines = [
@@ -2778,10 +2762,9 @@ export class Game {
       { name: "pieces", ready: this.pieceDraw.ready },
       { name: "marks", ready: this.markDraw.ready },
       { name: "billows", ready: this.blastDraw.ready },
+      { name: "the ash column", ready: this.plumeDraw.ready },
       { name: "debris", ready: this.debrisDraw.ready },
       { name: "fires", ready: this.flameDraw.ready },
-      { name: "the clouds", ready: this.cloudDraw.ready },
-      { name: "the sky", ready: this.skyDraw.ready },
       { name: "the rings and flags", ready: this.zoneDraw.ready },
       { name: "the grass", ready: this.grassDraw.ready },
       { name: "the water", ready: this.waterDraw.ready },
@@ -2801,12 +2784,12 @@ export class Game {
       // and, for a stage another follows, into the chain's pool.
       { name: "the post chain", ready: this.postChain.ready },
     ];
-    // The sky is painted once here, the boot map's, and re-applied per round
+    // The sky is stood once here, the boot map's, and re-applied per round
     // alongside the environment; it is DRAWN only while a map stands
     // (`Sky.setStanding`, from `installMap` and `teardownMap`).
-    this.sky = new Sky(this.sceneFrame, this.cloudDraw, this.skyDraw, this.renderer.textureMaker, this.surface);
+    this.sky = new Sky(this.sceneFrame, this.renderer.textureMaker, this.surface, this.stormDraw, this.pending, skyLite, this.plume);
     // The clouds' shadow field, bound once: `Sky` keeps one texture for the
-    // life of the process and rewrites it as the ring drifts.
+    // life of the process, and the sky's draw redraws it every frame.
     this.mats.shadows.setCloudShadowMap(this.sky.cloudShadowMap);
     // The frame under the boot's fade, the sky being undrawn with no map
     // standing. Nothing has applied an environment
@@ -2899,8 +2882,7 @@ export class Game {
    * the screen is for. "On the stage" is the viewmodel, and the rule is
    * stated by its DRAW: `ViewDraw` masks the
    * weapon's lit parts in every state and never asks. Every
-   * draw that asks is the world's, and so is the moon (`SkyDraw`, which asks
-   * here too).
+   * draw that asks is the world's.
    */
   private glowAdmits(): boolean {
     return this.state !== "loadout";
@@ -3468,22 +3450,18 @@ export class Game {
 
 
   /**
-   * Dresses the sky and hands the moon shafts their colour. The two belong
-   * together: the shafts are the moon's own light in the air, so they take the
-   * halo's tint rather than a colour of their own, and re-applying the sky
-   * without re-tinting them would leave last environment's beams in the frame.
+   * Stands the map's sky.
    *
    * Called on every round start, and deliberately a no-op when the environment
-   * has not changed. `Sky.apply` repaints an 8-megapixel dome (two thousand
-   * stars, a galactic band, a stretched halo) and rebuilds the cloud ring, and the
-   * sky over the same map is the same sky it was last round — unlike the map
-   * itself, which genuinely has to be rebuilt. The test is object identity,
-   * which is why a `MapDef` has to be a module constant; switching maps brings
-   * a different spec object and repaints, as it should.
+   * has not changed: `Sky.apply` puts the sky's wind back to its opening and
+   * asks its pipelines again, and the sky over the same map is the same sky it
+   * was last round — unlike the map itself, which genuinely has to be rebuilt.
+   * The test is object identity, which is why a `MapDef` has to be a module
+   * constant. One that could not be made is asked for again.
    */
   private applySky(): void {
     const env = this.mapDef.environment;
-    if (this.skyEnv === env) return;
+    if (this.skyEnv === env && !this.stormDraw.hasFailed) return;
     this.skyEnv = env;
     // The environment is the identity test and the map's SIZE rides along: an
     // environment is one map's own module constant, so the same spec object
@@ -3492,7 +3470,7 @@ export class Game {
     // Nothing for the shafts here. Their colour, their air, their reach and the
     // light they are shafts OF are pushed together by `seedVolumetrics` off the
     // ENVIRONMENT — which is not the same trigger as this one: the sky is
-    // repainted only when the spec object changes, and the shafts are re-seeded
+    // stood only when the spec object changes, and the shafts are re-seeded
     // on every install, because a rebuilt pass has nothing in it.
   }
 
@@ -4831,23 +4809,15 @@ export class Game {
     this.prof.end(P.hudDraw);
     this.prof.begin(P.post);
     this.post.update(dt);
-    // After every state has placed the camera: the clouds stand in the world
-    // and are drawn back to front from wherever the eye is this frame. In a
-    // server's match the ring's turn is read off the AUTHORITY's clock, as the
-    // lightning is, so every client's clouds — and their shadows — agree. In
-    // the page's own there is nobody to agree with, and the page's clock is
-    // the one that stops for a pause.
-    this.sky.update(
-      dt,
-      this.cameraSys.camera.position,
-      this.remoteRound ? this.net!.conn.now() / 1000 : null,
-    );
-    // Where the clouds' shadow lies and how far the crossfade has run, pushed
-    // in every state for the drift's reason: the sky moves behind a menu too,
-    // and a shadow held still under a moving cloud is the tell.
+    // In a server's match the clouds are carried by the AUTHORITY's clock, as
+    // the lightning is, so every client's — and their shadows — agree. In the
+    // page's own there is nobody to agree with, and the page's clock is the one
+    // that stops for a pause.
+    this.sky.update(dt, this.remoteRound ? this.net!.conn.now() / 1000 : null);
+    // Where the clouds' shadow lies: a map's, and so pushed in every state.
     this.mats.shadows.setCloudShadow(this.sky.cloudShadowArea, this.sky.cloudShadowRay);
-    // The storm, in every state for the ambience's reason — weather does not
-    // stop for a menu — and after the sky has placed its clouds.
+    // The lightning, in every state for the ambience's reason: weather does not
+    // stop for a menu.
     this.pushLightning(dt);
     // After every state has had its go at the camera, and before the render
     // the shafts are drawn into.
@@ -5822,6 +5792,7 @@ export class Game {
     this.pieceDraw.uninstall();
     this.markDraw.uninstall();
     this.blastDraw.uninstall();
+    this.plumeDraw.uninstall();
     this.debrisDraw.uninstall();
     this.flameDraw.uninstall();
     this.zoneDraw.uninstall();
@@ -5835,8 +5806,7 @@ export class Game {
     // The weapon stays drawn — the kit screen covers the menu — but a failure
     // of it with no round standing is the console's.
     this.viewDraw.onFailed((reason) => console.error(`[view] the weapon cannot be drawn — ${reason}`));
-    this.cloudDraw.onFailed(cloudsFailedOverMenu);
-    this.skyDraw.onFailed(skyFailedOverMenu);
+    this.stormDraw.onFailed(skyFailedOverMenu);
     // …and the bodies' blobs, which only a simulating frame places, so each
     // would stay lit on a floor that is no longer there.
     this.shadows.hideBlobs();
@@ -5884,7 +5854,7 @@ export class Game {
    *
    * What deliberately stays with the caller is the environment and what is
    * about a FIGHT rather than a map: the round applies the environment and
-   * repaints the sky, and owns the flags this page mirrors, the flag markers
+   * stands the sky, and owns the flags this page mirrors, the flag markers
    * and the minimap.
    */
   private installMap(): GameMap {
@@ -6030,8 +6000,8 @@ export class Game {
     // AHEAD of even the run: the `backed` panes, the last of that queue in a
     // round (`GlassDraw`), nearest first, so a pane goes
     // down ahead of the blocks it saves the shading of. Its see-through panes
-    // and every fade are the back-to-front run's, behind the moon at
-    // `"beforeBlended"` (`FarthestRun`).
+    // and every fade are the back-to-front run's, at `"beforeBlended"`
+    // (`FarthestRun`).
     this.glassDraw.install((reason) => this.worldFailed(reason, owner));
     this.blobsBeforeGlass = this.shadows.blobFades.length;
     this.grassDraw.install((reason) => this.worldFailed(reason, owner));
@@ -6042,6 +6012,9 @@ export class Game {
     this.farthestRun.install();
     this.flameDraw.install((reason) => this.worldFailed(reason, owner));
     this.blastDraw.install((reason) => this.worldFailed(reason, owner));
+    // …and the ash's only over a crater: a map without one is not refused for it.
+    // `startRound` has stood this map's sky by this line (`applySky`).
+    if (this.plume.standing) this.plumeDraw.install((reason) => this.worldFailed(reason, owner));
     this.pieceDraw.install((reason) => this.worldFailed(reason, owner));
     this.markDraw.install((reason) => this.worldFailed(reason, owner));
     this.debrisDraw.install((reason) => this.worldFailed(reason, owner));
@@ -6052,13 +6025,8 @@ export class Game {
     // to tell: the round, while one stands — told at once if its pipelines
     // failed already, as every round after one that failed is.
     this.viewDraw.onFailed((reason) => this.worldFailed(reason, owner));
-    // …and the clouds, on the same terms but for one: a failed pipeline is told
-    // only if a ring stands. `startRound` has stood this map's by this line
-    // (`applySky`, ahead of this install), so a ring that came after the failure
-    // refuses its round here, and a map stating none plays on.
-    this.cloudDraw.onFailed((reason) => this.worldFailed(reason, owner));
-    // …and the dome and the moon, on the clouds' terms.
-    this.skyDraw.onFailed((reason) => this.worldFailed(reason, owner));
+    // …and the sky, on the same terms.
+    this.stormDraw.onFailed((reason) => this.worldFailed(reason, owner));
     this.handover.install(map, owner);
     // The bodies' map is no part of the world the handover hands over, but it
     // has no fallback either: a pipeline of it that cannot be built fails the
@@ -6077,6 +6045,7 @@ export class Game {
     // after every other draw there. (No shard or chunk is
     // emissive: the debris has no mask.)
     this.blastDraw.installMask();
+    this.plumeDraw.installMask();
     // …and the fires' after the billows', in the same mask order: after
     // every other draw, the billows' last among them.
     this.flameDraw.installMask();
@@ -6513,7 +6482,7 @@ export class Game {
     // welcome that landed inside the heightfield fetch is news this line owes.
     const team: Team = this.net?.seated ? this.net.team : 0;
     setViewerTeam(team);
-    // The environment goes on before the build: the sky is painted from it,
+    // The environment goes on before the build: the sky is stood from it,
     // and the cel materials the map's meshes are created against read their
     // fog and key light off the uniforms this writes.
     const env = this.mapDef.environment;
@@ -7236,6 +7205,7 @@ export class Game {
    * frame, beside `drawPieces`.
    */
   private drawBlasts(): void {
+    if (this.plume.standing) this.plumeDraw.commit(this.glowAdmits());
     const draw = this.blastDraw;
     if (!draw.installed) return;
     const batches = this.grenadeFx.blasts.batches;
@@ -7338,6 +7308,42 @@ export class Game {
     }
     into.draws = n;
     into.instances = at;
+  }
+
+  private readonly inSight = (x: number, y: number, z: number, radius: number): boolean => {
+    const planes = this.sceneFrame.frustumPlanes;
+    return !planes || inFrustum(x, y, z, radius, planes);
+  };
+
+  /** The same for the ash over a crater: the billows that burn and then the rest, their fire faded in the bloom as its foot is in the air. */
+  private plumePull(into: BlastDraw, glowOn: boolean): void {
+    const eye = this.cameraSys.camera.globalPosition;
+    const { x, y, z, radius } = this.plume.bounds;
+    if (!this.inSight(x, y, z, radius)) return;
+    const n = this.plume.pose(into, eye, this.inSight);
+    if (n === 0) return;
+    const burning = this.plume.burning;
+    if (glowOn && this.blastBloomOf) {
+      this.blastAt.set(x, y, z);
+      this.bloomColour(this.blastBloomOf, 1 - fogAmountAt(Vector3.Distance(this.blastAt, eye)), this.blastBloom);
+      const bloom = this.blastBloom;
+      for (let k = 0; k < burning; k++) {
+        into.glow[k * 4] = bloom.r;
+        into.glow[k * 4 + 1] = bloom.g;
+        into.glow[k * 4 + 2] = bloom.b;
+        into.glow[k * 4 + 3] = bloom.a;
+      }
+      into.maskOrder[0] = 0;
+      into.masks = burning > 0 ? 1 : 0;
+    }
+    into.drawShape[0] = 0;
+    into.drawFirst[0] = 0;
+    into.drawCount[0] = burning;
+    into.drawShape[1] = 0;
+    into.drawFirst[1] = burning;
+    into.drawCount[1] = n - burning;
+    into.draws = 2;
+    into.instances = n;
   }
 
   /** `blastPull`'s scratch: a batch's centre. */
@@ -8112,7 +8118,7 @@ export class Game {
    * the round can use (`PipelineWarmup`) — the round's declared list, asked
    * once for the session, so no body, hull, weapon or pool of ours is stood
    * up here for a pipeline to compile on,
-   * and the map's own, asked by its install. Nothing is drawn for a
+   * the map's own, asked by its install, and its sky. Nothing is drawn for a
    * pipeline's sake: the card's frames are `loading`'s own, from the camera
    * the build left (no vantage is stood at a spawn or a flag: a log on all
    * seven maps showed neither cache creating anything at one). Without a map
@@ -8124,7 +8130,9 @@ export class Game {
       this.finishBakeWait();
       return;
     }
-    wait.warm = new PipelineWarmup(this.renderer.pipelines, this.roundPipelines);
+    // The sky is the map's and not the session's, and is more than its pipelines:
+    // its tiles are made on the GPU, which nothing in the cache counts.
+    wait.warm = new PipelineWarmup(this.renderer.pipelines, [...this.roundPipelines, { name: "the sky", ready: this.stormDraw.ready }]);
   }
 
   /**
@@ -9415,7 +9423,7 @@ export class Game {
   /**
    * Spends this frame's flash on everything a strike lights: the lightning's
    * own key term (every cel material, the grass and the water hold its two
-   * objects by reference), the volume's sky fill, the dome and the clouds —
+   * objects by reference), the volume's sky fill and the sky itself —
    * and, on the frame a strike starts, its own shadow map, drawn once.
    *
    * The clock is the AUTHORITY's in a server's match (`Connection.now`), so

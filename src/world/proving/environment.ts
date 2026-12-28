@@ -53,16 +53,16 @@ export const ProvingEnvironment: EnvironmentSpec = {
   ridgeColor: "#8a7d68",
   ridgeScreeColor: "#9b8b70",
   accentColor: "#7fd0ff",
-  skyColor: "#c3b79c",
+  skyColor: "#a9b5c6",
   /**
-   * Warm haze rather than weather. `fogStart` is far enough out that nothing
+   * Pale dust rather than weather. `fogStart` is far enough out that nothing
    * inside a block is tinted and `fogEnd` is past the diagonal, so the fog
    * grades the horizon and removes no work at all. See the header.
    */
-  fogColor: "#d6c8ab",
+  fogColor: "#d3d8da",
   fogStart: 700,
   fogEnd: 2400,
-  mistColor: "#dccfb4",
+  mistColor: "#d6d0c2",
   mistHeight: 3.0,
   mistStrength: 0.06,
   lighting: {
@@ -101,24 +101,36 @@ export const ProvingEnvironment: EnvironmentSpec = {
     riseSpeed: 0.04,
     drift: [0.82, 0.6],
   },
+  /** Concrete dust, near enough grey: warmer it is the ground, and cooler it is steam against the blue. */
+  smoke: { deep: "#3f3d3c", shade: "#5f5b57", body: "#857f78", lit: "#c0b5a3", away: "#b2b7bc" },
+  /**
+   * Noon (`wgsl/fairSky.ts`; `docs/rendering.md`, "The fair sky"), so that what is measured here
+   * pays for the sky the shipped maps pay for: the layer whole, its shadow and both sets of beams.
+   */
   sky: {
-    zenithColor: "#4a74a8",
-    // Close to `fogColor`, so the dome melts into the hazed rim rather than
-    // cutting against it — the one hard requirement `SkySpec` states.
-    horizonColor: "#d8cbaf",
-    starColor: "#ffffff",
-    starCount: 0,
-    starBrightness: 0,
-    moonColor: "#fff4d8",
-    moonGlowColor: "#ffe2ad",
-    cloudColor: "#a9b2bd",
-    cloudCover: 0.34,
-    cloudLitColor: "#ffeccb",
-    cloudLitStrength: 0.7,
-    discRadius: 12,
-    haloStrength: 0.5,
-    // Carried by ratio from the screen-space pass (0.4 of its own 1.3).
+    // What the glazing and the shafts are tinted with; the sky itself is `fair`.
+    zenithColor: "#3f72b0",
+    horizonColor: "#d4d8d8",
+    moonGlowColor: "#fff0cc",
     air: { intensity: 0.31 },
+    fair: {
+      // Between the grid's streets and its diagonals: seen along its length a stroke is a blot.
+      strokes: 112,
+      shape: [-0.45, 1.5, 1.35],
+      // The sun clear, and no one cloud lying over the whole of the sky overhead.
+      opening: 7800,
+      zenith: "#2c69b2",
+      high: "#72a8d6",
+      // The horizon goes white before it goes to dust: dust straight into blue is khaki.
+      low: "#eee6d8",
+      across: "#cedce6",
+      halo: { color: "#fffaf0", strength: 1 },
+      sun: { color: "#fffef8", radius: 1.0 },
+      cloud: { heart: "#a3b2c6", heartLow: "#c8c8c2", thin: "#dce3ea", thinLow: "#e5e0d2", lit: "#fffdf5", litLow: "#fff8e6" },
+      shaft: { color: "#fff2d4", strength: 0.25 },
+      haze: { color: "#e6dece", strength: 1, high: "#f1f6ff" },
+      shadow: { lit: 0.8, from: 0.55, soft: 0.25 },
+    },
   },
   grade: {
     vignette: 0.18,

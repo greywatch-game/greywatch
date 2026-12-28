@@ -1,6 +1,6 @@
 /**
  * harrowmead/environment.ts — Harrowmead's EnvironmentSpec: palette, fog, sun
- * light, sky, water, drifting hay seed. Pure data — consumed by
+ * light, the evening sky over it, water, drifting hay seed. Pure data — consumed by
  * applyEnvironment/Sky/Volumetrics/WaterSystem/Atmosphere. Fixture light POSITIONS
  * live in layout.ts, not here.
  */
@@ -119,16 +119,16 @@ export const HarrowmeadEnvironment: EnvironmentSpec = {
    */
   ridgeScreeColor: "#464c2e",
   accentColor: "#7fe0a0",
-  // Shows only where the dome does not; held near the horizon band so a gap
-  // never cuts a seam against the fogged downs.
+  // Only the clear colour: it shows where the sky's draw does not, which is nowhere once its
+  // textures are made.
   skyColor: "#c8a87e",
   /**
    * Gold evening haze — the day's dust and damp with the sun in it. Pushed
    * further into the gold (from #d4b28c) when the map was re-lit against the
    * reference frame (`reference-media/visuals.jpg`), whose far houses dissolve
-   * into amber rather than into beige. It still sits UNDER the horizon band
-   * in value, because every distant surface asymptotes to exactly this colour
-   * and the band has to read as the brightest air rather than as more wall.
+   * into amber rather than into beige. It is the air away from the sun, and
+   * toward it is `fair.haze`; the sky's foot is made of the same two, so there is
+   * no band for a far hedge to stand against.
    *
    * `fogStart` comes down 120 -> 100: a low sun wants the depth earlier
    * (Coldharbour went 170 -> 130 for the same reason), so the gold air sits
@@ -278,67 +278,50 @@ export const HarrowmeadEnvironment: EnvironmentSpec = {
     drift: [0.18, 0.15],
   },
   /**
-   * Sunset, painted after the reference frame: an AMBER sky rather than a
-   * blue one going gold at the rim, and banks of faceted cloud lit on the
-   * sun's side. Star field still zeroed — the sun is UP, and a star over a
-   * sunlit field reads as a bug, not an evening.
+   * The cloud's own tones, so an explosion going up into the sky is of one painting with it:
+   * brown in its creases and gold where the sun is on it. A paler `lit` than this is a white
+   * lump in front of cloud lit by the same sun.
+   */
+  smoke: { deep: "#574842", shade: "#7d685b", body: "#a88b73", lit: "#d9ae80", away: "#ad9484" },
+  /**
+   * A fair evening, painted (`wgsl/fairSky.ts`; `docs/rendering.md`, "The fair sky"): amber
+   * toward the sun, rose across from it, a dusty blue overhead, and long broken cloud with
+   * the low sun on its faces. The blue is what the shade on the ground is already lit by
+   * (`skyLightColor`), and it is kept to where the cloud is thin and the eye is lifted: the
+   * lower half of the sky, which is most of what is seen, is this map's gold.
    */
   sky: {
-    // A dusty amber-brown overhead. The blue this replaced (#46679e) was honest
-    // for a clear evening and is not what the reference is — a sky with dust
-    // in it all the way up — and a blue zenith over gold cloud read as two
-    // hours laid on top of each other.
-    zenithColor: "#9c7658",
-    // Near `fogColor` and above it, so the band reads as the brightest air
-    // rather than as more wall. It is also what the lowest clouds haze toward
-    // (`shaders/wgsl/cloud.ts`), so a cloud over the rim melts into the same band.
+    // What the glazing, the water and the shafts are tinted with; the sky itself is `fair`.
+    zenithColor: "#8e8f9c",
     horizonColor: "#efc07c",
-    starColor: "#ffffff",
-    starCount: 0,
-    starBrightness: 0,
-    // The disc: hotter and whiter than its halo, per the sun maps' rule.
-    moonColor: "#ffe2b0",
-    // The air around the disc, and (through seedVolumetrics) the tint on the
-    // shafts. Deep gold, and more saturated than the #ffcc92 it was: the
-    // shafts are SCREENED onto the frame and capped at this colour's own
-    // value, so a pale tint is a pale beam however thick the air.
+    // Saturated, because the shafts are SCREENED onto the frame and capped at this colour's own
+    // value: a pale tint is a pale beam however thick the air.
     moonGlowColor: "#ffd27a",
-    // milkyWayColor omitted — it is not dark yet.
     /**
-     * The cloud is what a sunset is PAINTED on, so this is more of it than the
-     * morning's fair-weather sky carried. The shadow side is a warm grey-brown
-     * rather than the mauve the old noise decks wore: a faceted mass shows its
-     * shadowed side as a SHAPE, and a mauve shape in an amber sky read as a
-     * bruise rather than as the unlit half of a gold cloud. Dark enough that a
-     * bank seen against the sun is a silhouette with a lit rim, which is the
-     * reference's picture of it; the lit colour is a pale peach, because the
-     * lit face of a sunset cloud is the one thing in the sky paler than the
-     * air around it.
+     * Judged looking north-west through the ash rows and the west wood at eye height. The
+     * density is what parts a beam from the shadowed air beside it. The intensity is held to
+     * where the wood still fills with gold and no further: the shafts are laid over the sky as
+     * well, and at twice this they bleach the cloud and the sun out of it.
      */
-    cloudColor: "#735c58",
-    cloudCover: 0.55,
-    cloudLitColor: "#ffdcaa",
-    cloudLitStrength: 0.9,
-    // 14, the sun maps' derivation: 1.35 degrees at moonDistance, which the
-    // emissive boost and the glow kernel read as a small fierce sun.
-    discRadius: 14,
-    // Up from the midday 0.5 to Coldharbour's 0.6 for Coldharbour's reason:
-    // at this hour the air around the sun is the brightest thing in the sky
-    // by a long way, and the halo bleeds below the horizon where the rim
-    // and the west wood occlude it.
-    haloStrength: 0.6,
-    /**
-     * **TUNED BY EYE against the march, the first of the maps to be** — the
-     * ratio-carried 0.38 before it drew no beam anybody could see. What the air
-     * is FOR here is the west wood and the hedgerow gaps: an evening map where
-     * the light comes through things. Judged looking north-west through the ash
-     * rows at eye height, where the reference puts its shafts: the density is
-     * what separates a beam from the shadowed air beside it, and it only
-     * became affordable once the pass stopped ADDING its light (it screens and
-     * caps it now — see `Volumetrics.ts`), because added at this thickness the
-     * whole sun quarter of the frame clipped to white.
-     */
-    air: { density: 3, intensity: 1.2 },
+    air: { density: 3, intensity: 0.55 },
+    fair: {
+      // Neither spawn looks down them (45 and 225) and nor does the sun (315): seen along its length a stroke is a blot.
+      strokes: 100,
+      shape: [0.08, 1.6, 1.4],
+      zenith: "#7b8798",
+      high: "#a9a6a0",
+      low: "#f2b862",
+      across: "#e9b18a",
+      halo: { color: "#ffe29a", strength: 1 },
+      sun: { color: "#fffdf2", radius: 1.15 },
+      // A warm grey-brown at the heart: a mauve one is a bruise in an amber sky.
+      cloud: { heart: "#93776a", heartLow: "#87593f", thin: "#d9b295", thinLow: "#e0a068", lit: "#ffe0ac", litLow: "#ffe8a8" },
+      // Beams toward the sun alone (`wgsl/fairSky.ts`), and faint: there is little cloud for them to come through.
+      shaft: { color: "#ffe0a0", strength: 0.7 },
+      haze: { color: "#edba70", strength: 1, high: "#ffffff" },
+      // Slight and very soft: a field dims as a cloud goes by, and the evening stays a bright one.
+      shadow: { lit: 0.8, from: 0.55, soft: 0.3 },
+    },
   },
   // Up a touch from the morning: this is the hour a real camera vignettes
   // and flares (Coldharbour's note), so the same terms read as a lens

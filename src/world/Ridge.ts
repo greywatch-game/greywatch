@@ -60,9 +60,8 @@
  *   form without one would be putting a hillside where the wall used to be, and
  *   rounds would spark on air along the whole perimeter.
  * - **The crest is authored as an ANGLE from the map centre, never a height.**
- *   Sky.ts culls stars at dome row 0.46 (7.2 deg above the horizon) and cloud at
- *   0.47 (5.4 deg), and paints the dome flat `fogColor` below the horizon — so a
- *   crest that drops under that exposes a band of sky with nothing in it. A
+ *   The lowest few degrees of the sky are haze and nothing else (`wgsl/haze.ts`),
+ *   so a crest that drops into them exposes a band of sky with nothing in it. A
  *   tangent clamped at `MIN_SLOPE` makes the invariant true by construction
  *   instead of by careful authoring, and it makes the corners rise higher than
  *   the sides for free, which is what a valley looks like where two ranges meet.
@@ -119,8 +118,8 @@ export interface RidgeSegment {
 }
 
 /**
- * The floor under the crest's angle: `tan(7.5 deg)`, just over the 7.2 deg
- * (dome row 0.46) where Sky.ts stops painting stars.
+ * The floor under the crest's angle: `tan(7.5 deg)`, over the band at the sky's
+ * foot that is haze and nothing else.
  *
  * It sits barely above the hard limit rather than at the 9.46 deg the old box
  * gave, and that headroom is what makes a pass possible at all. The clamp
@@ -1060,15 +1059,13 @@ export function ridgeSegments(
   const half = size / 2;
   // **`none` is a map saying the horizon is already closed, and it is the one
   // form that emits nothing.** Every other map here needs a landform on its
-  // boundary because there is nothing beyond it: the sky dome is flat
-  // `fogColor` below the horizon and `paintStars` culls the lowest 7.2 deg
-  // outright, so a boundary drawn by nothing shows as a dead band of sky with
-  // the star field stopping in a line above it. What buys the exemption is not
+  // boundary because there is nothing beyond it: the sky is flat haze below the
+  // horizon and for a few degrees over it, so a boundary drawn by nothing shows
+  // as a dead band. What buys the exemption is not
   // the absence of a rim but the presence of something else out there — on
   // Cinderhaven a sea laid past `fogEnd` on every bearing, so the lowest
-  // degrees of the frame are fogged water rather than empty dome, and the
-  // starless band is the one the field's own `altFade` had already faded to
-  // nothing before the cull line. A map that takes this form without laying
+  // degrees of the frame are fogged water rather than empty sky. A map that takes
+  // this form without laying
   // that something owes the picture the other two forms were paying for.
   if (spec?.form === "none") return [];
   // Which landform. Everything below is shared — the stations, the noise, the

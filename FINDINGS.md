@@ -3239,3 +3239,37 @@ behind a summary carrying only what a reader who is NOT editing rendering must
 not violate, plus the pointer — the TRIM the move owes, every measurement,
 worked number and piece of history going to the companion or here. Then
 re-measure the file, and book what is still over it.
+
+---
+
+## 77. The skies drawn in code have never been read on a phone
+
+**Status:** open. What was left when Greyfen took the storm, Hollowmere the moonlit
+night, Cinderhaven the eruption and Harrowmead, Coldharbour, Kurenai and Sarab the fair
+sky (`docs/rendering.md`, "The storm" and the three after it).
+
+### What is measured
+
+- On a desktop card (RTX 4070 Ti SUPER, 2560x1600, held at full clock) the sky, its shadow
+  and both fans of beams cost 0.2-0.3 ms of a 3-4 ms frame with the storm's cloud soft, and
+  painting it added up to 0.12 ms facing the light and nothing overhead; the light version
+  is 0.2 ms under the full one there. The night with its cloud soft cost 0.20-0.33 ms over the
+  painted dome it replaced, and its light version 0.12-0.23; painting it added 0.04-0.15 and
+  0.02-0.06. The eruption costs 0.9 ms facing the mountain and 0.45 away from it over the dome
+  and the ring it replaced, and its light version 0.2-0.4: the dearest of the four, on one
+  of the two maps that were already hard on a tablet. The fair sky costs 0.3-0.55 ms over the
+  same two where it fills the frame, and its light version 0.2-0.25.
+
+### What is not
+
+The light version on a real phone: the fans are 32,768 texels each a frame, at 24 and 14
+steps of two or three reads, and the painted cloud is six reads a pixel of sky at up to four
+taps' slant, one of them of a sixteen-bit tile; a phone's GPU is where either could show.
+
+### How to settle it
+
+A `?gpu&profile` capture on the phone at Greyfen's north-west spawn, facing the light; one at
+Hollowmere, facing the moon; one at Cinderhaven, from the quay, facing the mountain; one at
+Harrowmead, from Orchard Hill, facing the sun; and `?bench=sarab&gpu`, the map with least of its
+frame to spare. Each beside the same on a build with the painted dome (`ae48fd1e`), which is
+not in the tree any more.

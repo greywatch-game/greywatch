@@ -171,7 +171,7 @@ export class ShadowBindings {
   /**
    * The clouds' shadow field (`Sky.cloudShadowMap`), bound on our frame from
    * the next one on. Called once, after `Sky` exists — the texture object is
-   * stable even though its contents are rewritten as the ring drifts.
+   * stable even though its contents are redrawn every frame as the clouds drift.
    */
   setCloudShadowMap(map: OwnTexture): void {
     const was = this.cloudShadowMap;
@@ -185,8 +185,7 @@ export class ShadowBindings {
   /**
    * Where the clouds' shadow field lies and how it is read this frame — see
    * `celCloud` for what each component is. Pushed from `tick` in EVERY state,
-   * after `Sky.update`, because the crossfade moves with the drift and the
-   * drift does not stop for a menu.
+   * after `Sky.update`: a map's sky is stood outside a round.
    *
    * It walks no material: the frame copies the two off these fields.
    */

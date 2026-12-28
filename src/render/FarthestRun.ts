@@ -13,11 +13,9 @@
  * `GlassDraw.surfaces`, or `FADE` plus a drawn fade's index in `FadeDraw`'s
  * arrays), `keys` (each one's distance from the eye) and `draws`, and
  * `masked`, how many of them the mask draws.
- * Invariants: behind the moon at `"beforeBlended"` (`SkyDraw` adds it at its
- * construction, this at each install), where Babylon's transparent list
- * began — past its particles and the moon, which was the first of that list
- * by distance — and ahead of `"afterGroup"`; its mask draw behind the moon's
- * there too, where Babylon's mask drew its blended meshes; **nothing here
+ * Invariants: at `"beforeBlended"`, where Babylon's transparent list began —
+ * past its particles — and ahead of `"afterGroup"`; its mask draw where
+ * Babylon's mask drew its blended meshes; **nothing here
  * orders anything**: which surfaces are drawn, each one's key and the order
  * are the pull's (`Game.farthestPull`: Babylon's `_distanceToCamera`, the
  * square root of the bounding sphere's centre from `globalPosition`,
@@ -77,7 +75,7 @@ export class FarthestRun {
     this.keys = keys;
   }
 
-  /** Draws the run from the next frame on: the caller installs it after the moon's draw at `"beforeBlended"`. */
+  /** Draws the run from the next frame on. */
   install(): void {
     this.uninstall();
     this.removes.push(

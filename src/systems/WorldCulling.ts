@@ -137,7 +137,7 @@
  * ground that draws exactly `fogColor`, so dropping it cannot move a pixel. The
  * terrain and the rim are what the SKY is behind, and `SkySpec.horizonColor` is
  * only required to sit CLOSE to the fog — so a hole cut in the rim is a hole
- * onto a gradient, and the further up the dome it is the less it is fogColor.
+ * onto a gradient, and the further up the sky it is the less it is fogColor.
  * They are also a few hundred meshes against several thousand structures.
  * Drawn by our renderer (X3.5), they keep that answer: no reach, the size
  * gate per surface, the frustum (`reachBoxOf`).

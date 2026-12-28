@@ -53,6 +53,7 @@ fn emissiveWorldVertex() {
  * `GLOW_MASK` faded toward BLACK instead and scaled by the bloom's colour.
  */
 export const EMISSIVE_WORLD_SURFACE = /* wgsl */ `
+#include<celHaze>
 fn emissiveWorldSurface() -> vec4f {
   let col = uniforms.emissivePalette[u32(fragmentInputs.vSlot + 0.5) - 1u];
   let t = clamp((distance(fragmentInputs.vPosW, uniforms.camPos) - uniforms.fogRange.x) * uniforms.fogRange.y, 0.0, 1.0);
@@ -67,7 +68,7 @@ fn emissiveWorldSurface() -> vec4f {
   // into the coverage channel and so what this keeps: an emissive pixel takes
   // no ink in the frame (GlowPass.mask already holds it out) and is city in a
   // probe's cube.
-  return vec4f(mix(col, uniforms.fogColor, t * t), 1.0);
+  return vec4f(mix(col, hazeToward(fragmentInputs.vPosW - uniforms.camPos), t * t), 1.0);
 #endif
 }
 `;

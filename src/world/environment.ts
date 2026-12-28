@@ -30,7 +30,7 @@ export interface LightSpec {
  * **A flash is a second key light with a shadow map of its own**, drawn once
  * along the strike, so every building in the window throws the strike's shadow
  * for a quarter of a second and the moon's shadows never move. The volume
- * lifts whatever can see the sky, the dome and the clouds brighten, and the
+ * lifts whatever can see the sky, the sky itself brightens, and the
  * thunder follows at the speed of sound off `distance`.
  */
 export interface LightningSpec {
@@ -107,78 +107,113 @@ export interface ParticleSpec {
   volume?: number;
 }
 
+/** What every sky drawn in code states: its one layer of cloud, and what that does to the light and the air. */
+export interface CloudLayerSpec {
+  /** How much of the sky it covers, then the heaps' and the billows' share of that (the billows' in its shadow and its beams alone). */
+  shape: readonly [number, number, number];
+  /**
+   * The bearing its strokes run along over the map, in degrees. Across the light's, near
+   * enough, so that every one of them has a side to it.
+   */
+  strokes: number;
+  /** Seconds of its wind already blown when it is first stood, for a map that opens on a moment of its own. Absent is its kind's (`CONFIG.sky`). */
+  opening?: number;
+  /** The beams that come down through its gaps, over the sky and in the fog alike. */
+  shaft: { color: string; strength: number };
+  /**
+   * The fog toward the light, how much of it shows there, what it is multiplied by up against the cloud, and
+   * the power it falls away by round the compass (absent: `CONFIG.sky.storm.hazeFalloff`).
+   */
+  haze: { color: string; strength: number; high: string; falloff?: number };
+  /** The layer's shadow: how lit the ground under it stays, how thick it must be to cast, how soft its edge is. */
+  shadow: { lit: number; from: number; soft: number };
+}
+
 /**
- * The night-sky palette. Everything here is baked or tinted by `Sky`
- * (`src/systems/Sky.ts`); geometry (dome radius, the cloud ring's spread, drift
- * speeds) lives in `CONFIG.sky`. Omitting it leaves the bare clear colour.
+ * One heavy, broken layer of cloud over the map (`wgsl/stormSky.ts`). Its tones come in
+ * pairs: overhead, and `Low`, toward the horizon under the light.
  */
-export interface SkySpec {
-  /** Top of the dome gradient. */
+export interface StormSpec extends CloudLayerSpec {
+  dark: string;
+  darkLow: string;
+  mid: string;
+  midLow: string;
+  bright: string;
+  brightLow: string;
+  /** What is seen through a tear overhead; and low down, at the rim of a break, whose heart is `brightLow`. */
+  open: string;
+  rim: string;
+}
+
+/** What a night drawn in code states (`wgsl/nightSky.ts`), whatever it is lit by. */
+export interface NightSpec extends CloudLayerSpec {
+  /** The sky behind the cloud: overhead, a third of the way up, and along the horizon. */
+  zenith: string;
+  high: string;
+  low: string;
+  /** The air lit round the moon, or over the crater. */
+  halo: { color: string; strength: number };
+  stars: { color: string; strength: number };
+  /** The galactic band. */
+  band: { color: string; strength: number };
+  /** The cloud: at its heart, where it is thin, and where the moon is behind it or the crater under it. */
+  cloud: { heart: string; thin: string; silver: string };
+}
+
+/** A clear night with a moon in it, and thin broken cloud going by. */
+export interface MoonlitSpec extends NightSpec {
+  /** The moon, its seas, and its radius in degrees. */
+  moon: { color: string; seas: string; radius: number };
+}
+
+/** A fair sky with the sun in it, and broken cloud going by (`wgsl/fairSky.ts`). */
+export interface FairSpec extends CloudLayerSpec {
+  /** The open air: overhead, halfway up, and along the horizon under the sun and across from it. */
+  zenith: string;
+  high: string;
+  low: string;
+  across: string;
+  /** The air lit round the sun. */
+  halo: { color: string; strength: number };
+  /** Its disc, and that one's radius in degrees. */
+  sun: { color: string; radius: number };
+  /** The cloud: at its heart, where it is thin, and where the light finds it. Each overhead, and `Low`, toward the horizon under the sun. */
+  cloud: { heart: string; heartLow: string; thin: string; thinLow: string; lit: string; litLow: string };
+}
+
+/** A night over a crater: the column of ash on it (`systems/Plume.ts`) and the cloud that feeds. */
+export interface EruptionSpec extends NightSpec {
+  /** The crater's mouth, in the map's metres, and how wide the ash is where it leaves it. */
+  vent: { at: readonly [number, number, number]; radius: number };
+  /** An edge of the cloud the fire does not reach. */
+  edge: string;
+  /** What the column's smoke goes to at its head: the cloud it feeds. */
+  ash: string;
+}
+
+/**
+ * A map's sky, of one of four kinds, each drawn in code (`systems/Sky.ts`,
+ * `render/StormSkyDraw.ts`). What they share is `CONFIG.sky`'s. Omitting it leaves the bare
+ * clear colour.
+ */
+export type SkySpec = StormySkySpec | MoonlitSkySpec | EruptionSkySpec | FairSkySpec;
+
+/** What every sky states: the air's colours, which the glazing and the water mirror whatever is drawn. */
+interface SkyAirSpec {
+  /** Overhead. */
   zenithColor: string;
-  /**
-   * Bright band at the horizon line. Should sit close to `fogColor` so the
-   * dome melts into the fogged ridge instead of cutting against it.
-   */
+  /** At the horizon. Should sit close to `fogColor`, or a pane and a pond mirror a rim the map does not have. */
   horizonColor: string;
-  /**
-   * The colour about forty degrees up, where the dome turns from one end to the
-   * other. Absent is halfway between them, which over a warm horizon under a blue
-   * zenith is a grey neither of them has in it. From the ground the eye is mostly
-   * below this, so it is what says what colour the sky IS.
-   */
-  midColor?: string;
-  /** Baked star field: colour, count, and 0..1 brightness. */
-  starColor: string;
-  starCount: number;
-  starBrightness: number;
-  /**
-   * The moon hangs opposite the key light's direction, so the disc always
-   * agrees with the shadows. This is just its colour — size is `CONFIG.sky`.
-   */
-  moonColor: string;
-  /**
-   * The broad scattering halo baked around the moon: the air near it lit up,
-   * not the disc itself. Wants to be cooler and dimmer than `moonColor` —
-   * this is the term that decides whether the sky reads as lit or as black.
-   */
+  /** What the light shafts are tinted with (`Game.seedVolumetrics`): the air lit up near the light. */
   moonGlowColor: string;
-  /** Faint galactic band. Omit for an empty sky. */
-  milkyWayColor?: string;
-  /**
-   * The light's own disc, in world units at `CONFIG.sky.moonDistance`.
-   * Defaults to `CONFIG.sky.moonRadius`.
-   *
-   * **Zero means no disc at all**, and it used to switch the light shafts off
-   * with it — `Sky` hands out a zero direction, the contract `Sky.clear()`
-   * documents, and the screen-space pass read that as "nothing to converge on".
-   * **The volumetric pass does NOT inherit that**, and the difference is worth
-   * knowing: it marches the shadow volume rather than converging on a point, so
-   * a sky with no disc still has lit air. Use `air` below to quiet it, and this
-   * for a sky that genuinely has no source to draw.
-   *
-   * No shipped map takes it. Greyfen was the one that did, on an overcast
-   * premise, and half the argument for that premise was a rendering constraint
-   * rather than a look: the old luminance threshold WAS the occlusion test, so
-   * under a lit sky the shafts fired on everything and the only way to be rid
-   * of them was to be rid of the disc. Neither the constraint nor the dodge
-   * survives the march.
-   */
-  discRadius?: number;
-  /**
-   * Peak alpha of the scattering halo baked around the disc. Defaults to
-   * `CONFIG.sky.haloStrength`. This is the term that decides whether the sky
-   * reads as lit; on an overcast map it is also the only thing standing in
-   * for a disc that is not drawn.
-   */
-  haloStrength?: number;
   /**
    * **How thick this map's air is**, as MULTIPLIERS on
    * `CONFIG.graphics.volumetrics` — both optional, both 1 by default, so a map
    * that says nothing gets the config's night village.
    *
    * It lives on the SKY rather than at the top of the spec because the whole
-   * feature already does: `Game.applySky` reads `moonGlowColor` to tint the
-   * shafts, and the light they are shafts OF is the one the disc above draws.
+   * feature already does: `moonGlowColor` above tints the shafts, and the light
+   * they are shafts OF is the one the sky draws.
    * `EnvironmentSpec.grade` is the shape this copies — a block of
    * `CONFIG.graphics` defaults a map may override.
    *
@@ -201,28 +236,38 @@ export interface SkySpec {
    * into the shader source per compile, and a map may not overrule a setting.
    */
   air?: { density?: number; intensity?: number };
-  /**
-   * The cloud masses (`systems/cloudMasses.ts`, lit by `shaders/wgsl/cloud.ts`): the
-   * colour a facet turned AWAY from the key light takes. Wants to sit between
-   * the sky behind it and the ground under it — a cloud's shadow side is lit by
-   * both — and to be clearly darker than `horizonColor`, or a low cloud has no
-   * silhouette against the band it stands in.
-   */
-  cloudColor: string;
-  /**
-   * How much of the sky is cloud, 0..1: a share of `CONFIG.sky.clouds.maxCount`.
-   * A COUNT and not an alpha — the masses are opaque, so a thin sky is fewer
-   * clouds rather than fainter ones. Zero builds no clouds at all.
-   */
-  cloudCover: number;
-  /** The colour a facet square to the key light takes — the lit side. */
-  cloudLitColor: string;
-  /**
-   * How far toward `cloudLitColor` a lit facet goes, 0..1. Below 1 is a light
-   * that does not fully reach the cloud's face: a moon, or a crater glow from
-   * below.
-   */
-  cloudLitStrength: number;
+}
+
+/** A STORM. */
+export interface StormySkySpec extends SkyAirSpec {
+  storm: StormSpec;
+  moonlit?: undefined;
+  eruption?: undefined;
+  fair?: undefined;
+}
+
+/** A MOONLIT night. */
+export interface MoonlitSkySpec extends SkyAirSpec {
+  storm?: undefined;
+  moonlit: MoonlitSpec;
+  eruption?: undefined;
+  fair?: undefined;
+}
+
+/** A mountain on fire under a night. */
+export interface EruptionSkySpec extends SkyAirSpec {
+  storm?: undefined;
+  moonlit?: undefined;
+  eruption: EruptionSpec;
+  fair?: undefined;
+}
+
+/** A FAIR sky, with the sun in it. */
+export interface FairSkySpec extends SkyAirSpec {
+  storm?: undefined;
+  moonlit?: undefined;
+  eruption?: undefined;
+  fair: FairSpec;
 }
 
 /**
@@ -363,6 +408,21 @@ export interface WearSpec {
    * one.
    */
   amount: number;
+}
+
+/**
+ * An explosion's smoke in the colours of the sky it goes up into (`wgsl/blast.ts`), so the
+ * two are one painting. Chosen by eye for each map: worked out from a sky's colours they
+ * come out the sky's hue and not smoke's.
+ */
+export interface SmokeSpec {
+  /** Dark to light: its creases and its underside, its shade, its body, and what faces the light. */
+  deep: string;
+  shade: string;
+  body: string;
+  lit: string;
+  /** What it goes to as it climbs: the cloud overhead. */
+  away: string;
 }
 
 export interface EnvironmentSpec {
@@ -591,6 +651,8 @@ export interface EnvironmentSpec {
   particles?: ParticleSpec;
   /** A storm's lightning. See `LightningSpec`; absent is none. */
   lightning?: LightningSpec;
+  /** The colours an explosion's smoke is painted in. Absent is soot, lit as a wall is. See `SmokeSpec`. */
+  smoke?: SmokeSpec;
   water?: WaterEnvSpec;
   grass?: GrassEnvSpec;
   sky?: SkySpec;
@@ -769,8 +831,8 @@ export function applyClearColor(clearColor: Color4, env: EnvironmentSpec): void 
   const sky = Color3.FromHexString(env.skyColor);
   // Alpha 1, and it is the frame's alpha channel rather than the canvas's: that
   // channel is TRANSLUCENT COVERAGE for `CelInk`, which scales its stroke by
-  // `1 - a`. A pixel of sky carries 1, the dome's literal, on every map; this
-  // clear stands in for the dome on a frame with no map, and nowhere else, every
+  // `1 - a`. A pixel of sky carries 1, the sky's literal, on every map; this
+  // clear stands in for the sky on a frame with no map, and nowhere else, every
   // shipped map stating one. **The kit screen is what that is for**: the card
   // leaves the coverage under it as it found it, so over a clear of 0 the half of
   // the weapon's outline lying on the card is inked and over a 1 it is not, and
@@ -795,6 +857,7 @@ export function applyEnvironment(
 
   const [dx, dy, dz] = env.lighting.direction;
   const lit = env.lighting;
+  const layer = env.sky?.storm ?? env.sky?.moonlit ?? env.sky?.eruption ?? env.sky?.fair;
   mats.setEnvironment({
     lightDir: new Vector3(dx, dy, dz),
     lightColor: Color3.FromHexString(lit.color).scale(lit.intensity),
@@ -805,15 +868,24 @@ export function applyEnvironment(
     skyLightColor: Color3.FromHexString(lit.skyLightColor).scale(
       lit.skyLightIntensity,
     ),
-    // What glazing reflects, and the one thing here taken from the DOME rather
+    // What glazing reflects, and the one thing here taken from the SKY rather
     // than from the lighting block: a reflection is a picture of the sky, so it
     // wants the colour the sky is painted, not the light the sky throws. The
     // other end of that gradient is `fogColor`, which `SkySpec.horizonColor` is
-    // already required to sit close to. A map with no dome falls back to its
+    // already required to sit close to. A map with no sky falls back to its
     // flat clear colour, which is then literally what is overhead.
     skyZenithColor: Color3.FromHexString(env.sky?.zenithColor ?? env.skyColor),
     rimColor: Color3.FromHexString(lit.rimColor).scale(lit.rimIntensity),
     fogColor: Color3.FromHexString(env.fogColor),
+    hazeSun: layer && {
+      color: Color3.FromHexString(layer.haze.color),
+      strength: layer.haze.strength,
+      high: Color3.FromHexString(layer.haze.high),
+      beam: Color3.FromHexString(layer.shaft.color),
+      beamStrength: layer.shaft.strength,
+      from: env.sky?.eruption?.vent.at,
+      falloff: layer.haze.falloff,
+    },
     fogStart: env.fogStart,
     fogEnd: env.fogEnd,
     mistColor: Color3.FromHexString(env.mistColor),

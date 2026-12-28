@@ -79,13 +79,22 @@ export const FRAME_FIELDS = [
   // Hemispheric fill from the sky dome: full strength on up-facing surfaces,
   // nothing underneath. Banded like everything else so the toon look survives.
   { name: "skyLightColor", type: "vec3f" },
-  // The top of the sky dome, which glazing reflects. The HORIZON end of the
+  // The top of the sky, which glazing reflects. The HORIZON end of the
   // same gradient is fogColor, which SkySpec.horizonColor is required to sit
   // close to — the one place that requirement is load-bearing rather than
   // cosmetic.
   { name: "skyZenithColor", type: "vec3f" },
   { name: "rimColor", type: "vec3f" },
   { name: "fogColor", type: "vec3f" },
+  // What the fog is toward the light (`wgsl/haze.ts`): hazeSun's rgb, at the
+  // strength in its w (0, and it is fogColor all the way round); hazeBearing: the
+  // light's bearing, a unit (x, z), and the power it falls away by.
+  { name: "hazeSun", type: "vec4f" },
+  { name: "hazeBearing", type: "vec3f" },
+  // What that air is multiplied by up against the cloud; and the beams standing in
+  // it: their colour, and in w how strong they are.
+  { name: "hazeHigh", type: "vec3f" },
+  { name: "hazeBeam", type: "vec4f" },
   // x = start, y = end.
   { name: "fogParams", type: "vec2f" },
   { name: "mistColor", type: "vec3f" },
@@ -194,9 +203,9 @@ export const FRAME_FIELDS = [
   // cloudShadow: x, y the key-space corner of the field, z 1 / its side in
   // metres, w how LIT a point wholly inside a cloud's shadow is; 1 turns the
   // term off. cloudShadowRay: x, y the light's toward vector as s.xz / s.y, so
-  // a point's key is posW.xz - xy * posW.y; z the crossfade from the field in
-  // R to the one in G; w the soft edge's half-width in field units (CONFIG's
-  // shadow.softness). See `ShadowBindings.setCloudShadow`.
+  // a point's key is posW.xz - xy * posW.y; z nothing's; w the soft edge's
+  // half-width in field units (the map's `shadow.soft`). See
+  // `ShadowBindings.setCloudShadow`.
   { name: "cloudShadow", type: "vec4f" },
   { name: "cloudShadowRay", type: "vec4f" },
   // THE LIGHTNING'S KEY: its light and its map (ShadowSystem.flash) — its

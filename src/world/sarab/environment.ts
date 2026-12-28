@@ -105,6 +105,7 @@ export const SarabEnvironment: EnvironmentSpec = {
    * Pale dust, and the number this whole file is written around. Paler and cooler
    * than the sand, so what is far off comes away from the ground it stands on:
    * dust the colour of the floor makes the floor, the walls and the sky one beige.
+   * Toward the sun it warms to `fair.haze`.
    *
    * `fogStart` is far enough out that nothing inside a quarter is tinted — the
    * old town's lanes are four to six metres wide and a haze that reached into them
@@ -112,7 +113,7 @@ export const SarabEnvironment: EnvironmentSpec = {
    * 1,273 m diagonal, which is the first time that has been true in this tree.
    * See the header.
    */
-  fogColor: "#c0bfae",
+  fogColor: "#d5d8d8",
   fogStart: 150,
   fogEnd: 560,
   /**
@@ -141,7 +142,7 @@ export const SarabEnvironment: EnvironmentSpec = {
    * Hollowmere's 0.45 — and the ramp's own 6 m dead zone keeps your own boots
    * out of it.
    */
-  mistColor: "#c9c4ae",
+  mistColor: "#d2ccbd",
   mistHeight: 4.5,
   mistStrength: 0.14,
   /**
@@ -328,59 +329,50 @@ export const SarabEnvironment: EnvironmentSpec = {
     drift: [1.05, 0.85],
   },
   /**
-   * A hot blue sky going white at the rim, high thin cloud and a hard white disc.
-   * It is BLUE because nothing else on the map is: sand reads as gold against it
-   * and as mud against more of itself. The mosque's dome stays the one saturated
-   * thing in the TOWN, and it stands against the pale band rather than the blue.
-   *
-   * `starCount` is zero and `starBrightness` with it — the dome is baked once
-   * and stars under a midday sun would be eight megapixels of nothing.
-   * `horizonColor` sits on `fogColor` to within a shade, which is the one hard
-   * requirement `SkySpec` states: the dome has to melt into the hazed rim
-   * rather than cut against it, and on a map whose rim is 750 m out and drawn
-   * almost entirely in fog, that join is most of the horizon.
+   * Dust and soot, and a neutral grey under it: warmer than this it is the sand, and against
+   * the blue a cooler one is steam.
+   */
+  smoke: { deep: "#403c39", shade: "#605a53", body: "#857c71", lit: "#bdaf98", away: "#b0b3b6" },
+  /**
+   * Late morning (`wgsl/fairSky.ts`; `docs/rendering.md`, "The fair sky"): a hot blue overhead
+   * going white at the rim, a hard white sun high in the south-west, and a few long streaks of
+   * high cloud. It is BLUE because nothing else on the map is: sand reads as gold against it
+   * and as mud against more of itself. The mosque's dome stays the one saturated thing in the
+   * TOWN, and it stands against the pale band rather than the blue.
    */
   sky: {
+    // What the glazing, the water and the shafts are tinted with; the sky itself is `fair`.
     zenithColor: "#2a6cbc",
-    midColor: "#6fa6d2",
-    horizonColor: "#bcc8c6",
-    starColor: "#ffffff",
-    starCount: 0,
-    starBrightness: 0,
-    moonColor: "#fffbec",
+    horizonColor: "#d0d6d8",
     moonGlowColor: "#ffeec4",
-    cloudColor: "#a3abb6",
-    /**
-     * Raised from 0.28, and it is still among the cheapest things on this
-     * map: the whole ring is one draw, however many clouds are in it. What
-     * cloud is FOR here is distance — the rim is 750 m out and drawn almost
-     * entirely in `fogColor`, so the sky above it is most of what says how far
-     * away that is, and an empty sky says nothing.
-     *
-     * It used to be load-bearing for the shafts as well — the lit tone below
-     * was the only thing besides the disc that crossed the old luminance
-     * threshold, so a thicker deck was the only occluder they had. The
-     * volumetric pass occludes on the shadow map and does not need it, which
-     * leaves this a statement about DISTANCE and nothing else.
-     */
-    cloudCover: 0.52,
-    cloudLitColor: "#fff2d4",
-    cloudLitStrength: 0.72,
-    discRadius: 10,
-    haloStrength: 0.44,
     /**
      * The thinnest air in the tree, which is the premise of the map: a clear
      * desert under a high sun, where what little shaft there is reads as
      * something the DUST does rather than something the town does. The mote
      * field above is the other half of that sentence.
-     *
-     * Carried by ratio from the screen-space pass (0.34 of its own 1.3) and
-     * untuned against the march — see `SkySpec.air`. The threshold beside it
-     * was doing a different job entirely: pale sand under a high sun would have
-     * radiated through a luminance test, and 0.9 was what kept the floor out of
-     * it. The march asks the shadow map, so the floor was never a candidate.
      */
     air: { intensity: 0.26 },
+    fair: {
+      // The two spawns look 45 and 225 and the town looks at the mosque along 307: seen along its length a stroke is a blot.
+      strokes: 160,
+      // Little of it, and high: over an open town a sheet of cloud is a grey day, and none at all says nothing of how far off the rim is.
+      shape: [-0.55, 1.5, 1.3],
+      // The sun clear, thin streaks low over the town, and no gap in one of them round enough to be an eye.
+      opening: 5400,
+      // The horizon goes white before it goes to dust: dust straight into blue is khaki.
+      zenith: "#2867b6",
+      high: "#6da7da",
+      low: "#ede4d4",
+      across: "#cddbe5",
+      halo: { color: "#fffaf0", strength: 1 },
+      sun: { color: "#fffef8", radius: 1.0 },
+      cloud: { heart: "#a7b5c8", heartLow: "#cbc9c0", thin: "#dde4ea", thinLow: "#e6e0cf", lit: "#fffdf4", litLow: "#fff8e2" },
+      // Hardly any: at this height the sun's beams would come down on the town from nothing.
+      shaft: { color: "#fff2d0", strength: 0.25 },
+      // `high` is the rim's, 750 m out and all haze: a pale blue, which is what a far hill is.
+      haze: { color: "#e4dbca", strength: 1, high: "#f3f7ff" },
+      shadow: { lit: 0.84, from: 0.6, soft: 0.25 },
+    },
   },
   /**
    * Four bodies of standing water in a desert, and the palette is written

@@ -75,6 +75,7 @@ export const CEL_SURFACE = `
 #include<celGi>
 #include<celBand>
 #include<celDither>
+#include<celHaze>
 #ifdef CEL_GLASS
 #include<celProbe>
 #include<celProbeBox>
@@ -1222,20 +1223,14 @@ fn celSurface() -> vec4f {
   // What it reflects is built in two goes down the mirrored eye ray: the sky,
   // analytically, and then the city over the top of it out of a cube baked
   // from the map's own geometry. The sky half comes first because it is what
-  // the cube does NOT hold — the bake draws no dome, so everything above the
+  // the cube does NOT hold — the bake draws no sky, so everything above the
   // roofline comes back with alpha 0 and this gradient is what is left there.
   let mirrored = reflect(-viewDir, n);
-  var sky = mix(uniforms.fogColor, uniforms.skyZenithColor,
+  var sky = mix(hazeToward(mirrored), uniforms.skyZenithColor,
     smoothstep(0.0, 0.55, mirrored.y));
   // The sun in that sky, as a HALO rather than a disc, and it is a GLARE rather
-  // than a stand-in for one.
-  //
-  // This used to be justified by there being no disc to reflect:
-  // SkySpec.discRadius was 0 on the one map with glass on it, so a hard disc
-  // here would have been a reflection of something the player could not look up
-  // and see. Coldharbour has a disc now (1.35 degrees of it), and the halo
-  // stays broad anyway — CONFIG.graphics.glass.halo is ~21 degrees, which is
-  // not that disc and is not trying to be. A low sun on a curtain wall is a
+  // than a stand-in for one: CONFIG.graphics.glass.halo is ~21 degrees, where the
+  // disc in the sky is about one. A low sun on a curtain wall is a
   // wide smeared glare across the whole elevation, not a sharp second sun — and
   // the same breadth is what the moon wants on Hollowmere, which is why the
   // number is global.
@@ -1336,7 +1331,7 @@ fn celSurface() -> vec4f {
   // fogColor, so blending fog over fog lands on fog whatever the weight is.
   let fog = clamp((dist - uniforms.fogParams.x)
     / (uniforms.fogParams.y - uniforms.fogParams.x), 0.0, 1.0);
-  col = mix(col, uniforms.fogColor, fog * fog);
+  col = mix(col, hazeToward(fragmentInputs.vPosW - uniforms.camPos), fog * fog);
 
   // Last thing before the write, because the write is the quantiser.
   return vec4f(dither(col), alpha);

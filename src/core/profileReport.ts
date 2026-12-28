@@ -441,10 +441,12 @@ export interface ViewFacts {
  * every world fire and molotov flame drawn, one draw each and one mask draw
  * each that glows (`render/FlameDraw.ts`) — and `fires` says how many. Since
  * report version 29 `drawn` counts the cloud ring's
- * one draw too (`render/CloudDraw.ts`), no pool, and `clouds` says whether it
+ * one draw too, no pool, and `clouds` says whether it
  * was. Since report version 30 `drawn` counts the dome's
- * and the moon's too and `masked` the moon's bloom (`render/SkyDraw.ts`), no pool
- * either, and `sky` says how many were drawn. Since report version 34
+ * and the moon's too and `masked` the moon's bloom, no pool
+ * either, and `sky` says how many were drawn. From report version 39 there is no ring,
+ * dome or moon: `clouds` is absent, `drawn` counts the sky's one draw
+ * (`render/StormSkyDraw.ts`) and `sky` says whether it was. Since report version 34
  * `drawn` counts the backed glazing's draws (a pane
  * group each, `render/GlassDraw.ts`) and `glass` says how many; since
  * version 35 the see-through glazing's too, and the fades' (a spark, a dust
@@ -470,7 +472,7 @@ export interface PoolFacts {
   debris?: number;
   /** Absent before report version 28. */
   fires?: number;
-  /** Absent before report version 29. */
+  /** In report versions 29 to 38 alone. */
   clouds?: number;
   /** Absent before report version 30. */
   sky?: number;
@@ -1293,7 +1295,11 @@ export function buildReport(
     // The frame's delta (the wall clock a row reads) is the loop's own port of
     // Babylon's `getDeltaTime`. A v37 capture reads the same in every field
     // left; its retired ones are Babylon's and may read 0.
-    version: 38,
+    // 39: `pools.clouds` RETIRED, and `pools.sky` is the sky's one draw, drawn in
+    // code on every map: some v38 captures counted that draw in `pools.drawn` and
+    // named it nowhere, their `clouds` and `sky` reading 0. Nothing else changed
+    // meaning.
+    version: 39,
     build: buildStamp(),
     takenAt: new Date().toISOString(),
     reason,

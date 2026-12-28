@@ -44,10 +44,10 @@ import { SarabLayout } from "./sarab/layout";
  * A map: the level data, the conditions it is seen under, and what to call it
  * on a scoreboard.
  *
- * Held by identity, not by id — `Game.applySky` skips repainting eight
- * megapixels of dome when the environment object is unchanged, and the
- * cheapest way to know that is that it is the same object. So a `MapDef` must
- * be a module-level constant, never rebuilt per round.
+ * Held by identity, not by id — `Game.applySky` keeps the sky that stands when
+ * the environment object is unchanged, and the cheapest way to know that is that
+ * it is the same object. So a `MapDef` must be a module-level constant, never
+ * rebuilt per round.
  */
 export interface MapDef {
   /** Stable key. What a saved preference or a URL would name. */
@@ -119,7 +119,7 @@ const HOLLOWMERE: MapDef = {
   id: "hollowmere",
   name: "Hollowmere",
   blurb:
-    "A drowned village under a night fog. Lanes and walled yards make every " +
+    "A drowned village by moonlight. Lanes and walled yards make every " +
     "flag a short fight, and the mist closes the long ones down.",
   layout: HollowmereLayout,
   environment: HollowmereEnvironment,
@@ -128,16 +128,16 @@ const HOLLOWMERE: MapDef = {
 };
 
 /**
- * Greyfen: the same valley on a jungle morning, two hours after sunrise, with
- * the sun coming down through the canopy in shafts. Its layout was forked from
+ * Greyfen: the same valley on a jungle morning, under a storm that is breaking up,
+ * with the light coming down through its gaps in beams. Its layout was forked from
  * Hollowmere's and is diverging; the two share no module and must not.
  */
 const GREYFEN: MapDef = {
   id: "greyfen",
   name: "Greyfen",
   blurb:
-    "The same valley two hours after sunrise, gone to jungle. The canopy " +
-    "takes the sightlines and gives them back in shafts.",
+    "The same valley, gone to jungle under a breaking storm. The canopy " +
+    "takes the sightlines, and the light comes down through the gaps.",
   layout: GreyfenLayout,
   environment: GreyfenEnvironment,
   heights: () => import("./greyfen/heights"),

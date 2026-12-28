@@ -309,8 +309,8 @@ reflection bake, the card stays up until every pipeline of OUR renderer the
 round can use is built, because a pipeline compiled on the frame that first
 needs it costs that frame. **It is a WAIT and draws nothing** — it waits for
 the round's DECLARED list (`Game.roundPipelines`: bodies, hulls, weapon, every
-pool of ours and the irradiance volume's compute, asked once at construction)
-and the map's, which its install asks — and our cache is SEALED once the card
+pool of ours and the irradiance volume's compute, asked once at construction),
+the map's, which its install asks, and its SKY (`StormSkyDraw.ready`) — and our cache is SEALED once the card
 is down (a compile in play is a DEV warning, but for the glow blur's new widths
 on a pixel-ratio change, `GlowBlur.declare`). **A new draw of ours joins that
 list**, or its first use compiles in play: no camera is stood anywhere and
@@ -595,7 +595,9 @@ by what it SAYS** (`PointLightData.shadow`), and the bumped ground variant is at
 **16 of WebGPU's 16 sampled textures per stage** — a new texture owes a PACKING.
 
 **Nothing drawn outside the cel shader gets fog for free**: it owes the fade
-`CelMaterialFactory.setEnvironment` publishes, or it outlives the wall behind it.
+`CelMaterialFactory.setEnvironment` publishes, or it outlives the wall behind it —
+**and what it fades to is `hazeToward(ray)`, never `fogColor`** (`wgsl/haze.ts`): under
+a storm the far air changes with the way one looks.
 
 **The world carries a VERTEX COLOUR buffer and its neutral values are the GL
 defaults** — baked occlusion in the **alpha**, a world marker in the **green**,
@@ -627,13 +629,16 @@ tree owes it.** Everything opaque writes **0** (`CelShader`'s `opaqueAlpha`),
 every alpha-blended draw accumulates into it (`ALPHA_COMBINE`), and `CelInk`
 scales its edge by `1 - a`. **A REFLECTION PROBE inverts it** (`opaqueAlpha` is 1 for a
 bake), so **a shader that hardcodes either value breaks a pass silently** — the
-EMISSIVE palette's **1** and the dome's are deliberate: do not "fix" them.
-**THE SKY HAS NO BABYLON MESH AND IS IN NO BAKE** (`render/SkyDraw.ts`,
-`CloudDraw.ts`). **The DOME is first in the frame and writes no depth**; **the
-CLOUDS write the depth of a point 7 km out**, ahead of everything blended, so every
-surface must be nearer; **the MOON stands behind that depth**, so a cloud rejects
-it and its bloom, and it paints over the particles. **Nothing on the floor writing
-NO depth is OPAQUE**.
+EMISSIVE palette's **1** and the sky's are deliberate: do not "fix" them, nor the smoke's
+that fades into a painted sky (`wgsl/blast.ts`).
+**THE SKY IS DRAWN IN CODE, WHOLE, EVERY FRAME, AND IS IN NO BAKE AND NO MASK**
+(`systems/Sky.ts`, `render/StormSkyDraw.ts`): a STORM, a MOONLIT night, an ERUPTION or a
+FAIR sky (`SkySpec`), one triangle at the far plane behind every opaque surface and ahead
+of everything blended. **Nothing on the floor writing NO depth is OPAQUE**. Its BEAMS are two
+sets: far ones on the sky alone, and near ones that stand on the map, the only ones drawn over
+anything on it. **The cloud of every one is PAINTED (`wgsl/strokes.ts`) and an explosion's smoke takes the map's `smoke` colours to match
+it; the eruption's column IS an explosion's billows (`systems/Plume.ts`, a second `BlastDraw`)**:
+a change to any is judged with a blast in the frame, and along the strokes.
 
 **The world is OPAQUE with exactly one exception, and it is glazing.** Glass you
 can see THROUGH is `getGlass` over a cube `ReflectionSystem` bakes **one per
@@ -677,8 +682,7 @@ are a capture zone's stones, paint, pole and cloth, the GRASS and the WATER** (`
 `GrassDraw`, `WaterDraw`), one nearest-first run, the turf apart, behind the `backed` panes.
 **So is every PARTICLE FIELD, the ash and the rotor wash** (`ParticleDraw`:
 Babylon's `GPUParticleSystem` PORTED, its shaders as compiled, its seeds, its
-gradients and its clock), in creation order, behind the turf and ahead of the
-moon, and **no particle system is Babylon's**. **So is the WHOLE
+gradients and its clock), in creation order, behind the turf, and **no particle system is Babylon's**. **So is the WHOLE
 post chain — the ink, FXAA, the shafts, a stage a rung, the blur and the
 grade** (`render/PostChain.ts`, X5.2c1 to X5.2d: a host of DECLARED stages,
 the first reading the frame, the last active one given the canvas, any other
@@ -1032,8 +1036,7 @@ surface:
   the emissive PALETTE and a world FIRE, which have no mesh, read it at the TAKE, PER SURFACE
   (`BlockHandover`, `takeFire`), so it must be on the part when the build hands it over: it keeps that surface out of the mask alone;
   a spark, disc, scorch or blob has no mesh either and blooms by KIND (`FarthestRun`'s `blooms`: a spark alone). A surface that stays in bloom is faded with distance instead
-  (`Game.bloomColour`); the moon is no mesh, and not in the valley
-  to be fogged out of.
+  (`Game.bloomColour`).
 - `noShadowCaster: true` — excluded from the shadow casters (`BlockHandover`'s pass masks). Flat receivers
   (ground, roads) need it: casting from them is pure shadow acne.
 - `block: "3,2"` — which map block a merged visual came from (the block's side

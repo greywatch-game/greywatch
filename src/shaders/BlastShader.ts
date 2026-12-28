@@ -7,8 +7,9 @@
  * `shaders/wgsl/blast.ts`) and Babylon was made no blast mesh, no
  * `ShaderMaterial` and no mask twin.
  * Owns: `BlastPaint` — the billow's own values (`BlastRecipe`: the drawing,
- * the fire's five inks from `FlameShader`, the soot, the dust, the clock and
- * the mesh's identity `world`) — the soot's colour, and the colour the glow
+ * the fire's five inks from `FlameShader`, the soot, the dust, the tones a map
+ * paints its smoke in, the clock and the mesh's identity `world`), `blastValues` and `paintSmoke`, which the ash
+ * over a crater is made with too (`systems/Plume.ts`) — the soot's colour, and the colour the glow
  * reads as the billow's (`emissiveColor`, the fire's body) — a material KEY
  * like every paint the factory hands out (`MaterialKey.ts`, since
  * `BABYLON_EXIT.md` X6.1c), named `blast`. Made only by
@@ -65,6 +66,7 @@
 import { Color3 } from "../math";
 import { CONFIG } from "../config";
 import type { BlastField, BlastRecipe } from "../render/blastProgram";
+import type { SmokeSpec } from "../world/environment";
 import { FIRE_INKS } from "./FlameShader";
 import { MaterialKey } from "./MaterialKey";
 
@@ -81,6 +83,49 @@ const GLOW = "#ff8a2a";
 /** The dust before a map has said what its floor is. */
 const DUST = "#8a7d68";
 
+/** Everything the billow's program reads, as an explosion has it. */
+export function blastValues(): Record<BlastField, Float32Array> {
+  const b = CONFIG.graphics.blast;
+  const rgb = (hex: string): Float32Array => {
+    const c = Color3.FromHexString(hex);
+    return Float32Array.of(c.r, c.g, c.b);
+  };
+  return {
+    // The identity the thin-instanced mesh was frozen at.
+    world: Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1),
+    shape: Float32Array.of(b.fps, b.lump, b.lumpScale, b.drift),
+    field: Float32Array.of(b.grain, b.climb, b.ragged, b.erode),
+    charColor: rgb(FIRE_INKS.char),
+    time: new Float32Array(1),
+    deepColor: rgb(FIRE_INKS.deep),
+    air: Float32Array.of(b.air),
+    midColor: rgb(FIRE_INKS.mid),
+    rim: Float32Array.of(b.rim),
+    hotColor: rgb(FIRE_INKS.hot),
+    coreColor: rgb(FIRE_INKS.core),
+    sootColor: rgb(SOOT),
+    dustColor: rgb(DUST),
+    smokeDeep: new Float32Array(4),
+    smokeShade: new Float32Array(4),
+    smokeBody: new Float32Array(4),
+    smokeLit: new Float32Array(4),
+    smokeAway: new Float32Array(4),
+    plumeAt: new Float32Array(4),
+    plumeLight: new Float32Array(4),
+  };
+}
+
+/** The tones a map paints its smoke in; absent is the soot's own, lit as a wall is. */
+export function paintSmoke(v: Record<BlastField, Float32Array>, spec: SmokeSpec | undefined): void {
+  v.smokeDeep[3] = spec ? 1 : 0;
+  if (!spec) return;
+  Color3.FromHexString(spec.deep).toArray(v.smokeDeep);
+  Color3.FromHexString(spec.shade).toArray(v.smokeShade);
+  Color3.FromHexString(spec.body).toArray(v.smokeBody);
+  Color3.FromHexString(spec.lit).toArray(v.smokeLit);
+  Color3.FromHexString(spec.away).toArray(v.smokeAway);
+}
+
 /**
  * The billow's paint. One per `CelMaterialFactory`, shared by every blast in
  * the game.
@@ -92,32 +137,17 @@ export class BlastPaint extends MaterialKey implements BlastRecipe {
 
   constructor() {
     super("blast", "blast", { emissiveColor: Color3.FromHexString(GLOW) });
-    const b = CONFIG.graphics.blast;
-    const rgb = (hex: string): Float32Array => {
-      const c = Color3.FromHexString(hex);
-      return Float32Array.of(c.r, c.g, c.b);
-    };
-    this.values = {
-      // The identity the thin-instanced mesh was frozen at.
-      world: Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1),
-      shape: Float32Array.of(b.fps, b.lump, b.lumpScale, b.drift),
-      field: Float32Array.of(b.grain, b.climb, b.ragged, b.erode),
-      charColor: rgb(FIRE_INKS.char),
-      time: new Float32Array(1),
-      deepColor: rgb(FIRE_INKS.deep),
-      air: Float32Array.of(b.air),
-      midColor: rgb(FIRE_INKS.mid),
-      rim: Float32Array.of(b.rim),
-      hotColor: rgb(FIRE_INKS.hot),
-      coreColor: rgb(FIRE_INKS.core),
-      sootColor: rgb(SOOT),
-      dustColor: rgb(DUST),
-    };
+    this.values = blastValues();
   }
 
   /** The world clock: what the drawing runs on, and what the lumps drift by. */
   setClock(seconds: number): void {
     this.values.time[0] = seconds;
+  }
+
+  /** The tones a map paints its smoke in (`EnvironmentSpec.smoke`); absent is the soot's own, lit as a wall is. */
+  setSmoke(spec: SmokeSpec | undefined): void {
+    paintSmoke(this.values, spec);
   }
 
   /**

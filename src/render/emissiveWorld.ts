@@ -39,6 +39,7 @@
  * Contract: `docs/rendering.md`, "The paint palette" and "Our renderer's
  * frame".
  */
+import { WGSL_CHUNKS } from "../shaders/wgsl/chunks";
 import { EMISSIVE_WORLD_SURFACE, EMISSIVE_WORLD_VERTEX, MAX_EMISSIVE_PALETTE } from "../shaders/wgsl/emissiveWorld";
 import { pulledWorld } from "./celVertex";
 import { FRAME_BLOCK, FRAME_TEXTURES } from "./frame";
@@ -139,7 +140,7 @@ export function emissiveWorld(
           label: glow ? "emissive-glow-fragment" : "emissive-fragment",
           groups: [[FRAME_BLOCK, ...FRAME_TEXTURES], [EMISSIVE_BLOCK]],
           varyings: EMISSIVE_VARYINGS,
-          includes: {},
+          includes: WGSL_CHUNKS,
           body: EMISSIVE_WORLD_SURFACE,
           surface: "emissiveWorldSurface",
         },

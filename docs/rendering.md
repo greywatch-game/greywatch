@@ -107,7 +107,7 @@ first one is the trap.** `scene.fogMode` would have been one line —
 `StandardMaterial` has fog built in — but Babylon's is linear/exp over VIEW-SPACE
 z where the cel shader's is `t*t` over the RADIAL distance, so a window over-fogs
 against its own wall through the whole middle of the band and disagrees by up to
-1.4x at the corners; it is also scene-wide, so the sky dome would need opting out
+1.4x at the corners; it is also scene-wide, so the sky would need opting out
 by hand. A `ShaderMaterial` of our own loses `material.emissiveColor`, which is
 what the glow's mask reads to decide what blooms — every lantern, tracer, visor
 and reticle in the game stops glowing.
@@ -128,7 +128,7 @@ so it is under the light term as arithmetic and cannot invert whatever a map
 does. `CONFIG.graphics.ink.tint` is a constant again.
 
 **What is left LIGHT after all of that is the fog, and it is meant to be.**
-Past the fog wall the ink IS `fogColor` — pale green on Greyfen, cream on
+Past the fog wall the ink IS the fog's colour — a dim grey-green on Greyfen, cream on
 Harrowmead — and the surface it outlines is that same colour, because they
 dissolve on one curve. A silhouette against the SKY is where that reads as a
 bright line, the sky being the one thing in the frame the world's fog never
@@ -820,7 +820,7 @@ derived from the bodies behind a plume was painted over the plume at full
 strength and read as ink floating in FRONT of the effect. The channel nothing
 was using carries the answer. Everything opaque writes **0** into it —
 `CelShader`'s `opaqueAlpha` uniform, and a literal 0 in `wgsl/grass.ts` and
-`wgsl/water.ts` — a pixel of sky holds **1** (the dome's literal, and the clear on a
+`wgsl/water.ts` — a pixel of sky holds **1** (the sky's literal, and the clear on a
 frame with no map, `applyClearColor`), and every alpha-blended draw
 accumulates into it with no help at all, because Babylon's `ALPHA_COMBINE`
 blends the alpha channel as (ONE, ONE). The pass then does `edge *= 1 -
@@ -851,12 +851,10 @@ it onto `opaqueAlpha`. (Its third pass, the glow's mask under `GLOW_MASK`,
 writes the bloom's alpha, `glowColor.a`, which is not coverage: the mask is not
 the frame.)
 
-**The CLOUDS write coverage 0 like every opaque surface, and need nothing from the
-ink** — they write the depth of a point 7 km out (see the sky section), past every map's fog
-band, so the ink's own fade has taken their line work off before it is drawn. A
-first version wrote their REAL depth at a few hundred metres and had to write
-coverage 1 to keep Cinderhaven's clouds from being outlined; the far depth retired
-that exception.
+**One opaque thing writes something between, and means it**: a billow of smoke on a map
+that paints its smoke (`EnvironmentSpec.smoke`), once it has risen cold against the cloud.
+Its line is to go as its contrast does, and the ink yields to this channel, so it writes how
+far (`wgsl/blast.ts`, `gone`). It is in no bake, and nothing but `CelInk` reads the frame's.
 
 **It inks the terrain, the grass, the water and the debris, none of which the
 hull touched, and that is kept.** Every blade of grass writes depth, so every
@@ -1759,8 +1757,8 @@ Six things about it are load-bearing:
   writes alpha 1, so a texel is 1 where the bake drew world and 0 where it saw
   nothing — which is exactly where the sky gradient above is what a pane should
   show. The shader composites on that alpha and un-premultiplies by hand, the
-  same arithmetic and for the same reason as the Fresnel composite. The dome is
-  left out because it rides with the camera (`Sky.standSky`) and the box projection below
+  same arithmetic and for the same reason as the Fresnel composite. The sky is
+  left out because it is kilometres off and the box projection below
   would drag it around with the viewer; the panes are left out because a
   blended draw over a transparent clear comes back already multiplied.
 - **The mirrored ray is parallax-corrected against the map's own extent**
@@ -1957,9 +1955,8 @@ grade cannot reach. **The old screen grain happened to be a ~10 LSB dither
 wherever it was attached, and the paper is NOT** — measured on Hollowmere, the
 paper moves 0.7/255 RMS in the darkest band and 5.5 in the brightest, and the
 lit sheet below is what put the dark end there deliberately. That changes
-nothing: the dither was never in the grade, and the fix is at the source. The sky dome was the expected customer and measured as not
-needing it (233 runs against 229): stars, the galactic band and the halo are
-painted over the whole ramp, and the clouds stand in front of it.
+nothing: the dither was never in the grade, and the fix is at the source. The skies drawn in
+code have long clean ramps in them, and each is dithered where it is drawn.
 
 **The scene has no Babylon light at all since `BABYLON_EXIT.md` X5.3d.** A
 shadow map's light only ever defined a shadow camera, and every map's holds
@@ -2396,8 +2393,7 @@ without shadows.
 The rest of the flash: the volume's reserved `giExtra.y` is now the SKY FILL —
 `giSkySeen` reads the probes' own sky visibility, so a street goes white and
 the parlour off it does not (with no volume, everything counts as seeing the
-sky); the dome takes the flash as an emissive colour laid over its texture and
-the clouds on both lit tones. Thunder is `Sfx.thunder`, synthesized, delayed
+sky); the whole sky is lifted by it (`Sky.setFlash`). Thunder is `Sfx.thunder`, synthesized, delayed
 by the distance at the speed of sound (queued, not scheduled — `docs/audio.md`).
 
 **The schedule is cut into EPOCHS and a clock SEEKS into one, never replays to
@@ -2542,8 +2538,7 @@ Babylon having no alpha mode for them). Two more things follow. It draws at
 `"opaque"` (`BABYLON_EXIT.md` X4.6c), where group 0's **ALPHA-TEST list** had it until
 then: a blend has to land after the floor it lies over, and **the floor and the roads
 are at `"beforeAlphaTest"`**, ahead of it ("Our renderer's frame", below), with the
-clouds at `"afterSurfaces"` behind them, which is the one place their far depth is
-written ahead of it. Nothing else is at `"opaque"`. And it writes **no depth**: the
+sky at `"afterSurfaces"` behind them. Nothing else is at `"opaque"`. And it writes **no depth**: the
 floor has written the surface, the blades are drawn before it and test it out where
 they stand, and a sheet that wrote depth wherever it was a hundredth covered would
 hide every coplanar mark laid after it.
@@ -2731,13 +2726,12 @@ spin; no shipped path to one is known.
 one ORDER: each writes no depth, so what lies over what is the sequence they are drawn in, and
 Babylon's transparent list put a fade behind a pane and another in front of it by one sort.
 **So there is one sort of ours over all of them**: `FarthestRun`, the frame's one draw at
-`"beforeBlended"` — behind the moon, which `SkyDraw` adds there at its construction, so the
-moon keeps its place as the first of that list by distance — and farthest first by Babylon's
+`"beforeBlended"`, farthest first by Babylon's
 own key, `_distanceToCamera`: the SQUARE ROOT of the bounding sphere's centre from
 `globalPosition` (two different squares can share a root, so the key is the root), a tie going
 to the mesh that stood first in the scene — the sparks, the discs, the scorch, then the panes,
 then the blobs, which in a first round were made after the panes (`Game.farthestPull`). The
-sparks' blooms go into the glow's mask in that same order, behind the moon's
+sparks' blooms go into the glow's mask in that same order
 (`addGlowMaskBlended`), where the mask's own blended list drew them.
 
 - **A pane is one draw of its group**, under its OWN world matrix: a group of one `PaneBlocks`
@@ -2840,7 +2834,7 @@ grazing end of the Fresnel has to return a PICTURE.
 The composite, in order: the **body** (deep graded toward shallow over a shoal
 and then toward the map's own `floorColor` in the last few centimetres, off the
 baked bed-depth map, lit by the same banded key, ambient and sky fill as the
-ground it sits in); the **mirror** (the map's own dome gradient with the light's
+ground it sits in); the **mirror** (the map's own sky colours with the light's
 glare in it, and a picture of the world composited over that out of a cube
 probe); **Schlick** between them; the **light on the waves**, cut hard; the
 **foam**; the **atmosphere**, copied from the cel shader but for one ramp.
@@ -2987,8 +2981,8 @@ produces a flat wash that looks exactly like a broken sampler:
   Fresnel is weak. A pond is a third of the screen and its Fresnel is 1 at every
   angle a player looks at it from, so whatever that function returns IS the
   water — and a sunset sky is not a gradient between two colours, it is a warm
-  band about twelve degrees up with a cooler zenith over it. `domeAt` is the
-  same four stops `Sky.paintDomeTexture` paints, which is why `WaterEnvSpec`
+  band about twelve degrees up with a cooler zenith over it. `domeAt` lays the
+  map's own zenith, horizon and haze that way, which is why `WaterEnvSpec`
   needs no sky colours of its own.
 
 `ReflectionSystem.bakeWater` holds a **separate probe pool** from the glazing's,
@@ -3003,7 +2997,7 @@ which 11% is wet — so `WaterSystem.bakeDepth` hands over the depth-weighted
 centroid of the WET cells it found on its way past. A round whose world
 failed bakes nothing (as the map editor's build did, until X5.3c) and returns
 strength 0 on the default cube, exactly as the glazing does, which leaves the
-water showing the analytic dome and no more.
+water showing the analytic sky and no more.
 
 ### The light on the waves: cut hard, in degrees, and asked of the waves
 
@@ -3798,26 +3792,13 @@ in, for the shafts the descriptors of their two shadow maps' view and sampler,
 which are their owner's, and the two passes the frame's own clear moved
 (`post-expected.txt`).
 
-**A draw lands at one of SEVEN points of the main pass** (`DrawPoint`), six of
-them about rendering group 0, and in this order every frame (the moon's, the sixth,
-`"beforeBlended"`, is X4.5c's: past the group's particles and ahead of its
-transparent list, where the seam's item 6 told it until X5.3d; see "The sky" — and behind the moon there
-the one back-to-front run of the glazing and the fades, X4.6e's, where that list began).
-**Since X5.3d all six of the group's are told at the draw phase's END, in this
+**A draw lands at one of SIX points of the main pass** (`DrawPoint`), five of
+them about rendering group 0, and in this order every frame.
+**Since X5.3d all five of the group's are told at the draw phase's END, in this
 order** (below): Babylon drew nothing in the group, so nothing of Babylon's
 fell between them, and each list is where the group's list it was named for
 began:
 
-- **`"first"`: as the pass starts, ahead of everything of Babylon's** (X4.5a).
-  It hangs off the draw phase's own observable, right after `begin`, so it is
-  ahead of group 0's opaque list whatever the group holds. **It is the dome's
-  place** (`SkyDraw`, X4.5c): the dome writes no depth and is depth-tested at a
-  600 m radius, so it is right only because everything past 600 m draws AFTER it,
-  and nothing may go here AHEAD of it. An empty list asks nothing of the pass. **Proved**
-  by a throwaway draw of ours at the point, while the dome was still Babylon's: a
-  depthless full-frame red left the frame byte-equal under the dome while its count
-  climbed and showed through where the dome was hidden, and the same triangle
-  writing depth at the near plane hid everything Babylon's and ours.
 - **`"beforeAlphaTest"`: where the group's opaque meshes end and its
   ALPHA-TESTED meshes begin** (X3.5). Babylon had no hook there, so until
   X5.3d the seam WRAPPED the group's `_renderAlphaTest` while the main pass's
@@ -3829,8 +3810,7 @@ began:
   turf", above). **The one run of the zones, the blades and the water is first here**
   ("The one run"). **So are the blocks and the
   scatter, AHEAD of the
-  landform** (since X3.5's measurement): the point is after the sky dome, so
-  the dome's objection to the group's start (below) does not reach it, and a
+  landform** (since X3.5's measurement): a
   building drawn first spares the floor behind it its shading. **And the
   emissive PALETTE, FIRST of all** (X3.6e): Babylon's opaque queue drew it
   ahead of every surface of ours, and first among ours keeps every
@@ -3840,8 +3820,7 @@ began:
   slot of the host's**, whatever order anything was added in, and still ahead of
   the alpha-tested list (X4.5b). It is the one place after EVERY opaque surface,
   Babylon's and ours, and before everything blended, the turf included. **The
-  cloud ring is the one draw here** ("The clouds are geometry"): it is where the
-  mesh was, at the head of Babylon's alpha-tested list. A list of its own rather
+  SKY is the one draw here** ("The sky"). A list of its own rather
   than the last of `"beforeAlphaTest"`'s, because that list is in the order it
   was installed and a world's install comes after the session's constructor.
 - **`"opaque"`: where the group's opaque and alpha-tested meshes end**, before
@@ -3860,8 +3839,11 @@ began:
   which is added at `"opaque"` at every install — a draw added at `"opaque"` at
   `Game`'s construction would land AHEAD of it. **Every particle field is the one
   draw here** ("The particles, ours": the ash since X4.7c, the rotor wash since
-  X4.7d), in creation order: where the group drew its particle systems, ahead of
-  the moon. Babylon's scene held no particle system from X4.7d.
+  X4.7d), in creation order: where the group drew its particle systems. Babylon's
+  scene held no particle system from X4.7d.
+- **`"beforeBlended"`: past the group's particles, where its transparent list
+  began.** The one back-to-front run of the glazing and the fades is the one draw
+  here (`FarthestRun`, X4.6e).
 - **`"afterGroup"`**: after the group has been queued whole, blended meshes
   and all, and before any group above it — none holds anything since X4.3d.
   **The player's whole WEAPON is drawn here** (X4.3c, X4.3d — the one draw at
@@ -3928,11 +3910,9 @@ that includes the FLOOR. **So a mesh that lies on the floor and
 writes no depth must be BLENDED, on group 0's ALPHA-TEST list or at `"opaque"` (the
 turf), never on the opaque list**, or the floor paints over it every frame —
 a rule anyone adding a decal, a mark or a sheet on the ground can break
-without touching the renderer (`CLAUDE.md` states it). The sky dome is the one
-deliberate case: it writes no depth, draws first of all (`"first"`, ours since
-X4.5c), and is MEANT to be painted over by everything. The clouds, at `"afterSurfaces"`,
-land after our blocks and our landform, and write a depth nearer than nothing
-in the world. **The turf lands after the blocks too**, as it did when Babylon's
+without touching the renderer (`CLAUDE.md` states it). The sky writes none
+either, and stands at the far plane, drawn after every opaque surface
+(`"afterSurfaces"`). **The turf lands after the blocks too**, as it did when Babylon's
 opaque list drew them: where its sheet floats over a slab laid level with the
 floor, it blends over the slab's edge (Greyfen's `crossing` row, a grave
 ledger). From X3.3c to X3.5 the blocks drew after the turf and hid that; the
@@ -3941,10 +3921,7 @@ the GPU's time the order is the point: `Game`'s front-to-back sort no longer
 reaches the blocks or the landform, so the loose props are shaded before the
 buildings that hide them, but the floor no longer is — measured at X3.5, the
 blocks drawn ahead of the landform took 4-7% off `gpu.frame` on the paths of
-Greyfen, Sarab and Cinderhaven (`FINDINGS.md` 61 holds what is left). Drawing
-the world at the group's START was weighed and refused: the sky dome writes no
-depth, at a 600 m radius, so a block past 600 m drawn before it would be painted
-over.
+Greyfen, Sarab and Cinderhaven (`FINDINGS.md` 61 holds what is left).
 
 **The attachments are stated ONCE** (`render/targets.ts`, `FRAME_TARGETS`).
 A pipeline is compiled AHEAD of the frame that draws with it, so its formats
@@ -4826,7 +4803,7 @@ bake" above; what it owes this frame is below.
 (`render/TextureMaker.ts`, `Renderer.textureMaker`; `BABYLON_EXIT.md` X5.4d),
 and each is made exactly as Babylon 9.28 made it — read off the device at the
 step's BEFORE, every level of every one a frame binds byte-compared: the grounds' albedos and
-height maps (`world/textures.ts`), the sky's dome and moon, the ash's mote, the
+height maps (`world/textures.ts`), the ash's mote, the
 rotor wash's puff, the scorch, the blob, the clouds' shadow field, the lit
 texel, the no-cloud texel and the water's foam. **The canvases stay the game's
 painting** (`newCanvas`: a document canvas, as `DynamicTexture` made one, or an
@@ -4838,7 +4815,7 @@ canvas, whether it is flipped, whether it is mipped and how it is sampled.
   TEXTURE_BINDING | RENDER_ATTACHMENT` (23) on every one, the full chain where
   mips were asked and one level where not, viewed whole.
 - **A canvas is uploaded by `copyExternalImageToTexture`** with its `flipY`
-  (`DynamicTexture.update()`'s default true; the sky's `update(false)`) and
+  (`DynamicTexture.update()`'s default true) and
   `premultipliedAlpha: false`; a raw texture by `writeTexture` (Babylon wrote the
   cloud field's 512-byte rows through a mapped buffer, the same bytes); the foam
   by `createImageBitmap` over its bytes as `LoadImage` made one.
@@ -4847,8 +4824,7 @@ canvas, whether it is flipped, whether it is mipped and how it is sampled.
   four corners sampling the level above through a sampler that states only
   `minFilter: "linear"`. Babylon built that pipeline synchronously at its boot;
   ours resolves when it resolves, so **a mipped texture has no view until its
-  chain is recorded** — the sky's dome, painted in `Game`'s constructor, waits
-  for it (no frame draws the sky until a map stands), and no draw ever samples a
+  chain is recorded**, and no draw ever samples a
   half-made chain.
 - **A sampler is the descriptor Babylon's cache made** (`SAMPLING`,
   `anisotropic`): flat for a texture with no mips (linear, no mip filter, the
@@ -4857,7 +4833,7 @@ canvas, whether it is flipped, whether it is mipped and how it is sampled.
   trilinear (4 by default, the grounds' 8) and the cloud field at bilinear with
   no mips (`useMipMaps || samplingMode === 2`) — and `w` repeating on every one.
 - **A picture is made ONCE** (`picture` keeps one texture a `Picture`), and a
-  texture released (`release`: the sky's per map, the puff with its rings) is
+  texture released (`release`: the puff with its rings) is
   destroyed after the next frame's submit, never inside a frame that may bind it.
 - **The foam is the page's pending data while it decodes** (`Game.pending`,
   `core/PendingData.ts`; the scene's, as Babylon's `Texture` was, until X6.1h),
@@ -5517,7 +5493,9 @@ at `"beforeAlphaTest"` AHEAD of the pieces** (the billows' meshes were in
 Babylon's opaque queue), and **the mask's after the pieces'**, in the batches'
 own order — the active list's, which the mask's queue kept (one material) —
 each instance's bloom `GlowRules.colour` as `GlowPass` asked it of the mesh,
-by the same vertex module, no depth written, LEQUAL.
+by the same vertex module, no depth written, LEQUAL. The icospheres are drawn INDEXED, so a
+corner its triangles share is lumped once. A second `BlastDraw` is the column of ash over a
+crater ("The eruption").
 
 **The debris (X4.4c): every glass shard and rubble chunk, straight off its
 body's POSE.** A shard is a kit of its own (its eight-cornered prism's
@@ -5727,8 +5705,8 @@ recorded dev-only difference was gone at X4.7d).
   inside the GPU timer, untimed by `gpu.cull`, being no cull). Babylon's dispatch
   ended the main pass from inside group 0 (`_computeDispatch`), which restarted
   with `load`; ours splits nothing, and the bytes say the split cost no pixel.
-- **The draw is at `"particles"`** ("Our renderer's frame"): behind the turf, ahead
-  of the moon, where the group drew its particle systems, in the one list's
+- **The draw is at `"particles"`** ("Our renderer's frame"): behind the turf,
+  where the group drew its particle systems, in the one list's
   creation order — the motes ahead of every ring in every shipped flow (X4.7a),
   and behind them after the map editor's in-memory edit of `particles.count`
   rebuilt the motes while it stood, as Babylon's list put them (X4.7c's
@@ -5751,11 +5729,9 @@ recorded dev-only difference was gone at X4.7d).
   (`ProfileReport.pools.particles`, report version 37); Babylon's counter no longer
   does.
 - **What no row holds** (X4.7a's review): a particle against the see-through
-  panes or the fades (the one back-to-front run, behind the moon at
+  panes or the fades (the one back-to-front run, at
   `"beforeBlended"`), so the order there is held by construction (both points are
-  ours, `"particles"` ahead of `"beforeBlended"`) and not by a frame; the ash's
-  order against the moon is `sky-motes`'s, and a RING's against the moon or the
-  run is held by nothing but that same construction. And no row holds a field
+  ours, `"particles"` ahead of `"beforeBlended"`) and not by a frame. And no row holds a field
   MOVING: the probe does (its clock the frame's own path, the clamp included),
   and its `--against` is the one test of the 540 and 504 seeds a ring draws at
   rest after a reset.
@@ -5845,7 +5821,7 @@ making them, so the walk never meets one.
 exactly `fogColor` and stands in front of ground that draws exactly `fogColor`,
 so dropping it is invisible. The terrain, the roads and the rim are what the SKY
 is behind, and `SkySpec.horizonColor` is only required to sit CLOSE to the fog —
-a hole cut in the rim is a hole onto a gradient, and the further up the dome the
+a hole cut in the rim is a hole onto a gradient, and the further up the sky the
 less it is fogColor. They carry no `metadata.block`, which is what makes that
 mechanical rather than a rule anyone has to remember. **Our renderer keeps the
 answer** since it took them (X3.5): it measures their reach to a box every
@@ -6234,9 +6210,7 @@ all in the counter this finding is named after. Not chased.
   the frame's target at `rgba16float`, five maps at three vantages each held at most
   0.01% of their pixels above 1: the cel shader, the fog and the sky are all AUTHORED
   inside the range, so a wider target is twice the memory for the same picture. What
-  clipped was painted or pushed past 1 by a pass of its own — the sun's halo onto the
-  dome's canvas ("The sky") and the grade's vibrance (above) — and both are fixed
-  where they were done.
+  clipped was pushed past 1 by the grade's own vibrance (above), and is fixed there.
 - **Render scales above 1 are the anti-aliasing for what FXAA cannot see**
   (`CONFIG.graphics.renderScales`): a blade of grass, a ledge's underside or a
   shadow narrower than a pixel is not a jagged edge but a missing one, there on some
@@ -6287,7 +6261,7 @@ all in the counter this finding is named after. Not chased.
   occlusion, and a blended surface that wrote none there must not start writing
   one into the buffer the ink and the blur read. **Every draw in it is OURS**
   since X5.3c (the palette, the visors, the pieces, the billows, the fires, the
-  weapon, the moon), and since X5.4e so is the PASS (`Renderer.recordGlowMask`,
+  sparks, the weapon), and since X5.4e so is the PASS (`Renderer.recordGlowMask`,
   into `FrameTargets.mask`): nothing of Babylon's draws there or opens it.
 - **The mask is SIZED AND DRAWN IN ONE FUNCTION** (`GlowPass.render`), which is
   the whole of the resize rule. It reads the size of the depth it is about to
@@ -6495,26 +6469,9 @@ all in the counter this finding is named after. Not chased.
   so the frame kept one depth image holding the world and the gun that
   the post chain and the glow's mask both read; drawn at the end of group 0, the gun
   is in that image by construction, and the line that switched the clear off
-  went with the group. **The moon
-  disc used to share the group and does not any more**: it drew after every
-  blended mesh in group 0, none of which write depth, so it painted over a
-  capture beacon or a tracer standing in front of it. It is a draw of ours now
-  (`SkyDraw`, X4.5c), after the opaque dome and the clouds and ahead of the blended
-  queue, where it was the first of Babylon's by distance. **Particles are still
-  under it** — Babylon drew a group's particle systems before that queue, and
-  every field, ours since X4.7c (the ash) and X4.7d (the rotor wash), keeps that
-  place (`"particles"`, ahead of the moon's `"beforeBlended"`), so a plume in
-  front of the disc is the one case the move does not fix; it is the owner's to
-  ask for, after X4.7 (`BABYLON_EXIT.md`, "Decisions"). **Nor does it
-  fix the disc's BLOOM**: the glow occludes on depth alone, so the halo is composited
-  over a beacon in front of the disc and saturates it back to white — on Cinderhaven
-  the frame was byte-identical in either group with the glow on, and differed over
-  the disc with it off. The moon has no fog fade to be exempt from, its bloom's
-  colour being stated by `Sky` and no distance asked; the kit screen's test is
+  went with the group. The kit screen's test is
   stated by the weapon's DRAW, which masks
-  its lit parts in every state, while `Game.glowAdmits` answers for the world
-  (every Babylon mesh while there were any, the palette, the visors) — it asked of a rendering group
-  until X4.3d.
+  its lit parts in every state, while `Game.glowAdmits` answers for the world.
 - **The kit screen's backdrop is the one blended surface in the game whose DRAW
   ORDER is load-bearing** (`buildKitBackdrop` in `ViewModel.ts`). It has to cover
   the world and be covered by the weapon. While it was a Babylon mesh the only
@@ -6527,8 +6484,7 @@ all in the counter this finding is named after. Not chased.
   `"afterGroup"`, after everything of group 0's, before the weapon ("The
   weapon, ours"). Its depth test is `always`, which keeps a near wall from
   cutting it; it WRITES depth, which makes the card the surface every depth
-  reader sees (it also once kept the moon, then in group 1, from drawing over
-  it); and the **bloom is composited over the finished frame and so cannot be
+  reader sees; and the **bloom is composited over the finished frame and so cannot be
   covered at all** — `Game`'s `GlowRules.admits` drops everything off the stage
   while the kit is up.
 - **…and it is therefore the one blended surface that must write NO COVERAGE,
@@ -7505,7 +7461,7 @@ renderer, in the main pass and into the glow's mask, in every round, and
 no mesh is made of them** (since X3.7b; `render/WorldBlocks.ts` for the
 frame, `render/WorldGlow.ts` for the mask; `BABYLON_EXIT.md` X3.6d, X3.6e), and
 everything else in the mask is ours too — the bodies, the effects, the fire's
-twin, the viewmodel and the moon (`SkyDraw`, X4.5c) — `GlowPass` drawing
+twin and the viewmodel — `GlowPass` drawing
 nothing there since its mesh path went at X5.3d. There is no Babylon
 draw of the palette left anywhere since X3.7c — its Babylon stages and mask
 twin, which no round and no editor build drew any more, are deleted. The mask is the depth
@@ -7560,12 +7516,11 @@ draw of OURS, by the same vertex module.
 
   First keeps "the palette before every surface of ours", so every tie with
   our world resolves as it did; it stays at `"beforeAlphaTest"`, ahead of the
-  turf and the clouds (an ember on the floor under turf keeps its order); and
+  turf and the sky (an ember on the floor under turf keeps its order); and
   it needs no second `FrameDraw` — the order between two draws at one point is
   their registration order, which is fragile. Rejected: after the blocks
-  (flips the X3.3a tie at every lit window), at `"opaque"` (past the
-  alpha-tested list), and at the group's start (the sky dome objection in
-  "Our renderer's frame", above). The two residues it leaves — an exact tie
+  (flips the X3.3a tie at every lit window), and at `"opaque"` (past the
+  alpha-tested list). The two residues it leaves — an exact tie
   with an unbiased Babylon opaque mesh, none of which is coplanar with a
   palette surface by construction, and palette against palette across two
   blocks — moved no pixel of the bank (`BABYLON_EXIT.md` X3.6e).
@@ -7700,365 +7655,63 @@ before its round gets there is what makes a slowed tracer read as fake. One
 
 ## The sky
 
-Everything overhead is built at runtime by `src/systems/Sky.ts` from the map's
-`SkySpec`: an equirectangular dome texture (gradient, galactic band, stars, the
-moon's scattering halo), a textured moon disc that feeds the bloom, and a ring
-of faceted cloud masses turning slowly about the eye.
+Everything overhead is drawn in code, whole, for every pixel of sky on every frame: a layer
+of painted cloud over a map, and what is behind it. `src/systems/Sky.ts` stands it from the
+map's `SkySpec` and owns every value of it, `render/StormSkyDraw.ts` draws it, and nothing of
+it is a mesh or a picture. A map asks for one of four: "The storm", "The moonlit night",
+"The eruption" and "The fair sky", below. The first is the machine the other three are.
 
-**The dome is painted assuming something occludes the bottom of it**, and that
-something is the valley rim — so the two are a contract, not neighbours. Stars and
-the galactic band are culled below canvas row 0.46 (`if (y > h * 0.46) continue`,
-written twice), no cloud's base stands below `CONFIG.sky.clouds.minElevation`, and
-the gradient runs to flat `fogColor` from row 0.58 down. In elevation that is
-**7.2° for stars and 6° for a cloud's base**, below which nothing is painted at
-all. `Ridge.ts`'s `MIN_SLOPE` is the other
-half of the contract; lowering the rim without moving these cutoffs uncovers a band
-of empty dome.
-
-- **The halo is SCREENED onto the gradient and never added to it.** The dome is a
-  canvas, eight bits a channel, and `lighter` clips each on its own: over an
-  evening's gold horizon the red and the green stopped at 255 while the blue went on
-  climbing, so what stood round Harrowmead's sun was flat lemon — a clipped channel
-  on 23% of a frame facing it, and 19% with the shafts or the grade taken off, which
-  is what said it was in the paint. Over a dark dome the two operators are the same
-  light. The stars and the galactic band are still added: neither reaches white.
-- **A `DynamicTexture` had to be uploaded WHERE IT WAS BUILT, and the cost of not
-  doing it was invisible in the picture** — kept as history: since
-  `BABYLON_EXIT.md` X5.4d no `DynamicTexture` is left (`TextureMaker.picture`
-  uploads a canvas in the call that makes its texture). `update()` was what made one READY,
-  and an un-uploaded texture on a material makes
-  `StandardMaterial.isReadyForSubMesh` return false before it builds an effect
-  — so `scene.isReady()`, which walks every mesh in the scene whether it draws
-  or not, answers FALSE for the life of the process. Nothing in `src/` asks
-  that question, which is exactly why it goes unnoticed: what it breaks is the
-  TOOLING that does. The kit backdrop's paint spent a day inside the
-  bay-follows-the-DOM repaint and took `npm run shots` down on every map with
-  it (`VERIFYING.md` has the hunt). Every `DynamicTexture` was uploaded in its
-  own constructor by the end; what stands for one now (a `Picture`) is uploaded by
-  the `TextureMaker.picture` call that makes its texture, and the one texture
-  that holds the page's readiness while it loads (`Game.pending`, `scene.isReady()`
-  until X6.1h) is the water's foam, whose pending
-  data `TextureMaker.image`'s `whenReady` releases on every path, a failed upload
-  included.
-- **Sky textures are uploaded UNFLIPPED (`flipY: false`, `update(false)` while they
-  were `DynamicTexture`s).** A canvas upload flips Y by default, which maps canvas row 0 to `v = 1` — the *nadir* on Babylon's
-  sphere, whose UVs run `v = acos(y)/PI` down from the zenith. A sky painted top-down
-  and then flipped puts its stars, band and halo under the map and leaves the visible
-  half showing the fog colour the gradient ends on. It does not look upside down; it
-  looks like there is no sky at all, with a moon still correctly placed because the
-  disc is geometry, not paint.
-- **Stars live or die on dome resolution.** 360 degrees of texture against ~50 of
-  screen is a hard magnification, so a dot much over a pixel arrives as a bokeh ball —
-  hence a 4096x2048 dome and `starMaxSize` ~1.6.
-- **The dome wraps, so anything painted near its edge must be painted twice**
-  (`acrossSeam`). The left and right edges are the same piece of sky, a canvas clips
-  instead of wrapping, and the widest mark on the dome is the moon's halo — wider, at
-  these settings, than the moon's own distance from the wrap column. Miss this and you
-  get a bright gradient ending in a straight vertical line down the sky. A
-  repeating `u` is also required (the dome's sampler; Babylon's `DynamicTexture`
-  defaulted BOTH axes to CLAMP) but only fixes the filtering: the seam that shows is in the paint. `v` stays
-  clamped — it runs pole to pole and has nothing to meet.
-
-`Game.applySky()` no-ops when the environment object is unchanged. The map is
-rebuilt every round; the sky is not, and repainting 8 megapixels of dome for an
-unchanged sky is pure cost.
-
-**The dome and the moon are OUR renderer's (`render/SkyDraw.ts`, `render/skyProgram.ts`,
-the bodies in `shaders/wgsl/sky.ts`; `BABYLON_EXIT.md` X4.5c): no
-`sky-dome` or `sky-moon` mesh and no material is made**, as the clouds are not, and
-`Sky` still paints the two textures, on canvases our renderer makes textures of
-(`TextureMaker.picture`, X5.4d).
-What is drawn is what `StandardMaterial` compiled for these two, read off the effect
-Babylon built rather than off its options (`EMISSIVE`, `OPACITY` on the moon,
-nothing lit, fogged, tone-mapped or image-processed): the colour is the CLAMPED sum
-of the emissive colour and the texture, and the alpha 1 on the dome and the texture's
-on the disc. So the moon's boost is what saturates its face, a flash lifts the whole
-dome, and the two are not in any bake.
-
-- **The dome is first in the frame** (`"first"`), opaque, LEQUAL, no depth written,
-  alpha 1. Everything past its 600 m radius is only in front of it because it draws
-  after it.
-- **The moon is after the particles and ahead of the blended meshes**
-  (`"beforeBlended"`, where the seam's item 6 told it until X5.3d), blended by `ALPHA_COMBINE`, no depth
-  written, so it paints over ash and rotor wash in front of it, as Babylon's
-  blended queue did — both ours (the ash since X4.7c, the wash since X4.7d), at
-  `"particles"`, in creation order, the ash ahead of the rings in every shipped
-  flow — and everything blended that is a mesh paints over it. A moon
-  behind its ash would be the better picture and is the owner's to ask for; `sky-motes`
-  is the row that grades the order. It stands at 9 km, behind the depth a cloud
-  writes, so a cloud rejects it. **Its bloom** is a draw of ours in the mask, at the
-  mask's open behind every other draw of ours (`addGlowMaskBlended`), where it was
-  the first of Babylon's blended mask list (the meshes between, each with the depth
-  it is rejected by, cannot be told from either order), LEQUAL against the frame's
-  depth, so a cloud un-blooms it. It has no fog fade: `skyGlow` is the emissive colour
-  at the material's alpha, stated once, and `Game.glowAdmits` is the one question it
-  asks a frame, so it blooms in every state but the kit screen.
-- **Each rides with the camera through a world `Sky` composes as the main pass
-  begins** (`Sky.standSky`, called by the draw), the way `TransformNode.computeWorldMatrix`
-  composed `infiniteDistance` and `BILLBOARDMODE_ALL` until no mesh set them: off the
-  camera's world matrix, whose translation is its view's inverse and not `position` to
-  the last bit, and never in `Sky.update`, which a frozen frame holds still while the
-  camera moves. **The disc is culled as Babylon's walk culled it**, its bounding
-  sphere against the frame's planes in the same call, so a moon behind the eye is no
-  draw in either pass and the census holds one draw for one.
-- **The map with no disc draws no disc, its halo still painted** (`discRadius` 0: no
-  piece, no mask draw, and no texture painted, so the seeded stream runs short by
-  the moon's own draws as it always did).
-- **A failure of the draw is the map's while a sky stands**, the clouds' rule
-  (`SkyDraw.onFailed`).
+- **It is one triangle at the far plane, at `"afterSurfaces"`** ("Our renderer's frame"):
+  behind every opaque surface, so only the sky that shows is shaded, and ahead of everything
+  that writes no depth, so the turf, the ash, a tracer and a capture marker all lie over it.
+- **The rim and the sky's foot are a contract.** The foot is the haze the rim is fogged into
+  (`hazeToward`) and has nothing else in it for a few degrees; `Ridge.ts`'s `MIN_SLOPE` is
+  what keeps a crest above that.
+- **It writes coverage 1**, so the ink draws no line on it, and it is in no reflection bake
+  and no glow mask: a sun and a moon carry their own light.
+- **`Game.applySky()` no-ops when the environment object is unchanged.** The map is rebuilt
+  every round and the sky is not, so its clouds go on from where they were.
+- **What it needs is waited for under the building card, by name** (`StormSkyDraw.ready`,
+  handed to the warm-up beside the round's declared list by `Game.beginWarmup`): its two or
+  three pipelines and two tiles made on the GPU, each made again only for another light. The
+  tiles are why it is a promise of its own: `PipelineCache` counts compiles and nothing else.
+  It draws only off its OWN tiles, never the last map's, whose strokes face another light.
+- **A sky that cannot be made is the round's failure** (`StormSkyDraw.onFailed`, wired at the
+  install to `Game.worldFailed`; the console's with no round standing), as any other draw of the
+  world's is. It is the map's and not the session's, so the next round asks for it afresh.
+  The ash over a crater is drawn by a program of its own, installed on a map with a crater alone.
 
 **The sky owes a state with no map NOTHING, and is not drawn under the photograph
-at all** (decided by the owner at `BABYLON_EXIT.md` X4.5a; `docs/states.md`, "The
-menu sits over no view at all", has the windows it shows in). **Each sky draw's
-`Active` asks whether a map is standing** (`Sky.setStanding`, from `Game.installMap`
-and `teardownMap`), so the menu does no work of ours. `Sky.update` and the painted
-textures stay as they are, the turn being a clock and the paint 5 to 50 ms, so the
-ring's order still reaches the GPU when the turn has moved enough: one `writeBuffer`
-of what moved, the one thing left of it over a menu. What shows through is
-the frame's clear colour (`SceneFrame.clearColor`), set at the boot from the boot map's `skyColor`
-(`applyClearColor`) and after a round the last map's.
+at all** (`docs/states.md`, "The menu sits over no view at all", has the windows it shows
+in). The draw's `Active` asks whether a map is standing (`Sky.setStanding`, from
+`Game.installMap` and `teardownMap`), so the menu does no work of ours. What shows through is
+the frame's clear colour (`SceneFrame.clearColor`), set at the boot from the boot map's
+`skyColor` (`applyClearColor`) and after a round the last map's.
 
-### The clouds are geometry
+### The clouds' shadow on the ground
 
-**They replaced two sphere shells of thresholded fBm, and what retired those was
-the look rather than a cost.** A noise deck is a soft, continuous-tone smear — the
-one register this frame does not draw in — and it had to be widened on purpose,
-because a magnified *hard* alpha contour comes out as torn paper. Its lit side was a
-second additive shell with a per-vertex mask, because a texture has no facets to
-turn toward a light. A pile of lumps has facets, so the key is asked of each one and
-banded like every wall in the village, and the silhouette is an edge the geometry
-draws. `systems/cloudMasses.ts` is the shape (pure arithmetic, `glassFracture`'s
-shape), `shaders/wgsl/cloud.ts` the light with `shaders/CloudShader.ts` its values,
-and **`render/CloudDraw.ts` draws it (`BABYLON_EXIT.md` X4.5b): no
-`sky-clouds` mesh and no material is made**, and `Sky` keeps the turn, the matched clock,
-the painter's order and the shadow, and pushes every value of the ring every frame
-in every state. **A failure of the draw is a RING's**: a pipeline that fails and a
-refused pass reach `onFailed`'s listener only while a ring stands, so a map stating
-none plays on, and the ring stands before the install hands that listener over
-(`applySky`, then `installMap`), so a ring coming after the failure refuses its
-round. The ring's own `cloudEye` is what `Sky.update` was handed and not
-the frame's `camPos`, and its `world` is composed as Babylon composes a node's
-(`Sky.standRing`), so its numbers are the mesh's.
-
-- **One soup, one draw.** The whole ring is a flat-shaded triangle
-  soup — every triangle owns its three corners, which is what gives each facet its
-  own normal — merged once when the sky is applied. Measured: 46k triangles on
-  Harrowmead (`cloudCover` 0.55) and 50k on Coldharbour (0.62), 52k on
-  Cinderhaven, built in ~40 ms once per sky and re-sorted in 0.3-0.5 ms
-  (index upload included) — against 12.6k and 14.1k for the flat piles this
-  replaced. Hollowmere is 0, and a cover of 0 builds no ring, no material and no
-  draw at all.
-- **A cloud is a HEAP OF ROUND LOBES on one flat BELLY, and three kinds make a
-  sky** (`cumulusShare`, `bankShare`, the rest puffs): a CUMULUS is a row of dome
-  lobes swelling toward an off-centre peak, tiers of smaller lobes leaning one way
-  over it and a CROWN of little billows set into its upper surface; a BANK is a
-  long low row of small round lobes; a PUFF is a cumulus at a third of the width.
-  Two subdivisions per lobe, not one. What was photographed the wrong way first,
-  and is now a rule in the file:
-  - **A lobe is never seen WHOLE.** The flat piles before this capped a lump at
-    0.38 of its half-width because separate faceted balls read as "too 3D and
-    solid" — pale boulders hung in the sky. These rise 0.55-0.78, and what makes
-    that safe is that each overlaps its neighbours by most of its width and **every
-    facet buried in another lobe of the same cloud is DROPPED** (`emitLump`,
-    tested against the neighbour's smallest possible surface, `1 - jitter`). All
-    clouds write one depth, so the painter's order alone says which lobe covers
-    which, and a lobe drawn after the one it rose out of painted its buried
-    underside over it: a hard SHELF across the cloud at every tier, which is what
-    made the old piles read as stacked plates.
-  - **One subdivision is a ROCK.** At one, a round lobe draws a polygon for a
-    silhouette and a few big facets across its face, and a heap of those is a
-    heap of stones. At two the outline is a curve with a hand-cut edge, like the
-    canopy's; the jitter is 0.045 for the same reason.
-  - **The crown is what stops a tall cumulus reading as a CLIFF** — without it a
-    tower is two or three smooth domes with straight flanks, a sandstone butte.
-  - **A bank is a ROW OF ROUND LOBES and never a few long ones**, and its ends
-    thin but not to nothing: an ellipsoid many times longer than it is tall ends
-    in a POINT, a row tapering to its last small lobe is a WEDGE, and either one
-    seen end-on is a blade across the sky.
-  - The belly is PRESSED toward the base plane (`BELLY_SQUASH`) rather than
-    clamped onto it (a clamp gave every cloud one smooth slab of floor that the
-    haze shaded like sheet metal).
-  - **A CREASE between lobes was built and taken out.** A baked shadowed seam
-    where one billow meets the next read, photographed, as the STRATA of a rock;
-    each lobe's own terminator separates the billows cleanly without it.
-- **The clouds stand IN THE WORLD, over the map — and that is the rule the first
-  version broke.** It rode at `infiniteDistance` like the dome, and a player
-  walking across Harrowmead watched every cloud walk with them. The ring is now
-  laid out in real metres about the map's centre, `max(minRadius, perMapSize ×
-  size)` out (1200 m on the three small maps, 3000 m on Cinderhaven), so its bases
-  are a few hundred metres up and a cloud slides across the sky as the eye moves
-  under it. **It scales with the map because a ring is only a sky from inside
-  it**: one distance that moved visibly on a 400 m map left Cinderhaven's players
-  walking out from under theirs. 2 km on every map was tried first and slid a cloud
-  four degrees over 150 m of walking, which a player who had just said the clouds
-  followed them would have said again.
-- **Real positions, ONE DEPTH.** A kilometre-wide cloud a kilometre out is not
-  reliably farther than every ridge and crater the camera can see, so a depth test
-  on its real distance draws it over a mountain. The vertex stage projects x and y
-  for real and pins clip z just inside the far plane (so no cloud is ever clipped
-  by it), and the FRAGMENT writes the depth of a point `clouds.depthMetres` (7 km)
-  out ALONG ITS OWN PIXEL'S RAY. Every world surface is nearer, so every one hides a
-  cloud; the disc is stood at `moonDepthDistance` (9 km, scaled so it keeps its
-  angle), so a cloud hides the disc.
-- **Along the ray, never down the view axis — the axis version shipped and flipped
-  the order at the side of the screen.** The buffer stores view-axis z, and the disc
-  9 km out has a z of 9 km × cos(its angle off centre). A constant written as the
-  depth of 7 km DOWN THE AXIS fell behind the disc's past about 39° off centre, so on
-  Cinderhaven the moon sat behind a cloud until the player turned to put it toward
-  the edge of the screen, and then drew in front. A point at radial D on a view ray
-  (x, y, 1) has z = D / |ray|, so the fragment writes `a − (a·n/D)·|ray|` (`a = f /
-  (f − n)`), taking the ray from `fragmentInputs.position` — which makes the clouds'
-  distance and the disc's the same kind of distance at every pixel, and 7 against
-  9 holds everywhere. The ray comes from the pixel position rather than the
-  interpolated view direction so every fragment on one pixel writes bit-identical
-  depth, which the tie below needs.
-- **It cannot simply write NO depth, and that was tried.** The disc's colour was
-  covered, but the glow is occluded by the frame's depth buffer
-  (`GlowPass`), so the disc went on BLOOMING through every cloud in front of it.
-- **One shared depth is why the lumps are drawn back to front.** The buffer cannot
-  say which lump is in front, so `Sky.sortClouds` rewrites the index buffer
-  farthest lump first whenever the eye has walked `resortMetres` or the ring has
-  turned `resortTurn`, and the test is LEQUAL so a later tie wins. **The re-sort
-  is an insertion sort of the last order with `resortSlack` (6 m) of tolerance,
-  and only the RUNS of the index buffer that moved are uploaded**, each one
-  `writeBuffer` over a span of the array (`CloudDraw.writeIndices`), where
-  `Mesh.updateIndices` wrote the whole array at a BYTE offset and `slice()`d a
-  600 kB CPU copy first. The "index buffer" is a storage array the vertex stage
-  reads (`indexData`), as every program of ours pulls. An exact sort reshuffled every near-tie between lobes of one cloud on every
-  re-sort, so even uploading only what moved sent 68% of the buffer; with the
-  slack it is 30-40%, and on a CPU throttled 6x as a phone stand-in a sprint's
-  re-sorts went from 1.4 ms each (4.8 ms a second) to 0.2-0.4 ms (0.8-1.2 ms a
-  second). A tie's order was never information: at a frozen vantage the slack
-  and an exact sort differ in 0.26% of pixels, a few lobes trading which is on
-  top, and neither picture is the right one. Partial and whole uploads were
-  checked pixel-identical. Back-face
-  culling makes each closed lump right on its own. The depth is written per PIXEL
-  rather than interpolated because a per-vertex z/w in float32 near 1
-  wobbles by about one 24-bit LSB, which would speckle every overlap.
-- **The clouds draw at `"afterSurfaces"`** ("Our renderer's frame") — after every
-  opaque surface and before everything blended, the turf and the group's particles
-  and blended meshes among it. After every opaque surface, which until X4.5c was
-  load-bearing because the dome, depth-TESTED at `domeRadius` (600 m), painted over
-  any cloud drawn before it, and which with the dome first in the frame only spares
-  the ring the pixels a surface covers. Before the blended draws, which is
-  load-bearing, because those write
-  no depth, so a cloud drawn after them passes its test wherever they stand
-  against the sky: the clouds had rendering group 2 to themselves once, and every
-  capture ring, beacon, tracer and plume against the sky was drawn over. **The turf
-  is one of those**, which is why the point is ahead of the alpha-tested list and
-  not `"opaque"`, behind it: the ring was on that list until X4.5b
-  (`needAlphaTesting`, which tested nothing), and it and the turf were all the list
-  held, ordered by material id (`RenderingGroup.PainterSortCompare`), the ring's
-  first, because the sky is applied ahead of the map's grass (the turf is at `"opaque"`
-  since X4.6c, the same side of the clouds). The disc
-  (group 0's blended pass, after them) needs no order from them — it stands behind
-  the depth a cloud writes and is rejected by it.
-- **The drift is a TURN of the ring about the map's centre and never of what lights
-  it.** The key is asked of the world normal in the shader, so a cloud coming round
-  into the sun lights on its sun side. A baked colour would carry its lit face away
-  with it, which is the trap the old second shell existed to dodge.
-- **The light is asked of the CLOUD more than of the lobe, and barely of the
-  facet.** The smooth normal every corner carries is its lobe's gradient turned
-  `proxyShare` (0.75) of the way toward the gradient of ONE DOME standing over the
-  whole cloud — the stylised painter's normal transfer. Lit per lobe, every
-  billow in the crown turned its own little terminator to the light and a sunlit
-  face came out spotted with dark crescents, which on Harrowmead's low sun was a
-  heap of stones again; off the dome, the light falls across the mass as one big
-  shape with a scalloped edge, and the billows only break the silhouette. The
-  facet's own normal keeps `facetShare` (0.1) of it, so that one edge still breaks
-  along the facets rather than running as an airbrushed curve.
-- **The shading is cel TONES, every edge a one-pixel `fwidth` cut:** the key cut
-  once just past the equator (`wrap`, -0.1) and again at `highlight` (0.6), so the
-  lit side is two tones (`litStep` 0.8) with a small bright cap where a dome faces
-  the light square; the shadow side split by a SKY FILL (`skyFill`) — its upper
-  facets pulled toward the sky over them, the middle tone every painted cloud has
-  between its light and its belly; a belly a tone darker where the SMOOTH normal
-  faces down, so it is one band along the base; a SILVER LINING on the RIM,
-  looking toward the light; and the dome's colour over everything (`air`) and much
-  more over the low ones on the dome's own schedule (`hazeAtHorizon`).
-- **The LIT side sheds part of that air** (`litAir`, 0.6), and that is what keeps
-  a sunlit face the one thing in its part of the sky PALER than the air round it.
-  Hazed as hard as the shade, Harrowmead's lit face measured #ecc793 against an
-  #e9be80 sky — the sky's own value a little greyer, a pale stone hung in it. The
-  shade keeps the full share, so the haze still sets a far bank behind a near one.
-- **The shadow side is pulled toward the DOME'S GRADIENT behind the pixel**
-  (`shadeSky`), which the fragment rebuilds stop for stop from `zenithColor` and
-  `horizonColor` — a cloud's shade is lit by the sky all round it, so it is a darker
-  patch OF the sky rather than a solid in front of it. **The gradient and never the
-  baked halo**: taken with the halo, a cloud crossing the sun went the halo's own
-  colour and vanished into it.
-- **The wrap was POSITIVE once, and on a low sun that lit the whole cloud.** The
-  lumps are flat, so their tops and bellies have normals nearly square to a light a
-  few degrees up, and a terminator below the equator put all of it on the lit side —
-  peach against a peach sky. The same flatness is why **the lining asks for a LEVEL
-  normal as well as a grazing one**: seen almost edge-on, a flat lump's whole top
-  and belly graze the view, and a graze-only lining went over all of them.
-- **What still washes a cloud out next to the sun on Harrowmead is the SHAFTS, not
-  this shader** — measured by switching `Volumetrics` off at the same frozen
-  vantage, where the same clouds stand clear. That is the map's `air` tuning.
-- The palette is the map's `SkySpec`: `cloudColor` the shadow side before the dome
-  takes its share, `cloudLitColor` the lit one, `cloudLitStrength` how far a lit
-  facet goes toward it, `cloudCover` the share of the ring's count.
-- **Unfogged by the cel fog.** A cloud is SKY; the air it takes is the dome's
-  gradient, not the village's fog wall. On Hollowmere and Greyfen a 78 m fog would
-  otherwise erase the sky entirely.
-
-### The clouds cast shadows
-
-**The ring is laid out in real metres a few hundred up, so a cloud between the
-map and a low sun really does stand in the light's path** — and its shadow is
-computed rather than faked: a patch the shape of the cloud, fading in over a
-soft edge, sliding over fields and rooftops at the ring's drift (a few metres a
-second). The cloud a player sees crossing the disc is the one
-whose shadow they are standing in, because it is the same ray.
-`systems/cloudShadow.ts` is the arithmetic, `Sky` drives it, and `celCloud`
-(`wgsl/chunks.ts`) is how every lit surface reads it.
+The layer is laid out in real metres, so a cloud between the map and the light really does
+stand in the light's path, and the shadow a player stands in is the cloud they see over the
+sun. A pass of the sky's own draws it every frame (`STORM_SHADOW`, `wgsl/stormSky.ts`) into
+`Sky.cloudShadowMap`, and `celCloud` (`wgsl/chunks.ts`) is how every lit surface reads it.
 
 - **A lookup in KEY space, not a shadow map.** A point's key is where its ray
   toward the light crosses y = 0 (`p.xz - s.xz * p.y / s.y`), so one 2D field
-  answers for a roof and the street under it alike. Each lobe's shadow on that
-  plane is an ellipse in closed form — the ellipsoid's quadratic form with the
-  light's direction projected out — so nothing is rendered to make it.
-- **The ellipsoid is the lobe AS DRAWN, belly squash included**
-  (`CloudGeometry.lumpShadowY`). The lobe it was built from hangs up to
-  two-thirds of its own height under the belly the squash presses flat, and a
-  lower point's key lies further toward the sun, so casting from it put a strip
-  of shadow on the SUN side that no drawn cloud cast — a player could see the
-  disc clear under a belly while standing in its shadow. Measured over the 34
-  clouds of the default ring, that ellipsoid reached 29-49% of each cloud's
-  drawn height below its lowest facet; the fitted one is within 0.6% at both
-  belly and crown, the jitter's width. Between the two it is an ellipse fitted
-  to a blunter shape, so a flat belly's corners are the one part it rounds.
-- **What is stored is a FIELD, not coverage** — 0.5 on each lobe's outline,
-  rising inside, MAX over lobes — so a 2-9 m texel still cuts a clean outline:
-  bilinear interpolation of a smooth field moves the 0.5 contour smoothly.
-  Coverage would have been a staircase at the texel's scale.
+  answers for a roof and the street under it alike.
+- **What is stored is a FIELD, not coverage**: 0.5 on a cloud's outline, rising
+  inside. A texel is metres across, and bilinear interpolation of a smooth field moves
+  the 0.5 contour smoothly where coverage would be a staircase at the texel's scale.
 - **The edge is a PENUMBRA, not a cel cut.** It was cut one pixel wide with
   `fwidth` like every other edge, and a hard line sweeping across the whole map
-  read as a wipe rather than weather: a cloud's edge is thinning vapour, not a
-  surface. `shadow.softness` (0.12, carried in `cloudShadowRay.w`) is a
-  half-width in FIELD units, so the fade is a share of each lobe's own radius
-  (±2x it — about ±25-35 m under the default ring, stretched along a low sun as
-  the lobe's shadow is) rather than a fixed number of metres, and `fwidth`
-  stays its floor so a far edge never aliases. The surfaces, the shafts'
-  march and the GI trace all take the same band. It must stay under ~0.2: the
-  field is only written out to 1.5 radii, 0.25 below the outline.
-- **The field covers the ground a player can SEE**, the play square plus
-  `shadow.reach` (450 m) or the map's `fogEnd`, whichever is nearer, at a
-  fixed 256 texels — so 2 m a texel on Greyfen and 9 m on Cinderhaven — and
-  its last twentieth fades to lit, so a shadow runs out rather than stopping on
-  a straight line.
-- **TWO fields crossfaded, never one rewritten on a clock.** A field rewritten
-  every step would move the outline in steps, which is the "low frame rate"
-  complaint the water's twinkle was taken out for. R holds the field at the
-  ring's turn now, G the field one `stepSeconds` (1.5 s) of drift later, and
-  `cloudShadowRay.z` blends them; the outline is the zero of a moving blend, so
-  it slides — measured, it never moved more than 0.8 m (Harrowmead) or 2 m
-  (Cinderhaven) in a tenth of a second across a 30 s drift. A third field is
-  written for the position after, a slice a frame (`texelsPerFrame`), and its
-  upload is STAGED a slice a frame too, so the frame that rolls R/G/next over
-  pays only for the texture copy. If either is late, the crossfade waits at G.
-- **It MINS with the shadows and never multiplies**, and `lit` (0.45) is a floor
+  read as a wipe rather than weather. The map's `shadow.soft` is a half-width in
+  field units (`cloudShadowRay.w`), and `fwidth` stays its floor so a far edge never
+  aliases. The surfaces, the shafts' march and the GI trace all take the same band.
+- **The field covers the play square and `CONFIG.sky.storm.shadowReach` past it**, at a
+  fixed 256 texels, and its last twentieth fades to lit, so a shadow runs out rather than
+  stopping on a straight line. It is REDRAWN every frame and never on a clock, or its
+  outline would move in steps.
+- **RED alone is the shadow.** The green of the same texture is the beams ("The storm").
+- **It MINS with the shadows and never multiplies**, and the map's `shadow.lit` is a floor
   above the maps' own 0.15: a wall's shadow under a cloud's is the same shade as
   either alone, and a cloud's shadow is the whole street rather than one side of
   it — at the maps' darkness a passing cloud turned a village to night.
@@ -8068,14 +7721,12 @@ whose shadow they are standing in, because it is the same ray.
   foliage's translucency takes it too. Grass and water take it beside their
   `shadowVisibility`, and water's glints are all gated by that same value.
   **The shafts take it per march step** (`cloudLitAir`, derivative-free for
-  the loop), so a beam stops where the ground under it goes into shade and
-  the gaps between two clouds' shadows are where the shafts are.
+  the loop), so a beam stops where the ground under it goes into shade.
 - **A reflection bake HOLDS it off** (in the bake's own frame,
-  `fillBakeFrame` through `ShadowBindings.fillFrame(out, true)`; Babylon's
-  bake held it on the materials, `holdCloudShadow`, until X3.7c): a cube is
-  baked once and
-  the shadow moves, so one caught in a bake would stay painted into every pane
-  and pond for the round.
+  `fillBakeFrame` through `ShadowBindings.fillFrame(out, true)`): a cube is
+  baked once and the shadow moves, so one caught in a bake would stay painted into
+  every pane and pond for the round. The near BEAMS in the fog are held off there too, for
+  that reason and because they are laid round the player's eye and not the probe's.
 - **The texture is one more sampler on every cel material, and the bumped
   ground variant is now at 16 of WebGPU's 16 sampled textures per stage** — two
   ground textures, six shadow samplers (the near cascade took the sixteenth),
@@ -8087,39 +7738,18 @@ whose shadow they are standing in, because it is the same ray.
   lights what it hits with the sun (`giTrace.ts`'s `radiance`), and that sun
   is scaled by `cloudLitAt` — `cloudLitAir` to the letter, read off params rows
   13 and 14 with the field bound into the trace pass alone — so a wall under a
-  cloud hands on the key it is actually lit by, and the patch it shades stops
-  reading brighter than a real overcast one. It reaches the volume through
+  cloud hands on the key it is actually lit by. It reaches the volume through
   `LightingView` (`cloudMap`, `cloudArea`, `cloudRay`) beside the key itself,
   the UNHELD area, because a reflection bake's hold is about the cube. It
   follows the drift a sweep late (about a second), which at a few metres a
-  second is inside a probe's spacing. Measured with the cloud field pinned and
-  the camera over the window: turning the GI's cloud term off brightened
-  shadowed pixels 0.11/255 on Harrowmead's dim dusk key and 0.79 on
-  Coldharbour, against controls of 0.001-0.004 — small, as the bounce is small,
-  and banded, so it moves a pixel a whole band or not at all.
-- A light under `minElevation` (4 degrees) or a sky with no cloud turns the
-  whole term off (`cloudShadow.w` = 1).
-- **Cost**, measured with CPU throttled as a phone stand-in: the typical frame
-  is under the 0.1 ms timer grain at any throttle; the worst 1% of frames
-  1.5 ms and a roll-over 1.4-1.6 ms at 6x. **The crossfade is pushed WITHOUT
-  a material walk**: every reader was handed the two vectors by reference in
-  `applyShadow`, so `setCloudShadow` rewrites them in place and touches no
-  material. It walked the cache every frame once — 0.025 ms (0.25 ms at 6x) on
-  Coldharbour's 222 materials — handing each material the object it already
-  held.
-- **In a match the ring's TURN is the authority's clock** (`Sky.update`'s
+  second is inside a probe's spacing.
+- A map that states no sky turns the whole term off (`cloudShadow.w` = 1), and so does a
+  `shadow.lit` of 1, which is the eruption's: it is lit from below. It has no beams either
+  (`shaft.strength` 0), and under a sky with neither the pass is not drawn at all.
+- **In a server's match the clouds are carried by the AUTHORITY's clock** (`Sky.update`'s
   `clock`, `Connection.now` in seconds, as the lightning is), so every client
   stands its clouds — and their shadows — in the same place, and two players
-  cannot disagree about who is in shade. The shape was already the same
-  everywhere, seeded off the map's sky; the turn was the one thing each client
-  accumulated from its own boot. It is kept on `Sky` rather than the mesh so a
-  ring built mid-match is stood at the match's turn, and the shadow's fields
-  are primed on a GRID of whole steps (`primeCloudShadow`) rather than wherever
-  a client first primed, because a crossfade only approximates the field
-  between its two — two clients a step apart in anchor would draw outlines
-  that crossfade's error apart. Measured with two clients joined seven seconds
-  apart: the same turn, the same field pair and the same blend. Offline the
-  turn still accumulates `dt`, in every state.
+  cannot disagree about who is in shade. In the page's own it counts `dt`.
 
 ### The light shafts
 
@@ -8243,13 +7873,10 @@ of the six** — its original argument was three failure modes of the old
 accumulation (a small source, a canopy eating the walk, `decay` running on blocked
 taps) and not one of them exists in a march.
 
-**The phase function reads the KEY LIGHT and not the sky's disc.**
+**The phase function reads the KEY LIGHT and not the sky's.**
 `Volumetrics.setLightDir` takes the negated `EnvironmentSpec.lighting.direction`,
-which is the light whose shadow map it marches. `Sky` derives its disc from that
-same field and then withholds it when a map sets `discRadius: 0` — which the old
-pass read as "switch off" and a march cannot, since a zero vector into the phase
-cosine scatters sideways everywhere. So a sky with no source DRAWN is still air
-lit from where the shadows fall, and `Sky.moonDirection` is gone.
+which is the light whose shadow map it marches. A night over a crater is lit from a
+PLACE, and its air is still lit from where the shadows fall.
 
 **THE SHAFTS ARE SCREENED ONTO THE FRAME AND CAPPED AT THEIR OWN COLOUR, and that
 is what made thick air affordable.** They used to be ADDED: `scene + tint * s`. On
@@ -8274,6 +7901,234 @@ function: g 0.68 is **54x** brighter looking into the light than across it, whic
 is either a white screen forward or nothing at all sideways, and no exposure is
 both. 0.55 is 16x, which an LDR frame can hold at both ends. Raising it is what an
 HDR chain would buy.
+
+### The storm: one layer of cloud, and the light that comes through it
+
+`SkySpec.storm` puts one heavy, broken layer over the map. Greyfen is the map that has it. `shaders/wgsl/stormSky.ts` is the
+layer, `shaders/wgsl/strokes.ts` the strokes it is painted in, `shaders/wgsl/haze.ts` the
+air under it, `render/StormSkyDraw.ts` the draw, `Sky` the owner of every value, and
+`CONFIG.sky.storm` and `CONFIG.sky.strokes` the numbers.
+
+**It is drawn whole, for every pixel of sky, on every frame, and nothing is kept from
+one frame to the next.** A panorama repainted on a clock and cross-faded was tried and
+refused: it is soft by design and it jumps at every handover. What a frame reads is two
+tiling squares made on the GPU once a session, one of noise (`stormTile.ts`) and one of
+brush strokes (`strokes.ts`), each at several sizes slid down the wind at its own rate. The
+layer drifts because the readings slide, and its clouds change shape because they slide
+apart. The slides are taken in turns of the tile on the CPU, in doubles: a match's clock is
+large enough that a shader's floats would step.
+
+- **It is a sheet over the MAP**, 1400 m up, over a ground that curves away so that it
+  comes down to the horizon.
+- **It is torn low down on the light's side, banked along the horizon and closed
+  overhead** (`openedAt`), by where each place on it is seen from. The beams ask the same
+  function of the same place, so what is seen as a gap is what lets light through.
+- **Its shadow is a pass into `cloudShadowMap`**, redrawn every frame ("The clouds' shadow on
+  the ground").
+
+**The cloud is PAINTED, because the smoke under it is drawn.** An explosion is flat tones
+with torn edges and an ink line (`docs/grenades.md`), and it goes up into this sky: against
+soft vapour, however good, it looked pasted on a photograph, and that is what the first
+version of this sky was. Drawing the cloud as the smoke is drawn, in lit lumps, was tried
+and refused as well. The two are one PAINTING and not one drawing: a cloud has strokes and
+no line, smoke has lumps and a line, and they share their colours. `reference-media/new-sky.jpeg`
+and `volcano-blend.jpeg` are what that was judged against.
+
+- **One edge of a stroke is crisp and the other is soft**, the crisp one to the light
+  (`strokes.ts`, G). All soft is a photograph and all crisp is camouflage.
+- **The tones are near one another**, laid coat over coat from great strokes to small, and
+  the bright ones are only the rims that face the light.
+- **An edge is torn only beside an edge, and by as much as it is steep.** Tearing laid over
+  the whole tile leaves specks in the open and holes in the slight rises, and a player called
+  it paint thrown at a canvas.
+- **Small strokes gather along the great ones**, so a cloud's middle is at rest.
+- **The strokes sweep to one side past the map** (`strokes.sweep`). Straight, they all run to
+  one point, and looking down them each is squeezed from a streak to a drip. So a change here
+  is looked at ALONG the strokes, both ways (155 and 335 on Greyfen), and at several moments
+  of the drift: from the side everything is flattering.
+- **What the sheet is thick and thin in runs as the strokes do** (`strokes.banks`): a round
+  bank shows through them as a hole.
+- **The bearing is the map's** (`CloudLayerSpec.strokes`), near enough across its light.
+- **The tile is sixteen bits a channel**, 43 MB with its chain and 11 on the light sky: in
+  eight an edge crossing a slow rise is a saw.
+
+**There are two sets of beams, by how far off they are, and that is the rule here.** What
+stands kilometres away goes along with a walking eye, as the moon does; what stands
+between the eye and a tree cannot. One fan by direction alone was drawn over both at
+first, and a player found it by strafing: the beams went along with them while the trees
+the beams crossed stayed where they were.
+
+- The **FAR** beams come through the sheet's own gaps and are drawn on the SKY only,
+  behind the mist.
+- The **NEAR** beams are columns down the light, standing at places on the map and
+  creeping with the wind, gathered over the band the map's fog fills. They are the only
+  ones drawn over anything that stands on the map. Stepping sideways at Greyfen's
+  north-west spawn moves them as something 56-59 m away.
+- **Anything drawn in front of the world has to move like something in front of the
+  world**, so a change here is tested with a side step and not only standing still.
+
+Every beam of one far light meets the others at that light, so either set is a picture in
+ANGLES ROUND THE LIGHT: two fans, each 1024 texels round by 32 out and cut into four
+strips, laid by the shadow's pass into the GREEN of its texture. That packing is why the
+beams cost no texture, on a ground variant that has none to spare.
+
+**The fog is `hazeToward(ray)` and never `fogColor`**, in every shader that fogs: under a
+storm the far air is warmer toward the light and darker up against the cloud, and has the
+near beams in it. The sky's foot is made of the same function, or a far palm would stand
+in a different air from the sky behind it. On a map that states no sky it returns `fogColor` to
+the bit and reads no texture.
+
+**The fog has to be darker than the beams.** A pale mist along the ground keeps soldiers
+easy to see and washes the beams out; it was tried, and looked lit from nowhere. The dark
+one costs contrast past 34 m (a soldier stands 6.8 off what is behind them, in Lab, where
+the clear morning gave 11.4), which is accepted on this map by its owner's decision.
+Turning the canopy's own shafts up (`sky.air`) is not the way to more light: it draws no
+more of them and bleaches everything toward the sun.
+
+**A phone draws the same picture off tiles half the side, and its beams in fewer steps**
+(`STORM_LITE`: any page whose pointer is a finger, or `?skylite`). Cost at 2560x1600 on a
+desktop card, sky, shadow and both fans: 0.2-0.3 ms with the cloud soft, and painting it added
+at most 0.12, facing the light, and nothing overhead. A phone's own reading is owed
+(`FINDINGS.md` 77).
+
+### The moonlit night: the same sheet, thin, over a sky with a moon in it
+
+`SkySpec.moonlit` is Hollowmere's. It is the storm's machine — the sheet, its noise tile
+and its drift, the shadow's pass, both fans of beams, `hazeToward` — with another surface
+(`shaders/wgsl/nightSky.ts`) and its own numbers (`CONFIG.sky.moonlit`). Its cloud is
+PAINTED in the storm's strokes, by every rule above, with the night between them; its
+smoke has colours of its own (`EnvironmentSpec.smoke`). The define `STORM_OPEN` is what every sky
+but the storm shares its shadow pass by: an open sky's sheet is not torn, banked or closed by
+where it is seen from (`openedAt` is 0).
+
+- **A tear may not go through a cloud here** (`coat`'s `bite`). A storm's opens on more
+  cloud and is a stroke; against a dark sky it is an eye looking out, so on this map a tear
+  reaches out from an edge a little and in from it a third of that. A small one is still
+  seen now and then beside an edge.
+- **Few strokes lie out over the stars**: the small ones keep to the great ones and fill
+  them, or the whole sky is ruled with lines.
+- **Everything small is sized in ANGLES and never under a pixel.** Stars painted on a dome
+  were texels, soft at any size and dashes overhead, where its columns meet. These are laid
+  one to a cell on a cube round the eye and drawn per pixel, so they are points in every
+  direction and at every render size. None twinkles: a light moving by itself in a still sky
+  reads as a fault.
+- **The moon is drawn in the picture's plane** and not as a cap of the sphere, so it is a
+  circle at the frame's edge as in its middle. Its seas are the real ones, in their places,
+  run together and broken along the shore. They are a grey LIGHTER than the lit air round
+  the disc: at that air's own tone they are holes in it.
+- **The glow round the moon is kept close to it.** A wide one was tried first, and the
+  south-east was a blue day with a moon in it. The light goes into the cloud instead:
+  silver along the edges near the moon and where the moon is behind it, dark at its heart.
+- **The cloud is thinner in front of the moon** (`parted`), so the thing the sky is lit by is
+  seldom hidden for long.
+- **The galactic band is mostly the density of the faint stars.** As dust, over a roof, it
+  is smoke.
+- **There is no disc in the bloom** and nothing in the glow's mask: the halo is in the
+  picture, behind the cloud.
+
+The key went from 0.78 to 1.35 with it, for the ground to have a moonlit side: a soldier
+stands a median 8.9 (Lab) from what is behind them, where the dome's night gave 6.8. Cost
+at 2560x1600 on a desktop card over the painted dome, with the cloud soft: 0.20-0.33 ms, and
+0.12-0.23 ms for the phone's. Painting it added 0.04-0.15 and 0.02-0.06, the most of it
+facing the moon, and moved the soldiers' contrast not at all.
+
+### The eruption: the explosions' own billows, on a crater
+
+`SkySpec.eruption` is Cinderhaven's: the night above, over a mountain on fire. It has two
+halves and one rule, which is that **the volcano and a shell going off in front of it are
+drawn by one program, in one set of colours**. The first version was a column of soft ash
+painted into the sky. It was good against the sky and wrong in the game, where drawn smoke
+stood in front of it, and the player who refused it said why: a volcano joins the ground to
+the sky, so nothing can be one thing on the ground and another up there. `volcano-blend.jpeg`
+in `reference-media/` is what this one was judged against.
+
+- **The column is real billows at a real place** (`systems/Plume.ts`): instances of an
+  icosphere on the crater, drawn by `wgsl/blast.ts` under `PLUME` in the map's `smoke`
+  colours. They write depth, so the ridge and the houses hide them and the ink finds their
+  edges. From the works, 300 m off, it stands over the player; from the quay it is a
+  landmark. Nothing decides anything by it: no ray, no bot and no server has heard of it.
+- **Where each billow is, is a function of the sky's clock**, in doubles, so it climbs every
+  frame, never steps, and is the same column on every client. One is born small inside the
+  crater and is all wisps before it is born again. `slow` is the shader's clock: at an
+  explosion's own speed a cloud a hundred metres across boils.
+- **A billow is ROUND at this size.** At an explosion's lumps it was mottled granite, eight
+  hundred metres off. Its light is one clean terminator, and the column has a lit side of its
+  own over that (`b.w`), or it is a heap of lit balls. Its pen line is drawn in the shader.
+- **It is modelled by a light of its own** (`column.light`), from the town's side and high,
+  not by the key, which comes from behind it. The fire is on the undersides, and only near
+  the foot: warm all the way up it is a flame.
+- **The head becomes the cloud** by going to `ash` as it climbs, its line with it, while the
+  sheet over the crater and down the wind (`eruption.canopy`) is closed in that same `ash`
+  and lit from under. Without the ceiling the head was a pale lump with stars behind it.
+- **The light is at a PLACE.** Which way the crater lies is taken off the camera every frame
+  (`Sky.standStorm`), and the haze is warm toward it (`CelMaterialFactory.hazeFrom`; in a
+  reflection bake, from where the probe is), not
+  toward the key. There are no beams and no cloud shadow under it: it is lit from below.
+- **It costs pixels and not corners**, so what is saved is pixels: the billows go down
+  nearest first; only those with fire on them (`Plume.burning`, ahead of the rest) are drawn
+  into the glow's mask; and the noise that breaks one into wisps is asked only of one that is
+  breaking, which is why its edge is not bitten before that, as an explosion's is.
+
+Cost at 2560x1600 on a desktop card over the dome and the ring it replaced: 0.9 ms facing the
+mountain, about half of it the column's, and 0.45 ms facing away; the phone's, 0.2-0.4 ms. A
+soldier stands a median 10.7 (Lab) from what is behind them, where the old sky gave 11.4: the
+difference is past 34 m, in the warm haze.
+
+### The fair sky: broken cloud over open air, with the sun in it
+
+`SkySpec.fair` is Harrowmead's, a clear summer evening, Coldharbour's, an hour before dusk
+over the sea, Kurenai's, a still autumn dusk, Sarab's, late morning over a desert, and the
+DEV proving ground's, noon, which is there to be paid for as a shipped map's is. It is
+the storm's machine again (the sheet, the strokes, the shadow's pass, the beams, `hazeToward`)
+with a surface of its own (`shaders/wgsl/fairSky.ts`) and its own numbers (`CONFIG.sky.fair`),
+and nothing in it is an evening's but the map's colours, so it is what another map with the sun
+up would ask for.
+
+- **The colours lie round the SUN and not only up the sky**: the horizon's own on the sun's side
+  (`low`), another across from it (`across`), cooler as it climbs. On the sun's side it goes up
+  by way of the other's rose, because yellow straight into blue is khaki. How far round one is
+  looking is taken off the ray as it is, not off its bearing, or it comes to a pinwheel overhead.
+- **Warm cloud on cool air is what makes it an evening.** Cloud and air both in the map's amber
+  was tried first and was a tan wash with streaks in it. The blue is the one the shade on the
+  ground is lit by, and it is kept high; most of what a player sees is the lower half, and gold.
+- **A cloud between the eye and the sun is dark with a burning rim, and one across the sky from
+  it shows its lit face.** Both in one tone is a grey day.
+- **The great strokes' soft edge is narrower than a storm's.** There it goes into more cloud;
+  against open air a wide one is a blur among brushwork.
+- **The sun is drawn in the picture's plane**, as the moon is, with a white-hot core laid over
+  the cloud as well, since a sun does burn through a thin one.
+- **The beams are on the sun's side alone.** Across the sky from it one is a stripe with nothing
+  to come from.
+- **The shafts under the trees are laid over the sky too** (`sky.air`). At the strength the
+  painted dome was given they bleached the cloud near the sun, and the sun, to one yellow;
+  Harrowmead's intensity went from 1.2 to 0.55, where its wood still fills with gold.
+- **Maps in one kind of sky are told apart by what the map is made of.** Harrowmead's is
+  gold all the way round because a hay valley is. Coldharbour's keeps a deep blue overhead and
+  cream along the horizon, with the cloud slate at its heart: in the other's gold its grey stone
+  and red brick are one colour. Its smoke is a warm grey, a cool one being steam. Kurenai's is
+  rose, coral and slate blue, so that its maples are the warmest thing in the frame: the cloud
+  was tried mauve on a violet air, and the whole sky was one purple. Sarab's is the blue of a
+  high sun, because its town is all sand.
+- **By day the horizon is white before it is dust.** Blue straight into Sarab's dust was khaki, as
+  an evening's yellow into blue is. And there is little cloud (`shape`'s first at -0.55, where an
+  evening's is about 0.05): over a white horizon -0.2 was already a grey day.
+- **Hills at the fog's end take the haze's `high`.** In the haze's own cream Coldharbour's
+  crests were paler than the cloud behind them, which is a cut-out.
+- **The opening moment may be the map's** (`CloudLayerSpec.opening`): which way the strokes run
+  and how much cloud there is are its own, so one that is good over one town is not over another.
+- **The strokes run down neither spawn's view** (100 on Harrowmead, 80 on Coldharbour, 85 on
+  Kurenai, 160 on Sarab, where at 135 the view of the mosque was a fan), and over a bay they are
+  laid across it. Along them the sky is a fan, on Coldharbour more than anywhere.
+- **A gap in a stroke may be round enough to be an eye**, and the bluer the air behind it the more
+  it is one. It is why Kurenai and Sarab state an opening moment; one may still go by later.
+
+Cost at 2560x1600 on a desktop card over the dome and the ring it replaced: 0.3-0.55 ms where the
+sky fills the frame, and the phone's 0.2-0.25; over the village it is under what the view itself
+varies by. A soldier stands a median 10.7 (Lab) from what is behind them, where the old sky gave
+11.2, and the same as before inside 34 m. On Coldharbour it is 0.3-0.4 ms, the phone's under 0.25,
+and the soldiers' 8.8 did not move. On Kurenai it is 0.3 ms, the phone's under 0.25, and they stand
+7.6 from it where the old sky gave 7.5. On Sarab it is 0.26-0.38 ms, the phone's 0.11-0.23, and
+they stand 18.3 where it was 17.8.
 
 ## The capture zone: laid out in the world, not drawn over it
 

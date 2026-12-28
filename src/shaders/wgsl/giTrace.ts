@@ -602,8 +602,7 @@ fn cloudLitAt(p: vec3f) -> f32 {
   let ray = P[SC + 14u];
   let key = p.xz - ray.xy * p.y;
   let uv = (key - area.xy) * area.z;
-  let two = textureSampleLevel(cloudField, cloudFieldSampler, uv, 0.0).rg;
-  let field = mix(two.x, two.y, ray.z) - 0.5;
+  let field = textureSampleLevel(cloudField, cloudFieldSampler, uv, 0.0).r - 0.5;
   let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
   let w = max(ray.w, 1e-4);
   return mix(1.0, area.w, smoothstep(-w, w, field) * smoothstep(0.0, 0.05, edge));

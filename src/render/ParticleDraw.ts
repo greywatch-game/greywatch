@@ -36,7 +36,7 @@
  * names and writes the other, and the DRAW reads the buffer the update READ —
  * `_createVertexBuffers`' crossed lists, bound at the incremented index — so a
  * frame draws the slots as the previous update left them, as Babylon's did;
- * the draw is at `"particles"`, behind the turf and ahead of the moon, in this
+ * the draw is at `"particles"`, behind the turf, in this
  * list's order — the order Babylon's `scene.particleSystems` held, so a field
  * rebuilt (the motes after an edit of their count, a ring after a new palette)
  * is drawn behind every field made before it; each draw is an instanced strip of four, `currentActiveCount`

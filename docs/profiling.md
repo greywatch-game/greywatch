@@ -1423,10 +1423,12 @@ the main pass and one in the mask for each that blooms
 (`render/FlameDraw.ts`) — and `pools.fires` says how many were drawn, none of
 them in `counters.drawCalls` any more. **From report version 29**
 (`BABYLON_EXIT.md` X4.5b) `pools.drawn` counts the cloud ring's one draw too
-(`render/CloudDraw.ts`), no pool but owed to that sum, and `pools.clouds` says
+of that build, no pool but owed to that sum, and `pools.clouds` says
 whether it was drawn. **From report version 30** (`BABYLON_EXIT.md` X4.5c)
 `pools.drawn` counts the dome's and the moon's draws too and `pools.masked` the
-moon's bloom (`render/SkyDraw.ts`), and `pools.sky` says how many were drawn.
+moon's bloom, and `pools.sky` says how many were drawn. **From report version 39**
+there is no ring, dome or moon: `pools.clouds` is gone, and `pools.sky` is the sky's one
+draw (`render/StormSkyDraw.ts`), which `pools.drawn` counts.
 **From report version 31** (`BABYLON_EXIT.md` X4.6b) `pools.drawn` counts the
 capture zones' draws too — each ring's stones and paint, each pole, and a field
 and a band on each sheet, a draw each (`render/ZoneDraw.ts`, in no mask) — and

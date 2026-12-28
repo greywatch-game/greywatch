@@ -7,7 +7,7 @@
 import type { EnvironmentSpec } from "../environment";
 
 /**
- * Hollowmere: a fog-drowned village in a dead valley, lit by a thin moon and
+ * Hollowmere: a fog-drowned village in a dead valley, lit by a full moon and
  * whatever lanterns are still burning. Ash falls instead of drifting up — the
  * old themes' embers read as "alive", and this place isn't.
  *
@@ -75,8 +75,13 @@ export const HollowmereEnvironment: EnvironmentSpec = {
    */
   wear: { color: "#2b2b24", amount: 0.66 },
   lighting: {
-    color: "#a8c4ff",
-    intensity: 0.78,
+    /**
+     * Moonlight strong enough to have a lit side and a shaded one: at 0.78 the ground was
+     * one tone under a bright moon, and a soldier stood a median 6.8 (Lab) from what was
+     * behind them, against 8.9 here.
+     */
+    color: "#b4ccff",
+    intensity: 1.35,
     /**
      * The moon sits opposite this, ~38 deg up in the south-east. It used to be
      * ~59, and coming down bought two things: shadows long enough to read as
@@ -91,7 +96,7 @@ export const HollowmereEnvironment: EnvironmentSpec = {
     /** The dome's own light: cobbles, roofs and open ground catch it, walls
      *  and undersides don't. See EnvironmentSpec — this is not flat ambient. */
     skyLightColor: "#2f4a66",
-    skyLightIntensity: 0.27,
+    skyLightIntensity: 0.32,
     rimColor: "#8fb2ff",
     rimIntensity: 0.4,
   },
@@ -124,27 +129,37 @@ export const HollowmereEnvironment: EnvironmentSpec = {
     size: 0.12,
     riseSpeed: -0.25,
   },
+  /** Grey with the night's blue in it: a paler one is a lamp lit in the square, and the moon is the only one. */
+  smoke: { deep: "#151b29", shade: "#252d3e", body: "#465066", lit: "#838fa8", away: "#26344e" },
   /**
-   * A cold moon low in the south-east (opposite the key light — see above)
-   * burning a wide halo into a deep blue zenith, with a cold teal
-   * band at the horizon that hands off to the fog, and the galactic band
-   * overhead. No cloud: `cloudCover` 0 builds no ring at all. The cloud palette
-   * is left stated, so putting the cloud back is that one number.
+   * A full moon in the south-east (opposite the key light — see above), stars, and thin
+   * broken cloud going by in front of them (`wgsl/nightSky.ts`). The sky is DARK and the
+   * cloud's heart darker still: a wide glow round the moon turns the whole south-east into
+   * a day with a moon in it, so its light is kept close to it and to the cloud's edges.
    */
   sky: {
-    zenithColor: "#050b17",
-    midColor: "#10202f",
-    horizonColor: "#24404a",
-    starColor: "#c8d8ef",
-    starCount: 1300,
-    starBrightness: 0.9,
-    moonColor: "#e6efff",
+    zenithColor: "#0a1428",
+    horizonColor: "#24405a",
     moonGlowColor: "#7ea0d8",
-    milkyWayColor: "#5a6f96",
-    cloudColor: "#1a2434",
-    cloudCover: 0,
-    cloudLitColor: "#86a8dc",
-    cloudLitStrength: 0.34,
+    moonlit: {
+      zenith: "#070e1e",
+      high: "#0f1e38",
+      low: "#22384f",
+      halo: { color: "#9dbcf0", strength: 0.85 },
+      moon: { color: "#f4f7ff", seas: "#b4bac6", radius: 2.7 },
+      stars: { color: "#e4ecff", strength: 1.2 },
+      // Faint: any stronger, over a roof, and it is smoke.
+      band: { color: "#7f95c4", strength: 0.13 },
+      cloud: { heart: "#16213a", thin: "#43597f", silver: "#d3e3ff" },
+      // About a third of the sky.
+      shape: [-0.3, 1.5, 1.5],
+      // Across the moon, which is at 144.
+      strokes: 256,
+      shaft: { color: "#a9c6f5", strength: 0.28 },
+      // The mist is bluer and a little brighter toward the moon, so a body in it is a shape.
+      haze: { color: "#2a4160", strength: 1, high: "#ffffff" },
+      shadow: { lit: 0.62, from: 0.35, soft: 0.3 },
+    },
   },
   /**
    * The creek past B and the bog at E: black-green water that mostly

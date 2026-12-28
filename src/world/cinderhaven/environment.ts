@@ -14,14 +14,12 @@
  * -380), twenty degrees up, in a colour a fire is. Three things fall out of it
  * and none of them is decoration:
  *
- * - **The disc goes where the light comes from.** `Sky` hangs the disc
- *   opposite `lighting.direction`, so it lands low in the north-west, over the
- *   crater — which means the ONE bright object in the sky is the eruption
- *   glow, and the volumetric march, lit from that same direction, throws its
- *   shafts
- *   out of the mountain and across the town. There is no second mechanism
- *   here; the shafts were already keyed to the light's own bearing and this
- *   map just points the light somewhere honest.
+ * - **The sky is the eruption.** `SkySpec.eruption` stands a column of ash on the
+ *   crater itself, lit from below by the fire in it, and lays the ash it feeds over
+ *   the town. It is a PLACE on the map and the key is not: the key comes from one
+ *   bearing everywhere, as a sun's does, and the column, the glow and the warm haze
+ *   are over the mountain from wherever anybody stands. The volumetric march is lit
+ *   from the key's bearing, so the shafts come out of the mountain too.
  * - **The palette splits by NORMAL rather than by hue.** The key is warm and
  *   almost horizontal, so it reaches vertical faces turned toward the cone and
  *   nothing else; `skyLightColor` is applied by `n.y`, so it reaches
@@ -187,10 +185,9 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
     intensity: 1.2,
     /**
      * Twenty degrees up, travelling south-east — set so that the light comes
-     * FROM Grimhold at (-400, -380), which puts the disc, the halo and every
-     * shaft the air scatters over the crater. **This is the vector the shafts
-     * are lit from**, negated: `Volumetrics.setLightDir` reads it directly
-     * rather than the sky's disc.
+     * FROM Grimhold at (-400, -380) as the middle of the map has it. **This is the
+     * vector the shafts are lit from**, negated: `Volumetrics.setLightDir` reads
+     * it directly.
      *
      * The elevation is load-bearing twice. Shadow length is `h /
      * tan(elevation)`, so at twenty degrees the chapel's tower throws 45 m and
@@ -316,59 +313,47 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
     riseSpeed: 0.34,
     drift: [0.62, 0.5],
   },
+  /** Ash: a warm grey, the fire's light on one side of it. The mountain's column is painted in the same. */
+  smoke: { deep: "#17161b", shade: "#2d2a2c", body: "#51474a", lit: "#93634a", away: "#34313a" },
   /**
-   * A deep violet night with the mountain burning a hole in one side of it.
+   * A blue night with a mountain on fire on one side of it.
    *
-   * `moonColor` is not a moon: it is the crater, and it is nearly white-hot at
-   * the middle because that is the only way a disc reads as a SOURCE rather
-   * than as a coloured circle. The heat is in `moonGlowColor`, which is the
-   * halo baked round it — the air near the cone lit up — and in
-   * `cloudLitColor`, which is the deck over the crater catching it from below.
-   * `cloudLitStrength` is the highest in the tree at 0.9 for that reason: an
-   * eruption column lighting the underside of the cloud is most of what says
-   * the mountain is alive, and the dome is baked ONCE so it costs the frame
-   * nothing at all.
+   * **The fire keeps to itself.** Orange laid thin over blue is maroon, so the glow is
+   * kept close to the crater and the haze is warm only toward it (`falloff`): every
+   * degree either reaches past that is sky lost to a purple neither has in it.
    *
-   * The stars are the map's other half. They are what make the south and east
-   * of the sky read as night rather than as an unlit surface, and
-   * `milkyWayColor` is there because the one thing an island under a clear
-   * cold sky has that a valley does not is no horizon in the way.
+   * **The ash is dark, and lit on one side.** Lit all over it is a flame four hundred
+   * metres high. `ash` is the tone the column's head goes to AND the ceiling it goes
+   * into, so the two are one thing: change it and look at where they meet.
+   *
+   * The stars are the map's other half. They are what make the south and east of the sky
+   * read as night rather than as an unlit surface.
    */
   sky: {
-    zenithColor: "#0a081c",
-    midColor: "#181331",
-    horizonColor: "#2e2640",
-    starColor: "#cfe0ff",
-    starCount: 1500,
-    starBrightness: 0.95,
-    moonColor: "#ffd9a0",
+    zenithColor: "#0a0c1a",
+    horizonColor: "#262837",
     moonGlowColor: "#ff7b30",
-    milkyWayColor: "#57648f",
-    cloudColor: "#171423",
-    cloudCover: 0.66,
-    cloudLitColor: "#ff8b3a",
-    cloudLitStrength: 0.9,
-    /**
-     * A big soft disc. It is not a moon and it is not meant to have an edge —
-     * what it stands for is a crater rim glowing over the top of a mountain
-     * you can see the shape of below it — so it is larger than any other map's
-     * and it is carrying an unusually strong halo.
-     */
-    discRadius: 15,
-    haloStrength: 0.85,
-    /**
-     * **The one map where the shafts are the SUBJECT rather than an
-     * atmosphere**: they come out of the mountain, and the island's whole
-     * skyline is drawn against them. So this is the strongest air of the five
-     * lit maps, and it is the number to protect if the base is ever retuned.
-     *
-     * Carried by ratio from the screen-space pass (0.62 of its own 1.3) and
-     * untuned against the march — see `SkySpec.air`. The threshold that used to
-     * sit beside it is gone rather than converted: it existed because a
-     * luminance test was doing an occlusion test's whole job, and the march
-     * asks the shadow map instead.
-     */
     air: { intensity: 0.48 },
+    eruption: {
+      // Just behind the ridge that is Grimhold's top from the town: the crater is broken open to the sea.
+      vent: { at: [-360, 108, -414], radius: 34 },
+      zenith: "#080b19",
+      high: "#10172b",
+      low: "#232a3d",
+      halo: { color: "#ff7430", strength: 0.75 },
+      stars: { color: "#dfe6ff", strength: 1.1 },
+      band: { color: "#7f8ab8", strength: 0.12 },
+      cloud: { heart: "#20212e", thin: "#41455a", silver: "#e58a4c" },
+      edge: "#747a92",
+      ash: "#38343b",
+      shape: [-0.15, 1.5, 1.5],
+      // Across the way to the crater from the town.
+      strokes: 125,
+      // Lit from under, a cloud lets no beams down and throws no shadow on the ground.
+      shaft: { color: "#000000", strength: 0 },
+      haze: { color: "#443029", strength: 1, high: "#ffffff", falloff: 5 },
+      shadow: { lit: 1, from: 1, soft: 0.3 },
+    },
   },
   /**
    * The sea, and it is drawn almost entirely as REFLECTION — which is what

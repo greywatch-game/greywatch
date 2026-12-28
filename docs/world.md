@@ -31,8 +31,8 @@ nothing in `src/`), since `npm run maps:check` re-runs one for every row in
 `collision-hash.mjs`'s `MAPS` and fails the build on a map without it — the
 generators being the only way to author a map (`BABYLON_EXIT.md` X5.3,
 `docs/build.md`).
-The shipped maps are **Hollowmere** (night), **Greyfen** (a jungle morning, sun
-through the canopy), **Coldharbour** (a harbour town on a bay before dusk), **Harrowmead** (a
+The shipped maps are **Hollowmere** (a moonlit night), **Greyfen** (a jungle morning under
+a breaking storm), **Coldharbour** (a harbour town on a bay before dusk), **Harrowmead** (a
 farming vale at sunset in high summer), **Sarab** (a desert town an hour
 before noon), **Cinderhaven** (a harbour town on a volcanic island, at
 night) and **Kurenai** (a temple town in a mountain valley as the maples turn,
@@ -812,12 +812,12 @@ Three rules:
 
 - A `MapDef` must be a **module constant**, never rebuilt per round, and anything
   resolving one — `readMap()` from `localStorage`, say — must return an entry **out
-  of `MAPS`** rather than a copy. `applySky` skips repainting eight megapixels of
-  dome by comparing the environment by *identity*, so a spread-together `MapDef`
-  fails that test open and repaints the sky, its cloud ring included, on every
-  round start. Nothing throws; it is a hitch with nothing in the profile to blame.
+  of `MAPS`** rather than a copy. `applySky` keeps the sky that stands by comparing
+  the environment by *identity*, so a spread-together `MapDef` fails that test open
+  and stands the sky afresh on every round start: the same map's clouds jump back to
+  their opening. Nothing throws.
 - **`Game.mapDef` may only be written from the `menu` state** (`Game.setMap`
-  enforces it). `startRound` reads it to apply the environment, paint the sky and
+  enforces it). `startRound` reads it to apply the environment, stand the sky and
   build the map, then hands the result to battle, conquest, the flag markers and the
   minimap — a write at any other time leaves all four pointing into a `GameMap` that
   `installMap` has already disposed.
@@ -830,16 +830,12 @@ Three rules:
   tagline beside it is *not* — it states the flag count, and that is the chosen
   map's.
 
-**Five globals are per-map overrides on `EnvironmentSpec`, each defaulting to its
+**Two globals are per-map overrides on `EnvironmentSpec`, each defaulting to its
 `CONFIG` value** — so a map that says nothing gets exactly the shipped look. They
 exist because each turned out to be a statement about Hollowmere rather than about
-the game: `sky.discRadius` (0 draws no disc **and** switches the god rays off, via
-the zero-`moonDir` contract `Sky.clear` already documents), `sky.haloStrength`,
-`grade` (the map scales the paper grain pass; the PLAYER still decides whether it runs
+the game: `grade` (the map scales the paper grain pass; the PLAYER still decides whether it runs
 at all, and its `shade` and `glow` are the hues of the map's shadow and of its sun —
-`docs/rendering.md`), `sky.midColor` (the dome forty degrees up, which is most of the sky
-a player on the ground sees; absent, it is halfway between the ends, a grey where one is
-warm and the other blue), `groundSpec` (the wet cobble sheen, which `config/graphics.ts` warns is tuned to the
+`docs/rendering.md`), and `groundSpec` (the wet cobble sheen, which `config/graphics.ts` warns is tuned to the
 key light's elevation), and `lighting.lampIntensity` (0 removes the player's
 shoulder lamp, which otherwise spends one of the sixteen light slots).
 
@@ -1056,7 +1052,7 @@ S7 for the measurement and `src/world/maps.ts` for the shape.
   ground.** Cinderhaven has no rim (`RidgeSpec.form: "none"`), so what closes it
   is a SECOND pinwheel round the first, running the sea to 2,300 m — `fogEnd`
   past the boundary colliders, which are the furthest anything can get — where
-  the water is exactly `fogColor` and the dome above it is a horizon rather than
+  the water is exactly `fogColor` and the sky above it is a horizon rather than
   a seam. It costs four quads and four bed textures and NO FLOOR: a rect is a
   single plane, the bed under it is a texture, and past `CONFIG.water.depthMax`
   (1.5 m) the body is opaque, so there is nothing to tessellate under an ocean
@@ -1572,10 +1568,9 @@ arc. All three numbers are the same number: `fogEnd` beyond
 the furthest point anything in the simulation can reach — which is why the
 cheapest boundary in the tree is on the map with the tightest fog.
 What a map owes before it may take that form is exactly the crest rule
-three bullets down, paid in something other than rock: the sky dome is flat
-`fogColor` below the horizon and `Sky` culls its stars out of the lowest 7.2°, so
-a boundary with nothing over it AND nothing beyond it is a dead band under a
-starless one. The boxes are untouched by the form — they are what stops anything
+three bullets down, paid in something other than rock: the sky is flat haze
+below the horizon and for a few degrees over it, so
+a boundary with nothing over it AND nothing beyond it is a dead band. The boxes are untouched by the form — they are what stops anything
 leaving, and nothing here has ever drawn them. That split is
 why seven sites — `NavGrid` (rasterize, severLinks, clearBlocked), `ObstacleField`,
 `CoverMap`, `Minimap`, `DeployScreen` — identify the boundary with `box.w > 200 ||
@@ -1592,13 +1587,13 @@ schematics, and that is correct.
   rounds would spark on air. `PLINTH_FLOOR` (1.8 m) clears the standing eye, the hit
   sphere's top and `CoverMap`'s hard-cover height; the noise and the passes ride above
   it, never through it. Measured flush to 0.000 m at 1.05/1.55/1.7 m on all four rims.
-- **The crest is an ANGLE from the map centre, never a height.** `Sky.ts` culls
-  stars below dome row 0.46 (7.2° elevation), stands no cloud's base below 6°, and paints the dome
-  flat `fogColor` beneath the horizon — so a crest under that exposes a band of sky
-  with nothing painted in it. A tangent clamped at `MIN_SLOPE` makes that true by
+- **The crest is an ANGLE from the map centre, never a height.** The lowest few
+  degrees of the sky are haze and nothing else (`docs/rendering.md`, "The sky"), so a
+  crest under that exposes a band of sky
+  with nothing in it. A tangent clamped at `MIN_SLOPE` makes that true by
   construction, and buys the corners bigger massifs than the sides for free. The rim
-  measures 8.19° at its lowest (the two passes deliberately dipping) against the 7.2°
-  floor.
+  measures 8.19° at its lowest (the two passes deliberately dipping) against
+  `MIN_SLOPE`'s 7.5°.
 - **A pass is a saddle, not a cutting.** `MIN_SLOPE` sits just above the sky's floor
   rather than at the rim's own height precisely so a pass has somewhere to drop to —
   at 0.17 the clamp swallowed the cut and the cols were invisible. Only the crest
@@ -1848,8 +1843,8 @@ after.
 has become one.** Harrowmead states `RidgeSpec.form: "none"` and 600 m of
 borderland, and the second is what pays for the first: the far edge of the floor
 is further from any eye than the fog can see, so the ground arrives at the
-horizon as flat `fogColor` and the dome above it is painted the same flat
-`fogColor` — there is no line to draw because there is no step to draw it at.
+horizon as flat `fogColor` and the sky's foot above it is that same
+haze — there is no line to draw because there is no step to draw it at.
 What used to stand there was a chalk hillside rising 58 to 88 m, four passes cut
 in it where the stream and the two home-yard roads leave the vale, and a bowl
 around a farming valley that a 400 m map did not want to be.
