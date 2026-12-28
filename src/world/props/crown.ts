@@ -1,9 +1,10 @@
 /**
- * props/crown.ts — A broadleaf crown of BILLOWS, what the ash and the
- * maple share: the `Billow`, a leaf's stalk and faces, `skinBillows` (the
- * hearts and the leaves over them), `crownPart` and `rigVerts`. The
- * construction is argued in `buildAshTree`'s header; each tree states its own
- * `BillowSkin`. Part of the scatter set: follows the contract in `./index.ts`.
+ * props/crown.ts — A broadleaf crown of BILLOWS: what the ash and the maple
+ * share (the `Billow`, `rigVerts` and `crownPart`), and the skin of leaf the
+ * maple's are laid with — a leaf's stalk and faces and `skinBillows` (the hearts
+ * and the leaves over them). The ash's crown is clumps of leaf with nothing
+ * solid in them, and its own (`buildAshTree`). Part of the scatter set: follows
+ * the contract in `./index.ts`.
  * Invariants: every leaf is drawn from the billow's own stream, never from the
  * shared scatter stream. Never imports a prop.
  */
@@ -56,9 +57,16 @@ export function rigVerts(data: GeometryBuffer, rig: (p: V3) => readonly [number,
 }
 
 /**
+ * What a part of a crown does: it is drawn and `casts`; it is drawn and casts
+ * `none`, for leaf that would chop itself into specks; or it `only` casts, for
+ * the closed shape that stands in for that leaf in the shadow maps.
+ */
+export type Cast = "casts" | "none" | "only";
+
+/**
  * One merged part of a broadleaf crown, parented to its `trunk`: `data` is a
  * list of pieces or a laid sheet, and nothing is made of an empty one. `sways`
- * puts it on the rigged `bough` layer.
+ * puts it on the rigged `bough` layer, and `cast` is `Cast`.
  */
 export function crownPart(
   trunk: Part,
@@ -66,6 +74,7 @@ export function crownPart(
   data: GeometryBuffer[] | Sheet,
   material: MaterialKey,
   sways: boolean,
+  cast: Cast = "casts",
 ): void {
   const merged = Array.isArray(data)
     ? data.length
@@ -78,13 +87,14 @@ export function crownPart(
   const mesh = new Part(name, merged);
   mesh.parent = trunk;
   mesh.material = material;
+  if (cast !== "casts") mesh.metadata = cast === "only" ? { shadowOnly: true } : { noShadowCaster: true };
   if (sways) marksSway(mesh, "bough");
 }
 
 /**
- * The STALK of one leaf or leaf cluster laid on a billow, and the frame its
- * rim is drawn in — what `ashCluster` and `mapleLeaf` share, since both are a
- * closed, cupped lens hung down the billow's slope like a fish scale.
+ * The STALK of one leaf laid on a billow, and the frame its rim is drawn in
+ * (`mapleLeaf`): a closed, cupped lens hung down the billow's slope like a fish
+ * scale.
  *
  * `m` is the leaf's own face (the billow's `out` tipped down the slope by
  * `lift`), `fwd` down the slope in that face and `side` across it; `cup` is
@@ -162,18 +172,13 @@ export interface BillowSkin {
   density: number;
   /** How deep the belly is, as a share of the dome over it. */
   belly: number;
-  /**
-   * Whether the belly is laid with half the leaves — right for a crown held
-   * high over the eye, wrong for one a player walks under and looks up into.
-   */
-  thinBelly: boolean;
   /** Salted into each billow's own stream, so two trees' streams differ. */
   salt: number;
   /** One leaf's reach, stalk to point, drawn from the billow's stream. */
   size: (rnd: () => number) => number;
   /** How far a leaf is tipped down the slope, radians, from the same. */
   lift: (rnd: () => number) => number;
-  /** Lays one leaf — `ashCluster` or `mapleLeaf`. */
+  /** Lays one leaf — `mapleLeaf`. */
   leaf: (
     into: Sheet,
     p: V3,
@@ -187,8 +192,7 @@ export interface BillowSkin {
 
 /**
  * A crown's HEARTS and the LEAVES laid over them, for every billow in
- * `clumps` — the ash's construction (see `buildAshTree`, which argues it), and
- * the maple's. Each billow is a dark geodesic heart under a skin of leaves laid
+ * `clumps` (`buildMaple`). Each billow is a dark geodesic heart under a skin of leaves laid
  * like fish scales; the leaves go into `lit` or `shade` by where on the dome
  * they sit and how high the billow is in the crown, and the hearts come back
  * rigged, one per billow.
@@ -273,9 +277,6 @@ export function skinBillows(
       const L = skin.size(leafRng) * grow;
       const lift = skin.lift(leafRng);
       const tone = leafRng() - 0.5;
-      // A thin belly gets half as many: it is mostly in the heart's shade,
-      // but a crown seen from under it is leaf, not a dark ball.
-      if (skin.thinBelly && u[1] < -0.45 && tone > 0) continue;
       const p = shape(u, SKIN);
       // Under another billow's skin, where nothing can see it.
       if (clumps.some((o, oi) => oi !== ci && inside(o, p))) continue;

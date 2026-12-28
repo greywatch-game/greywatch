@@ -120,6 +120,8 @@ export { MAX_PALETTE, MAX_POINT_LIGHTS };
  * Opt-in the same way (getTranslucent): a translucency band — the key light
  * coming THROUGH a thin surface rather than off it, for awnings and foliage.
  * Everything not explicitly translucent stays opaque.
+ * Opt-in at COMPILE time (getLeaf, `#define CEL_LEAF`): that band on an open
+ * sheet lit off the normal its builder gave it, for a crown drawn as patches.
  * Opt-in at COMPILE time (getGlass, `#define CEL_GLASS`): a pane of glazing —
  * a Fresnel between what is behind it and a reflection of the sky with the
  * city composited into it, written out as a per-pixel alpha. A define rather
@@ -230,6 +232,7 @@ const GROUND_BUMP_VARIANT: readonly string[] = ["CEL_GROUND_TEX", "CEL_BUMP"];
 const ROAD_VARIANT: readonly string[] = ["CEL_GROUND_TEX", "CEL_BUMP", "CEL_ROAD_EDGE"];
 const ROAD_CUT_VARIANT: readonly string[] = [...ROAD_VARIANT, "CEL_ROAD_CUT"];
 const CLOTH_VARIANT: readonly string[] = ["CEL_SMOOTH"];
+const LEAF_VARIANT: readonly string[] = ["CEL_LEAF"];
 const GLASS_VARIANT: readonly string[] = ["CEL_GLASS"];
 const GLASS_BACKED_VARIANT: readonly string[] = ["CEL_GLASS", "CEL_GLASS_BACKED"];
 
@@ -686,10 +689,11 @@ export class CelMaterialFactory {
   }
 
   /** Starts `mat`'s recipe — before the first `own`, which is what it keeps. */
-  private bear(mat: MaterialKey, variant: readonly string[], depthUnits: number): void {
+  private bear(mat: MaterialKey, variant: readonly string[], depthUnits: number, twoSided = false): void {
     this.recipes.set(mat, {
       defines: variant,
       depthBias: depthUnits,
+      twoSided,
       values: createMaterialUniforms(variant),
       textures: {},
     });
@@ -1064,6 +1068,29 @@ export class CelMaterialFactory {
     if (!mat) {
       mat = new MaterialKey(`cel-trans-${hex}`, "cel");
       this.bear(mat, PLAIN_VARIANT, 0);
+      this.own(mat, "baseColor", Color3.FromHexString(hex));
+      this.albedos.set(mat, Color3.FromHexString(hex));
+      this.applySpec(mat, null);
+      this.applyTranslucency(mat, trans);
+      this.remember(cacheKey, mat);
+    }
+    return mat;
+  }
+
+  /**
+   * `getTranslucent` for a crown drawn as patches of leaf (`buildAshTree`),
+   * lit off the normal each patch was given (`CEL_LEAF`) rather than its
+   * facets: the clump takes the light and the leaves are its edges. A patch is
+   * one open SHEET, drawn from both sides (`CelRecipe.twoSided`), so what wears
+   * this must be marked `noShadowCaster` — something closed casts for it.
+   * Cached under its own key and named `cel-leaf-#rrggbb`.
+   */
+  getLeaf(hex: string, trans: TranslucencySpec): MaterialKey {
+    const cacheKey = `\0leaf-${hex}`;
+    let mat = this.cache.get(cacheKey);
+    if (!mat) {
+      mat = new MaterialKey(`cel-leaf-${hex}`, "cel");
+      this.bear(mat, LEAF_VARIANT, 0, true);
       this.own(mat, "baseColor", Color3.FromHexString(hex));
       this.albedos.set(mat, Color3.FromHexString(hex));
       this.applySpec(mat, null);

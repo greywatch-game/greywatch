@@ -2231,12 +2231,13 @@ src/
       geometry.ts       #   The shapes more than one prop is built from: `tri`,
                         #   the `V3` arithmetic, the `Sheet` a fine leaf is laid
                         #   on, a rachis's frames, `prism`, `loft`, `geodesic`
-      crown.ts          #   The broadleaf crown of billows the ash and the
-                        #   maple share: `skinBillows`, a leaf's stalk and
-                        #   faces, `crownPart`, `rigVerts`
+      crown.ts          #   What the ash's and the maple's crowns share (the
+                        #   `Billow`, `crownPart`, `rigVerts`), and the maple's
+                        #   skin: `skinBillows`, a leaf's stalk and faces
       deadTree.ts       #   buildDeadTree — the stag-headed snag
       pine.ts           #   buildPine — the spruce-habit conifer
-      ash.ts            #   buildAshTree — the hedgerow ash and its leaf cluster
+      ash.ts            #   buildAshTree — the hedgerow ash, its clumps and
+                        #   the patches of leaf they are drawn in
       jungleTree.ts     #   buildJungleTree and buildLianaVeil — the feather-
                         #   frond palm and the curtain it hangs from its crown
       fern.ts           #   buildFernClump — the shuttlecock fern

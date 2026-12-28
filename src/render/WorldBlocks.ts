@@ -13,8 +13,8 @@
  * (`scatterList.ts`). And, since X3.6a, the same map as the world's shadow
  * maps record it (`WorldDepth`, which it builds at the cut over the same
  * tables): every surface and instanced part carries the shadow passes it is
- * drawn in (a layer that held CASTERS no main pass of ours drew, for the
- * shadow maps alone, was reached by no build and went at X4.4d). And,
+ * drawn in, and what is marked `shadowOnly` is in the SHADE group (`addShade`),
+ * which the shadow maps draw and no view does. And,
  * since X3.6c, the map as a reflection
  * probe's faces draw it (`probeView`): every taken surface and part in
  * `PASS_PROBE`, and the emissive PALETTE with its slots (`addEmissive`),
@@ -235,14 +235,15 @@ interface Surface {
 /**
  * Which layer a group is in: the blocks or the landform — or the emissive
  * PALETTE (`addEmissive`), drawn in the main pass, the probes' bake, the
- * glow's mask and its own shadows, and always cut last (`cutRank`).
+ * glow's mask and its own shadows, and always cut last (`cutRank`) — or the
+ * SHADE, what only casts (`addShade`), drawn in the shadow maps and no view.
  */
-type WorldLayer = "blocks" | "landform" | "palette";
+type WorldLayer = "blocks" | "landform" | "palette" | "shade";
 
 /** One material's draws in one layer: its instanced parts' arrays end to end, its surfaces' after them. */
 interface Group {
   readonly layer: WorldLayer;
-  /** Its recipe's GPU half; null for the palette's groups, which no cel pipeline draws. */
+  /** Its recipe's GPU half; null for the palette's groups and the shade, which no cel pipeline draws. */
   readonly material: MaterialSlot | null;
   /** A palette group's material, which the main pass, a probe's face and the glow's mask draw it with; null for every other group. */
   readonly emissive: EmissiveSlot | null;
@@ -275,6 +276,9 @@ interface Group {
   surfacePasses: number;
   scatterPasses: number;
 }
+
+/** What a surface that only casts uploads: where it is. */
+const SHADE_ATTRIBUTES: readonly AssembledAttribute[] = EMISSIVE_ATTRIBUTES.filter((a) => a.name === "position");
 
 /** Which of a surface's arrays an attribute is read from. */
 const SOURCE: Readonly<Record<string, keyof SurfaceArrays>> = {
@@ -342,6 +346,8 @@ export class WorldBlocks {
     blocks: new Map(),
     landform: new Map(),
   };
+  /** The group of what only casts (`addShade`), which no view draws and only the shadow maps read. */
+  private shade: Group | null = null;
   /** The palette's groups, one a palette material that glows — and one more a material, of its `noGlow` surfaces. */
   private readonly paletteGroups = new Map<EmissiveRecipe, Group>();
   private readonly quietPaletteGroups = new Map<EmissiveRecipe, Group>();
@@ -485,6 +491,15 @@ export class WorldBlocks {
     return this.addTo(this.paletteGroup(recipe, (passes & PASS_GLOW) !== 0), label, geometry, pieces, passes, key);
   }
 
+  /**
+   * Hands over one surface that only CASTS (`metadata.shadowOnly`): its
+   * positions, cut into the shadow maps `passes` names and drawn in nothing
+   * else. Its index is the surface's, as `add`'s.
+   */
+  addShade(label: string, geometry: SurfaceArrays, pieces: readonly PieceSpan[], passes: number, key: number): number {
+    return this.addTo(this.shadeGroup(), label, geometry, pieces, passes, key);
+  }
+
   private addTo(
     group: Group,
     label: string,
@@ -506,12 +521,13 @@ export class WorldBlocks {
   /**
    * Hands over one part of instance set `set` (`ScatterCut.sets`), drawn with
    * `recipe` once per surviving instance, and in the shadow passes `passes`
-   * names. Its arrays are READ at `finish`. A part lacking what its variant
+   * names — or, with no recipe, in those alone (`addShade`). Its arrays are
+   * READ at `finish`. A part lacking what its variant
    * reads cannot be drawn while its pieces are cut out of the blocks, so its
    * whole group fails at `finish`.
    */
-  addInstanced(set: number, label: string, geometry: SurfaceArrays, recipe: CelRecipe, passes: number): void {
-    const group = this.groupFor(recipe, "blocks");
+  addInstanced(set: number, label: string, geometry: SurfaceArrays, recipe: CelRecipe | null, passes: number): void {
+    const group = recipe ? this.groupFor(recipe, "blocks") : this.shadeGroup();
     const missing = missingAttribute(group, geometry);
     if (missing) group.withheld ??= `its instanced part "${label}" has no ${missing}, which its variant reads`;
     else {
@@ -791,6 +807,7 @@ export class WorldBlocks {
     this.groups.length = 0;
     this.groupOf.blocks.clear();
     this.groupOf.landform.clear();
+    this.shade = null;
     this.paletteGroups.clear();
     this.quietPaletteGroups.clear();
     this.mainPalette = new Map();
@@ -817,6 +834,12 @@ export class WorldBlocks {
       of.set(recipe, group);
     }
     return group;
+  }
+
+  /** The one group of everything that only casts, made on its first surface or part. */
+  private shadeGroup(): Group {
+    this.uncut();
+    return (this.shade ??= this.newGroup("shade", null, null));
   }
 
   /**
@@ -855,7 +878,7 @@ export class WorldBlocks {
       material: cel ? this.materialOf(cel) : null,
       emissive,
       program,
-      attributes: program ? program.vertex.attributes : EMISSIVE_ATTRIBUTES,
+      attributes: program ? program.vertex.attributes : emissive ? EMISSIVE_ATTRIBUTES : SHADE_ATTRIBUTES,
       members: [],
       instanced: [],
       withheld: null,
@@ -1011,7 +1034,10 @@ export class WorldBlocks {
         fragment: program.fragment,
         fragmentEntry: "main",
         targets: FRAME_TARGETS,
-        state: recipe.depthBias === 0 ? undefined : { depthBias: recipe.depthBias },
+        state:
+          recipe.depthBias === 0 && !recipe.twoSided
+            ? undefined
+            : { depthBias: recipe.depthBias, cullMode: recipe.twoSided ? "none" : "back" },
       })
       .then(
         (built) => {
@@ -1545,6 +1571,7 @@ function cutRank(group: Group): number {
 /** How a group is named in a label or a message: its recipe's defines, or a palette material. */
 function labelOf(group: Group): string {
   if (group.material) return `[${group.material.recipe.defines.join("+")}]`;
+  if (group.layer === "shade") return "[shadow only]";
   return `[emissive, bias ${group.emissive?.recipe.depthBias}]`;
 }
 

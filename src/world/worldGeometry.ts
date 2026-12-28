@@ -97,7 +97,7 @@ export interface PieceRange {
  * `part` carries the geometry, the transform (identity once block-merged; a
  * placement's own on a pane block of one), the
  * material, and the METADATA — the contract `CLAUDE.md` names (`block`,
- * `noShadowCaster`, `noGlow`, `noInk`, `sway`), which the record keeps
+ * `noShadowCaster`, `shadowOnly`, `noGlow`, `noInk`, `sway`), which the record keeps
  * unchanged and by identity.
  */
 export interface WorldSurface {

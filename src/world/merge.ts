@@ -266,7 +266,7 @@ export class PaneBlocks {
  * `noInk` could have been propagated from any one mesh safely, because it
  * tracks the MATERIAL: the kit's `glow()` reaches for `getEmissive`, so an
  * emissive group is unanimous by construction and the group key already
- * implies the flag. `noGlow` and `noShadowCaster` track a mesh's ROLE, which
+ * implies the flag. `noGlow`, `noShadowCaster` and `shadowOnly` track a mesh's ROLE, which
  * is orthogonal to its colour — a flat sheet that must not cast stands in the
  * same paint as the wall behind it. Reading either off one member would hand
  * the whole colour group an exemption one mesh asked for, and through
@@ -287,7 +287,7 @@ export class PaneBlocks {
  * weight per vertex from it, so a group that disagreed would write one layer's
  * answer over both.
  */
-const EXEMPTIONS = ["noInk", "noGlow", "noShadowCaster"] as const;
+const EXEMPTIONS = ["noInk", "noGlow", "noShadowCaster", "shadowOnly"] as const;
 
 type Exemption = (typeof EXEMPTIONS)[number];
 
