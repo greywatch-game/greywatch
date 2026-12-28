@@ -630,7 +630,7 @@ export function buildSniper(
     trigger: TRIGGER,
     boltKnob: new Vector3(BOLT_DIR.x * 0.094, BORE_Y + BOLT_DIR.y * 0.094, BOLT_Z),
     grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.118, -0.198, 0.3, TRIGGER) },
-    support: { elbow: SUPPORT_ELBOW, hold: underHandguard(0.012, 0.43) },
+    support: { elbow: SUPPORT_ELBOW, hold: underHandguard(0.012, 0.385) },
     magazine,
     magDrop: magDropAxis(MAG_RAKE),
     // A bolt gun is loaded THROUGH its action: the bolt comes back off the

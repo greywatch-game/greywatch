@@ -1082,6 +1082,13 @@ Five files, each with one question:
   firing hand slides down the grip until its middle finger is under the guard
   and its first still reaches the trigger. A trigger too far ahead of its grip
   is one no finger is on: about 0.065 units is a hand's reach.
+- **A hand under a handguard points along the gun more than across it**
+  (`underHandguard`), so the guard lies in the web between the thumb and the first
+  finger and the thumb runs ahead along the near side. Laid square across, the
+  player looks down into an open palm with a thumb stood up on its own beside it,
+  and reads a second RIGHT hand. It is also slid along by its `z` until it clears
+  the bipod ahead and the receiver behind: a heel stopped by either leaves daylight
+  beside the thumb.
 - **Three poses are authored, because they close on nothing** (`HAND_POSES`): a
   hand on its way, the flat of one struck on a bolt catch, and a finger hooked
   for a charging handle. The last two are placed by what of them touches.
@@ -1089,7 +1096,9 @@ Five files, each with one question:
   `viewBend`): each vertex rides two joints whose axes are mixed and squared off,
   so a knuckle bends and does not pinch. The skin is one sheet out of a distance
   field, which is what webs the fingers; it is modelled OPEN and bent only by
-  its joints. A segment with a `skin` is drawn by the cel program's skinned twin,
+  its joints. **The FLESH in it is what says which side is the palm**: the ball of
+  the thumb and the web from its long bone to the first finger's (`FLESH`), carried
+  by both, share by share, or it tears when the thumb opens. A segment with a `skin` is drawn by the cel program's skinned twin,
   its joints behind the frame's matrices in the one array (`ViewDraw.commit`);
   the marks on the leather are laid in the open hand, so they stay put.
 - **A gesture moves WRISTS.** Each arm's joint pivots at the wrist of its fit at

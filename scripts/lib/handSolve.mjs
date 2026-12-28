@@ -515,7 +515,9 @@ export function handSolver(K, coarse) {
         // Round the thing and not beside it: out past its middle from the palm.
         if (style === "wrap") c += 40 * max(0, over - root[2] - d[2] * l * 0.6);
         c += (style === "forward" ? 1.1 : 0.45) * (1 - dot(d, w));
-        return c + (s < 0 ? 0.45 : 0.09) * s * s + 0.09 * r * r + 0.11 * (t - 0.1) ** 2 + 0.14 * (k - 0.2) ** 2 + 0.1 * (e - 0.3) ** 2;
+        return c + (s < 0 ? 0.45 : 0.09) * s * s + 0.09 * r * r + 0.11 * (t - 0.1) ** 2 + 0.14 * (k - 0.2) ** 2 + 0.1 * (e - 0.3) ** 2
+          // Its end bends about as far as its middle does, and not hard down over it.
+          + 0.9 * max(0, e - 0.75) ** 2 + 0.5 * max(0, k + e - 1.15) ** 2;
       };
       let best = null;
       for (const s of [-0.1, 0.25, 0.6]) for (const r of [-0.4, 0, 0.3, 0.55]) for (const t of [-0.1, 0.4]) for (const k of [0.1, 0.5]) {

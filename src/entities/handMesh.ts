@@ -150,18 +150,42 @@ const THUMB_HULL = cone(THUMB.root, at(THUMB.root, THUMB.along, THUMB.bones[0] +
 /** Past this the hull's answer stands for the bones': further than any fillet reaches. */
 const AFAR = 0.024;
 
+/**
+ * The FLESH between the thumb and the hand, which is most of what says a palm
+ * is a palm: the ball of the thumb, standing out of it, and the web, a sheet
+ * from the thumb's long bone to the first finger's whose free edge hangs in a
+ * curve from joint to knuckle. Without them an opened thumb is a stick on the
+ * edge of a plate, and a hand seen from its palm reads as the other hand's back.
+ */
+const FLESH: readonly (readonly [Cone, number])[] = (() => {
+  const thumb = (s: number): number[] => at(THUMB.root, THUMB.along, s);
+  // Each strand: up the thumb, its middle, on the first finger's long bone; and how thick at each.
+  const strands: readonly (readonly [P3, P3, P3, number, number, number])[] = [
+    [thumb(0.024), [-0.0245, 0.0385, 0.0125], [-0.019, 0.052, 0.001], 0.0125, 0.0115, 0.0115],
+    [thumb(0.036), [-0.0288, 0.0485, 0.0172], [-0.0225, 0.068, 0.001], 0.0105, 0.0088, 0.0105],
+    [thumb(0.047), [-0.0316, 0.0555, 0.0212], [-0.0255, 0.0815, 0.0015], 0.0095, 0.0066, 0.0095],
+  ];
+  return [
+    [cone([-0.0095, 0.0175, 0.0125], [-0.0338, 0.0392, 0.041], 0.0172, 0.0145), 0.014] as const,
+    ...strands.flatMap(([a, m, b, ra, rm, rb]) => [[cone(a, m, ra, rm), 0.01] as const, [cone(m, b, rm, rb), 0.01] as const]),
+  ];
+})();
+/** Further off the thumb than this, whatever of the flesh is near is inside the palm. */
+const NO_FLESH = 0.05;
+
 /** How far a point is off the glove's skin, negative inside it. */
 export function depthIn(x: number, y: number, z: number): number {
   let d = 1;
   if (y < 0.13) for (let i = 0; i < PALM.length; i++) d = blend(d, off(PALM[i][0], x, y, z), PALM[i][1]);
   else d = y - 0.105;
-  // The fold between the thumb and the first finger, stretched when it opens.
   let t = off(THUMB_HULL, x, y, z);
+  const fleshy = t < NO_FLESH;
   if (t < AFAR) {
     t = 1;
     for (let i = 0; i < THUMB_BONES.length; i++) t = blend(t, off(THUMB_BONES[i], x, y, z), 0.004);
   }
   d = blend(d, t, 0.02);
+  if (fleshy) for (let i = 0; i < FLESH.length; i++) d = blend(d, off(FLESH[i][0], x, y, z), FLESH[i][1]);
   if (y > 0.05) {
     let f = 1;
     for (let i = 0; i < 4; i++) {
@@ -228,20 +252,28 @@ export function bindAt(p: { x: number; y: number; z: number }): Bind {
     } else if (d < next) next = d;
   }
 
-  if (toThumb < near && toThumb - toHand < 0.018 && s > -0.014) {
+  // How far across from the thumb to the hand the skin is, 0 on the thumb: the
+  // web is carried by both, all the way over, or it folds along one line when
+  // the thumb opens.
+  const toPalm = Math.max(0, Math.min(toHand, near)) + 0.004;
+  const across = (Math.max(0, toThumb) + 0.004) / (Math.max(0, toThumb) + 0.004 + toPalm);
+  const own = ramp(0.88, 0.2, across) * ramp(-0.014, 0.034, s);
+  const web = 0.013 * ramp(0.009, 0.001, next - near);
+  const lifted = finger >= 0 && near < toHand + 0.012 ? ramp(-0.013 + web, 0.013 + web, along) : 0;
+  if (own > lifted) {
     const t0 = HandJoint.thumb;
-    if (s > l0 + l1 * 0.5) return { joint: t0 + 2, to: t0 + 1, w: 1 - ramp(l0 + l1 - 0.009, l0 + l1 + 0.009, s) };
-    if (s > l0 * 0.62) return { joint: t0 + 1, to: t0, w: 1 - ramp(l0 - 0.012, l0 + 0.012, s) };
-    const own = ramp(0.018, -0.018, toThumb - toHand) * ramp(-0.014, 0.034, s) * ramp(0, 0.012, near - toThumb);
-    return { joint: t0, to: palm, w: 1 - own };
+    if (across < 0.32) {
+      if (s > l0 + l1 * 0.5) return { joint: t0 + 2, to: t0 + 1, w: 1 - ramp(l0 + l1 - 0.009, l0 + l1 + 0.009, s) };
+      if (s > l0 * 0.72) return { joint: t0 + 1, to: t0, w: 1 - ramp(l0 - 0.012, l0 + 0.012, s) };
+    }
+    return { joint: t0, to: palm, w: 1 - own * (1 - lifted) };
   }
   if (finger >= 0 && along > -0.02 && near < toHand + 0.012) {
     const j = HandJoint.finger + finger * 3;
     const [f0, f1] = FINGER_BONES[finger];
     if (along > f0 + f1 * 0.5) return { joint: j + 2, to: j + 1, w: 1 - ramp(f0 + f1 - 0.0065, f0 + f1 + 0.0065, along) };
     if (along > f0 * 0.55) return { joint: j + 1, to: j, w: 1 - ramp(f0 - 0.008, f0 + 0.008, along) };
-    const web = 0.013 * ramp(0.009, 0.001, next - near);
-    return { joint: j, to: palm, w: 1 - ramp(-0.013 + web, 0.013 + web, along) };
+    return { joint: j, to: palm, w: 1 - lifted };
   }
   return { joint: palm, to: HandJoint.forearm, w: ramp(0.013, -0.02, p.y) };
 }

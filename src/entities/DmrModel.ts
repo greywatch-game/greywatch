@@ -442,7 +442,7 @@ export function buildDmr(
     ejectPort: new Vector3(0.046, 0.04, 0.08),
     trigger: TRIGGER,
     grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.105, -0.165, 0.18, TRIGGER) },
-    support: { elbow: SUPPORT_ELBOW, hold: underHandguard(0.02, 0.38) },
+    support: { elbow: SUPPORT_ELBOW, hold: underHandguard(0.02, 0.347) },
     magazine,
     magDrop: magDropAxis(MAG_RAKE),
     // An AR-pattern lower: dry, the carrier is held on the catch over the

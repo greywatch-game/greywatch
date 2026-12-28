@@ -263,9 +263,25 @@ export function onPistolGrip(y: number, z: number, rake: number, trigger: Vector
   };
 }
 
-/** The other hand under a handguard whose middle is at (0, `y`, `z`): palm up, fingers round the far side. */
+/**
+ * The other hand under a handguard whose middle is at (0, `y`, `z`). It points
+ * more along the gun than across it, as an arm reaching forward has it, so the
+ * guard lies in the web between the thumb and the first finger: the thumb runs
+ * ahead along the near side and the fingers come up the far one. Laid square
+ * across, the player looks down into an open hand, its palm to them and its
+ * thumb stood up on its own, which reads as the back of a right one.
+ */
 export function underHandguard(y: number, z: number, radius = 0.044): Hold {
-  return { at: [0, y, z], along: [0.42, 0.05, -0.9], fingers: [0.9, 0.1, 0.42], radius, right: false, thumbAlong: [-0.25, 0.75, 0.6] };
+  return {
+    at: [0, y, z],
+    along: [0.82, 0.13, -0.56],
+    fingers: [0.52, 0.24, 0.82],
+    radius,
+    right: false,
+    seat: "web",
+    thumb: "forward",
+    thumbAlong: [-0.05, 0.36, 0.92],
+  };
 }
 
 /** The other hand on a foregrip hung from a pivot at (0, `y`, `z`) and raked by `rake`, `down` its middle as above. */
