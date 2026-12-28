@@ -8061,7 +8061,8 @@ in `reference-media/` is what this one was judged against.
   sheet over the crater and down the wind (`eruption.canopy`) is closed in that same `ash`
   and lit from under. Without the ceiling the head was a pale lump with stars behind it.
 - **The light is at a PLACE.** Which way the crater lies is taken off the camera every frame
-  (`Sky.standStorm`), and the haze is warm toward it (`CelMaterialFactory.hazeFrom`), not
+  (`Sky.standStorm`), and the haze is warm toward it (`CelMaterialFactory.hazeFrom`; in a
+  reflection bake, from where the probe is), not
   toward the key. There are no beams and no cloud shadow under it: it is lit from below.
 - **It costs pixels and not corners**, so what is saved is pixels: the billows go down
   nearest first; only those with fire on them (`Plume.burning`, ahead of the rest) are drawn

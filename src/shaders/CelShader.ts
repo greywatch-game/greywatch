@@ -1573,13 +1573,7 @@ export class CelMaterialFactory {
     out.hazeSun.set(this.hazeSun);
     out.hazeHigh.set(this.hazeHigh);
     out.hazeBeam.set(this.hazeBeam);
-    const from = this.hazeFrom;
-    const hazeX = from ? from[0] - this.camPos.x : -this.lightDir.x;
-    const hazeZ = from ? from[2] - this.camPos.z : -this.lightDir.z;
-    const level = Math.max(1e-4, Math.hypot(hazeX, hazeZ));
-    out.hazeBearing[0] = hazeX / level;
-    out.hazeBearing[1] = hazeZ / level;
-    out.hazeBearing[2] = this.hazeFalloff;
+    this.fillHazeBearing(out, this.camPos);
     out.fogParams[0] = fogState.start;
     out.fogParams[1] = fogState.end;
     this.mistColor.toArray(out.mistColor);
@@ -1634,12 +1628,23 @@ export class CelMaterialFactory {
     out.celPalette.set(this.palette);
   }
 
+  /** Which way the haze's light is from `eye`: the key's own way, or toward the place it is at. */
+  private fillHazeBearing(out: FrameUniforms, eye: Vector3Like): void {
+    const from = this.hazeFrom;
+    const x = from ? from[0] - eye.x : -this.lightDir.x;
+    const z = from ? from[2] - eye.z : -this.lightDir.z;
+    const level = Math.max(1e-4, Math.hypot(x, z));
+    out.hazeBearing[0] = x / level;
+    out.hazeBearing[1] = z / level;
+    out.hazeBearing[2] = this.hazeFalloff;
+  }
+
   /**
    * A reflection probe's frame for our renderer's bake (`render/ProbeBake.ts`,
    * `BABYLON_EXIT.md` X3.6c), the only bake there is since X3.7c:
    * `fillFrame`'s, with what a bake changes stated HERE — the eye at the
-   * probe, the opaque alpha 1 and the clouds' shadow held off
-   * (`ShadowBindings.fillFrame`'s `bake`). The eye is PASSED, never
+   * probe and the haze's bearing from it, the opaque alpha 1, and the clouds'
+   * shadow (`ShadowBindings.fillFrame`'s `bake`) and the beams held off. The eye is PASSED, never
    * borrowed: nothing the factory holds moves for it.
    */
   fillBakeFrame(out: FrameUniforms, eye: Vector3Like): void {
@@ -1647,6 +1652,7 @@ export class CelMaterialFactory {
     out.camPos[0] = eye.x;
     out.camPos[1] = eye.y;
     out.camPos[2] = eye.z;
+    this.fillHazeBearing(out, eye);
     out.opaqueAlpha[0] = 1;
     // The beams are held off as the clouds' shadow is (`ShadowBindings.fillFrame`): they
     // move, and are laid round the player's eye, and a cube is baked once.
