@@ -7,8 +7,8 @@
  * `shaders/wgsl/blast.ts`) and Babylon was made no blast mesh, no
  * `ShaderMaterial` and no mask twin.
  * Owns: `BlastPaint` — the billow's own values (`BlastRecipe`: the drawing,
- * the fire's five inks from `FlameShader`, the soot, the dust, the clock and
- * the mesh's identity `world`) — the soot's colour, and the colour the glow
+ * the fire's five inks from `FlameShader`, the soot, the dust, the tones a map
+ * paints its smoke in, the clock and the mesh's identity `world`) — the soot's colour, and the colour the glow
  * reads as the billow's (`emissiveColor`, the fire's body) — a material KEY
  * like every paint the factory hands out (`MaterialKey.ts`, since
  * `BABYLON_EXIT.md` X6.1c), named `blast`. Made only by
@@ -65,6 +65,7 @@
 import { Color3 } from "../math";
 import { CONFIG } from "../config";
 import type { BlastField, BlastRecipe } from "../render/blastProgram";
+import type { SmokeSpec } from "../world/environment";
 import { FIRE_INKS } from "./FlameShader";
 import { MaterialKey } from "./MaterialKey";
 
@@ -112,12 +113,29 @@ export class BlastPaint extends MaterialKey implements BlastRecipe {
       coreColor: rgb(FIRE_INKS.core),
       sootColor: rgb(SOOT),
       dustColor: rgb(DUST),
+      smokeDeep: new Float32Array(4),
+      smokeShade: new Float32Array(4),
+      smokeBody: new Float32Array(4),
+      smokeLit: new Float32Array(4),
+      smokeAway: new Float32Array(4),
     };
   }
 
   /** The world clock: what the drawing runs on, and what the lumps drift by. */
   setClock(seconds: number): void {
     this.values.time[0] = seconds;
+  }
+
+  /** The tones a map paints its smoke in (`EnvironmentSpec.smoke`); absent is the soot's own, lit as a wall is. */
+  setSmoke(spec: SmokeSpec | undefined): void {
+    const v = this.values;
+    v.smokeDeep[3] = spec ? 1 : 0;
+    if (!spec) return;
+    Color3.FromHexString(spec.deep).toArray(v.smokeDeep);
+    Color3.FromHexString(spec.shade).toArray(v.smokeShade);
+    Color3.FromHexString(spec.body).toArray(v.smokeBody);
+    Color3.FromHexString(spec.lit).toArray(v.smokeLit);
+    Color3.FromHexString(spec.away).toArray(v.smokeAway);
   }
 
   /**

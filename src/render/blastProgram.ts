@@ -63,6 +63,13 @@ export const BLAST_BLOCK = {
     { name: "coreColor", type: "vec3f" },
     { name: "sootColor", type: "vec3f" },
     { name: "dustColor", type: "vec3f" },
+    // The smoke where a map paints it in its sky's colours (`SmokeSpec`), dark to light; in the first's fourth, whether it does.
+    { name: "smokeDeep", type: "vec4f" },
+    { name: "smokeShade", type: "vec4f" },
+    { name: "smokeBody", type: "vec4f" },
+    { name: "smokeLit", type: "vec4f" },
+    // …and what it goes to as it rises against the cloud overhead.
+    { name: "smokeAway", type: "vec4f" },
   ],
 } as const satisfies Binding;
 

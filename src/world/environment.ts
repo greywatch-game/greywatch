@@ -125,6 +125,11 @@ export interface CloudLayerSpec {
  * `Low`, toward the horizon under the light.
  */
 export interface StormSpec extends CloudLayerSpec {
+  /**
+   * The bearing its strokes run along over the map, in degrees. Across the light's, near
+   * enough, so that every one of them has a side to it.
+   */
+  strokes: number;
   dark: string;
   darkLow: string;
   mid: string;
@@ -432,6 +437,21 @@ export interface WearSpec {
   amount: number;
 }
 
+/**
+ * An explosion's smoke in the colours of the sky it goes up into (`wgsl/blast.ts`), so the
+ * two are one painting. Chosen by eye for each map: worked out from a sky's colours they
+ * come out the sky's hue and not smoke's.
+ */
+export interface SmokeSpec {
+  /** Dark to light: its creases and its underside, its shade, its body, and what faces the light. */
+  deep: string;
+  shade: string;
+  body: string;
+  lit: string;
+  /** What it goes to as it climbs: the cloud overhead. */
+  away: string;
+}
+
 export interface EnvironmentSpec {
   /**
    * The valley floor's colour, and the ONE answer to what colour the ground
@@ -658,6 +678,8 @@ export interface EnvironmentSpec {
   particles?: ParticleSpec;
   /** A storm's lightning. See `LightningSpec`; absent is none. */
   lightning?: LightningSpec;
+  /** The colours an explosion's smoke is painted in. Absent is soot, lit as a wall is. See `SmokeSpec`. */
+  smoke?: SmokeSpec;
   water?: WaterEnvSpec;
   grass?: GrassEnvSpec;
   sky?: SkySpec;

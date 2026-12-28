@@ -23,7 +23,9 @@
  * (`BlastFx` builds every one with a determinant of +1); every derivative is
  * taken before the first branch (WGSL defines one only in uniform control
  * flow); it writes the frame's opaque alpha (`uniforms.opaqueAlpha`, 0 in the
- * main pass — no bake draws a blast).
+ * main pass — no bake draws a blast), but where a map paints its smoke
+ * (`smokeDeep.a`) and it has risen against the cloud, when it writes how far the
+ * ink is to yield to it.
  * Never: imports Babylon (`src/render/` imports this, and the build gate walks
  * it); declares a binding.
  * Contract: `docs/grenades.md`, "The blast is EIGHT layers", and
@@ -187,11 +189,32 @@ fn blastSurface() -> vec4f {
   let ns = normalize(mix(normalize(fragmentInputs.vRoundW), n, uniforms.shape.y * 1.2));
   let wob = (grain - 0.5) * 0.12;
   let ndl = dot(ns, -uniforms.lightDir);
-  let key = select(select(0.0, 0.55, ndl > -0.05 + wob), 1.0, ndl > 0.55 + wob);
-  let sky = select(0.5, 1.0, ns.y > -0.35 + wob);
   let albedo = mix(uniforms.sootColor, uniforms.dustColor, b.w);
-  col = albedo * (uniforms.ambientColor + uniforms.skyLightColor * sky + uniforms.lightColor * key);
-  col = mix(col, uniforms.mistColor, uniforms.air);
+  var gone = 0.0;
+  if (uniforms.smokeDeep.a > 0.0) {
+    // In its sky's colours, so the smoke and the cloud behind it are one painting: four near
+    // tones in long arcs round the billow, their edges broken where they cross its lumps.
+    let sweep = vnoise(vec3f(l.x * 2.2 + seed * 31.0, l.y * 5.5 + (grain - 0.5) * 3.0, l.z * 2.2)) - 0.5;
+    let turn = ndl + (dot(n, -uniforms.lightDir) - ndl) * 0.20 + sweep * 0.55 + (grain - 0.5) * 0.55;
+    let belly = ns.y + sweep * 0.5 + (grain - 0.5) * 0.4;
+    col = mix(uniforms.smokeDeep.rgb, uniforms.smokeShade.rgb, select(0.25, 1.0, belly > -0.10));
+    if (belly > 0.52) { col = mix(uniforms.smokeShade.rgb, uniforms.smokeBody.rgb, 0.45); }
+    if (turn > 0.16) { col = uniforms.smokeBody.rgb; }
+    if (turn > 0.56) { col = uniforms.smokeLit.rgb; }
+    // Dust keeps some of the ground it came off.
+    col = mix(col, col * albedo / max(dot(albedo, vec3f(0.3333)), 0.05), 0.35 * b.w);
+    col = mix(col, uniforms.mistColor, uniforms.air * 0.3);
+    // High against the cloud, and cold, it gives up its contrast and the pen its line (the
+    // alpha is what the ink yields to), and is cloud.
+    let rise = p.y - uniforms.camPos.y;
+    gone = smoothstep(4.0, 17.0, rise) * smoothstep(0.12, 0.60, rise / max(distance(p, uniforms.camPos), 1.0)) * (1.0 - clamp(heat * 1.5, 0.0, 1.0));
+    col = mix(col, uniforms.smokeAway.rgb, gone * 0.62);
+  } else {
+    let key = select(select(0.0, 0.55, ndl > -0.05 + wob), 1.0, ndl > 0.55 + wob);
+    let sky = select(0.5, 1.0, ns.y > -0.35 + wob);
+    col = albedo * (uniforms.ambientColor + uniforms.skyLightColor * sky + uniforms.lightColor * key);
+    col = mix(col, uniforms.mistColor, uniforms.air);
+  }
 
   // The fire under it lights its underside: in two hard bands, as a lamp
   // lights a wall in this frame, and only while the billow is still WARM.
@@ -232,7 +255,7 @@ fn blastSurface() -> vec4f {
   let dist = distance(p, uniforms.camPos);
   let f = clamp((dist - uniforms.fogParams.x) / max(0.001, uniforms.fogParams.y - uniforms.fogParams.x), 0.0, 1.0);
   col = mix(col, hazeToward(p - uniforms.camPos), f * f);
-  return vec4f(col, uniforms.opaqueAlpha);
+  return vec4f(col, max(uniforms.opaqueAlpha, gone * 0.85));
 #endif
 }
 `;

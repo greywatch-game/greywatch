@@ -3242,24 +3242,24 @@ re-measure the file, and book what is still over it.
 
 ---
 
-## 77. The skies drawn in code have never been read on a phone, and the storm's clouds are brushed at full size
+## 77. The skies drawn in code have never been read on a phone
 
-**Status:** open. Two threads left when Greyfen took the storm and Hollowmere the moonlit
+**Status:** open. What was left when Greyfen took the storm and Hollowmere the moonlit
 night (`docs/rendering.md`, "The storm" and "The moonlit night").
 
 ### What is measured
 
 - On a desktop card (RTX 4070 Ti SUPER, 2560x1600, held at full clock) the sky, its shadow
-  and both fans of beams cost 0.2-0.3 ms of a 3-4 ms frame; the light version
-  0.1 ms or less. The night costs 0.20-0.33 ms over the painted dome it replaced, and its
+  and both fans of beams cost 0.2-0.3 ms of a 3-4 ms frame with the storm's cloud soft, and
+  painting it added up to 0.12 ms facing the light and nothing overhead; the light version
+  is 0.2 ms under the full one there. The night costs 0.20-0.33 ms over the painted dome it replaced, and its
   light version 0.12-0.23.
-- At full size the clouds carry a fine sideways grain where the reference picture
-  (`reference-media/sky-example.jpeg`) has rounded billows.
 
 ### What is not
 
 The light version on a real phone: the fans are 32,768 texels each a frame, at 24 and 14
-steps of two or three reads, and a phone's GPU is where that could show.
+steps of two or three reads, and the painted cloud is six reads a pixel of sky at up to four
+taps' slant, one of them of a sixteen-bit tile; a phone's GPU is where either could show.
 
 ### How to settle it
 

@@ -1,22 +1,26 @@
 /**
  * wgsl/stormSky.ts — A storm: one heavy, broken layer of cloud over the whole
  * map, drawn whole for every pixel of sky on every frame (`render/StormSkyDraw.ts`).
- * The layer is read out of a noise tile (`wgsl/stormTile.ts`) at four sizes.
+ * How thick it is comes out of a noise tile (`wgsl/stormTile.ts`), and it is PAINTED in
+ * long strokes over that (`wgsl/strokes.ts`), so it is of one drawing with the inked world.
  * Owns: `STORM_VERTEX`, `STORM_SURFACE` (`stormSurface`, the sky) and
  * `STORM_SHADOW` (`stormShadow`, the layer's shadow in `celCloud`'s key space, and the
  * two fans of beams `wgsl/haze.ts` reads).
  * Invariants: the layer is a sheet over the MAP, slid by the wind and asked where
- * the pixel's ray meets it, so nothing is repainted, faded or stepped, and its
- * shadow, its beams and its picture are one function of one place;
+ * the pixel's ray meets it, so nothing is repainted, faded or stepped; its shadow, its
+ * beams and its picture share the great heaps and `openedAt`, so light comes down where
+ * the sky is thin, and the strokes are the picture's alone;
  * the sky's foot is `hazeToward`, which is what the world fogs to; the alpha is 1,
  * as the dome's was, so the ink draws no line on it.
- * `STORM_LITE` is the phone's: the same sheet, palette and drift in fewer taps.
+ * `STORM_LITE` is the phone's: the same picture off smaller tiles, and beams in fewer steps.
  * Never: declares a binding; reads a clock (the slide is handed to it).
  */
 import { CONFIG } from "../../config";
 import { FAN } from "./haze";
+import { STROKES } from "./strokes";
 
 const S = CONFIG.sky.storm;
+const P = CONFIG.sky.strokes;
 const f = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
 /**
@@ -79,12 +83,13 @@ fn openedAt(high: f32, warm: f32) -> f32 {
 }
 `;
 
+/** The sky: a wash of tone by how thick the sheet is, and four coats of strokes over it (`wgsl/strokes.ts`), great to small. */
 export const STORM_SURFACE = /* wgsl */ `
 #include<celHaze>
 ${OPENED}
 #include<celDither>
 ${DECK}
-
+${STROKES}
 fn stormSurface() -> vec4f {
   let at = fragmentInputs.vAt;
   let ray = normalize(uniforms.stormForward.xyz + uniforms.stormRight.xyz * at.x + uniforms.stormUp.xyz * at.y);
@@ -95,80 +100,52 @@ fn stormSurface() -> vec4f {
   let level = ray.xz / max(length(ray.xz), 1e-4);
   let warm = pow(clamp(dot(level, uniforms.hazeBearing.xy) * 0.5 + 0.5, 0.0, 1.0), uniforms.hazeBearing.z);
 
-  // Straight up the layer is nearest and shows its finest detail: lower down it would only be noise.
-  let over = smoothstep(0.55, 0.92, high);
-
-  // Where the ray meets the sheet, and how much of the sheet a pixel covers.
   let up = normalize(vec3f(ray.x, max(ray.y, 0.006), ray.z));
   let reach = shell(up.y, BASE);
   let p0 = up.xz * reach + uniforms.stormEye.xz;
   let px = dpdx(p0); let py = dpdy(p0);
+  let q0 = laid(p0); let q = swept(q0); let qx = sweptBy(q0, laid(px)); let qy = sweptBy(q0, laid(py));
 
-  // through: how much light has come down through the cloud, 0..1. cover: whether
-  // there is cloud. rake: how the light falls across its underside.
-  var through: f32; var cover: f32; var rake: f32; var heart = 0.0;
+  // The wash under the strokes: how thick the sheet is, in one long breath of tone.
   let great = textureSampleGrad(stormTexture, stormTextureSampler, heap(p0), px / (TILE * ${f(S.heapScale)}), py / (TILE * ${f(S.heapScale)})).r - 0.5;
-  let heaps = great * uniforms.stormShape.y + uniforms.stormShape.x + openedAt(high + great * ${f(S.uneven)}, warm);
-  // Up the ray through the band the lumps hang in, soft edge over soft edge: a lump
-  // stands in front of what is behind it, which is all the depth the layer has.
-#ifdef STORM_LITE
-  const STEPS = ${S.sagStepsLite};
-#else
-  const STEPS = ${S.sagSteps};
-#endif
-  let slope = up.xz / max(up.y, 0.03) * mix(0.55, 1.0, smoothstep(0.05, 0.3, up.y)) * ${f(S.sag)};
-  let texel = max(max(min(length(px), length(py)), 1.0), length(slope) / f32(STEPS) * 0.35);
-  let lod = log2(texel * f32(textureDimensions(stormTexture).x) / TILE);
-  let slant = ${f(S.dense)} * (1.0 + ${f(S.slant)} * length(slope) / ${f(S.sag)}) / f32(STEPS);
-  var left = 1.0; var mass = 0.0; var lean = 0.0; var rise = 0.0;
-  for (var i = 0; i < STEPS; i++) {
-    let z = (f32(i) + 0.5) / f32(STEPS);
-    let s = textureSampleLevel(stormTexture, stormTextureSampler, body(p0 - slope * (1.0 - z)), lod);
-    let m = heaps + (s.r - 0.5) * uniforms.stormShape.z;
-    let inside = sat((z - 1.0 + m * ${f(S.hang)}) / ${f(S.soft)});
-    let o = left * (1.0 - exp(-inside * inside * slant));
-    mass += o * m; lean += o * (s.g - 0.5); rise += o * z; left -= o;
-  }
-  let roof = textureSampleGrad(stormTexture, stormTextureSampler, body(p0), px / TILE, py / TILE).rg - 0.5;
-  mass += left * (heaps + roof.r * uniforms.stormShape.z); lean += left * roof.g; rise += left;
-  // Its detail: smooth inside a cloud and torn along its edge. The fine readings lie on
-  // the layer and not on the lumps, whose steep sides would comb them into lines.
-  let p = p0 - slope * (1.0 - rise);
-  let b = textureSampleGrad(stormTexture, stormTextureSampler, body(p), px / TILE, py / TILE).rgb - 0.5;
-  let w = textureSampleGrad(stormTexture, stormTextureSampler, wisp(p0), px / (TILE * ${f(S.wispScale)}), py / (TILE * ${f(S.wispScale)})).rgb - 0.5;
-#ifdef STORM_LITE
-  let c = vec3f(0.0);
-#else
-  let c = textureSampleGrad(stormTexture, stormTextureSampler, curl(p0), px / (TILE * ${f(S.curlScale)}), py / (TILE * ${f(S.curlScale)})).rgb - 0.5;
-#endif
-  mass = mix(mass, heaps + b.r * uniforms.stormShape.z, 0.1) + c.r * mix(0.13, 0.42, over);
-  let edge = 1.0 - sat(abs(mass - 0.1) * 1.8);
-  let thick = mass + (w.r * mix(0.52, 0.70, over) + c.b * mix(0.34, 0.45, over) + w.b * mix(0.24, 0.35, over)) * uniforms.stormShape.w * (0.12 + 1.35 * edge);
-  rake = (mix(lean, b.g, 0.1) + c.g * mix(0.24, 0.6, over) + w.g * mix(0.06, 0.3, over)) * ${f(S.rake)};
-  through = exp(-max(thick, 0.0) * ${f(S.absorb)});
-  cover = smoothstep(-0.06, 0.14, thick);
-  heart = smoothstep(0.1, -0.45, mass);
+  // Banks that run as the strokes do: a round one shows through them as a hole.
+  let kb = vec2f(1.0 / (${f(P.banks)} * ${f(P.drawnOut)}), 1.0 / ${f(P.banks)});
+  let some = textureSampleGrad(strokeTexture, strokeTextureSampler, q * kb + uniforms.strokeAxis.zw, qx * kb, qy * kb).b;
+  let mass = great * uniforms.stormShape.y + uniforms.stormShape.x + openedAt(high + great * ${f(S.uneven)}, warm) + some * 0.5;
 
-  // The tones: slate where it is thick, pale where it is thin, gold low down and
-  // under the light.
+  let a = coat(q, qx, qy, ${f(P.coats[0])}, uniforms.strokeSlideA.xy, 0.30 - 0.62 * mass, 0.75);
+  let b = coat(q, qx, qy, ${f(P.coats[1])}, uniforms.strokeSlideA.zw, 0.12, 0.60);
+  let c = coat(q, qx, qy, ${f(P.coats[2])}, uniforms.strokeSlideB.xy, 0.16, 0.45);
+  let d = coat(q, qx, qy, ${f(P.coats[3])}, uniforms.strokeSlideB.zw, 0.18, 0.40);
+  // Small strokes gather along the edges of the greater ones, and leave a cloud's middle at rest.
+  let byB = mix(0.45, 1.0, a.by); let byC = max(max(a.by, b.by * 0.75 * byB), 0.34); let byD = max(max(a.by * 0.8, c.by * byC), 0.40);
+  // A coat gives out where its strokes would crowd into lines, and the finest is only for overhead.
+  let nearB = 1.0 - 0.65 * smoothstep(9000.0, 20000.0, reach); let nearC = 1.0 - smoothstep(4200.0, 9000.0, reach); let nearD = 1.0 - smoothstep(1900.0, 3400.0, reach);
+
   let low = 1.0 - smoothstep(0.03, 0.42, high);
-  let x = sat(through * (0.86 + 0.34 * pow(sun, 4.0)) - 0.05 + rake * (0.62 + 0.38 * through));
   let gold = low * (0.30 + 0.70 * warm);
   let dark = mix(uniforms.stormDark.rgb, uniforms.stormDarkLow.rgb, gold);
   let mid = mix(uniforms.stormMid.rgb, uniforms.stormMidLow.rgb, gold);
-  let bright = mix(uniforms.stormBright.rgb, uniforms.stormBrightLow.rgb, sat(low * (0.35 + 0.65 * warm) + pow(sun, 3.0)));
-  var col = mix(dark, mid, pow(sat(x * 2.0), 1.25));
-  col = mix(col, bright, smoothstep(0.46, 0.98, x));
-  if (cover < 1.0) {
-    // A break is the deep gold of the light at its rim and nearly white at its heart.
-    var open = mix(mix(uniforms.stormRim.rgb, uniforms.stormBrightLow.rgb, heart), uniforms.stormOpen.rgb, smoothstep(0.03, 0.42, high));
-    open = mix(open, mix(uniforms.stormRim.rgb, bright, 0.35 + 0.65 * heart), sat(0.75 * pow(sun, 4.0)));
-    col = mix(open, col, cover);
-  }
+  let glare = sat(low * (0.35 + 0.65 * warm) + pow(sun, 3.0));
+  let bright = mix(uniforms.stormBright.rgb, uniforms.stormBrightLow.rgb, glare);
+  let lit = mix(mix(mid, bright, 0.42), mix(uniforms.stormRim.rgb, bright, 0.5), glare);
 
-  // Air: the far sheet goes into the haze, and the light stands in what is left.
+  // The air in the breaks, and the clouds laid over it coat by coat, each near the last in tone.
+  var open = mix(uniforms.stormBrightLow.rgb, mix(uniforms.stormOpen.rgb, uniforms.stormMid.rgb, 0.45), smoothstep(0.03, 0.42, high));
+  open = mix(open, mix(uniforms.stormRim.rgb, bright, 0.7), sat(0.75 * pow(sun, 4.0)));
+  let deep = sat(0.60 - 0.60 * mass);
+  var col = mix(open, mix(dark, mid, sat(deep + 0.30)), sat(0.66 + 0.55 * mass - 0.25 * low));
+  col = mix(col, mix(dark, mid, sat(deep + a.tone * 0.35)), a.body * 0.94);
+  col = mix(col, mix(dark, mid, sat(deep - 0.25 + a.tone * 0.9)), a.body * smoothstep(0.05, 0.35, a.tone) * 0.6);
+  col = mix(col, lit, a.edge * (0.35 + 0.60 * glare));
+  col = mix(col, mix(dark, mid, sat(deep + 0.12 + b.tone * 1.0)), b.body * 0.60 * nearB * byB);
+  col = mix(col, lit, b.edge * (0.22 + 0.66 * glare) * smoothstep(-0.25, 0.15, b.tone) * nearB * byB);
+  col = mix(col, mix(dark, mid, sat(deep + 0.20 + c.tone * 0.9)), c.body * 0.5 * nearC * byC);
+  col = mix(col, lit, c.edge * (0.16 + 0.60 * glare) * smoothstep(-0.1, 0.25, c.tone) * nearC * byC);
+  col = mix(col, mix(dark, mid, sat(deep + 0.22 + d.tone * 0.9)), d.body * 0.42 * nearD * byD);
+  col = mix(col, lit, d.edge * 0.20 * smoothstep(-0.1, 0.25, d.tone) * nearD * byD);
+
   let far = 1.0 - exp(-pow(reach / ${f(S.airMetres)}, 1.5));
-  // Far beams, then the mist they come down into, then the beams that stand in the mist.
   let fan = fanFor(ray);
   col = beamLit(col, farBeams(fan));
   col = mix(col, foot, max(far * 0.50, exp(-pow(high * 8.2, 1.8)) * 0.97));

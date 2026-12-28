@@ -851,6 +851,11 @@ it onto `opaqueAlpha`. (Its third pass, the glow's mask under `GLOW_MASK`,
 writes the bloom's alpha, `glowColor.a`, which is not coverage: the mask is not
 the frame.)
 
+**One opaque thing writes something between, and means it**: a billow of smoke on a map
+that paints its smoke (`EnvironmentSpec.smoke`), once it has risen cold against the cloud.
+Its line is to go as its contrast does, and the ink yields to this channel, so it writes how
+far (`wgsl/blast.ts`, `gone`). It is in no bake, and nothing but `CelInk` reads the frame's.
+
 **The CLOUDS write coverage 0 like every opaque surface, and need nothing from the
 ink** — they write the depth of a point 7 km out (see the sky section), past every map's fog
 band, so the ink's own fade has taken their line work off before it is drawn. A
@@ -8281,28 +8286,53 @@ HDR chain would buy.
 
 `SkySpec.storm` puts one heavy, broken layer over the map in place of the dome, the
 disc and the ring. Greyfen is the map that has it. `shaders/wgsl/stormSky.ts` is the
-layer, `shaders/wgsl/haze.ts` the air under it, `render/StormSkyDraw.ts` the draw,
-`Sky` the owner of every value, and `CONFIG.sky.storm` the numbers.
+layer, `shaders/wgsl/strokes.ts` the strokes it is painted in, `shaders/wgsl/haze.ts` the
+air under it, `render/StormSkyDraw.ts` the draw, `Sky` the owner of every value, and
+`CONFIG.sky.storm` and `CONFIG.sky.strokes` the numbers.
 
 **It is drawn whole, for every pixel of sky, on every frame, and nothing is kept from
 one frame to the next.** A panorama repainted on a clock and cross-faded was tried and
-refused: it is soft by design and it jumps at every handover. What a frame reads is one
-tiling square of noise made on the GPU once a session (`stormTile.ts`), at four sizes,
-each turned its own way and slid down the wind at its own rate. The layer drifts because
-the readings slide, and its clouds change shape because they slide apart. The slides are
-taken in turns of the tile on the CPU, in doubles: a match's clock is large enough that a
-shader's floats would step.
+refused: it is soft by design and it jumps at every handover. What a frame reads is two
+tiling squares made on the GPU once a session, one of noise (`stormTile.ts`) and one of
+brush strokes (`strokes.ts`), each at several sizes slid down the wind at its own rate. The
+layer drifts because the readings slide, and its clouds change shape because they slide
+apart. The slides are taken in turns of the tile on the CPU, in doubles: a match's clock is
+large enough that a shader's floats would step.
 
 - **It is a sheet over the MAP**, 1400 m up, over a ground that curves away so that it
-  comes down to the horizon. A lump hangs below it by stepping up the ray through the band
-  the lumps hang in; the FINE readings lie on the sheet and not on the lumps, whose steep
-  sides comb them into lines.
+  comes down to the horizon.
 - **It is torn low down on the light's side, banked along the horizon and closed
   overhead** (`openedAt`), by where each place on it is seen from. The beams ask the same
   function of the same place, so what is seen as a gap is what lets light through.
 - **Its shadow is a pass into `cloudShadowMap`**, the texture the ring's shadow is written
   to, redrawn every frame. So nothing is crossfaded under a storm: `cloudShadowRay.z` is 0,
   and `celCloud` reads the red channel alone.
+
+**The cloud is PAINTED, because the smoke under it is drawn.** An explosion is flat tones
+with torn edges and an ink line (`docs/grenades.md`), and it goes up into this sky: against
+soft vapour, however good, it looked pasted on a photograph, and that is what the first
+version of this sky was. Drawing the cloud as the smoke is drawn, in lit lumps, was tried
+and refused as well. The two are one PAINTING and not one drawing: a cloud has strokes and
+no line, smoke has lumps and a line, and they share their colours. `reference-media/new-sky.jpeg`
+and `volcano-blend.jpeg` are what that was judged against.
+
+- **One edge of a stroke is crisp and the other is soft**, the crisp one to the light
+  (`strokes.ts`, G). All soft is a photograph and all crisp is camouflage.
+- **The tones are near one another**, laid coat over coat from great strokes to small, and
+  the bright ones are only the rims that face the light.
+- **An edge is torn only beside an edge, and by as much as it is steep.** Tearing laid over
+  the whole tile leaves specks in the open and holes in the slight rises, and a player called
+  it paint thrown at a canvas.
+- **Small strokes gather along the great ones**, so a cloud's middle is at rest.
+- **The strokes sweep to one side past the map** (`strokes.sweep`). Straight, they all run to
+  one point, and looking down them each is squeezed from a streak to a drip. So a change here
+  is looked at ALONG the strokes, both ways (155 and 335 on Greyfen), and at several moments
+  of the drift: from the side everything is flattering.
+- **What the sheet is thick and thin in runs as the strokes do** (`strokes.banks`): a round
+  bank shows through them as a hole.
+- **The bearing is the map's** (`StormSpec.strokes`), near enough across its light.
+- **The tile is sixteen bits a channel**, 43 MB with its chain and 11 on the light sky: in
+  eight an edge crossing a slow rise is a saw.
 
 **There are two sets of beams, by how far off they are, and that is the rule here.** What
 stands kilometres away goes along with a walking eye, as the moon does; what stands
@@ -8337,15 +8367,19 @@ the clear morning gave 11.4), which is accepted on this map by its owner's decis
 Turning the canopy's own shafts up (`sky.air`) is not the way to more light: it draws no
 more of them and bleaches everything toward the sun.
 
-**A phone draws it in fewer steps** (`STORM_LITE`: any page whose pointer is a finger, or
-`?skylite`), from the same tile, palette and drift. Cost at 2560x1600 on a desktop card,
-sky, shadow and both fans: 0.2-0.3 ms. A phone's own reading is owed (`FINDINGS.md` 77).
+**A phone draws the same picture off tiles half the side, and its beams in fewer steps**
+(`STORM_LITE`: any page whose pointer is a finger, or `?skylite`). Cost at 2560x1600 on a
+desktop card, sky, shadow and both fans: 0.2-0.3 ms with the cloud soft, and painting it added
+at most 0.12, facing the light, and nothing overhead. A phone's own reading is owed
+(`FINDINGS.md` 77).
 
 ### The moonlit night: the same sheet, thin, over a sky with a moon in it
 
-`SkySpec.moonlit` is Hollowmere's. It is the storm's machine whole — the sheet, its tile
+`SkySpec.moonlit` is Hollowmere's. It is the storm's machine — the sheet, its noise tile
 and its drift, the shadow's pass, both fans of beams, `hazeToward` — with another surface
-(`shaders/wgsl/nightSky.ts`) and its own numbers (`CONFIG.sky.moonlit`). The define
+(`shaders/wgsl/nightSky.ts`) and its own numbers (`CONFIG.sky.moonlit`). Its cloud is soft
+and not painted: lumps hang below the sheet by stepping up the ray through the band they
+hang in, and the fine readings lie on the sheet, not on the lumps, whose steep sides comb them. The define
 `STORM_NIGHT` is what the two share a shadow pass by: a night's sheet is not torn, banked
 or closed by where it is seen from (`openedAt` is 0).
 

@@ -179,6 +179,8 @@ export class Sky {
   private storm: CloudLayerSpec | null = null;
   private stormLook: StormLook = newStormLook();
   private stormSeconds = 0;
+  /** The way a storm's strokes run over the map; null under a night. */
+  private strokesRun: readonly [number, number] | null = null;
 
   constructor(
     /** The frame: its camera and the six planes it culls against (`core/SceneFrame.ts`, the scene's until `BABYLON_EXIT.md` X6.1f). */
@@ -267,7 +269,10 @@ export class Sky {
     paint(look.stormBrightLow, storm.brightLow);
     paint(look.stormOpen, storm.open);
     paint(look.stormRim, storm.rim);
-    this.raiseLayer(storm, look, false, env, mapSize);
+    const bearing = (storm.strokes * Math.PI) / 180;
+    const run = [Math.sin(bearing), Math.cos(bearing)] as const;
+    look.strokeAxis.set(run);
+    this.raiseLayer(storm, look, run, env, mapSize);
   }
 
   /** Stands a moonlit night in their place. */
@@ -288,14 +293,15 @@ export class Sky {
     paint(look.stormDark, night.cloud.heart);
     paint(look.stormMid, night.cloud.thin);
     paint(look.stormBright, night.cloud.silver);
-    this.raiseLayer(night, look, true, env, mapSize);
+    this.raiseLayer(night, look, null, env, mapSize);
   }
 
-  /** What both owe: the light, the ground its shadow falls on, and the draw. */
-  private raiseLayer(storm: CloudLayerSpec, look: StormLook, night: boolean, env: EnvironmentSpec, mapSize: number): void {
+  /** What both owe: the light, the ground its shadow falls on, and the draw. `run` is the way a storm's strokes run, and null is a night. */
+  private raiseLayer(storm: CloudLayerSpec, look: StormLook, run: readonly [number, number] | null, env: EnvironmentSpec, mapSize: number): void {
     const cfg = CONFIG.sky.storm;
     look.stormShape.set(storm.shape);
-    this.stormSeconds = night ? CONFIG.sky.moonlit.opening : cfg.opening;
+    this.strokesRun = run;
+    this.stormSeconds = run ? cfg.opening : CONFIG.sky.moonlit.opening;
     const toLight = Vector3.FromArray(env.lighting.direction).normalize().negate();
     toLight.toArray(look.stormSun);
     look.stormSun[3] = env.fogStart;
@@ -308,7 +314,8 @@ export class Sky {
     this.storm = storm;
     this.pending.addPendingData(look);
     const level = Math.hypot(toLight.x, toLight.z);
-    this.stormDraw.setStorm(look, this.stormLite, night, [toLight.x / level, toLight.z / level], this.standStorm, (error) => {
+    const [lx, lz] = [toLight.x / level, toLight.z / level];
+    this.stormDraw.setStorm(look, this.stormLite, [lx, lz], run && [lx * run[0] + lz * run[1], lz * run[0] - lx * run[1]], this.standStorm, (error) => {
       if (error) console.error("sky: the storm cannot be drawn", error);
       this.pending.removePendingData(look);
     });
@@ -337,6 +344,27 @@ export class Sky {
     slide(look.stormSlideB, 2, cfg.wispScale, -0.3233, 0.9463, cfg.wispSlip);
     slide(look.stormNear, 0, 1, 0.8192, 0.5736, cfg.near.slip, cfg.near.tile);
     slide(look.stormNear, 2, cfg.near.second, -0.4226, 0.9063, -cfg.near.slip * 0.6, cfg.near.tile);
+    if (this.strokesRun) this.slideStrokes(this.strokesRun);
+  }
+
+  /** The same for a storm's strokes: each coat, and the banks under them all, along and across the way they run. */
+  private slideStrokes([ax, az]: readonly [number, number]): void {
+    const cfg = CONFIG.sky.strokes;
+    const look = this.stormLook;
+    const [wx, wz] = CONFIG.wind.dir;
+    const blown = -CONFIG.sky.storm.drift * this.stormSeconds;
+    const slide = (out: Float32Array, at: number, wide: number, slip: number, coat: number): void => {
+      const tiles = (blown * slip) / wide;
+      const u = ((wx * ax + wz * az) * tiles) / cfg.drawnOut + 0.37 * coat;
+      const v = (wz * ax - wx * az) * tiles + 0.61 * coat;
+      out[at] = u - Math.floor(u);
+      out[at + 1] = v - Math.floor(v);
+    };
+    slide(look.strokeSlideA, 0, cfg.coats[0], cfg.slips[0], 0);
+    slide(look.strokeSlideA, 2, cfg.coats[1], cfg.slips[1], 1);
+    slide(look.strokeSlideB, 0, cfg.coats[2], cfg.slips[2], 2);
+    slide(look.strokeSlideB, 2, cfg.coats[3], cfg.slips[3], 3);
+    slide(look.strokeAxis, 2, cfg.banks, 1, 4);
   }
 
   /** The camera as this frame draws it, for the storm's rays (`StormSkyDraw.prepare`, as `standSky` for the dome). */

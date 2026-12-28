@@ -44,21 +44,6 @@ export const sky = {
     heapSlip: 0.94,
     curlSlip: 1.05,
     wispSlip: 1.12,
-    /**
-     * The lumps on its underside: metres the heaviest hangs below the layer, steps up
-     * through that band (full and light), how much of a cloud's weight hangs, how soft
-     * and how dense a lump's edge is, and how much a long slant through one adds.
-     */
-    sag: 650,
-    sagSteps: 12,
-    sagStepsLite: 5,
-    hang: 0.75,
-    soft: 0.45,
-    dense: 22,
-    slant: 0.35,
-    /** How hard the light rakes it, and how fast cloud eats light. */
-    rake: 1.1,
-    absorb: 1.25,
     /** How much thicker the layer is overhead, and how much thinner under the light, where it is torn. */
     shut: 0.16,
     torn: 0.7,
@@ -95,6 +80,29 @@ export const sky = {
     shadowReach: 90,
   },
   /**
+   * The STROKES a storm's cloud is painted in (`wgsl/strokes.ts`), over the sheet `storm` lays.
+   * The bearing they run along is the map's (`StormSpec.strokes`).
+   */
+  strokes: {
+    /** How many times longer than it is wide a stroke is. Seen along its length a short one is a blot. */
+    drawnOut: 5.2,
+    /**
+     * They run straight over the map and sweep off to one side past it: metres aside for each
+     * metre along, far out, and how many metres out it takes hold. With none, every one of
+     * them runs to one point on the horizon; at 1 the sky is a whirlpool.
+     */
+    sweep: 0.5,
+    sweepFrom: 2600,
+    /** How far an edge is torn, and how wide its lit rim is, in the depth of a stroke. */
+    torn: 0.85,
+    edge: 0.12,
+    /** Metres across the tile for the banks the sheet is thicker and thinner in, which run as the strokes do. */
+    banks: 23_000,
+    /** Metres across it for each coat, great to small, and how much faster or slower than the wind each slides. */
+    coats: [10_500, 4600, 1900, 800],
+    slips: [0.96, 1, 1.05, 1.1],
+  },
+  /**
    * The MOONLIT night (`wgsl/nightSky.ts`), for a map whose `SkySpec.moonlit` asks for
    * one: the storm's sheet (`storm` above has its height, its tile and its drift), thin and
    * broken, over a sky with a moon and stars in it.
@@ -102,10 +110,17 @@ export const sky = {
   moonlit: {
     /** As `storm`'s: seconds of wind already blown when it is first stood, which opens it with the moon clear. */
     opening: 720,
-    /** As `storm`'s: how far its lumps hang, the steps up through them, how hard the light rakes it, how fast it eats light. */
+    /**
+     * The lumps on its underside: metres the heaviest hangs below the layer, steps up through
+     * that band (full and light), how much of a cloud's weight hangs, how soft and how dense a
+     * lump's edge is; how hard the light rakes it, and how fast cloud eats light.
+     */
     sag: 360,
     sagSteps: 8,
     sagStepsLite: 4,
+    hang: 0.75,
+    soft: 0.45,
+    dense: 22,
     rake: 1.15,
     absorb: 3.4,
     /** How thick the cloud is where it begins to hide the sky, and where it hides it all. */

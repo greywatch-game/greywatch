@@ -162,13 +162,13 @@ fn nightSurface() -> vec4f {
   let slope = up.xz / max(up.y, 0.03) * mix(0.55, 1.0, smoothstep(0.05, 0.3, up.y)) * ${f(N.sag)};
   let texel = max(max(min(length(px), length(py)), 1.0), length(slope) / f32(STEPS) * 0.35);
   let lod = log2(texel * f32(textureDimensions(stormTexture).x) / TILE);
-  let slant = ${f(S.dense)} / f32(STEPS);
+  let slant = ${f(N.dense)} / f32(STEPS);
   var left = 1.0; var mass = 0.0; var lean = 0.0; var rise = 0.0;
   for (var i = 0; i < STEPS; i++) {
     let z = (f32(i) + 0.5) / f32(STEPS);
     let s = textureSampleLevel(stormTexture, stormTextureSampler, body(p0 - slope * (1.0 - z)), lod);
     let m = heaps + (s.r - 0.5) * uniforms.stormShape.z;
-    let inside = sat((z - 1.0 + m * ${f(S.hang)}) / ${f(S.soft)});
+    let inside = sat((z - 1.0 + m * ${f(N.hang)}) / ${f(N.soft)});
     let o = left * (1.0 - exp(-inside * inside * slant));
     mass += o * m; lean += o * (s.g - 0.5); rise += o * z; left -= o;
   }

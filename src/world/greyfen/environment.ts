@@ -322,8 +322,10 @@ export const GreyfenEnvironment: EnvironmentSpec = {
     riseSpeed: 0.12,
     drift: [0.17, 0.14],
   },
+  /** The storm's own tones, browner than they are up there, and its slate where the smoke climbs into it. */
+  smoke: { deep: "#424045", shade: "#5f5651", body: "#9c8871", lit: "#f1c88e", away: "#485166" },
   /**
-   * One layer of storm, drawn in code and never the same twice (`wgsl/stormSky.ts`;
+   * One layer of storm, painted in code and never the same twice (`wgsl/stormSky.ts`;
    * `docs/rendering.md`, "The storm"). The first three colours are what the glazing and
    * the water mirror and the shafts under the canopy are tinted with; the sky itself is
    * `storm`.
@@ -339,6 +341,8 @@ export const GreyfenEnvironment: EnvironmentSpec = {
      */
     air: { intensity: 1.54 },
     storm: {
+      // Across the sun, which is at 43: from the north-west spawn they fall away to the right.
+      strokes: 155,
       // A little under half the sky is cloud before the tears and the bank have their say.
       shape: [0.46, 1.5, 1.55, 0.34],
       // Slate where the layer is thick, and browner low down on the sun's side.

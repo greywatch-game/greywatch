@@ -4,10 +4,10 @@
  * one triangle at the far plane behind the frame's opaque surfaces, so only sky that
  * shows is paid for, and one small pass that writes the layer's shadow.
  * Owns: `StormSkyDraw` — its pipelines, asked when a storm is first stood; the noise
- * tile, made on the GPU once a session; its block and bind groups; `StormLook`, what a
- * storm is drawn with.
+ * tile and a storm's strokes, each made on the GPU once a session; its block and bind
+ * groups; `StormLook`, what a storm is drawn with.
  * Invariants: every value is `Sky`'s, read each frame it draws; it draws only while a
- * map stands (`setStanding`) and only once its texture is whole; the shadow is
+ * map stands (`setStanding`) and only once its textures are whole; the shadow is
  * REDRAWN every frame into the one texture every reader is bound to
  * (`Sky.cloudShadowMap`), so it slides with the layer and never steps; it writes no
  * depth and its test is LEQUAL against the cleared far plane.
@@ -17,6 +17,7 @@ import { CONFIG } from "../config";
 import { NIGHT_SURFACE } from "../shaders/wgsl/nightSky";
 import { STORM_SHADOW, STORM_SURFACE, STORM_VERTEX } from "../shaders/wgsl/stormSky";
 import { STORM_TILE_WGSL } from "../shaders/wgsl/stormTile";
+import { STROKE_TILE_WGSL } from "../shaders/wgsl/strokes";
 import { WGSL_CHUNKS } from "../shaders/wgsl/chunks";
 import { FRAME_BLOCK, FRAME_TEXTURES } from "./frame";
 import type { PassTargets } from "./frameHost";
@@ -68,9 +69,17 @@ const STORM_BLOCK = {
     { name: "nightSeas", type: "vec4f" },
     { name: "nightStar", type: "vec4f" },
     { name: "nightDust", type: "vec4f" },
+    // A storm's strokes (`wgsl/strokes.ts`): the way they run, and how far the wind has carried their banks and each coat.
+    { name: "strokeAxis", type: "vec4f" },
+    { name: "strokeSlideA", type: "vec4f" },
+    { name: "strokeSlideB", type: "vec4f" },
   ],
 } as const satisfies Binding;
 const STORM_TEXTURE = { kind: "sampled", name: "stormTexture", type: "texture_2d<f32>" } as const satisfies Binding;
+const STROKE_TEXTURE = { kind: "sampled", name: "strokeTexture", type: "texture_2d<f32>" } as const satisfies Binding;
+/** What the shadow's pass and a night are drawn out of, and what a storm is. */
+const DECK_GROUP = [STORM_BLOCK, STORM_TEXTURE] as const;
+const STORM_GROUP = [...DECK_GROUP, STROKE_TEXTURE] as const;
 
 export type StormField = (typeof STORM_BLOCK.fields)[number]["name"];
 /** What the storm is drawn with: each field written in place by `Sky`. */
@@ -95,15 +104,29 @@ const MIP_WGSL = /* wgsl */ `
     + textureLoad(above, p + vec2u(0u, 1u), 0) + textureLoad(above, p + vec2u(1u, 1u), 0)) * 0.25;
 }`;
 
+type TileFormat = "rgba8unorm" | "rgba16float";
+/** A tile as it is bound, the texture behind it, and what that was made for. */
+interface Tile {
+  readonly shown: OwnTexture;
+  /** How much of a slant it is read at, in taps; a quarter of it on the light sky. */
+  readonly lean: number;
+  made: GPUTexture | null;
+  madeFor: string;
+}
+
 export class StormSkyDraw {
   readonly stats = { drawn: 0 };
   private readonly device: GPUDevice;
   private readonly block: UniformBlockBuffer;
-  private readonly texture = new OwnTexture();
-  private readonly textures = { stormTexture: this.texture };
-  private readonly material: HostBindGroup;
-  private made: GPUTexture | null = null;
-  private madeFor = "";
+  /** The two tiles, each made again only when what it is made of changes. */
+  private readonly deck: Tile = { shown: new OwnTexture(), lean: 8, made: null, madeFor: "" };
+  private readonly strokes: Tile = { shown: new OwnTexture(), lean: 16, made: null, madeFor: "" };
+  private readonly textures = { stormTexture: this.deck.shown, strokeTexture: this.strokes.shown };
+  /** The deck's group, and the storm's with the strokes in it. */
+  private readonly deckGroup: HostBindGroup;
+  private readonly stormGroup: HostBindGroup;
+  /** Which of them the sky standing is drawn with. */
+  private night = false;
   private sky: BuiltPipeline | null = null;
   private shadow: BuiltPipeline | null = null;
   private look: StormLook | null = null;
@@ -118,23 +141,25 @@ export class StormSkyDraw {
   ) {
     this.device = renderer.device;
     this.block = new UniformBlockBuffer(this.device, STORM_BLOCK, [], "storm: look");
-    this.material = new HostBindGroup(this.device, "storm: material", [STORM_BLOCK, STORM_TEXTURE], [], {
-      [STORM_BLOCK.var]: this.block.buffer,
-    });
+    const buffers = { [STORM_BLOCK.var]: this.block.buffer };
+    this.deckGroup = new HostBindGroup(this.device, "storm: deck", DECK_GROUP, [], buffers);
+    this.stormGroup = new HostBindGroup(this.device, "storm: strokes", STORM_GROUP, [], buffers);
     renderer.onFrame(this.prepare);
     renderer.add(this.draw, "afterSurfaces", () => this.standing && this.look !== null);
   }
 
   /**
-   * Stands a storm, or a `night`, drawn with `look`, in fewer taps if `lite`. `stand` writes the camera into it, called as
-   * the main pass begins: any earlier and the sky trails a turning head by a frame.
-   * `ready` is told once its texture is whole, or that it failed.
+   * Stands a storm, its strokes painted for a light `toStrokes` along and across them, or a
+   * night if that is null, drawn with `look`, in fewer taps if `lite`. `stand` writes the
+   * camera into it, called as the main pass begins: any earlier and the sky trails a turning
+   * head by a frame.
+   * `ready` is told once its textures are whole, or that one failed.
    */
   setStorm(
     look: StormLook,
     lite: boolean,
-    night: boolean,
     toLight: readonly [number, number],
+    toStrokes: readonly [number, number] | null,
     stand: () => void,
     ready: (error: unknown) => void,
   ): void {
@@ -142,8 +167,9 @@ export class StormSkyDraw {
     this.stand = stand;
     this.sky = null;
     this.shadow = null;
+    const night = toStrokes === null;
+    this.night = night;
     const defines = [...(lite ? ["STORM_LITE"] : []), ...(night ? ["STORM_NIGHT"] : [])];
-    const own = [STORM_BLOCK, STORM_TEXTURE] as const;
     const varyings = [{ name: "vAt", type: "vec2f" }] as const;
     const ask = (name: string, body: string, surface: string, groups: readonly (readonly Binding[])[], targets: PassTargets, keep: (b: BuiltPipeline) => void): Promise<void> =>
       this.renderer.pipelines
@@ -159,10 +185,11 @@ export class StormSkyDraw {
           if (this.look === look) keep(built);
         });
     void Promise.all([
-      ask(night ? "night-sky" : "storm-sky", night ? NIGHT_SURFACE : STORM_SURFACE, night ? "nightSurface" : "stormSurface", [[FRAME_BLOCK, ...FRAME_TEXTURES], own], FRAME_TARGETS, (b) => (this.sky = b)),
+      ask(night ? "night-sky" : "storm-sky", night ? NIGHT_SURFACE : STORM_SURFACE, night ? "nightSurface" : "stormSurface", [[FRAME_BLOCK, ...FRAME_TEXTURES], night ? DECK_GROUP : STORM_GROUP], FRAME_TARGETS, (b) => (this.sky = b)),
       // Without the frame's group: that binds the very texture this draws into.
-      ask("storm-shadow", STORM_SHADOW, "stormShadow", [own], SHADOW_TARGET, (b) => (this.shadow = b)),
-      this.make(lite, toLight),
+      ask("storm-shadow", STORM_SHADOW, "stormShadow", [DECK_GROUP], SHADOW_TARGET, (b) => (this.shadow = b)),
+      this.make(this.deck, "storm-tile", STORM_TILE_WGSL, "rgba8unorm", lite, toLight),
+      toStrokes && this.make(this.strokes, "stroke-tile", STROKE_TILE_WGSL, "rgba16float", lite, toStrokes),
     ]).then(() => ready(null), ready);
   }
 
@@ -177,32 +204,33 @@ export class StormSkyDraw {
     if (!on) this.ours = false;
   }
 
-  /** The texture the layer is read out of, made again only when what it is made of changes. */
-  private async make(lite: boolean, toLight: readonly [number, number]): Promise<void> {
+  /** Bakes a tile for this size and light, if it is not the one it holds. */
+  private async make(tile: Tile, name: string, code: string, format: TileFormat, lite: boolean, toLight: readonly [number, number]): Promise<void> {
     const cfg = CONFIG.sky.storm;
     const n = lite ? cfg.tileTexelsLite : cfg.tileTexels;
     const key = `${n} ${toLight.join()}`;
-    if (this.madeFor === key) return;
-    this.madeFor = key;
-    const texture = await this.tile(n, toLight);
-    if (this.madeFor !== key) return texture.destroy();
-    this.made?.destroy();
-    this.made = texture;
-    this.texture.view = texture.createView();
-    this.texture.sampler = this.renderer.textureMaker.sampler(anisotropic("repeat", "repeat", lite ? 2 : 8));
+    if (tile.madeFor === key) return;
+    tile.madeFor = key;
+    const texture = await this.bake(name, code, format, n, toLight);
+    if (tile.madeFor !== key) return texture.destroy();
+    tile.made?.destroy();
+    tile.made = texture;
+    tile.shown.view = texture.createView();
+    tile.shown.sampler = this.renderer.textureMaker.sampler(anisotropic("repeat", "repeat", lite ? tile.lean / 4 : tile.lean));
   }
 
-  private async tile(n: number, toLight: readonly [number, number]): Promise<GPUTexture> {
+  /** One tiling square, `n` texels a side, by its two passes, and its chain. */
+  private async bake(name: string, code: string, format: TileFormat, n: number, toLight: readonly [number, number]): Promise<GPUTexture> {
     const device = this.device;
-    const pipeline = await this.renderer.pipelines.compute("storm-tile", STORM_TILE_WGSL, "main", [
+    const pipeline = await this.renderer.pipelines.compute(name, code, "main", [
       [
-        { binding: 0, visibility: 4, storageTexture: { access: "write-only", format: "rgba8unorm" } },
+        { binding: 0, visibility: 4, storageTexture: { access: "write-only", format } },
         { binding: 1, visibility: 4, buffer: { type: "storage" } },
         { binding: 2, visibility: 4, buffer: { type: "uniform" } },
       ],
     ]);
-    const texture = device.createTexture({ label: "storm: tile", size: [n, n], format: "rgba8unorm", mipLevelCount: Math.log2(n) + 1, usage: TILE_USAGE });
-    const field = device.createBuffer({ label: "storm: field", size: n * n * 8, usage: GPUBufferUsage.STORAGE });
+    const texture = device.createTexture({ label: name, size: [n, n], format, mipLevelCount: Math.log2(n) + 1, usage: TILE_USAGE });
+    const field = device.createBuffer({ label: `${name}: field`, size: n * n * 8, usage: GPUBufferUsage.STORAGE });
     const params = [0, 1].map((mode) => {
       const buffer = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM, mappedAtCreation: true });
       const at = buffer.getMappedRange();
@@ -211,7 +239,7 @@ export class StormSkyDraw {
       buffer.unmap();
       return buffer;
     });
-    const encoder = device.createCommandEncoder({ label: "storm: tile" });
+    const encoder = device.createCommandEncoder({ label: name });
     for (const buffer of params) {
       const pass = encoder.beginComputePass();
       pass.setPipeline(pipeline);
@@ -259,14 +287,15 @@ export class StormSkyDraw {
   private readonly prepare: FramePrepare = (_frame, encoder) => {
     this.stats.drawn = 0;
     const look = this.look;
-    this.ours = look !== null && this.standing && this.sky !== null && this.texture.view !== null;
+    this.ours = look !== null && this.standing && this.sky !== null && this.deck.shown.view !== null;
     if (!look || !this.ours) return;
     this.stand?.();
     this.block.write(look);
-    this.material.refresh(this.textures);
+    this.deckGroup.refresh(this.textures);
+    if (!this.night) this.stormGroup.refresh(this.textures);
     const target = this.shadowMap().view;
     if (!target || !this.shadow) return;
-    const material = this.material.get(this.shadow.groups[0]);
+    const material = this.deckGroup.get(this.shadow.groups[0]);
     if (!material) return;
     const pass = encoder.beginRenderPass({ label: "storm: shadow", colorAttachments: [{ view: target, loadOp: "clear", storeOp: "store" }] });
     pass.setPipeline(this.shadow.pipeline);
@@ -279,7 +308,7 @@ export class StormSkyDraw {
     const built = this.sky;
     if (!this.ours || !built) return;
     const frame = ctx.frameGroup(built.groups[0]);
-    const material = this.material.get(built.groups[1]);
+    const material = (this.night ? this.deckGroup : this.stormGroup).get(built.groups[1]);
     if (!frame || !material) return;
     pass.setPipeline(built.pipeline);
     pass.setBindGroup(0, frame);

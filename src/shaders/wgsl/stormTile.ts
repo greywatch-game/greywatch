@@ -1,18 +1,15 @@
 /**
  * wgsl/stormTile.ts — One tiling square of storm deck, made on the GPU once a
- * session: what the CODE storm (`wgsl/stormSky.ts`) is drawn out of.
- * Owns: `STORM_TILE_WGSL` (entry point `main`; two passes, `mode` 0 then 1).
+ * session: what the layer's great heaps, its shadow and its beams (`wgsl/stormSky.ts`)
+ * and a night's cloud (`wgsl/nightSky.ts`) are read out of.
+ * Owns: `STORM_TILE_WGSL` (entry point `main`; two passes, `mode` 0 then 1), and `TILE_NOISE`.
  * Invariants: every octave's lattice wraps at the tile's edge, so the square meets
  * itself on all four sides; R is how thick the deck is, G how a low light rakes it
  * (0.5 is level), B its wisps, each about 0.5.
  * Never: reads a clock or a random number: two machines make one tile.
  */
-export const STORM_TILE_WGSL = /* wgsl */ `
-struct Params { n: u32, mode: u32, toLight: vec2f }
-@group(0) @binding(0) var dst: texture_storage_2d<rgba8unorm, write>;
-@group(0) @binding(1) var<storage, read_write> field: array<vec2f>;
-@group(0) @binding(2) var<uniform> p: Params;
-
+/** Gradient noise that wraps after `f` cells, and octaves of it: what the strokes' tile is made of too (`wgsl/strokes.ts`). */
+export const TILE_NOISE = /* wgsl */ `
 fn h2(q: vec2i, per: i32, k: u32) -> vec2f {
   let w = vec2u(((q % per) + per) % per);
   var v = vec3u(w, k) * vec3u(1664525u, 1013904223u, 2654435761u)
@@ -33,17 +30,26 @@ fn grad(x: vec2f, f: i32, k: u32) -> f32 {
   }
   return mix(mix(a[0], a[1], u.x), mix(a[2], a[3], u.x), u.y) * 1.5;
 }
+fn fbm(x: vec2f, f: i32, n: i32, g: f32, k: u32) -> f32 {
+  var s = 0.0; var a = 1.0; var q = f;
+  for (var i = 0; i < n; i++) { s += grad(x, q, k + u32(i)) * a; a *= g; q *= 2; }
+  return s;
+}
+`;
+
+export const STORM_TILE_WGSL = /* wgsl */ `
+struct Params { n: u32, mode: u32, toLight: vec2f }
+@group(0) @binding(0) var dst: texture_storage_2d<rgba8unorm, write>;
+@group(0) @binding(1) var<storage, read_write> field: array<vec2f>;
+@group(0) @binding(2) var<uniform> p: Params;
+
+${TILE_NOISE}
 fn cell(x: vec2f, f: i32, k: u32) -> f32 {
   let s = x * f32(f); let c = vec2i(floor(s)); let r = fract(s); var d = 1.0;
   for (var j = -1; j <= 1; j++) { for (var i = -1; i <= 1; i++) {
     let o = vec2i(i, j); let v = vec2f(o) + h2(c + o, f, k) - r; d = min(d, dot(v, v));
   } }
   return 1.0 - d;
-}
-fn fbm(x: vec2f, f: i32, n: i32, g: f32, k: u32) -> f32 {
-  var s = 0.0; var a = 1.0; var q = f;
-  for (var i = 0; i < n; i++) { s += grad(x, q, k + u32(i)) * a; a *= g; q *= 2; }
-  return s;
 }
 fn puff(x: vec2f, f: i32, n: i32, g: f32, k: u32) -> f32 {
   var s = 0.0; var a = 1.0; var t = 0.0; var q = f;

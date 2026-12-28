@@ -463,6 +463,7 @@ export class BlastFx {
   setEnvironment(env: EnvironmentSpec): void {
     const floor = Color3.FromHexString(env.floorColor);
     this.paint.setDust(Color3.Lerp(floor, PALE_DUST, 0.45));
+    this.paint.setSmoke(env.smoke);
   }
 
   /** A frag's blast, or a shell's, at `power` of a frag. */
