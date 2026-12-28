@@ -30,6 +30,7 @@
  */
 import { CONFIG } from "../../config";
 import { DITHER_WGSL } from "../Dither";
+import { CEL_HAZE } from "./haze";
 import { CEL_SURFACE } from "./celSurface";
 import { CEL_VERTEX } from "./celVertex";
 
@@ -859,6 +860,7 @@ export const WGSL_CHUNKS = {
   celProbe: CEL_PROBE,
   celProbeBox: CEL_PROBE_BOX,
   celDither: CEL_DITHER,
+  celHaze: CEL_HAZE,
   celSurface: CEL_SURFACE,
   celVertex: CEL_VERTEX,
 } as const satisfies Record<`cel${string}`, string>;

@@ -124,6 +124,7 @@ import { PoolDraw, type PoolKit } from "../render/PoolDraw";
 import { BlastDraw } from "../render/BlastDraw";
 import { CloudDraw } from "../render/CloudDraw";
 import { SkyDraw } from "../render/SkyDraw";
+import { StormSkyDraw } from "../render/StormSkyDraw";
 import { GrassDraw } from "../render/GrassDraw";
 import { ZoneDraw } from "../render/ZoneDraw";
 import { WaterDraw } from "../render/WaterDraw";
@@ -995,6 +996,8 @@ export class Game {
   private readonly cloudDraw: CloudDraw;
   /** The dome's and the moon's draws, on the same terms. */
   private readonly skyDraw: SkyDraw;
+  /** …and the storm, on a map that asks for one (`SkySpec.storm`). */
+  private readonly stormDraw: StormSkyDraw;
   /** `drawView`'s scratch: this frame's evaluated segments in drawing order, and the sort's keys. */
   private readonly viewDrawn: ViewMesh[] = [];
   private viewOrder = new Int32Array(0);
@@ -2734,6 +2737,7 @@ export class Game {
         this.flameDraw.stats.drawn +
         this.cloudDraw.stats.drawn +
         this.skyDraw.stats.drawn +
+        this.stormDraw.stats.drawn +
         this.zoneDraw.stats.drawn +
         this.grassDraw.stats.blades +
         this.grassDraw.stats.turf +
@@ -2766,6 +2770,7 @@ export class Game {
     // `Sky` is handed them below.
     this.cloudDraw = new CloudDraw(this.renderer, cloudsFailedOverMenu);
     this.skyDraw = new SkyDraw(this.renderer, () => this.glowAdmits(), skyFailedOverMenu);
+    this.stormDraw = new StormSkyDraw(this.renderer, () => this.sky.cloudShadowMap);
     // The list itself — see the field. Every entry's asks were made by its
     // constructor, above; this states them, in one place.
     this.roundPipelines = [
@@ -2804,7 +2809,7 @@ export class Game {
     // The sky is painted once here, the boot map's, and re-applied per round
     // alongside the environment; it is DRAWN only while a map stands
     // (`Sky.setStanding`, from `installMap` and `teardownMap`).
-    this.sky = new Sky(this.sceneFrame, this.cloudDraw, this.skyDraw, this.renderer.textureMaker, this.surface);
+    this.sky = new Sky(this.sceneFrame, this.cloudDraw, this.skyDraw, this.renderer.textureMaker, this.surface, this.stormDraw, this.pending, urlFlag("skylite") || matchMedia("(pointer: coarse)").matches);
     // The clouds' shadow field, bound once: `Sky` keeps one texture for the
     // life of the process and rewrites it as the ring drifts.
     this.mats.shadows.setCloudShadowMap(this.sky.cloudShadowMap);

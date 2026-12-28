@@ -26,6 +26,7 @@
  * Never: imports Babylon; restates the body.
  * Contract: `docs/rendering.md`, "The pools, ours", and `docs/grenades.md`.
  */
+import { WGSL_CHUNKS } from "../shaders/wgsl/chunks";
 import { BLAST_SHARED, BLAST_SURFACE, BLAST_VERTEX } from "../shaders/wgsl/blast";
 import { FRAME_BLOCK, FRAME_TEXTURES } from "./frame";
 import { FRAME_TARGETS, GLOW_TARGETS } from "./targets";
@@ -163,7 +164,7 @@ export function blastPrograms(): BlastPrograms {
         label: glow ? "blast-glow-fragment" : "blast-fragment",
         groups: [[FRAME_BLOCK, ...FRAME_TEXTURES], [BLAST_BLOCK]],
         varyings: BLAST_VARYINGS,
-        includes: {},
+        includes: WGSL_CHUNKS,
         body: `${BLAST_SHARED}\n${BLAST_SURFACE}`,
         surface: "blastSurface",
       },

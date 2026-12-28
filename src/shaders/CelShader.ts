@@ -500,6 +500,10 @@ export class CelMaterialFactory {
    * `skyColor` when it states no dome at all (`world/environment.ts`).
    */
   private skyZenithColor = new Color3(0.1, 0.14, 0.22);
+  /** What the fog is toward the light (`wgsl/haze.ts`); w 0, the fog alone. */
+  private readonly hazeSun = new Float32Array(4);
+  private readonly hazeHigh = new Float32Array(3).fill(1);
+  private readonly hazeBeam = new Float32Array(4);
   private rimColor = new Color3(0.18, 0.2, 0.26);
   private mistColor = new Color3(0.1, 0.12, 0.15);
   // A map with no `wear` block is CLEAN, and the amount is what says so — the
@@ -1437,6 +1441,8 @@ export class CelMaterialFactory {
     skyZenithColor: Color3;
     rimColor: Color3;
     fogColor: Color3;
+    /** The fog toward the light, and how much of it shows there. Absent: `fogColor` all the way round. */
+    hazeSun?: { color: Color3; strength: number; high: Color3; beam: Color3; beamStrength: number };
     fogStart: number;
     fogEnd: number;
     mistColor: Color3;
@@ -1454,6 +1460,16 @@ export class CelMaterialFactory {
     this.skyZenithColor = env.skyZenithColor;
     this.rimColor = env.rimColor;
     fogState.color.copyFrom(env.fogColor);
+    this.hazeSun.fill(0);
+    this.hazeHigh.fill(1);
+    this.hazeBeam.fill(0);
+    if (env.hazeSun) {
+      env.hazeSun.color.toArray(this.hazeSun);
+      this.hazeSun[3] = env.hazeSun.strength;
+      env.hazeSun.high.toArray(this.hazeHigh);
+      env.hazeSun.beam.toArray(this.hazeBeam);
+      this.hazeBeam[3] = env.hazeSun.beamStrength;
+    }
     fogState.start = env.fogStart;
     fogState.end = env.fogEnd;
     // The passes that never run the cel shader read the same band, which is
@@ -1549,6 +1565,13 @@ export class CelMaterialFactory {
     this.skyZenithColor.toArray(out.skyZenithColor);
     this.rimColor.toArray(out.rimColor);
     fogState.color.toArray(out.fogColor);
+    out.hazeSun.set(this.hazeSun);
+    out.hazeHigh.set(this.hazeHigh);
+    out.hazeBeam.set(this.hazeBeam);
+    const level = Math.max(1e-4, Math.hypot(this.lightDir.x, this.lightDir.z));
+    out.hazeBearing[0] = -this.lightDir.x / level;
+    out.hazeBearing[1] = -this.lightDir.z / level;
+    out.hazeBearing[2] = CONFIG.sky.storm.hazeFalloff;
     out.fogParams[0] = fogState.start;
     out.fogParams[1] = fogState.end;
     this.mistColor.toArray(out.mistColor);

@@ -338,7 +338,7 @@ the throwable, and on maps with armour the anti-tank item.
 | Map             | What it is                                                                                                  | Play area | A side | Vehicles                 |
 | --------------- | ----------------------------------------------------------------------------------------------------------- | --------- | ------ | ------------------------ |
 | **Hollowmere**  | A drowned village at night, under fog. Lanes and walled yards make every flag a short fight.                | 240 m     | 8      | —                        |
-| **Greyfen**     | The same valley two hours after sunrise, gone to jungle, with the sun coming down through the canopy.       | 240 m     | 8      | —                        |
+| **Greyfen**     | The same valley gone to jungle, under a breaking storm, with the light coming down through the gaps.        | 240 m     | 8      | —                        |
 | **Coldharbour** | A business district an hour before dusk, the sea at the end of every avenue. Three floors, glass to break.   | 320 m     | 8      | tank                     |
 | **Harrowmead**  | A farming vale at sunset. No wall around it at all: the floor carries on and a leash counts you back.       | 400 m     | 8      | tank                     |
 | **Sarab**       | A desert town an hour before noon, inside a kilometre and a half of sand.                                   | 900 m     | 24     | tank, truck, helicopter  |

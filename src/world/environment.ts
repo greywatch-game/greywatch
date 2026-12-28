@@ -108,11 +108,39 @@ export interface ParticleSpec {
 }
 
 /**
+ * One heavy, broken layer of cloud over the map (`wgsl/stormSky.ts`), drawn in
+ * place of the dome, the disc and the ring. Its tones come in pairs: overhead, and
+ * `Low`, toward the horizon under the light.
+ */
+export interface StormSpec {
+  /** How much of the sky it covers, then the heaps', the billows' and the wisps' share of that. */
+  shape: readonly [number, number, number, number];
+  dark: string;
+  darkLow: string;
+  mid: string;
+  midLow: string;
+  bright: string;
+  brightLow: string;
+  /** What is seen through a tear overhead; and low down, at the rim of a break, whose heart is `brightLow`. */
+  open: string;
+  rim: string;
+  /** The beams that come down through its gaps, over the sky and in the fog alike. */
+  shaft: { color: string; strength: number };
+  /** The fog toward the light, how much of it shows there, and what it is multiplied by up against the cloud. */
+  haze: { color: string; strength: number; high: string };
+  /** The layer's shadow: how lit the ground under it stays, how thick it must be to cast, how soft its edge is. */
+  shadow: { lit: number; from: number; soft: number };
+}
+
+/**
  * The night-sky palette. Everything here is baked or tinted by `Sky`
  * (`src/systems/Sky.ts`); geometry (dome radius, the cloud ring's spread, drift
  * speeds) lives in `CONFIG.sky`. Omitting it leaves the bare clear colour.
  */
-export interface SkySpec {
+export type SkySpec = PaintedSkySpec | StormySkySpec;
+
+/** What every sky states: the air's colours, which the glazing and the water mirror whatever is drawn. */
+interface SkyAirSpec {
   /** Top of the dome gradient. */
   zenithColor: string;
   /**
@@ -121,56 +149,11 @@ export interface SkySpec {
    */
   horizonColor: string;
   /**
-   * The colour about forty degrees up, where the dome turns from one end to the
-   * other. Absent is halfway between them, which over a warm horizon under a blue
-   * zenith is a grey neither of them has in it. From the ground the eye is mostly
-   * below this, so it is what says what colour the sky IS.
-   */
-  midColor?: string;
-  /** Baked star field: colour, count, and 0..1 brightness. */
-  starColor: string;
-  starCount: number;
-  starBrightness: number;
-  /**
-   * The moon hangs opposite the key light's direction, so the disc always
-   * agrees with the shadows. This is just its colour — size is `CONFIG.sky`.
-   */
-  moonColor: string;
-  /**
    * The broad scattering halo baked around the moon: the air near it lit up,
    * not the disc itself. Wants to be cooler and dimmer than `moonColor` —
    * this is the term that decides whether the sky reads as lit or as black.
    */
   moonGlowColor: string;
-  /** Faint galactic band. Omit for an empty sky. */
-  milkyWayColor?: string;
-  /**
-   * The light's own disc, in world units at `CONFIG.sky.moonDistance`.
-   * Defaults to `CONFIG.sky.moonRadius`.
-   *
-   * **Zero means no disc at all**, and it used to switch the light shafts off
-   * with it — `Sky` hands out a zero direction, the contract `Sky.clear()`
-   * documents, and the screen-space pass read that as "nothing to converge on".
-   * **The volumetric pass does NOT inherit that**, and the difference is worth
-   * knowing: it marches the shadow volume rather than converging on a point, so
-   * a sky with no disc still has lit air. Use `air` below to quiet it, and this
-   * for a sky that genuinely has no source to draw.
-   *
-   * No shipped map takes it. Greyfen was the one that did, on an overcast
-   * premise, and half the argument for that premise was a rendering constraint
-   * rather than a look: the old luminance threshold WAS the occlusion test, so
-   * under a lit sky the shafts fired on everything and the only way to be rid
-   * of them was to be rid of the disc. Neither the constraint nor the dodge
-   * survives the march.
-   */
-  discRadius?: number;
-  /**
-   * Peak alpha of the scattering halo baked around the disc. Defaults to
-   * `CONFIG.sky.haloStrength`. This is the term that decides whether the sky
-   * reads as lit; on an overcast map it is also the only thing standing in
-   * for a disc that is not drawn.
-   */
-  haloStrength?: number;
   /**
    * **How thick this map's air is**, as MULTIPLIERS on
    * `CONFIG.graphics.volumetrics` — both optional, both 1 by default, so a map
@@ -201,6 +184,61 @@ export interface SkySpec {
    * into the shader source per compile, and a map may not overrule a setting.
    */
   air?: { density?: number; intensity?: number };
+}
+
+/** A STORM in place of the dome, the disc and the ring. */
+export interface StormySkySpec extends SkyAirSpec {
+  storm: StormSpec;
+}
+
+/** The dome with its stars and its moon, and the ring of clouds. */
+export interface PaintedSkySpec extends SkyAirSpec {
+  storm?: undefined;
+  /**
+   * The colour about forty degrees up, where the dome turns from one end to the
+   * other. Absent is halfway between them, which over a warm horizon under a blue
+   * zenith is a grey neither of them has in it. From the ground the eye is mostly
+   * below this, so it is what says what colour the sky IS.
+   */
+  midColor?: string;
+  /**
+   * Peak alpha of the scattering halo baked around the disc. Defaults to
+   * `CONFIG.sky.haloStrength`. This is the term that decides whether the sky
+   * reads as lit; on an overcast map it is also the only thing standing in
+   * for a disc that is not drawn.
+   */
+  haloStrength?: number;
+  /** Baked star field: colour, count, and 0..1 brightness. */
+  starColor: string;
+  starCount: number;
+  starBrightness: number;
+  /**
+   * The moon hangs opposite the key light's direction, so the disc always
+   * agrees with the shadows. This is just its colour — size is `CONFIG.sky`.
+   */
+  moonColor: string;
+  /** Faint galactic band. Omit for an empty sky. */
+  milkyWayColor?: string;
+  /**
+   * The light's own disc, in world units at `CONFIG.sky.moonDistance`.
+   * Defaults to `CONFIG.sky.moonRadius`.
+   *
+   * **Zero means no disc at all**, and it used to switch the light shafts off
+   * with it — `Sky` hands out a zero direction, the contract `Sky.clear()`
+   * documents, and the screen-space pass read that as "nothing to converge on".
+   * **The volumetric pass does NOT inherit that**, and the difference is worth
+   * knowing: it marches the shadow volume rather than converging on a point, so
+   * a sky with no disc still has lit air. Use `air` below to quiet it, and this
+   * for a sky that genuinely has no source to draw.
+   *
+   * No shipped map takes it. Greyfen was the one that did, on an overcast
+   * premise, and half the argument for that premise was a rendering constraint
+   * rather than a look: the old luminance threshold WAS the occlusion test, so
+   * under a lit sky the shafts fired on everything and the only way to be rid
+   * of them was to be rid of the disc. Neither the constraint nor the dodge
+   * survives the march.
+   */
+  discRadius?: number;
   /**
    * The cloud masses (`systems/cloudMasses.ts`, lit by `shaders/wgsl/cloud.ts`): the
    * colour a facet turned AWAY from the key light takes. Wants to sit between
@@ -814,6 +852,13 @@ export function applyEnvironment(
     skyZenithColor: Color3.FromHexString(env.sky?.zenithColor ?? env.skyColor),
     rimColor: Color3.FromHexString(lit.rimColor).scale(lit.rimIntensity),
     fogColor: Color3.FromHexString(env.fogColor),
+    hazeSun: env.sky?.storm && {
+      color: Color3.FromHexString(env.sky.storm.haze.color),
+      strength: env.sky.storm.haze.strength,
+      high: Color3.FromHexString(env.sky.storm.haze.high),
+      beam: Color3.FromHexString(env.sky.storm.shaft.color),
+      beamStrength: env.sky.storm.shaft.strength,
+    },
     fogStart: env.fogStart,
     fogEnd: env.fogEnd,
     mistColor: Color3.FromHexString(env.mistColor),

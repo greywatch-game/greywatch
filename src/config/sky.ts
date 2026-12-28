@@ -1,8 +1,8 @@
 /**
- * config/sky.ts — the painted night sky.
+ * config/sky.ts — the sky: the painted one, and the storm.
  * Owns: dome geometry, stars, the moon, and the cloud masses' shape, spread
- * and drift. It owns no light
- * shafts: those are `CONFIG.graphics.volumetrics`, marched through the shadow
+ * and drift; and the storm's layer, its shadow and its beams (`storm`). It owns no
+ * shafts through what stands on the map: those are `CONFIG.graphics.volumetrics`, marched through the shadow
  * volume rather than smeared out of the moon's own pixels.
  * Contract: `docs/rendering.md`.
  * Gotcha: the dome and the disc ride with the eye, so their radii and
@@ -18,6 +18,81 @@
  * heights are angular conveniences, not reachable places.
  */
 export const sky = {
+  /**
+   * The STORM (`wgsl/stormSky.ts`), for a map whose `SkySpec.storm` asks for one:
+   * a single broken layer of cloud in place of the dome, the disc and the ring.
+   * `docs/rendering.md`, "The storm".
+   */
+  storm: {
+    /** Metres up to the layer, and the radius of the ground it curves away over (tight, so it comes down to the horizon). */
+    base: 1400,
+    curve: 1_200_000,
+    /** Metres a second down `CONFIG.wind.dir`: about a tenth of a degree a second at a third of the way up. */
+    drift: 9,
+    /** Seconds of that wind already blown when a sky is first stood: a good opening. */
+    opening: 420,
+    /** Metres across one noise tile, and its side in texels, full and light. */
+    tile: 9000,
+    tileTexels: 2048,
+    tileTexelsLite: 1024,
+    /** The other three readings of the tile, as shares of it: the great heaps, the curls and the wisps. */
+    heapScale: 3.7,
+    curlScale: 0.41,
+    wispScale: 0.137,
+    /** How much faster or slower than the wind each of those slides: what changes a cloud's shape. */
+    heapSlip: 0.94,
+    curlSlip: 1.05,
+    wispSlip: 1.12,
+    /**
+     * The lumps on its underside: metres the heaviest hangs below the layer, steps up
+     * through that band (full and light), how much of a cloud's weight hangs, how soft
+     * and how dense a lump's edge is, and how much a long slant through one adds.
+     */
+    sag: 650,
+    sagSteps: 12,
+    sagStepsLite: 5,
+    hang: 0.75,
+    soft: 0.45,
+    dense: 22,
+    slant: 0.35,
+    /** How hard the light rakes it, and how fast cloud eats light. */
+    rake: 1.1,
+    absorb: 1.25,
+    /** How much thicker the layer is overhead, and how much thinner under the light, where it is torn. */
+    shut: 0.16,
+    torn: 0.7,
+    /** How much thicker it banks along the horizon, under the tear: the dark the beams are seen against. */
+    bank: 0.4,
+    /** How far the great heaps push the edges of those up and down, so none of them is a ruled line. */
+    uneven: 0.07,
+    /** Where it is torn, as the height of the eye's ray: begins, is full, starts to close, is closed. */
+    tear: [0.08, 0.15, 0.17, 0.3],
+    /** Metres of air that take the far layer into the haze. */
+    airMetres: 17_000,
+    /** The power the sunward haze falls away by round the compass (`wgsl/haze.ts`). */
+    hazeFalloff: 1.6,
+    /**
+     * The beams through its gaps: steps along each (full and light), the metres of air
+     * a beam stands in, the mip the sheet is read at (coarser on the light one's fewer
+     * steps, or a beam breaks into smudges), how much of the heaps and of the curls cut
+     * it, how thin the sheet is where light is through and how thick where none is, the
+     * lit share of the air at which a beam begins and is whole, and what is left of one
+     * looking away from the light.
+     */
+    beam: { steps: 48, stepsLite: 24, air: 7500, blur: 3.5, blurLite: 4, heap: 0.3, curl: 1.7, thin: -0.15, thick: 0.1, from: 0.05, to: 0.36, behind: 0.45 },
+    /**
+     * The beams that stand on the map itself, in the band its fog fills: steps along a
+     * ray (full and light); metres across the tile they are cut out of, its second
+     * reading as a share of that, and the mip; how much the first gathers them in groups
+     * and the second cuts those into single ones; how much of the wind carries them (they
+     * creep, where the clouds go by); how thin and how thick is all light and none; the
+     * lit share of a ray at which one begins and is whole; and what is left of them
+     * under a heavy cloud.
+     */
+    near: { steps: 28, stepsLite: 14, tile: 230, second: 1.25, blur: 3, group: 0.45, cut: 1.5, slip: 0.03, thin: -0.33, thick: -0.13, from: 0.03, to: 0.27, shaded: 0.45 },
+    /** Its shadow on the ground: the square's side past the map's own, and texels across it. */
+    shadowReach: 90,
+  },
   /**
    * Seed for the star field, the galactic band, the moon's maria and the
    * cloud noise. The sky is dressing, not world-building, so nothing here

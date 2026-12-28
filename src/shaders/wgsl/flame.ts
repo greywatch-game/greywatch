@@ -141,6 +141,7 @@ fn flameVertex() {
  * `GLOW_MASK`, the bloom per band.
  */
 export const FLAME_SURFACE = /* wgsl */ `
+#include<celHaze>
 fn flameSurface() -> vec4f {
   let layer = floor(fragmentInputs.vLayer + 0.5);
   let t = fragmentInputs.vT;
@@ -217,7 +218,7 @@ fn flameSurface() -> vec4f {
   // The same fog, curve and radial distance as the cel shader and the unlit emissives.
   let dist = distance(fragmentInputs.vPosW, uniforms.camPos);
   let f = clamp((dist - uniforms.fogParams.x) / max(0.001, uniforms.fogParams.y - uniforms.fogParams.x), 0.0, 1.0);
-  col = mix(col, uniforms.fogColor, f * f);
+  col = mix(col, hazeToward(fragmentInputs.vPosW - uniforms.camPos), f * f);
   // Opaque, so it writes what every opaque surface writes into the frame's
   // translucent-coverage channel — 0 for the frame.
   return vec4f(col, uniforms.opaqueAlpha);

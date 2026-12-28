@@ -2308,8 +2308,8 @@ src/
                               #   a Y-shaped river wadeable everywhere, the
                               #   temple's hill, the spine, the old city's
                               #   hollow and the lagoon. LAZY
-    greyfen/environment.ts    # Palette, fog, sun, sky, shafts — a jungle
-                              #   morning two hours after sunrise
+    greyfen/environment.ts    # Palette, fog, sun, the storm and its beams — a
+                              #   jungle morning under breaking cloud
     greyfen/collision.ts      # GENERATED collider boxes (`npm run collision`)
     coldharbour/layout.ts     # The third map: a harbour town on a bay. The
                               #   first that is not 240 m (`size: 320`) and the
@@ -2873,10 +2873,15 @@ src/
     wgsl/
       chunks.ts         # The WGSL BODIES every surface shares, Babylon-free:
                         #   celBand, celCloud, celShadow, celGi, celProbe,
-                        #   celProbeBox, celDither, celSurface, celVertex, as
+                        #   celProbeBox, celDither, celHaze, celSurface, celVertex, as
                         #   WGSL_CHUNKS —
                         #   the one table our renderer includes from. A body
                         #   declares NOTHING; the program states its own
+      haze.ts           # celHaze: what everything fogs to by the way one looks,
+                        #   and the two fans of beams in it. FAN, their layout
+      stormSky.ts       # The storm: the layer, its light, its shadow and the
+                        #   beams' two fans; STORM_LITE is the phone's
+      stormTile.ts      # The compute bake of the one noise tile it is read from
       celSurface.ts     # The cel fragment's BODY as one function,
                         #   celSurface(): every term the cel material lights a
                         #   pixel with. Babylon-free; included by
@@ -3402,6 +3407,10 @@ src/
     skyProgram.ts       # Their program (X4.5c): the block, the texture, the
                         #   geometry and the index it pulls through, SkyRecipe,
                         #   the blend, one vertex module and three fragments
+    StormSkyDraw.ts     # A STORM (SkySpec.storm) in place of the dome, the disc
+                        #   and the ring: its noise tile, made once a session, one
+                        #   triangle at the far plane, and the pass that writes its
+                        #   shadow and its beams into Sky.cloudShadowMap every frame
     CloudDraw.ts        # The sky's cloud RING as OUR renderer draws it (X4.5b):
                         #   the session's pipeline and block, a ring's soup and
                         #   index on the GPU from setRing to clearRing, the

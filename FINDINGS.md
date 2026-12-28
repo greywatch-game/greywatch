@@ -3239,3 +3239,28 @@ behind a summary carrying only what a reader who is NOT editing rendering must
 not violate, plus the pointer — the TRIM the move owes, every measurement,
 worked number and piece of history going to the companion or here. Then
 re-measure the file, and book what is still over it.
+
+---
+
+## 77. The storm sky has never been read on a phone, and its clouds are brushed at full size
+
+**Status:** open. Two threads left when Greyfen took the storm (`docs/rendering.md`,
+"The storm").
+
+### What is measured
+
+- On a desktop card (RTX 4070 Ti SUPER, 2560x1600, held at full clock) the sky, its shadow
+  and both fans of beams cost 0.2-0.3 ms of a 3-4 ms frame; the light version
+  0.1 ms or less.
+- At full size the clouds carry a fine sideways grain where the reference picture
+  (`reference-media/sky-example.jpeg`) has rounded billows.
+
+### What is not
+
+The light version on a real phone: the fans are 32,768 texels each a frame, at 24 and 14
+steps of two or three reads, and a phone's GPU is where that could show.
+
+### How to settle it
+
+A `?gpu&profile` capture on the phone at Greyfen's north-west spawn, facing the light, beside
+one of a map with no storm.

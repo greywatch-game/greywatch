@@ -595,7 +595,9 @@ by what it SAYS** (`PointLightData.shadow`), and the bumped ground variant is at
 **16 of WebGPU's 16 sampled textures per stage** — a new texture owes a PACKING.
 
 **Nothing drawn outside the cel shader gets fog for free**: it owes the fade
-`CelMaterialFactory.setEnvironment` publishes, or it outlives the wall behind it.
+`CelMaterialFactory.setEnvironment` publishes, or it outlives the wall behind it —
+**and what it fades to is `hazeToward(ray)`, never `fogColor`** (`wgsl/haze.ts`): under
+a storm the far air changes with the way one looks.
 
 **The world carries a VERTEX COLOUR buffer and its neutral values are the GL
 defaults** — baked occlusion in the **alpha**, a world marker in the **green**,
@@ -633,7 +635,9 @@ EMISSIVE palette's **1** and the dome's are deliberate: do not "fix" them.
 CLOUDS write the depth of a point 7 km out**, ahead of everything blended, so every
 surface must be nearer; **the MOON stands behind that depth**, so a cloud rejects
 it and its bloom, and it paints over the particles. **Nothing on the floor writing
-NO depth is OPAQUE**.
+NO depth is OPAQUE**. **A map may have a STORM instead of all three** (`SkySpec.storm`,
+`StormSkyDraw`), and its BEAMS are two sets: far ones on the sky alone, and near ones
+that stand on the map, the only ones drawn over anything on it.
 
 **The world is OPAQUE with exactly one exception, and it is glazing.** Glass you
 can see THROUGH is `getGlass` over a cube `ReflectionSystem` bakes **one per

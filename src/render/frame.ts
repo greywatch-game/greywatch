@@ -86,6 +86,15 @@ export const FRAME_FIELDS = [
   { name: "skyZenithColor", type: "vec3f" },
   { name: "rimColor", type: "vec3f" },
   { name: "fogColor", type: "vec3f" },
+  // What the fog is toward the light (`wgsl/haze.ts`): hazeSun's rgb, at the
+  // strength in its w (0, and it is fogColor all the way round); hazeBearing: the
+  // light's bearing, a unit (x, z), and the power it falls away by.
+  { name: "hazeSun", type: "vec4f" },
+  { name: "hazeBearing", type: "vec3f" },
+  // What that air is multiplied by up against the cloud; and the beams standing in
+  // it: their colour, and in w how strong they are.
+  { name: "hazeHigh", type: "vec3f" },
+  { name: "hazeBeam", type: "vec4f" },
   // x = start, y = end.
   { name: "fogParams", type: "vec2f" },
   { name: "mistColor", type: "vec3f" },

@@ -140,6 +140,7 @@ fn blastVertex() {
  * fogged as the cel shader fogs. Under `GLOW_MASK`, the bloom per band.
  */
 export const BLAST_SURFACE = /* wgsl */ `
+#include<celHaze>
 fn blastSurface() -> vec4f {
   let b = fragmentInputs.vBillow;
   let heat = b.x;
@@ -230,7 +231,7 @@ fn blastSurface() -> vec4f {
   // The cel shader's fog: same curve, same radial distance.
   let dist = distance(p, uniforms.camPos);
   let f = clamp((dist - uniforms.fogParams.x) / max(0.001, uniforms.fogParams.y - uniforms.fogParams.x), 0.0, 1.0);
-  col = mix(col, uniforms.fogColor, f * f);
+  col = mix(col, hazeToward(p - uniforms.camPos), f * f);
   return vec4f(col, uniforms.opaqueAlpha);
 #endif
 }

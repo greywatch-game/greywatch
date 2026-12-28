@@ -352,7 +352,7 @@ export function bodyPrograms(
             label: `${name}-visor-faded`,
             groups: fadedGroups([[FRAME_BLOCK, ...FRAME_TEXTURES], [EMISSIVE_BLOCK]]),
             varyings: VISOR_VARYINGS,
-            includes: {},
+            includes: WGSL_CHUNKS,
             body: `${EMISSIVE_WORLD_SURFACE}
 ${doored("emissiveWorldSurface")}`,
             surface: "emissiveWorldSurfaceDoored",

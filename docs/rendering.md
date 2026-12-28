@@ -128,7 +128,7 @@ so it is under the light term as arithmetic and cannot invert whatever a map
 does. `CONFIG.graphics.ink.tint` is a constant again.
 
 **What is left LIGHT after all of that is the fog, and it is meant to be.**
-Past the fog wall the ink IS `fogColor` — pale green on Greyfen, cream on
+Past the fog wall the ink IS the fog's colour — a dim grey-green on Greyfen, cream on
 Harrowmead — and the surface it outlines is that same colour, because they
 dissolve on one curve. A silhouette against the SKY is where that reads as a
 bright line, the sky being the one thing in the frame the world's fog never
@@ -7703,7 +7703,8 @@ before its round gets there is what makes a slowed tracer read as fake. One
 Everything overhead is built at runtime by `src/systems/Sky.ts` from the map's
 `SkySpec`: an equirectangular dome texture (gradient, galactic band, stars, the
 moon's scattering halo), a textured moon disc that feeds the bloom, and a ring
-of faceted cloud masses turning slowly about the eye.
+of faceted cloud masses turning slowly about the eye. A map may ask for a STORM in
+place of all three (`SkySpec` is one or the other): "The storm", below.
 
 **The dome is painted assuming something occludes the bottom of it**, and that
 something is the valley rim — so the two are a contract, not neighbours. Stars and
@@ -8274,6 +8275,70 @@ function: g 0.68 is **54x** brighter looking into the light than across it, whic
 is either a white screen forward or nothing at all sideways, and no exposure is
 both. 0.55 is 16x, which an LDR frame can hold at both ends. Raising it is what an
 HDR chain would buy.
+
+### The storm: one layer of cloud, and the light that comes through it
+
+`SkySpec.storm` puts one heavy, broken layer over the map in place of the dome, the
+disc and the ring. Greyfen is the map that has it. `shaders/wgsl/stormSky.ts` is the
+layer, `shaders/wgsl/haze.ts` the air under it, `render/StormSkyDraw.ts` the draw,
+`Sky` the owner of every value, and `CONFIG.sky.storm` the numbers.
+
+**It is drawn whole, for every pixel of sky, on every frame, and nothing is kept from
+one frame to the next.** A panorama repainted on a clock and cross-faded was tried and
+refused: it is soft by design and it jumps at every handover. What a frame reads is one
+tiling square of noise made on the GPU once a session (`stormTile.ts`), at four sizes,
+each turned its own way and slid down the wind at its own rate. The layer drifts because
+the readings slide, and its clouds change shape because they slide apart. The slides are
+taken in turns of the tile on the CPU, in doubles: a match's clock is large enough that a
+shader's floats would step.
+
+- **It is a sheet over the MAP**, 1400 m up, over a ground that curves away so that it
+  comes down to the horizon. A lump hangs below it by stepping up the ray through the band
+  the lumps hang in; the FINE readings lie on the sheet and not on the lumps, whose steep
+  sides comb them into lines.
+- **It is torn low down on the light's side, banked along the horizon and closed
+  overhead** (`openedAt`), by where each place on it is seen from. The beams ask the same
+  function of the same place, so what is seen as a gap is what lets light through.
+- **Its shadow is a pass into `cloudShadowMap`**, the texture the ring's shadow is written
+  to, redrawn every frame. So nothing is crossfaded under a storm: `cloudShadowRay.z` is 0,
+  and `celCloud` reads the red channel alone.
+
+**There are two sets of beams, by how far off they are, and that is the rule here.** What
+stands kilometres away goes along with a walking eye, as the moon does; what stands
+between the eye and a tree cannot. One fan by direction alone was drawn over both at
+first, and a player found it by strafing: the beams went along with them while the trees
+the beams crossed stayed where they were.
+
+- The **FAR** beams come through the sheet's own gaps and are drawn on the SKY only,
+  behind the mist.
+- The **NEAR** beams are columns down the light, standing at places on the map and
+  creeping with the wind, gathered over the band the map's fog fills. They are the only
+  ones drawn over anything that stands on the map. Stepping sideways at Greyfen's
+  north-west spawn moves them as something 56-59 m away.
+- **Anything drawn in front of the world has to move like something in front of the
+  world**, so a change here is tested with a side step and not only standing still.
+
+Every beam of one far light meets the others at that light, so either set is a picture in
+ANGLES ROUND THE LIGHT: two fans, each 1024 texels round by 32 out and cut into four
+strips, laid by the shadow's pass into the GREEN channel a storm leaves unused. That packing is why the
+beams cost no texture, on a ground variant that has none to spare.
+
+**The fog is `hazeToward(ray)` and never `fogColor`**, in every shader that fogs: under a
+storm the far air is warmer toward the light and darker up against the cloud, and has the
+near beams in it. The sky's foot is made of the same function, or a far palm would stand
+in a different air from the sky behind it. On a map with no storm it returns `fogColor` to
+the bit and reads no texture.
+
+**The fog has to be darker than the beams.** A pale mist along the ground keeps soldiers
+easy to see and washes the beams out; it was tried, and looked lit from nowhere. The dark
+one costs contrast past 34 m (a soldier stands 6.8 off what is behind them, in Lab, where
+the clear morning gave 11.4), which is accepted on this map by its owner's decision.
+Turning the canopy's own shafts up (`sky.air`) is not the way to more light: it draws no
+more of them and bleaches everything toward the sun.
+
+**A phone draws it in fewer steps** (`STORM_LITE`: any page whose pointer is a finger, or
+`?skylite`), from the same tile, palette and drift. Cost at 2560x1600 on a desktop card,
+sky, shadow and both fans: 0.2-0.3 ms. A phone's own reading is owed (`FINDINGS.md` 77).
 
 ## The capture zone: laid out in the world, not drawn over it
 

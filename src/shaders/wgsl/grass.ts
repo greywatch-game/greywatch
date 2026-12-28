@@ -243,7 +243,7 @@ fn fieldAtmosphere(c: vec3f, posW: vec3f) -> vec3f {
     * clamp((dist - 6.0) / 45.0, 0.0, 1.0);
   col = mix(col, uniforms.mistColor, clamp(mist, 0.0, 0.9));
   let fog = clamp((dist - uniforms.fogParams.x) / (uniforms.fogParams.y - uniforms.fogParams.x), 0.0, 1.0);
-  return mix(col, uniforms.fogColor, fog * fog);
+  return mix(col, hazeToward(posW - uniforms.camPos), fog * fog);
 }
 `;
 
@@ -384,6 +384,7 @@ export const GRASS_SURFACE = /* wgsl */ `
 #include<celBand>
 #include<celShadow>
 #include<celDither>
+#include<celHaze>
 
 ${LIGHTING}
 
@@ -523,6 +524,7 @@ ${MASK}
 #include<celBand>
 #include<celShadow>
 #include<celDither>
+#include<celHaze>
 
 ${LIGHTING}
 

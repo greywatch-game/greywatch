@@ -11,7 +11,9 @@
  * flash and the cloud shadow, pushing every value of the ring every frame in
  * every state. **It is DRAWN only while a map stands** (`setStanding`): it owes a
  * state with no map nothing, so the menu's frame does no work of ours for it, and
- * what shows there is the clear colour (`docs/states.md`).
+ * what shows there is the clear colour (`docs/states.md`). A map may ask for a STORM in
+ * place of all three (`SkySpec.storm`, `render/StormSkyDraw.ts`), whose drift, camera
+ * and shadow field are pushed from here in the same way.
  * Invariants: moonDir is negated to align with the shader's light direction;
  * the dome and the disc ride with the camera, composed as Babylon composed a
  * node's, as this frame's main pass begins (`standSky`); the moon is BLENDED and
@@ -22,6 +24,7 @@
  */
 import { CONFIG } from "../config";
 import type { CanvasSurface } from "../core/CanvasSurface";
+import type { PendingData } from "../core/PendingData";
 import { FreeCamera } from "../core/FreeCamera";
 import type { SceneFrame } from "../core/SceneFrame";
 import { clamp } from "../core/math";
@@ -30,11 +33,12 @@ import { BACKSIDE, createDisc, createSphere } from "../geometry/primitives";
 import type { GeometryBuffer } from "../geometry/buffer";
 import type { CloudDraw } from "../render/CloudDraw";
 import type { SkyDraw, SkyPiece } from "../render/SkyDraw";
+import { newStormLook, type StormLook, type StormSkyDraw } from "../render/StormSkyDraw";
 import type { SkyField } from "../render/skyProgram";
 import { anisotropic, type MadeTexture, newCanvas, type TextureMaker } from "../render/TextureMaker";
 import { CloudPaint } from "../shaders/CloudShader";
 import { mulberry32 } from "../world/rng";
-import type { EnvironmentSpec, SkySpec } from "../world/environment";
+import type { EnvironmentSpec, PaintedSkySpec, StormSpec } from "../world/environment";
 import { buildCloudRing, type CloudGeometry } from "./cloudMasses";
 import { type CloudShadowArea, CloudShadowRaster, LOBE_STRIDE } from "./cloudShadow";
 
@@ -171,6 +175,11 @@ export class Sky {
   /** What the two tones are set to this frame — written into, never minted. */
   private readonly shadeOut = new Color3();
   private readonly litOut = new Color3();
+  /** The storm standing (`SkySpec.storm`), what it is drawn with and how long it has blown; null under any other sky. */
+  private storm: StormSpec | null = null;
+  private stormLook: StormLook = newStormLook();
+  private stormSeconds: number = CONFIG.sky.storm.opening;
+
   constructor(
     /** The frame: its camera and the six planes it culls against (`core/SceneFrame.ts`, the scene's until `BABYLON_EXIT.md` X6.1f). */
     private readonly frame: Pick<SceneFrame, "activeCamera" | "frustumPlanes">,
@@ -182,6 +191,11 @@ export class Sky {
     private readonly textures: TextureMaker,
     /** The canvas: the render size the clouds' depth line is derived at (`core/CanvasSurface.ts`, `BABYLON_EXIT.md` X5.4h). */
     private readonly surface: Pick<CanvasSurface, "getRenderWidth" | "getRenderHeight">,
+    /** The storm's draw, and what waits on its texture. */
+    private readonly stormDraw: StormSkyDraw,
+    private readonly pending: PendingData,
+    /** Whether a storm is drawn in fewer taps: the phone's. */
+    private readonly stormLite: boolean,
   ) {
     const n = CONFIG.sky.clouds.shadow.size;
     // One texture for the life of the process, so its readers are bound to it
@@ -209,6 +223,10 @@ export class Sky {
    */
   setFlash(color: Color3, amount: number): void {
     const f = this.flashScratch;
+    if (this.storm) {
+      f.copyFrom(color).scaleInPlace(amount * 0.35);
+      f.toArray(this.stormLook.stormFlash);
+    }
     if (this.domeValues) {
       f.copyFrom(color).scaleInPlace(amount * 0.35);
       const e = this.domeValues.skyEmissive;
@@ -234,7 +252,83 @@ export class Sky {
   setStanding(on: boolean): void {
     this.skyDraw.setStanding(on);
     this.cloudDraw.setStanding(on);
+    this.stormDraw.setStanding(on);
   }
+
+  /** Stands a storm in place of the dome, the disc and the ring. */
+  private raiseStorm(storm: StormSpec, env: EnvironmentSpec, mapSize: number): void {
+    const cfg = CONFIG.sky.storm;
+    const look = newStormLook();
+    const paint = (to: Float32Array, hex: string): void => void Color3.FromHexString(hex).toArray(to);
+    paint(look.stormDark, storm.dark);
+    paint(look.stormDarkLow, storm.darkLow);
+    paint(look.stormMid, storm.mid);
+    paint(look.stormMidLow, storm.midLow);
+    paint(look.stormBright, storm.bright);
+    paint(look.stormBrightLow, storm.brightLow);
+    paint(look.stormOpen, storm.open);
+    paint(look.stormRim, storm.rim);
+    look.stormShape.set(storm.shape);
+    const toLight = Vector3.FromArray(env.lighting.direction).normalize().negate();
+    toLight.toArray(look.stormSun);
+    look.stormSun[3] = env.fogStart;
+    look.stormEye[3] = env.fogEnd;
+    const half = mapSize / 2 + cfg.shadowReach;
+    look.stormArea.set([-half, -half, half * 2, storm.shadow.from]);
+    this.cloudShadowArea.set(-half, -half, 1 / (half * 2), storm.shadow.lit);
+    this.cloudShadowRay.set(toLight.x / toLight.y, toLight.z / toLight.y, 0, storm.shadow.soft);
+    this.stormLook = look;
+    this.storm = storm;
+    this.pending.addPendingData(look);
+    const level = Math.hypot(toLight.x, toLight.z);
+    this.stormDraw.setStorm(look, this.stormLite, [toLight.x / level, toLight.z / level], this.standStorm, (error) => {
+      if (error) console.error("sky: the storm cannot be drawn", error);
+      this.pending.removePendingData(look);
+    });
+  }
+
+  /**
+   * Carries the layer, and the beams that stand on the map, down the wind. The slides are
+   * taken in turns of the tile HERE, in doubles, because a match's clock is large
+   * enough that a shader's floats would step.
+   */
+  private slideStorm(): void {
+    const cfg = CONFIG.sky.storm;
+    const look = this.stormLook;
+    const [wx, wz] = CONFIG.wind.dir;
+    const seconds = this.stormSeconds;
+    const slide = (out: Float32Array, at: number, scale: number, cos: number, sin: number, slip: number, tile: number = cfg.tile): void => {
+      const metres = (-cfg.drift * slip * seconds) / (tile * scale);
+      const u = (cos * wx - sin * wz) * metres + 0.31 * scale;
+      const v = (sin * wx + cos * wz) * metres + 0.62 * scale;
+      out[at] = u - Math.floor(u);
+      out[at + 1] = v - Math.floor(v);
+    };
+    slide(look.stormSlideA, 0, cfg.heapScale, 0.7648, 0.6442, cfg.heapSlip);
+    slide(look.stormSlideA, 2, 1, 1, 0, 1);
+    slide(look.stormSlideB, 0, cfg.curlScale, -0.9041, 0.4274, cfg.curlSlip);
+    slide(look.stormSlideB, 2, cfg.wispScale, -0.3233, 0.9463, cfg.wispSlip);
+    slide(look.stormNear, 0, 1, 0.8192, 0.5736, cfg.near.slip, cfg.near.tile);
+    slide(look.stormNear, 2, cfg.near.second, -0.4226, 0.9063, -cfg.near.slip * 0.6, cfg.near.tile);
+  }
+
+  /** The camera as this frame draws it, for the storm's rays (`StormSkyDraw.prepare`, as `standSky` for the dome). */
+  private readonly standStorm = (): void => {
+    const cam = this.frame.activeCamera;
+    if (!cam) return;
+    const look = this.stormLook;
+    const m = cam.getWorldMatrix().m;
+    const half = Math.tan(cam.fov * 0.5);
+    const aspect = this.surface.getRenderWidth() / Math.max(1, this.surface.getRenderHeight());
+    const wide = cam.fovMode === FreeCamera.FOVMODE_HORIZONTAL_FIXED ? half : half * aspect;
+    const tall = cam.fovMode === FreeCamera.FOVMODE_HORIZONTAL_FIXED ? half / aspect : half;
+    for (let i = 0; i < 3; i++) {
+      look.stormRight[i] = m[i] * wide;
+      look.stormUp[i] = m[4 + i] * tall;
+      look.stormForward[i] = m[8 + i];
+    }
+    look.stormEye.set([m[12], m[13], m[14]]);
+  };
 
   /**
    * Rebuilds the sky for a map's environment; a missing `sky` spec clears it.
@@ -245,6 +339,10 @@ export class Sky {
     this.clear();
     const spec = env.sky;
     if (!spec) return;
+    if (spec.storm) {
+      this.raiseStorm(spec.storm, env, mapSize);
+      return;
+    }
 
     const cfg = CONFIG.sky;
     const rand = mulberry32(cfg.seed);
@@ -340,6 +438,11 @@ export class Sky {
    * Offline it accumulates `dt` as before, in every state.
    */
   update(dt: number, eye: Vector3Like, clock: number | null): void {
+    if (this.storm) {
+      this.stormSeconds = clock ?? this.stormSeconds + dt;
+      this.slideStorm();
+      return;
+    }
     const c = CONFIG.sky.clouds;
     const rate = c.driftDegPerSec * (Math.PI / 180);
     // Unwrapped on purpose: an epoch in seconds times this rate is a few
@@ -404,6 +507,8 @@ export class Sky {
     for (const d of this.disposables) d.dispose();
     this.disposables.length = 0;
     this.cloudDraw.clearRing();
+    this.stormDraw.clearStorm();
+    this.storm = null;
     this.cloudPaint = null;
     this.domeValues = null;
     this.moonValues = null;
@@ -721,7 +826,7 @@ export class Sky {
    * colour would have carried its lit face away with it.
    */
   private buildClouds(
-    spec: SkySpec,
+    spec: PaintedSkySpec,
     lightFrom: Vector3,
     rand: () => number,
     mapSize: number,
@@ -888,7 +993,7 @@ export class Sky {
    * light's source direction.
    */
   private paintDomeTexture(
-    spec: SkySpec,
+    spec: PaintedSkySpec,
     env: EnvironmentSpec,
     moonDir: Vector3,
     rand: () => number,
@@ -1045,7 +1150,7 @@ export class Sky {
     ctx: CanvasRenderingContext2D,
     w: number,
     h: number,
-    spec: SkySpec,
+    spec: PaintedSkySpec,
     rand: () => number,
     moonX: number,
     moonY: number,

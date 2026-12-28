@@ -24,6 +24,7 @@
  * Never: imports Babylon; restates the body.
  * Contract: `docs/rendering.md`, "The pools, ours".
  */
+import { WGSL_CHUNKS } from "../shaders/wgsl/chunks";
 import { MAX_EMISSIVE_PALETTE } from "../shaders/wgsl/emissiveWorld";
 import { FADE_SURFACE, FADE_VERTEX } from "../shaders/wgsl/fade";
 import { FRAME_BLOCK, FRAME_TEXTURES } from "./frame";
@@ -135,7 +136,7 @@ export function fadePrograms(variant: FadeVariant): { vertex: AssembledVertex; f
         label: `fade-fragment-${variant}`,
         groups: [[FRAME_BLOCK, ...FRAME_TEXTURES], [FADE_BLOCK, ...FADE_TEXTURES]],
         varyings: FADE_VARYINGS,
-        includes: {},
+        includes: WGSL_CHUNKS,
         body: FADE_SURFACE,
         surface: "fadeSurface",
       },

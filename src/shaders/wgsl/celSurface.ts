@@ -75,6 +75,7 @@ export const CEL_SURFACE = `
 #include<celGi>
 #include<celBand>
 #include<celDither>
+#include<celHaze>
 #ifdef CEL_GLASS
 #include<celProbe>
 #include<celProbeBox>
@@ -1225,7 +1226,7 @@ fn celSurface() -> vec4f {
   // the cube does NOT hold — the bake draws no dome, so everything above the
   // roofline comes back with alpha 0 and this gradient is what is left there.
   let mirrored = reflect(-viewDir, n);
-  var sky = mix(uniforms.fogColor, uniforms.skyZenithColor,
+  var sky = mix(hazeToward(mirrored), uniforms.skyZenithColor,
     smoothstep(0.0, 0.55, mirrored.y));
   // The sun in that sky, as a HALO rather than a disc, and it is a GLARE rather
   // than a stand-in for one.
@@ -1336,7 +1337,7 @@ fn celSurface() -> vec4f {
   // fogColor, so blending fog over fog lands on fog whatever the weight is.
   let fog = clamp((dist - uniforms.fogParams.x)
     / (uniforms.fogParams.y - uniforms.fogParams.x), 0.0, 1.0);
-  col = mix(col, uniforms.fogColor, fog * fog);
+  col = mix(col, hazeToward(fragmentInputs.vPosW - uniforms.camPos), fog * fog);
 
   // Last thing before the write, because the write is the quantiser.
   return vec4f(dither(col), alpha);

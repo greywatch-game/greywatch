@@ -128,16 +128,16 @@ const HOLLOWMERE: MapDef = {
 };
 
 /**
- * Greyfen: the same valley on a jungle morning, two hours after sunrise, with
- * the sun coming down through the canopy in shafts. Its layout was forked from
+ * Greyfen: the same valley on a jungle morning, under a storm that is breaking up,
+ * with the light coming down through its gaps in beams. Its layout was forked from
  * Hollowmere's and is diverging; the two share no module and must not.
  */
 const GREYFEN: MapDef = {
   id: "greyfen",
   name: "Greyfen",
   blurb:
-    "The same valley two hours after sunrise, gone to jungle. The canopy " +
-    "takes the sightlines and gives them back in shafts.",
+    "The same valley, gone to jungle under a breaking storm. The canopy " +
+    "takes the sightlines, and the light comes down through the gaps.",
   layout: GreyfenLayout,
   environment: GreyfenEnvironment,
   heights: () => import("./greyfen/heights"),
