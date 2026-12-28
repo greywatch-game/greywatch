@@ -1128,27 +1128,27 @@ so the ramp slid the crown as one piece for exactly the palm's reason; the
 builder writes every vertex above the FORK — leaf, the billow's dark heart and
 the wood alike — `frondBend` of its distance from the fork over the crown's
 span, and the beat of the bough it grows on. Bend is a function of POSITION and
-nothing else, so a bough and the billow it buries itself in compute one
+nothing else, so a bough and the leaf it buries itself in compute one
 displacement where they meet; the beats differ only between boughs, and every
 bough meets the next at the fork, where the bend is 0. That is what lets the
 WOOD move — the boughs bend from the fork, which a ramp could never draw.
-**Kurenai's Japanese maple is the same crown** (`skinBillows`, a different
-leaf on the same stalk) and rides the same layer and the same numbers: a
-second tree on `bough` is a builder writing the rig, never a third layer.
+**Kurenai's Japanese maple is a crown of another make**
+(`skinBillows`: leaf laid over dark hearts) and rides the same layer and the same numbers: a second tree on
+`bough` is a builder writing the rig, never a third layer.
 
 **The ash's leaf RUSTLES rather than flutters, and the difference is the one
 thing a bough packs that a frond does not** (`boughRig`). The frond's flutter
 is a ripple whose phase runs through WORLD space, and on the ash's first cut it
 was spent on every leaf point: across one cluster each point was on its own
 phase, so the cluster warped, and over a whole crown that read as HEAT HAZE.
-A bough vertex carries its leaf cluster's own phase and a SIGNED tilt — where
-it sits across the cluster along a level axis through the stalk — and the
-shader tips it by that tilt times ONE number per cluster: linear across the
+A bough vertex carries the phase of its own leaf CLUSTER (an ash's patch, a
+maple's leaf) and a SIGNED tilt — where it sits across the cluster along a level
+axis through the stalk — and the shader tips it by that tilt times ONE number per cluster: linear across the
 cluster, which is a rigid turn at the angles a leaf turns through. The number
 is three incommensurate partials at the cluster's own rate (±25%), under a slow
 swell of its own and the passing gust, so the crown is busy in patches and
-harder as a gust arrives; the facets come off the displaced position, so a
-turning cluster catches the light as one leaf would. To fit it, the bend is
+harder as a gust arrives; a maple's facets come off the displaced position, so a
+turning leaf catches the light, and an ash's patch keeps the tone it was given. To fit it, the bend is
 stored to 1/1023 in u's whole part with the leaf's phase in its fraction.
 **The rustle fades out between 30 and 70 m from the eye** (`rustleFade`, the
 vertex stage's one read of `camPos`), which the frond's flutter does not:
@@ -1212,7 +1212,8 @@ a cosine. Not the water, which takes the sun as a reflection.
 than a matrix.** `getGlossy` adds the toon specular (`specColor`/`specShininess`)
 and `getTranslucent` the translucency band (`transColor`) — the key light coming
 *through* a thin surface, for stall awnings and for every crown in the game —
-a pine's needle tiers, a jungle palm's pinnae, a hedgerow ash's leaf. Both default to a
+a pine's needle tiers, a jungle palm's pinnae, a hedgerow ash's leaf (which takes it
+through `getLeaf`, below). Both default to a
 **black colour**, which is what makes them free on materials that skip them: every
 cel material carries both uniforms and zero multiplies the term out. A material is
 matte, glossy *or* translucent — never two — because the cache is per colour and an
@@ -1224,6 +1225,21 @@ is a screen-space pass now and has never heard of a material name.) The
 translucency term is directional both ways — it
 needs the eye looking into the key light *and* the facet turned away from it — so it
 can only be judged from under the thing, moonward.
+
+**A crown drawn as PATCHES of leaf is lit by its clump, not by its facets**
+(`getLeaf`, `CEL_LEAF`; the hedgerow ash's). A facet a leaf is a light sliver and a
+dark one, four hundred times over, and what the eye gets is crumpled paper; what a
+painter draws is a mass with a light top and a dark belly whose EDGES are leaves. So
+every vertex of a patch carries the one normal its clump has there, the shading reads
+it as it is (`facetNormal`), and the bands fall on whole patches. Three things come
+with it. It is one open SHEET drawn from both sides (`CelRecipe.twoSided`, the
+pipeline's `cullMode`), which is half the triangles of a closed leaf and why it may
+never cast. The key is taken off a patch on the FAR side of its clump (`farSide`),
+or a gap in the near side shows a lit leaf where the inside should be. And its
+translucency asks how square the sheet is to the light and not which way it faces.
+Shading by facets that turn to the eye was tried and is worse than either: a patch
+hanging off a shoulder is seen from under by anybody on the ground, so half the lit
+side went dark.
 
 **The specular's top rung is a MIRROR, and it is a third thing rather than a
 brighter highlight.** `SpecSpec.mirror` is what turns it on, `CONFIG.graphics.
@@ -2025,6 +2041,20 @@ light, AND the world's map says nothing else is nearer than that same allowance
 — the loose gate, so the back surface's self-comparison always passes and a
 wall between the tree and the moon, metres nearer, still does not. A sheet (an
 awning) states no depth and keeps the surfaces' own shadow term.
+
+**An ash's LEAF is in none of these maps, and a shape in no picture casts for it**
+(`crownPart`'s `cast`, `clumpShade` in `props/ash.ts`). Its patches lie a few
+centimetres off one another, which is the world map's bias, so a patch that cast
+would record itself a hair in front of the one behind it: the lit side of the crown
+breaks into specks, and into stripes a texel wide where two cross at a shallow
+angle. No bias separates surfaces that close — and a patch is an open sheet, which a
+map of back faces has no answer for. So each clump holds a closed ball of points and
+hollows marked **`shadowOnly`**: `BlockHandover.takeShade` hands it to
+`WorldBlocks`' SHADE group, positions and nothing else, which `WorldDepth` draws and
+no view does. **It stands INSIDE the leaf, points and all**: a point's own back face
+is nearer the sun than the clump is, so one reaching out past the leaf shades the lit
+side. The thickness map holds nothing of an ash, so the light comes through its leaf
+wherever no other clump stands in the way.
 
 **`depth` is 1.5 m and not 0.63, and the difference is the map, not the trees.**
 At 1024 texels over a 200 m window a pixel is ~20 cm, and a cone's steep side
@@ -4563,7 +4593,9 @@ light's matrix over.
   ours in the main pass too since X3.6e) — and a caster Babylon kept for its
   main pass was held for the shadow maps alone in a HELD layer until X4.4d,
   which deleted it: no build reached it (the one surface Babylon kept then was
-  the glazing, which casts nothing, and a fire that casts is refused). The casters are handed to `WorldShadows`
+  the glazing, which casts nothing, and a fire that casts is refused). What is
+  marked `shadowOnly` is held for them alone, in the SHADE group: an ash's
+  clumps, whose leaf casts nothing. The casters are handed to `WorldShadows`
   (`setCasters`) at every install; a caster it cannot hold — not block
   merged, not at identity, `updatable` — is REFUSED (since X3.7b: until then
   it left the whole map's shadows to the generators). The map editor's build's

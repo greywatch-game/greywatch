@@ -84,7 +84,8 @@
  * (`PASS_CASTS`) if it is not `noShadowCaster` and not blended, a
  * translucent SOLID into the foliage's too (`PASS_SOLID`), and into the
  * lamps' atlas (`PASS_LAMPS`) if it is not `noShadowCaster`, blended or not,
- * as `LocalShadows`' bake drew it — and the casters are handed to
+ * as `LocalShadows`' bake drew it — one marked `shadowOnly` being in those
+ * maps and in nothing else (`takeShade`) — and the casters are handed to
  * `WorldShadows` and `LampAtlas` together, at slots of the culls apart, on
  * EVERY shadow rung, `off` included, so a rung raised mid-map draws ours
  * (X3.7b); every surface of ours and every part is in a probe's bake
@@ -314,6 +315,10 @@ export class BlockHandover {
     if (isFlame(part.material)) return this.takeFire(surface, index, atIdentity, passes);
     const glass = this.mats.glassKind(part.material);
     if (glass !== null) return this.takeGlass(surface, index, glass === "backed", passes);
+    if (onlyCasts(part.metadata)) return this.takeShade(surface, atIdentity, passes, key);
+    if ((passes & SHADOW_PASSES) !== 0 && this.mats.celRecipe(part.material)?.twoSided) {
+      return this.refuse(`"${part.name}" is an open sheet and casts, which a map of back faces cannot record`);
+    }
     // Every surface the main pass takes is in a probe's bake too: Babylon's
     // drew the map's visuals whole but for the glazing, which is never ours.
     let at = this.takeForMainPass(surface, atIdentity, passes | PASS_PROBE, key);
@@ -421,6 +426,26 @@ export class BlockHandover {
       world: Float32Array.from(worldMatrixOf(part, GLASS_WORLD).m),
       geometry: { positions: g.positions, normals: g.normals, colors: g.colors ?? null, uvs: g.uvs ?? null, indices: g.indices },
     });
+    return true;
+  }
+
+  /**
+   * A surface that only CASTS (`metadata.shadowOnly`: a crown's masses, whose
+   * leaf casts nothing) — `true`, and it is ours, in the shadow maps alone —
+   * if it is a block's, at identity, and casts; else REFUSED, since what is in
+   * no pass at all was built for nothing.
+   */
+  private takeShade(surface: WorldSurface, atIdentity: boolean, passes: number, key: number): boolean {
+    const { part } = surface;
+    if (surface.block === null || surface.landform || surface.updatable || !atIdentity) {
+      return this.refuse(`"${part.name}" only casts and is not block-merged at identity, which is all our shadow maps can hold`);
+    }
+    if ((passes & PASS_CASTS) === 0) {
+      return this.refuse(`"${part.name}" is marked to cast and do nothing else, and casts nothing`);
+    }
+    const at = this.blocks.addShade(part.name, part.geometry, surface.pieces, passes, key);
+    this.reach[at] = blockOf(part.metadata) ?? "";
+    this.casting.add(at);
     return true;
   }
 
@@ -556,11 +581,13 @@ export class BlockHandover {
           // a shipped map has none of. A part our side cannot draw for want
           // of an array fails its whole group (`WorldBlocks.addInstanced`),
           // never skipped while its pieces are cut.
-          const recipe = this.mats.celRecipe(part.material);
-          if (recipe) {
-            const passes = this.passesOf(part.metadata, part.material) | PASS_PROBE;
-            this.blocks.addInstanced(s, part.name, part.geometry, recipe, passes);
+          const casts = this.passesOf(part.metadata, part.material);
+          if (onlyCasts(part.metadata)) {
+            this.blocks.addInstanced(s, part.name, part.geometry, null, casts);
+            continue;
           }
+          const recipe = this.mats.celRecipe(part.material);
+          if (recipe) this.blocks.addInstanced(s, part.name, part.geometry, recipe, casts | PASS_PROBE);
         }
       });
     }
@@ -805,3 +832,8 @@ export class BlockHandover {
 
 /** `takeGlass`'s scratch for a surface's world matrix, copied out at once. */
 const GLASS_WORLD = new Matrix();
+
+/** Whether a surface or a part is in the shadow maps and in no picture (`metadata.shadowOnly`). */
+function onlyCasts(metadata: object | null | undefined): boolean {
+  return (metadata as { shadowOnly?: boolean } | null | undefined)?.shadowOnly === true;
+}

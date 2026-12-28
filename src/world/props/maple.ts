@@ -132,19 +132,19 @@ const MAPLE_LOBES: readonly Flat[] = [
  * the way to the stalk, laid on a billow whose outward normal at `p` is `out`,
  * `L` its reach from the stalk to the tip of the middle lobe.
  *
- * An `ashCluster` in every way but its rim (`leafStalk` is both): a closed,
- * gently cupped lens tipped down the billow's slope like a fish scale, so its
- * lower lobes stand off the leaf below and are a step in depth the ink draws.
- * The rim is what differs, and it is the whole of why this reads as a MAPLE —
- * the ash's rosette is a round mass with a serrated edge, and this is a hand
- * of narrow pointed fingers with sky between them, the middle one down the
+ * A closed, gently cupped lens on its stalk (`leafStalk`), tipped down the
+ * billow's slope like a fish scale, so its lower lobes stand off the leaf below
+ * and are a step in depth the ink draws. The rim is the whole of why this reads
+ * as a MAPLE: an ash's spray is a few separate leaves off a twig, and this is a
+ * hand of narrow pointed fingers with sky between them, the middle one down the
  * slope and the stalk's notch up it, toward the shoot it hangs from. Each lobe
  * is a sinus-tip-sinus triangle: lanceolate at this size, and the cheapest
  * outline that keeps the points. The tips droop past the cup and the sinuses
  * stay up, so each lobe is creased along its own midrib into a lit and a
  * shade half.
  *
- * `2 + 2 * 7` vertices, the ash cluster's count. `rig` as `ashCluster`'s.
+ * `2 + 2 * 7` vertices. `rig` is each vertex's sway rig, from where it is and
+ * where it sits across the leaf's tipping axis (`boughRig`).
  */
 function mapleLeaf(
   into: Sheet,
@@ -186,14 +186,14 @@ function mapleLeaf(
 /**
  * The maple's skin — see `buildMaple`. Flatter billows than the ash's with a
  * shallower belly, smaller leaves laid thicker, and lifted less, because a
- * maple's leaf lies out flat along its shoot where the ash's cluster stands up.
+ * maple's leaf lies out flat along its shoot where an ash's spray stands off it.
  *
  * **The leaves are laid ON the heart, not around it**: the stalks a tenth of
  * the billow outside it, which on the biggest billow is 0.14 m against a
  * leaf's 0.4 m reach. A smaller heart under a wider skin was tried first, to
  * keep the heart from showing, and the leaves read as floating a hand's
  * breadth off the blob; what keeps the heart from showing is the leaves
- * covering it, which is why the belly is fully laid too (`thinBelly`).
+ * covering it, which is why the belly is fully laid too.
  */
 const MAPLE_SKIN: BillowSkin = {
   heart: 0.76,
@@ -201,7 +201,6 @@ const MAPLE_SKIN: BillowSkin = {
   density: 2.5,
   belly: 0.55,
   // A garden maple's crown is walked under, and its belly is what is seen.
-  thinBelly: false,
   salt: 0x6b1c2f09,
   size: (rnd) => 0.36 + rnd() * 0.08,
   lift: (rnd) => 0.22 + rnd() * 0.3,
@@ -225,14 +224,13 @@ const MAPLE_SKIN: BillowSkin = {
  * tipped, so a crown of them read as boards. What the reference draws is
  * LEAVES: masses of red with a hand-shaped leaf at every edge, the lit ones
  * scarlet on the shoulders and the shadowed interior a deep crimson. So this
- * is the ash's crown (`skinBillows`, argued in `buildAshTree`) with two things
- * changed, and both are what make it a MAPLE rather than an ash in red:
+ * is a crown of dark hearts skinned in leaf, as the ash's is (`skinBillows`),
+ * and two things make it a MAPLE rather than an ash in red:
  *
  * - **The leaf is a HAND** (`mapleLeaf`): seven narrow pointed lobes cut most
- *   of the way to the stalk, where the ash's is a rosette with a serrated rim.
+ *   of the way to the stalk, where the ash's is a spray of separate leaves.
  *   That is the one shape anyone recognises a maple by, and at every crown's
- *   edge it is drawn against the sky leaf by leaf. Built on the same stalk
- *   (`leafStalk`) for the same count of vertices.
+ *   edge it is drawn against the sky leaf by leaf.
  * - **The crown is TIERED**: flat billows — a third as deep as they are wide
  *   — at the ends of limbs that level off, the skirt's hung low and far out
  *   on drooping branches. A palmatum carries its leaf in layers along

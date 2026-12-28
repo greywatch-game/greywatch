@@ -151,6 +151,12 @@ export interface CelRecipe {
    * 0 on every cel material, so neither the key nor the recipe carries one.
    */
   readonly depthBias: number;
+  /**
+   * An open SHEET, drawn from either side (the pipeline culls no face); absent
+   * is a closed solid's front. No shadow map may record one: the sun's keep
+   * back faces, and a sheet's is its front.
+   */
+  readonly twoSided?: boolean;
   /** The block, filled in place; `CelMaterialFactory.materialEpoch` moves when any is rewritten. */
   readonly values: MaterialUniforms;
   /** One per texture the variant binds. */

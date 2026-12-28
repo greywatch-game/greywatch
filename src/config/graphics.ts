@@ -834,27 +834,28 @@ export const graphics = {
   /**
    * How full a tree's CROWN is, per rung of `Settings.foliage` — today the
    * hedgerow ash's (`buildAshTree`) and the Japanese maple's (`buildMaple`),
-   * both crowns of billows skinned in leaf (`skinBillows`), and the jungle
-   * palm's (`buildJungleTree`), a crown of feather fronds. `detail` is the
-   * share of a billow's full skin it is laid with, and of a frond's full
-   * count of leaflets a side.
+   * a crown of clumps drawn in patches of leaf and one of masses skinned in it,
+   * and the jungle palm's (`buildJungleTree`), a crown of feather fronds.
+   * `detail` is the share of a clump's or a billow's full leaf it is laid with,
+   * and of a frond's full count of leaflets a side.
    *
    * **It is the one graphics setting decided at BUILD time.** A cluster is
    * geometry merged into the block it stands in, so a rung is a different
    * WORLD rather than a different pass, and it takes effect when the next map
    * is built (`Game.installMap` hands it to `MapBuilder.build`). Nothing about
-   * the tree's SHAPE moves with it — the boughs and billows come off the
-   * tree's own stream and each billow's clusters off a stream of their own —
-   * so a phone and a desktop see the same tree, one with the gaps between its
-   * clusters showing the dark heart.
+   * the tree's SHAPE moves with it — the boughs and what stands on them come off
+   * the tree's own stream and each mass's leaf off a stream of its own —
+   * so a phone and a desktop see the same tree, one with fewer, bigger leaves
+   * on it.
    *
    * What a rung costs is VERTICES, three hundred trees' worth on Harrowmead:
-   * measured on a desktop GPU at four vantages in its densest stand, `high`
-   * (~6.5 k a tree, +2.8 M on the map) costs ~10% of the frame against the
-   * crown of lozenge plates it replaced and `low` (~4 k) ~6%, and the round
-   * builds ~3 s and ~1.3 s slower. Each cluster grows a little to cover for
-   * the ones a lower rung leaves out, and no more than `maxGrow`: past that
-   * the clusters read as a few big leaves rather than a full crown.
+   * ~14.5 k a tree at `high`, ~12 k at `medium` and ~7 k at `low` (whose leaves
+   * are plainer too: `ASH_CROWN.plain`), which is 11.3 M and 6.9 M scene
+   * vertices on the map at the two ends. Measured on a desktop GPU at 1440p, at
+   * four vantages in and round its densest stand, `high` takes 4.3-5.9 ms of GPU
+   * a frame, and the round builds ~1.2 s sooner at `low`. Each patch grows a
+   * little to cover for the ones a lower rung leaves out, and no more than
+   * `maxGrow`: past that they read as a few big leaves rather than a full crown.
    *
    * The maple's is Kurenai's few hundred trees: ~6.6 k a tree at `high`
    * (+2.6 M on the map), ~5.4 k at `medium` and ~4.1 k at `low`; `high`

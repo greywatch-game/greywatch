@@ -1005,7 +1005,7 @@ block's own *vertex data* (`GameMap.terrainGeometry`, no mesh). It emits no
 a horizontal step, vertical placement is the ground probe's job, and bots never sweep.
 ### Mesh metadata is a contract
 
-Five flags and two values, all read elsewhere; new geometry that omits them
+Six flags and two values, all read elsewhere; new geometry that omits them
 misbehaves silently. **A collider's are fields on its BOX** (`BoxSpec` onto the
 `WorldBox`) **or the ray's answer** (`surface`), and there is no `solid` flag: a
 box in `colliderBoxes` or a strut in `rayGroups` IS the solid world, and nothing
@@ -1048,7 +1048,11 @@ surface:
   a spark, disc, scorch or blob has no mesh either and blooms by KIND (`FarthestRun`'s `blooms`: a spark alone). A surface that stays in bloom is faded with distance instead
   (`Game.bloomColour`).
 - `noShadowCaster: true` — excluded from the shadow casters (`BlockHandover`'s pass masks). Flat receivers
-  (ground, roads) need it: casting from them is pure shadow acne.
+  (ground, roads) need it: casting from them is pure shadow acne — and so does an open
+  SHEET (`CelMaterialFactory.getLeaf`, an ash's leaf), which something closed casts for.
+- `shadowOnly: true` — that something: in the shadow maps and in no picture, no bake and no
+  mask (`BlockHandover.takeShade`). Closed, block-merged and casting, or the map is REFUSED,
+  and standing INSIDE what it casts for, or it shades its lit side.
 - `block: "3,2"` — which map block a merged visual came from (the block's side
   is `MapLayout.blockSize`, 48 m by default). A **value**,
   like `surface`, and **absent on everything that is not block-merged — the

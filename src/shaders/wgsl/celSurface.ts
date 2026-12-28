@@ -12,7 +12,7 @@
  * are `render/celFragment.ts` (Babylon's, `CelShader.ts`' `celFragmentShader`,
  * went at `BABYLON_EXIT.md` X6.1c); returns the pixel's colour and alpha, and
  * the program's own `main` writes it; the variant defines it reads are exactly
- * `CEL_SMOOTH`, `CEL_GROUND_TEX`, `CEL_BUMP`, `CEL_PALETTE`, `CEL_GLASS`,
+ * `CEL_SMOOTH`, `CEL_LEAF`, `CEL_GROUND_TEX`, `CEL_BUMP`, `CEL_PALETTE`, `CEL_GLASS`,
  * `CEL_GLASS_BACKED`, and the painted marks' three: `CEL_PAINT`,
  * `CEL_OWN_MARKS` and `CEL_WORN_EDGES`, and a carriageway's `CEL_ROAD_EDGE` and `CEL_ROAD_CUT`.
  * Never: imports Babylon; declares what it reads — a declaration is the
@@ -112,8 +112,17 @@ const WEAR_UNSEEN: f32 = 1.0 / 1024.0;
 // drawn from a fine grid, and a facet per triangle of it is a lattice of
 // flickering diamonds rather than a fold. There the interpolated normal is the
 // shape, and the bands still cut it hard — they just follow the folds.
+//
+// CEL_LEAF is the other, and it is for a crown: a patch of leaf is lit as the
+// part of its CLUMP it lies on, by the one normal its builder gave it, so a
+// clump is a few flat tones with leaf-shaped edges where a facet a leaf is a
+// heap of slivers. The same from either side of the sheet; what is on the far
+// side of its clump is darkened by \`farSide\` below.
 fn facetNormal() -> vec3f {
 #ifdef CEL_SMOOTH
+  return normalize(fragmentInputs.vNormalW);
+#else
+#ifdef CEL_LEAF
   return normalize(fragmentInputs.vNormalW);
 #else
   #ifdef CEL_WORN_EDGES
@@ -123,6 +132,7 @@ fn facetNormal() -> vec3f {
   #endif
   let n = normalize(cross(dpdx(at), dpdy(at)));
   return select(n, -n, dot(n, fragmentInputs.vNormalW) < 0.0);
+#endif
 #endif
 }
 
@@ -601,6 +611,13 @@ fn celSurface() -> vec4f {
   // take the key away. See celCloud.
   let cloudLitHere = cloudLit(fragmentInputs.vPosW);
   shadow = min(shadow, cloudLitHere);
+  #ifdef CEL_LEAF
+  // The FAR side of a clump, seen through a gap in the near one: its lit face is
+  // turned away and what shows is the inside, in the shade of all the rest. It
+  // comes on over a wide angle, or a patch would switch off as one walks by.
+  let farSide = smoothstep(0.15, 0.6, -dot(n, normalize(uniforms.camPos - fragmentInputs.vPosW)));
+  shadow *= 1.0 - farSide;
+  #endif
   // The key's cosine off the TRUE facet, before the relief touches it — what
   // the wrap below is keyed on, for the reason the rim gate reads level.
   let ndlGeo = dot(n, -uniforms.lightDir);
@@ -1205,8 +1222,13 @@ fn celSurface() -> vec4f {
   }
   // Leaves are lit THROUGH by the light a cloud has already taken.
   transLit = min(transLit, cloudLitHere);
-  let through = max(dot(viewDir, uniforms.lightDir), 0.0)
-    * max(dot(n, uniforms.lightDir), 0.0);
+  #ifdef CEL_LEAF
+  // One sheet, lit from whichever side the light is on.
+  let turned = abs(dot(n, uniforms.lightDir));
+  #else
+  let turned = max(dot(n, uniforms.lightDir), 0.0);
+  #endif
+  let through = max(dot(viewDir, uniforms.lightDir), 0.0) * turned;
   col += uniforms.transColor * band(through, 2.0) * transLit;
 
   // Opaque unless this is glazing, and the whole of what makes a pane a pane.
