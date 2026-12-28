@@ -230,33 +230,57 @@ export function spanRing(y: number, w: number, front: number, back: number, k = 
   return { y, w, d: front - back, z: (front + back) / 2, k };
 }
 
-/** Where one hand grips, and where its elbow trails, in weapon-local units. */
+/** What one hand is closed on, and where its elbow trails, in weapon-local units. */
 export interface GripSpec {
-  /** The middle of the palm: what a gesture carries about, and turns the arm on. */
-  hand: Vector3;
   elbow: Vector3;
   /** What the hand is CLOSED on, its radius in weapon units with the rest. */
   hold: Hold;
 }
 
 /**
- * The firing hand on a pistol grip whose axis passes through (0, `y`, `z`): the
- * palm on its right, three fingers round the front, the index along the guard.
- * A grip is a rounded box deeper than it is wide, and `radius` is the round one
- * the fingers lie on.
+ * The firing hand on a pistol grip hung from a pivot at (0, `y`, `z`) and raked
+ * by `rake`: the fold of the thumb against the back of it, the fingers round
+ * the front, and about as high as puts the first of them on a trigger at
+ * `trigger`. The hand is raked less than the grip is, as a wrist is. The fit
+ * (`npm run hands`) finds the rest off the grip itself.
  */
-export function onPistolGrip(y: number, z: number, radius = 0.033): Hold {
-  return { at: [0, y, z], along: [0, -0.985, -0.17], fingers: [-0.1, -0.17, 0.98], radius, right: true, pointing: true };
+export function onPistolGrip(y: number, z: number, rake: number, trigger: Vector3, thumb: Hold["thumb"] = "wrap"): Hold {
+  const grip = magDropAxis(rake);
+  const hand = magDropAxis(rake * 0.4);
+  // From the middle of the palm up to the first finger, in weapon units; and
+  // no higher than leaves the hand under the receiver.
+  const up = 0.045;
+  const down = Math.max(0.047, ((trigger.y - y) * hand.y + (trigger.z - z) * hand.z + up) / Vector3.Dot(grip, hand));
+  return {
+    at: [0, y + grip.y * down, z + grip.z * down],
+    along: [0, hand.y, hand.z],
+    fingers: [0, 0, 1],
+    radius: 0.036,
+    right: true,
+    seat: "web",
+    slide: 0.024,
+    thumb,
+  };
 }
 
 /** The other hand under a handguard whose middle is at (0, `y`, `z`): palm up, fingers round the far side. */
 export function underHandguard(y: number, z: number, radius = 0.044): Hold {
-  return { at: [0, y, z], along: [0.42, 0.05, -0.9], fingers: [0.9, 0.1, 0.42], radius, right: false };
+  return { at: [0, y, z], along: [0.42, 0.05, -0.9], fingers: [0.9, 0.1, 0.42], radius, right: false, thumbAlong: [-0.25, 0.75, 0.6] };
 }
 
-/** The other hand on a vertical foregrip whose axis passes through (0, `y`, `z`). */
-export function onForegrip(y: number, z: number, radius = 0.024): Hold {
-  return { at: [0, y, z], along: [0, -0.93, 0.36], fingers: [0.15, 0.36, 0.92], radius, right: false };
+/** The other hand on a foregrip hung from a pivot at (0, `y`, `z`) and raked by `rake`, `down` its middle as above. */
+export function onForegrip(y: number, z: number, rake: number, down = 0.066): Hold {
+  const axis = magDropAxis(rake);
+  return {
+    at: [0, y + axis.y * down, z + axis.z * down],
+    along: [0, axis.y, axis.z],
+    fingers: [0, 0, 1],
+    radius: 0.024,
+    right: false,
+    seat: "web",
+    slide: 0.024,
+    turn: [0.05, 0.45],
+  };
 }
 
 /**
@@ -277,13 +301,14 @@ export type ReloadStyleId = "rifle" | "bullpup" | "pistol" | "bolt" | "belt";
  * reload (a round still chambered) skips. Every position is weapon-local and
  * is the model's, because where a catch or a handle is is geometry.
  *
- * - `catch`: the heel of the support hand strikes a bolt catch on the left
- *   flank and the carrier slams home. `hand` is where the hand's grip point is
- *   at contact and `strike` the travel that delivers it, so the hand stands off
- *   at `hand - strike` and is driven in along it.
- * - `handle`: a charging handle is hooked, yanked back along `pull` and let
- *   go. `hand` is the hand's grip point on the knob. `arm` says WHICH hand,
- *   because a handle on the right flank is the firing hand's.
+ * - `catch`: the flat of the support hand strikes a bolt catch on the left
+ *   flank and the carrier slams home. `hand` is the catch itself, where the
+ *   palm lands, and `strike` the travel that delivers it, so the hand stands
+ *   off by that much and is driven in along it.
+ * - `handle`: a charging handle is hooked with a finger, yanked back along
+ *   `pull` and let go. `hand` is the front of the knob, where the finger lies.
+ *   `arm` says WHICH hand, because a handle on the right flank is the firing
+ *   hand's.
  * - `bolt`: the firing hand works the weapon's own bolt (`WeaponParts.bolt`),
  *   open at the start of the reload and shut at the end of it.
  * - `slide`: the slide (`WeaponParts.slide`) is locked back from the last
@@ -317,19 +342,11 @@ export interface WeaponParts {
   muzzle: Vector3;
   /** Ejection port, weapon-local — where the brass leaves. */
   ejectPort: Vector3;
-  /** The trigger hand, and the support hand on the handguard. */
-  grip: GripSpec;
+  /** The trigger hand, whose `hand` a reload turns the whole weapon about, and the support hand on the handguard. */
+  grip: GripSpec & { hand: Vector3 };
   support: GripSpec;
-  /**
-   * Where the support hand holds the magazine, as an offset from its rest on
-   * the handguard, when the default is wrong for this weapon. The default is
-   * MEASURED off the magazine — the heel of the palm under its floorplate,
-   * `CONFIG.viewmodel.reload.basePalm` below it — which is how a box magazine
-   * is driven home and is right wherever the well is: under a receiver,
-   * behind a bullpup's grip or up inside a pistol's. A container that is not
-   * held by its floor — a belt box, carried by its flank — says so here.
-   */
-  magHand?: Vector3;
+  /** The middle of the trigger's face, weapon-local: where the firing finger's pad lies. Absent on a thing with none. */
+  trigger?: Vector3;
   /**
    * The magazine, under a joint of its own so a reload can pull it OUT — the
    * one part of a weapon that is not welded to the rest of it. Merged by a
@@ -398,6 +415,8 @@ export interface WeaponParts {
    * and not the part's — it simply has nothing visible sliding in it.
    */
   bolt?: Joint;
+  /** The knob a hand takes it by, weapon-local, the bolt shut and turned down. */
+  boltKnob?: Vector3;
   /**
    * The SLIDE, on a weapon whose top half recoils as one piece — under a joint
    * of its own so a reload that ran it dry can show it locked back and drop

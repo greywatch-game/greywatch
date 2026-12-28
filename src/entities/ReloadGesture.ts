@@ -36,6 +36,7 @@
 import { Quaternion, Vector3 } from "../math";
 import { CONFIG } from "../config";
 import { clamp01 } from "../core/math";
+import { boltHand, HandCue, type BoltGrip } from "./viewHands";
 import type { ReloadAction, ReloadStyleId } from "./weaponKit";
 
 /** A plain triple, which is how every pose in CONFIG is written. */
@@ -49,14 +50,18 @@ type XYZ = { readonly x: number; readonly y: number; readonly z: number };
 export interface ReloadRig {
   style: ReloadStyleId;
   action: ReloadAction | null;
-  /** The support hand at rest on the handguard — and its arm's pivot. */
+  /** The support hand's WRIST at rest on the handguard — and its arm's pivot. */
   support: Vector3;
-  /** Unit vector from the support hand up its forearm, for turning the wrist. */
-  supportForearm: Vector3;
-  /** The firing hand at rest on the grip — its arm's pivot, and the weapon's. */
+  /** The firing hand's, on the grip. */
+  firing: Vector3;
+  /** The firing hand itself: what the weapon is turned about. */
   grip: Vector3;
-  /** From the support hand's rest to its grip on a SEATED magazine. */
+  /** From the support wrist's rest to where it is with the hand on a SEATED magazine. */
   magHand: Vector3;
+  /** The wrist of whichever hand works the action, with it on the catch or the handle. */
+  actionHand: Vector3;
+  /** A bolt gun's knob and the firing hand on it; null for any other. */
+  bolt: BoltGrip | null;
   /** The line a magazine leaves its well along. */
   magDrop: Vector3;
   /** The fresh magazine's pivot: its top, at the mouth of the well. */
@@ -105,12 +110,18 @@ export class ReloadPose {
   headPitch = 0;
   headRoll = 0;
 
-  /** The support arm: offset from its rest, and turn about its own hand. */
+  /** The support arm: offset from its rest, turn about its own wrist, and what its hand is on. */
   readonly supportPos = new Vector3();
   readonly supportRot = new Quaternion();
+  readonly support = new HandCue();
   /** The firing arm, likewise. */
   readonly triggerPos = new Vector3();
   readonly triggerRot = new Quaternion();
+  readonly trigger = new HandCue();
+  /** 0..1: the magazine release pressed, by the first finger or the thumb. */
+  release = 0;
+  /** 0..1: the slide stop thumbed down. */
+  stop = 0;
 
   /**
    * The weapon's own magazine joint: in the well until the old magazine moves,
@@ -611,7 +622,9 @@ export class ReloadGesture {
     const pos = o.supportPos;
     const q = o.supportRot;
     const mh = rig.magHand;
+    const cue = o.support;
     q.copyFrom(this.qIdentity);
+    cue.on("mag");
 
     if (ph < r.fresh.from) {
       if (dry) {
@@ -624,13 +637,16 @@ export class ReloadGesture {
         const via = this.a.set(end.x * 0.15, end.y * r.dip, end.z * 0.1);
         bez(pos, this.zero, via, end, s);
         Quaternion.SlerpToRef(this.qIdentity, this.fetchQ, s, q);
+        cue.go("hold", "mag", s);
         return;
       }
       const st = r.strip;
       if (ph < st.at[0]) {
         // To the magazine still in the well, ducking under the handguard.
         const via = this.a.set(mh.x * 0.5 - 0.02, Math.min(0, mh.y) - 0.04, mh.z * 0.5);
-        bez(pos, this.zero, via, mh, win(ph, st.reach));
+        const s = win(ph, st.reach);
+        bez(pos, this.zero, via, mh, s);
+        cue.go("hold", "mag", s);
         return;
       }
       // Carrying it out: the hand is wherever the stripped magazine is.
@@ -652,7 +668,7 @@ export class ReloadGesture {
     // The ending, from the hand on the seated magazine with no turn on it.
     if (action?.kind === "catch") {
       const c = r.catch;
-      const contact = this.b.copyFrom(action.hand).subtractInPlace(rig.support);
+      const contact = this.b.copyFrom(rig.actionHand).subtractInPlace(rig.support);
       const stand = this.c.copyFrom(contact).subtractInPlace(action.strike);
       if (ph < c.reach[1]) {
         // Up the left flank to stand off the catch, swung wide of the receiver.
@@ -661,69 +677,84 @@ export class ReloadGesture {
           Math.max(mh.y, stand.y),
           (mh.z + stand.z) / 2,
         );
-        bez(pos, mh, via, stand, win(ph, c.reach));
+        const s = win(ph, c.reach);
+        bez(pos, mh, via, stand, s);
+        cue.go("mag", "action", s);
       } else if (ph < r.bolt) {
         // Driven in, accelerating — a strike, not a placement.
         const x = (ph - c.reach[1]) / (r.bolt - c.reach[1]);
         pos.copyFrom(action.strike).scaleInPlace(x * x).addInPlace(stand);
+        cue.on("action");
       } else {
         // Off the catch the way it bounced, and home to the handguard.
         const via = this.a.set(contact.x - 0.05, contact.y - 0.02, contact.z * 0.5);
-        bez(pos, contact, via, this.zero, win(ph, c.home));
+        const s = win(ph, c.home);
+        bez(pos, contact, via, this.zero, s);
+        cue.go("action", "hold", s);
       }
-      const twist = c.twist * win(ph, c.reach) * (1 - win(ph, c.home));
-      if (twist !== 0) Quaternion.RotationAxisToRef(rig.supportForearm, twist, q);
       return;
     }
     if (action?.kind === "handle" && action.arm === "support") {
-      this.handlePath(ph, action, rig.support, mh, pos);
+      this.handlePath(ph, action, rig, rig.support, mh, pos, cue, "mag");
       return;
     }
     // Nothing else for this hand to do: home to the handguard, dropping a
     // little as it leaves the magazine and sweeping up to where it holds.
     const via = this.a.set(mh.x * 0.6 - 0.03, mh.y - 0.03, mh.z * 0.45);
-    bez(pos, mh, via, this.zero, win(ph, r.home));
+    const s = win(ph, r.home);
+    bez(pos, mh, via, this.zero, s);
+    cue.go("mag", "hold", s);
   }
 
   /**
    * A charging handle, worked by whichever hand the model names: to the knob,
-   * yanked the length of its slot, let fly, and home. `rest` is that arm's
-   * rest and `from` where the hand starts, as an offset from it.
+   * yanked the length of its slot, let fly, and home. `rest` is that wrist's
+   * rest, `from` where it starts, as an offset from it, and `off` what the hand
+   * is on there.
    */
   private handlePath(
     ph: number,
     action: Extract<ReloadAction, { kind: "handle" }>,
+    rig: ReloadRig,
     rest: Vector3,
     from: Vector3,
     pos: Vector3,
+    cue: HandCue,
+    off: "hold" | "mag",
   ): void {
     const r = CONFIG.viewmodel.reload;
     const h = r.handle;
-    const grab = this.b.copyFrom(action.hand).subtractInPlace(rest);
+    const grab = this.b.copyFrom(rig.actionHand).subtractInPlace(rest);
     if (ph < h.reach[0]) {
       pos.copyFrom(from);
+      cue.on(off);
     } else if (ph < h.pull[0]) {
       // Wide of the weapon on whichever side the handle is, and over it.
       const via = this.a.set(
-        action.hand.x < 0 ? Math.min(from.x, grab.x) - 0.06 : Math.max(from.x, grab.x) + 0.04,
+        action.arm === "support" ? Math.min(from.x, grab.x) - 0.06 : Math.max(from.x, grab.x) + 0.04,
         Math.max(from.y, grab.y) + 0.02,
         (from.z + grab.z) / 2,
       );
-      bez(pos, from, via, grab, win(ph, h.reach));
+      const s = win(ph, h.reach);
+      bez(pos, from, via, grab, s);
+      cue.go(off, "action", s);
     } else if (ph < r.bolt) {
       pos.copyFrom(action.pull).scaleInPlace(win(ph, h.pull)).addInPlace(grab);
+      cue.on("action");
     } else {
       // Let go: the hand carries on back past where it let the handle fly,
       // and then comes home.
       const pulled = this.c.copyFrom(grab).addInPlace(action.pull);
       const via = this.a.copyFrom(action.pull).scaleInPlace(h.follow * 2).addInPlace(pulled);
       via.y -= 0.02;
-      bez(pos, pulled, via, this.zero, win(ph, h.home));
+      const s = win(ph, h.home);
+      bez(pos, pulled, via, this.zero, s);
+      cue.go("action", "hold", s);
     }
   }
 
   /**
-   * The firing hand: a twitch as it drops the magazine, and on a dry reload
+   * The firing hand: a finger on the magazine release, and on a dry reload
    * whatever the action asks of it — a bolt worked, a handle charged, a slide
    * stop thumbed down. Otherwise it never leaves the grip, because it is what
    * the weapon is being held by.
@@ -739,32 +770,25 @@ export class ReloadGesture {
     const pos = o.triggerPos;
     pos.setAll(0);
     o.triggerRot.copyFrom(this.qIdentity);
+    const cue = o.trigger;
+    cue.on("hold");
 
     // The release: pressed just ahead of the magazine moving, let go as it does.
     const leaves = dry ? r.magOut : r.strip.at[0];
-    let press = bump(ph, leaves - r.press.len + 0.02, leaves + 0.02, 0.45);
-    // A slide stop is thumbed down onto the beat, the same small press.
-    if (action?.kind === "slide") {
-      press += 0.8 * bump(ph, r.bolt - r.slide.thumb, r.bolt + 0.01, 0.7);
-    }
-    if (press !== 0) {
-      const pr = r.press.rot;
-      Quaternion.RotationYawPitchRollToRef(pr.y * press, pr.x * press, pr.z * press, o.triggerRot);
-    }
+    o.release = bump(ph, leaves - r.press.len + 0.02, leaves + 0.02, 0.45);
+    // A slide stop is thumbed down onto the beat.
+    o.stop = action?.kind === "slide" ? bump(ph, r.bolt - r.slide.thumb, r.bolt + 0.01, 0.7) : 0;
 
     if (action?.kind === "handle" && action.arm === "trigger") {
-      this.handlePath(ph, action, rig.grip, this.zero, pos);
-    } else if (action?.kind === "bolt") {
-      // On the knob, riding it — the cycle's `cycleHand` plus the draw — for
-      // as long as the hand is there, and back on the grip in between while
-      // the bolt stays open.
+      this.handlePath(ph, action, rig, rig.firing, this.zero, pos, cue, "hold");
+    } else if (action?.kind === "bolt" && rig.bolt) {
+      // On the knob, turned and drawn with it, for as long as the hand is
+      // there, and back on the grip in between while the bolt stays open.
       const b = r.boltWork;
-      const onKnob =
-        ph < b.close.reach[0]
-          ? win(ph, b.open.reach) * (1 - win(ph, b.open.home))
-          : win(ph, b.close.reach) * (1 - win(ph, b.close.home));
-      put(pos, CONFIG.viewmodel.cycle.cycleHand, onKnob);
-      pos.z -= boltDrawAt(ph) * onKnob;
+      const s = ph < b.close.reach[0] ? b.open : b.close;
+      const onKnob = win(ph, s.reach) * (1 - win(ph, s.home));
+      boltHand(rig.bolt, boltTurnAt(ph), boltDrawAt(ph), onKnob, pos, o.triggerRot);
+      cue.go("hold", "action", onKnob);
     }
   }
 
@@ -778,12 +802,9 @@ export class ReloadGesture {
     o.slide = 0;
     if (!inp.live || !action) return;
     if (action.kind === "bolt") {
-      const b = r.boltWork;
-      const lift = CONFIG.viewmodel.cycle.liftTurn;
       o.boltLive = true;
       o.boltDraw = boltDrawAt(ph);
-      o.boltTurn =
-        ph < b.close.reach[0] ? lift * win(ph, b.open.lift) : lift * (1 - win(ph, b.close.turn));
+      o.boltTurn = boltTurnAt(ph);
     } else if (action.kind === "slide") {
       // Back on the stop from the last round, and home off it on the beat
       // under the spring — accelerating, so it arrives at its fastest.
@@ -791,6 +812,13 @@ export class ReloadGesture {
       o.slide = x <= 0 ? -action.travel : x >= 1 ? 0 : -action.travel * (1 - x * x);
     }
   }
+}
+
+/** How far a bolt gun's handle is lifted at `ph` of a dry reload. */
+function boltTurnAt(ph: number): number {
+  const b = CONFIG.viewmodel.reload.boltWork;
+  const lift = CONFIG.viewmodel.cycle.liftTurn;
+  return ph < b.close.reach[0] ? lift * win(ph, b.open.lift) : lift * (1 - win(ph, b.close.turn));
 }
 
 /** How far back a bolt gun's bolt is drawn at `ph` of a dry reload. */

@@ -157,8 +157,8 @@ the copy checks' recorded tables, and what the WebGPU gate cost in reach.
 npm install
 npm run dev        # Vite dev server
 npm run typecheck  # tsc --noEmit (strict, noUnusedLocals/Parameters)
-npm run build      # gates (the collision bake current, maps:check, the
-                   #   import rules, audio) + typecheck + production build
+npm run build      # gates (the collision bake current, maps:check, the hands'
+                   #   fits, the import rules, audio) + typecheck + production build
                    #   to dist/ + the proving ground's sentinel
                    #   (check-proving, after it)
 npm run corecheck  # the ONE test: the core's scoring and person rules off its
@@ -186,6 +186,10 @@ npm run kit:hash   # fingerprint every kit builder over every placement, the
                    #   `-- --kinds a,b`, `--out f.json`, `--against f.json`.
                    #   `-- --feet` measures every kind against the generators'
                    #   footprint table (`scripts/lib/footprints.mjs`)
+npm run hands      # close every hand on what it holds, off the models' own
+                   #   triangles -> src/entities/handFits.ts (committed). Owed by
+                   #   a change to a grip, a trigger or its guard, a magazine or a
+                   #   bolt; the build checks it. `-- --only rifle,pistol`
 npm run merge:hash # kit:hash's other half: builds every map in a real browser
                    #   and hashes what the MERGE hands the world — every
                    #   merged visual, the box lists and the collider DATA
@@ -383,6 +387,12 @@ anywhere.
 rocket's start are command inputs, so a reader asks the tree's render cache
 (`ViewTree.read`/`world`) and never composes a viewmodel joint itself.
 
+**Every hand's grip is MEASURED off what it holds** (`npm run hands`,
+`src/entities/handFits.ts`, generated): a model says where it is taken hold of and
+where its trigger is, never how a finger lies, and a soldier's hands are the
+player's own mesh on the same terms. **An arm's joint is moved by its WRIST**, and
+a gesture that moves one says what the hand is going to (`HandCue`).
+
 **Everything about an aimed weapon is arranged so that the reticle cannot lie.**
 The aimed pose is DERIVED and never authored — `applyFit` cancels the fitted
 sight's own `sightCenter` onto the axis `CombatSystem` sends bullets down — and
@@ -423,7 +433,7 @@ stand-off falls inside `CameraSystem`'s near plane and clips the eyepiece open,
 silently.
 
 → **[`docs/weapons.md`](docs/weapons.md)** — the report's five layers, the crouch
-latch, the gloss ladder, the viewmodel's rendering group and pose stack, the
+latch, the hand (its skeleton, its fits, its fingers and its forearm), the gloss ladder, the viewmodel's rendering group and pose stack, the
 reload (its beats, dry against tactical, the two magazines, the action each
 weapon closes, why impacts ring in seconds and the wrist turns), the kick
 spring, the recoil pattern's envelope and sweep, the bolt cycle's two

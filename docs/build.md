@@ -359,6 +359,17 @@ is checked by the row it already owes there — **and so a new map owes a
 generator**, `scripts/generate-<id>.mjs` taking `--out <dir>`, or the build
 fails on its row; the DEV-only proving ground is not checked.
 
+## The hands' fits are generated: `fit-hands.mjs`
+
+**`src/entities/handFits.ts` is written by `npm run hands` and by nothing else**,
+and `npm run build` runs the same script with `--check`, which solves every hold
+again off the models and fails, naming the hold, on a fit that is not the
+committed one. It loads the model builders through Vite's SSR loader in worker
+threads, one dev server each and at most six of them: no GPU, no browser, about
+ten seconds. `-- --only rifle,pistol` solves those and leaves the rest of the file
+as it is. What a fit is, and what owes a re-run, is [`weapons.md`](weapons.md),
+"The hand".
+
 ## The simulation's Worker is a second bundle, and two compiler settings it rests on
 
 **`server/localMatchWorker.ts` is its own Rollup build** (`BABYLON_EXIT.md`

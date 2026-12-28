@@ -107,7 +107,7 @@
  *   builder builds every optic its rail can take into the weapon, so one
  *   build covers them all. Each is built bare and in each finish
  *   (`applyFinish`, a material write the hash sees as material names);
- * - the `ViewModel` itself (`viewmodel`): the arms (`buildArm`), the throwing
+ * - the `ViewModel` itself (`viewmodel`): the arms (`ViewHand`), the throwing
  *   hand, its grenade and bottle, the spent magazines and the kit card. It is
  *   hashed as built, and with every carried weapon in every sight. Its data is
  *   what the fit derives from the geometry: the aimed pose off the worn

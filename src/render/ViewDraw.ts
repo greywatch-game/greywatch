@@ -110,8 +110,13 @@ export interface ViewDrawSegment {
   readonly colors: ArrayLike<number> | null;
   /** uv a vertex, or null. */
   readonly uvs: ArrayLike<number> | null;
-  /** A weapon part's third distance a vertex (`entities/wornEdges.ts`), or null. */
+  /**
+   * A weapon part's third distance a vertex (`entities/wornEdges.ts`), a
+   * skinned one's packed binding, or null.
+   */
   readonly third?: ArrayLike<number> | null;
+  /** Whether it is SKINNED: bent by the joints its draw is handed (`ViewDraw.skins`). Cel alone. */
+  readonly skinned?: boolean;
   /**
    * The emissive table's 1-based slot for an UNLIT segment; a CEL one's surface
    * kind, and `MARKS_LAID` more where its `uvs` are metres on its marks
@@ -135,6 +140,9 @@ export type ViewPull = (glow: Float32Array, n: number) => void;
 /** Floats in one draw's matrix. */
 const MATRIX_FLOATS = 16;
 
+/** The most sets of joints one frame may be skinned by: two hands on the weapon, the one that throws, and one over. */
+const MAX_SKINS = 4;
+
 /** `ALPHA_COMBINE`'s factors (Babylon's `alphaCullingState`, mode 2): what an optic's glass blends by. */
 const GLASS_BLEND: GPUBlendState = {
   color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
@@ -151,8 +159,9 @@ const CARD_BLEND: GPUBlendState = {
 interface MaterialSlot {
   readonly block: UniformBlockBuffer;
   readonly group: HostBindGroup;
-  /** The cel pipeline for its variant and bias. */
-  readonly pipeline: CelPipeline;
+  /** The cel pipelines for its variant and bias, of a stiff segment and of a skinned one: each only if one is drawn. */
+  stiff: CelPipeline | null;
+  skinned: CelPipeline | null;
 }
 
 /** A cel pipeline, by variant and depth bias: built, or not yet. */
@@ -169,6 +178,11 @@ export class ViewDraw {
   readonly segment: Uint32Array<ArrayBuffer>;
   /** This frame's draws' cel recipes, written before `commit`: null for any segment not cel. */
   readonly recipes: (CelRecipe | null)[];
+  /**
+   * This frame's draws' joints, written before `commit`: null for a stiff
+   * segment, and one array for every draw of one hand. Copied by `commit`.
+   */
+  readonly skins: (Float32Array | null)[];
   /** Whether the pipelines asked at construction built; false if one failed. */
   readonly ready: Promise<boolean>;
   /**
@@ -184,8 +198,13 @@ export class ViewDraw {
   private readonly count: Uint32Array;
   private readonly unlit: Uint8Array;
   private readonly glows: Uint8Array;
+  private readonly skinned: Uint8Array;
   private readonly owned: GPUBuffer[] = [];
   private readonly matrixBuffer: GPUBuffer;
+  /** This frame's joints, `skinFloats` a set, which stand after every matrix in `matrixBuffer`. */
+  private readonly joints: Float32Array<ArrayBuffer>;
+  private readonly worn: (Float32Array | null)[] = new Array<Float32Array | null>(MAX_SKINS).fill(null);
+  private wearing = 0;
   private readonly glowBuffer: GPUBuffer;
   private readonly glow: Float32Array<ArrayBuffer>;
   private readonly geometry: HostBindGroup;
@@ -240,8 +259,10 @@ export class ViewDraw {
     private readonly renderer: Renderer,
     segments: readonly ViewDrawSegment[],
     private readonly emissiveRecipe: EmissiveRecipe,
-    /** The cel recipes the kit is born wearing: their pipelines are asked here, ahead. */
-    celRecipes: readonly CelRecipe[],
+    /** Each segment's cel recipe, or null: what the kit is born wearing, whose pipelines are asked here, ahead. */
+    celRecipes: readonly (CelRecipe | null)[],
+    /** Floats in one hand's joints (`handSkeleton.ts`' `HAND_MATRICES`). */
+    private readonly skinFloats: number,
     /** The painted marks' tiles. */
     tiles: OwnTexture,
     private readonly pull: ViewPull,
@@ -256,18 +277,32 @@ export class ViewDraw {
     this.matrices = new Float32Array(this.capacity * MATRIX_FLOATS);
     this.segment = new Uint32Array(this.capacity);
     this.recipes = new Array<CelRecipe | null>(this.capacity).fill(null);
+    this.skins = new Array<Float32Array | null>(this.capacity).fill(null);
+    this.joints = new Float32Array(MAX_SKINS * skinFloats);
     this.glow = new Float32Array(this.capacity * 4);
     this.first = new Uint32Array(this.capacity);
     this.count = new Uint32Array(this.capacity);
     this.unlit = new Uint8Array(this.capacity);
     this.glows = new Uint8Array(this.capacity);
+    this.skinned = new Uint8Array(this.capacity);
 
     // The kit's arrays, end to end, and `indexData`: every segment's indices
     // rebased onto them, each segment's run its own.
+    // Segments drawn from the SAME arrays share one copy of them (every hand of
+    // a side is one mesh, whatever weapon it is on): `twin` names the first.
     let vertices = 0;
     let indexTotal = 0;
     let glasses = 0;
-    for (const s of segments) {
+    const firstOf = new Map<ArrayLike<number>, number>();
+    const twin = segments.map((s, i) => {
+      const f = firstOf.get(s.positions);
+      if (f === undefined) firstOf.set(s.positions, i);
+      const o = f === undefined ? s : segments[f];
+      const same = o.indices === s.indices && o.normals === s.normals && o.uvs === s.uvs && o.colors === s.colors;
+      return f !== undefined && same && o.third === s.third && o.kind === s.kind && o.slot === s.slot && s.kind === "cel" ? f : i;
+    });
+    for (const [i, s] of segments.entries()) {
+      if (twin[i] !== i) continue;
       vertices += s.positions.length / 3;
       indexTotal += s.indices.length;
       if (s.kind === "glass") glasses++;
@@ -287,6 +322,12 @@ export class ViewDraw {
     let v = 0;
     let at = 0;
     segments.forEach((s, i) => {
+      this.skinned[i] = s.skinned ? 1 : 0;
+      if (twin[i] !== i) {
+        this.first[i] = this.first[twin[i]];
+        this.count[i] = this.count[twin[i]];
+        return;
+      }
       const count = s.positions.length / 3;
       // `Float32Array.set` rounds a double to nearest, as Babylon's upload of
       // a mesh's `number[]` did.
@@ -333,7 +374,7 @@ export class ViewDraw {
       this.owned.push(buffer);
       return buffer;
     };
-    this.matrixBuffer = frameBuffer("matrices", this.matrices.byteLength);
+    this.matrixBuffer = frameBuffer("matrices", this.matrices.byteLength + this.joints.byteLength);
     this.glowBuffer = frameBuffer("bloom", this.glow.byteLength);
     this.geometry = new HostBindGroup(device, "view: geometry", VIEW_GEOMETRY, [], {
       positionData: storage("positions", positions),
@@ -391,11 +432,12 @@ export class ViewDraw {
         (b) => (this.card = b),
       ),
     ];
-    for (const recipe of celRecipes) {
-      const key = celKey(recipe);
-      if (this.cels.has(key)) continue;
-      asks.push(this.askCel(recipe, key));
-    }
+    segments.forEach((s, i) => {
+      const recipe = celRecipes[i];
+      if (!recipe) return;
+      const key = celKey(recipe, s.skinned === true);
+      if (!this.cels.has(key)) asks.push(this.askCel(recipe, s.skinned === true, key));
+    });
     this.ready = Promise.all(asks).then((oks) => oks.every(Boolean));
     void this.ready.then((ok) => {
       if (ok) return;
@@ -483,10 +525,14 @@ export class ViewDraw {
     this.stats.masked = 0;
     this.pending = true;
     let anyMasked = false;
+    this.wearing = 0;
     for (let k = this.cards; k < this.glassFrom; k++) {
       const recipe = this.recipes[k];
-      if (recipe && !this.materials.has(recipe)) this.adopt(recipe);
-      if (this.glows[this.segment[k]]) anyMasked = true;
+      const s = this.segment[k];
+      if (recipe) this.adopt(recipe, this.skinned[s] === 1);
+      if (this.glows[s]) anyMasked = true;
+      const skin = this.skins[k];
+      if (skin) this.matrices[k * MATRIX_FLOATS + 3] = this.wear(skin);
     }
     this.anyMasked = anyMasked;
     if (epoch !== this.epoch) {
@@ -506,9 +552,32 @@ export class ViewDraw {
     this.cardTexture?.destroy();
   }
 
+  /**
+   * Where `skin`'s joints begin in the matrices' array, in `vec4f`s, copied
+   * there the first time this frame it is worn: what a skinned draw's matrix
+   * carries in its first column's fourth (`viewProgram.ts`).
+   */
+  private wear(skin: Float32Array): number {
+    let i = 0;
+    while (i < this.wearing && this.worn[i] !== skin) i++;
+    if (i === this.wearing) {
+      if (i === MAX_SKINS) {
+        if (import.meta.env.DEV) throw new Error(`ViewDraw: more than ${MAX_SKINS} hands skinned in one frame`);
+        i = 0;
+      } else {
+        this.wearing++;
+        this.worn[i] = skin;
+        this.joints.set(skin, i * this.skinFloats);
+      }
+    }
+    return (this.capacity * MATRIX_FLOATS + i * this.skinFloats) / 4;
+  }
+
   /** `recipe`'s block and group, made and filled the first time it is drawn, and its pipeline asked if no recipe of its shape was. */
-  private adopt(recipe: CelRecipe): void {
-    const key = celKey(recipe);
+  private adopt(recipe: CelRecipe, skinned: boolean): void {
+    const had = this.materials.get(recipe);
+    if (had && (skinned ? had.skinned : had.stiff)) return;
+    const key = celKey(recipe, skinned);
     if (!this.cels.has(key)) {
       // In a round the seal warns as well (`PipelineCache.seal`), naming the
       // pipeline; this names the recipe's shape, and speaks over the menu too.
@@ -516,9 +585,15 @@ export class ViewDraw {
         console.warn(`view: a cel material of a shape not asked at construction (${key}) — compiled now, in the round`);
       }
       // A pipeline that fails here is told as a construction ask's is.
-      void this.askCel(recipe, key).then((ok) => {
+      void this.askCel(recipe, skinned, key).then((ok) => {
         if (!ok) this.failed("our weapon cannot draw: a pipeline of its failed");
       });
+    }
+    const pipeline = this.cels.get(key)!;
+    if (had) {
+      if (skinned) had.skinned = pipeline;
+      else had.stiff = pipeline;
+      return;
     }
     const block = new UniformBlockBuffer(this.device, CEL_MATERIAL_BLOCK, recipe.defines, "view: material");
     const group = new HostBindGroup(
@@ -530,15 +605,15 @@ export class ViewDraw {
     );
     block.write(recipe.values);
     group.refresh(this.handles);
-    this.materials.set(recipe, { block, group, pipeline: this.cels.get(key)! });
+    this.materials.set(recipe, { block, group, stiff: skinned ? null : pipeline, skinned: skinned ? pipeline : null });
   }
 
   /** Asks the cel pipeline for `recipe`'s variant and bias, filed under `key`. */
-  private askCel(recipe: CelRecipe, key: string): Promise<boolean> {
+  private askCel(recipe: CelRecipe, skinned: boolean, key: string): Promise<boolean> {
     const slot: CelPipeline = { built: null };
     this.cels.set(key, slot);
     const state = recipe.depthBias !== 0 ? { depthBias: recipe.depthBias } : undefined;
-    return this.ask(viewCelProgram(recipe.defines), FRAME_TARGETS, state, (b) => (slot.built = b));
+    return this.ask(viewCelProgram(recipe.defines, skinned), FRAME_TARGETS, state, (b) => (slot.built = b));
   }
 
   private ask(
@@ -588,6 +663,9 @@ export class ViewDraw {
     for (const slot of this.materials.values()) slot.group.refresh(this.handles);
     const queue = this.device.queue;
     queue.writeBuffer(this.matrixBuffer, 0, this.matrices, 0, n * MATRIX_FLOATS);
+    if (this.wearing > 0) {
+      queue.writeBuffer(this.matrixBuffer, this.matrices.byteLength, this.joints, 0, this.wearing * this.skinFloats);
+    }
     if (this.anyMasked) {
       this.pull(this.glow, n);
       queue.writeBuffer(this.glowBuffer, 0, this.glow, 0, n * 4);
@@ -623,7 +701,7 @@ export class ViewDraw {
         group = this.emissiveGroup;
       } else {
         const slot = this.materials.get(recipe)!;
-        built = slot.pipeline.built;
+        built = (this.skinned[s] ? slot.skinned : slot.stiff)?.built ?? null;
         group = slot.group;
       }
       if (!built) continue;
@@ -715,7 +793,7 @@ export class ViewDraw {
   };
 }
 
-/** A cel pipeline's identity: the variant and the depth bias, which is pipeline state. */
-function celKey(recipe: CelRecipe): string {
-  return `${[...recipe.defines].sort().join("+")}@${recipe.depthBias}`;
+/** A cel pipeline's identity: the variant, the depth bias, which is pipeline state, and whether it is skinned. */
+function celKey(recipe: CelRecipe, skinned: boolean): string {
+  return `${[...recipe.defines].sort().join("+")}@${recipe.depthBias}${skinned ? "/skinned" : ""}`;
 }
