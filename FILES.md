@@ -2881,10 +2881,10 @@ src/
                         #   and the two fans of beams in it. FAN, their layout
       stormSky.ts       # The storm: the layer, its light, its shadow and the
                         #   beams' two fans; STORM_LITE is the phone's
-      strokes.ts        # The brush strokes a storm's cloud is painted in: the
+      strokes.ts        # The brush strokes both skies' cloud is painted in: the
                         #   compute bake of their tile, and how a sky reads it
       nightSky.ts       # The moonlit night: the stars, the moon and its seas, and
-                        #   the storm's sheet thin and broken in front of them
+                        #   the storm's sheet in thin strokes in front of them
       stormTile.ts      # The compute bake of the noise tile both are read from, and
                         #   the noise it and the strokes' tile are made of
       celSurface.ts     # The cel fragment's BODY as one function,
@@ -3413,8 +3413,9 @@ src/
                         #   geometry and the index it pulls through, SkyRecipe,
                         #   the blend, one vertex module and three fragments
     StormSkyDraw.ts     # A STORM or a MOONLIT night (SkySpec.storm, .moonlit) in
-                        #   place of the dome, the disc and the ring: its noise tile and a storm's strokes, made once a session, one
-                        #   triangle at the far plane, and the pass that writes its
+                        #   place of the dome, the disc and the ring: its noise tile
+                        #   and its strokes, made once a session, one triangle at
+                        #   the far plane, and the pass that writes its
                         #   shadow and its beams into Sky.cloudShadowMap every frame
     CloudDraw.ts        # The sky's cloud RING as OUR renderer draws it (X4.5b):
                         #   the session's pipeline and block, a ring's soup and

@@ -3,7 +3,7 @@
  * crisp torn edge to the light and a soft one away from it.
  * Owns: `STROKE_TILE_WGSL` (entry point `main`; two passes, `mode` 0 then 1), one tiling
  * square of them made on the GPU once a session, and `STROKES` (`laid`, `swept`,
- * `sweptBy`, `coat`), how a sky reads it.
+ * `sweptBy`, `bankAt`, `coat`), how a sky reads it.
  * Invariants: the square wraps on all four sides; in it u runs ALONG the strokes, drawn out
  * by `strokes.drawnOut`, and v across them; R is how far inside a stroke a place is, about
  * 0, G which way its edge faces (1 to the light, -1 away, 0 where it hardly rises), B the
@@ -62,18 +62,25 @@ const FROM: f32 = ${f(P.sweepFrom)};
 fn swept(q: vec2f) -> vec2f { return vec2f(q.x, q.y + ${f(P.sweep)} * (sqrt(q.x * q.x + FROM * FROM) - FROM)); }
 fn sweptBy(q: vec2f, d: vec2f) -> vec2f { return vec2f(d.x, d.y + ${f(P.sweep)} * d.x * q.x / sqrt(q.x * q.x + FROM * FROM)); }
 
+/** How much thicker or thinner the sheet is at a place, in banks that run as the strokes do: a round one shows through them as a hole. */
+fn bankAt(q: vec2f, qx: vec2f, qy: vec2f) -> f32 {
+  let k = vec2f(1.0 / (${f(P.banks)} * ${f(P.drawnOut)}), 1.0 / ${f(P.banks)});
+  return textureSampleGrad(strokeTexture, strokeTextureSampler, q * k + uniforms.strokeAxis.zw, qx * k, qy * k).b;
+}
+
 struct Stroke { by: f32, body: f32, edge: f32, tone: f32 }
 /**
  * One coat of strokes, \`wide\` metres to the square, lying where the tile is over \`least\`. An
- * edge is a hair wide where it faces the light and \`soft\` where it faces away. by: how near
- * an edge of it a place is. body: whether there is paint. edge: the lit rim. tone: its own.
+ * edge is a hair wide where it faces the light and \`soft\` where it faces away, and no tear
+ * reaches out further than \`bite\` or in further than a third of it. by: how near an edge of it
+ * a place is. body: whether there is paint. edge: the lit rim. tone: its own.
  */
-fn coat(q: vec2f, qx: vec2f, qy: vec2f, wide: f32, slide: vec2f, least: f32, soft: f32) -> Stroke {
+fn coat(q: vec2f, qx: vec2f, qy: vec2f, wide: f32, slide: vec2f, least: f32, soft: f32, bite: f32) -> Stroke {
   let k = vec2f(1.0 / (wide * ${f(P.drawnOut)}), 1.0 / wide);
   let t = textureSampleGrad(strokeTexture, strokeTextureSampler, q * k + slide, qx * k, qy * k);
   // Torn beside an edge and nowhere else: a tear in the open is a splash of paint.
   let calm = t.r - least;
-  let h = calm + t.a * ${f(P.torn)} * exp(-calm * calm * 14.0);
+  let h = calm + clamp(t.a * ${f(P.torn)} * exp(-calm * calm * 14.0), -bite * 0.3, bite);
   let hair = clamp(length(vec2f(dpdx(h), dpdy(h))) * 0.7, 0.002, 0.10);
   let hard = smoothstep(-0.05, 0.42, t.g);
   var s: Stroke;

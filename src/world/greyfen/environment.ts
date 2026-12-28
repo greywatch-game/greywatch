@@ -344,7 +344,7 @@ export const GreyfenEnvironment: EnvironmentSpec = {
       // Across the sun, which is at 43: from the north-west spawn they fall away to the right.
       strokes: 155,
       // A little under half the sky is cloud before the tears and the bank have their say.
-      shape: [0.46, 1.5, 1.55, 0.34],
+      shape: [0.46, 1.5, 1.55],
       // Slate where the layer is thick, and browner low down on the sun's side.
       dark: "#2f3648",
       darkLow: "#4a4443",

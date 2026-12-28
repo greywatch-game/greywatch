@@ -3252,8 +3252,9 @@ night (`docs/rendering.md`, "The storm" and "The moonlit night").
 - On a desktop card (RTX 4070 Ti SUPER, 2560x1600, held at full clock) the sky, its shadow
   and both fans of beams cost 0.2-0.3 ms of a 3-4 ms frame with the storm's cloud soft, and
   painting it added up to 0.12 ms facing the light and nothing overhead; the light version
-  is 0.2 ms under the full one there. The night costs 0.20-0.33 ms over the painted dome it replaced, and its
-  light version 0.12-0.23.
+  is 0.2 ms under the full one there. The night with its cloud soft cost 0.20-0.33 ms over the
+  painted dome it replaced, and its light version 0.12-0.23; painting it added 0.04-0.15 and
+  0.02-0.06.
 
 ### What is not
 

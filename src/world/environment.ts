@@ -109,8 +109,13 @@ export interface ParticleSpec {
 
 /** What every sky drawn in code states: its one layer of cloud, and what that does to the light and the air. */
 export interface CloudLayerSpec {
-  /** How much of the sky it covers, then the heaps', the billows' and the wisps' share of that. */
-  shape: readonly [number, number, number, number];
+  /** How much of the sky it covers, then the heaps' and the billows' share of that (the billows' in its shadow and its beams alone). */
+  shape: readonly [number, number, number];
+  /**
+   * The bearing its strokes run along over the map, in degrees. Across the light's, near
+   * enough, so that every one of them has a side to it.
+   */
+  strokes: number;
   /** The beams that come down through its gaps, over the sky and in the fog alike. */
   shaft: { color: string; strength: number };
   /** The fog toward the light, how much of it shows there, and what it is multiplied by up against the cloud. */
@@ -125,11 +130,6 @@ export interface CloudLayerSpec {
  * `Low`, toward the horizon under the light.
  */
 export interface StormSpec extends CloudLayerSpec {
-  /**
-   * The bearing its strokes run along over the map, in degrees. Across the light's, near
-   * enough, so that every one of them has a side to it.
-   */
-  strokes: number;
   dark: string;
   darkLow: string;
   mid: string;

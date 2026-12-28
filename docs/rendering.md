@@ -8330,7 +8330,7 @@ and `volcano-blend.jpeg` are what that was judged against.
   of the drift: from the side everything is flattering.
 - **What the sheet is thick and thin in runs as the strokes do** (`strokes.banks`): a round
   bank shows through them as a hole.
-- **The bearing is the map's** (`StormSpec.strokes`), near enough across its light.
+- **The bearing is the map's** (`CloudLayerSpec.strokes`), near enough across its light.
 - **The tile is sixteen bits a channel**, 43 MB with its chain and 11 on the light sky: in
   eight an edge crossing a slow rise is a saw.
 
@@ -8377,12 +8377,18 @@ at most 0.12, facing the light, and nothing overhead. A phone's own reading is o
 
 `SkySpec.moonlit` is Hollowmere's. It is the storm's machine — the sheet, its noise tile
 and its drift, the shadow's pass, both fans of beams, `hazeToward` — with another surface
-(`shaders/wgsl/nightSky.ts`) and its own numbers (`CONFIG.sky.moonlit`). Its cloud is soft
-and not painted: lumps hang below the sheet by stepping up the ray through the band they
-hang in, and the fine readings lie on the sheet, not on the lumps, whose steep sides comb them. The define
-`STORM_NIGHT` is what the two share a shadow pass by: a night's sheet is not torn, banked
-or closed by where it is seen from (`openedAt` is 0).
+(`shaders/wgsl/nightSky.ts`) and its own numbers (`CONFIG.sky.moonlit`). Its cloud is
+PAINTED in the storm's strokes, by every rule above, with the night between them; its
+smoke has colours of its own (`EnvironmentSpec.smoke`). The define `STORM_NIGHT` is what the
+two share a shadow pass by: a night's sheet is not torn, banked or closed by where it is
+seen from (`openedAt` is 0).
 
+- **A tear may not go through a cloud here** (`coat`'s `bite`). A storm's opens on more
+  cloud and is a stroke; against a dark sky it is an eye looking out, so on this map a tear
+  reaches out from an edge a little and in from it a third of that. A small one is still
+  seen now and then beside an edge.
+- **Few strokes lie out over the stars**: the small ones keep to the great ones and fill
+  them, or the whole sky is ruled with lines.
 - **Everything small is sized in ANGLES and never under a pixel.** The painted dome's stars
   are texels, soft at any size and dashes overhead, where its columns meet. These are laid
   one to a cell on a cube round the eye and drawn per pixel, so they are points in every
@@ -8394,7 +8400,7 @@ or closed by where it is seen from (`openedAt` is 0).
   the disc: at that air's own tone they are holes in it.
 - **The glow round the moon is kept close to it.** A wide one was tried first, and the
   south-east was a blue day with a moon in it. The light goes into the cloud instead:
-  silver where it is thin and the moon behind it, dark at its heart.
+  silver along the edges near the moon and where the moon is behind it, dark at its heart.
 - **The cloud is thinner in front of the moon** (`parted`), so the thing the sky is lit by is
   seldom hidden for long.
 - **The galactic band is mostly the density of the faint stars.** As dust, over a roof, it
@@ -8403,9 +8409,10 @@ or closed by where it is seen from (`openedAt` is 0).
   picture, behind the cloud.
 
 The key went from 0.78 to 1.35 with it, for the ground to have a moonlit side: a soldier
-stands a median 8.9 (Lab) from what is behind them, where the painted night gave 6.8. Cost
-at 2560x1600 on a desktop card over the painted dome: 0.20-0.33 ms, and 0.12-0.23 ms for
-the phone's.
+stands a median 8.9 (Lab) from what is behind them, where the dome's night gave 6.8. Cost
+at 2560x1600 on a desktop card over the painted dome, with the cloud soft: 0.20-0.33 ms, and
+0.12-0.23 ms for the phone's. Painting it added 0.04-0.15 and 0.02-0.06, the most of it
+facing the moon, and moved the soldiers' contrast not at all.
 
 ## The capture zone: laid out in the world, not drawn over it
 

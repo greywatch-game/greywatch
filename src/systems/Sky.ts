@@ -179,8 +179,8 @@ export class Sky {
   private storm: CloudLayerSpec | null = null;
   private stormLook: StormLook = newStormLook();
   private stormSeconds = 0;
-  /** The way a storm's strokes run over the map; null under a night. */
-  private strokesRun: readonly [number, number] | null = null;
+  /** The way its strokes run over the map. */
+  private strokesRun: readonly [number, number] = [0, 1];
 
   constructor(
     /** The frame: its camera and the six planes it culls against (`core/SceneFrame.ts`, the scene's until `BABYLON_EXIT.md` X6.1f). */
@@ -269,10 +269,7 @@ export class Sky {
     paint(look.stormBrightLow, storm.brightLow);
     paint(look.stormOpen, storm.open);
     paint(look.stormRim, storm.rim);
-    const bearing = (storm.strokes * Math.PI) / 180;
-    const run = [Math.sin(bearing), Math.cos(bearing)] as const;
-    look.strokeAxis.set(run);
-    this.raiseLayer(storm, look, run, env, mapSize);
+    this.raiseLayer(storm, look, false, env, mapSize);
   }
 
   /** Stands a moonlit night in their place. */
@@ -293,15 +290,18 @@ export class Sky {
     paint(look.stormDark, night.cloud.heart);
     paint(look.stormMid, night.cloud.thin);
     paint(look.stormBright, night.cloud.silver);
-    this.raiseLayer(night, look, null, env, mapSize);
+    this.raiseLayer(night, look, true, env, mapSize);
   }
 
-  /** What both owe: the light, the ground its shadow falls on, and the draw. `run` is the way a storm's strokes run, and null is a night. */
-  private raiseLayer(storm: CloudLayerSpec, look: StormLook, run: readonly [number, number] | null, env: EnvironmentSpec, mapSize: number): void {
+  /** What both owe: the light, the ground its shadow falls on, and the draw. */
+  private raiseLayer(storm: CloudLayerSpec, look: StormLook, night: boolean, env: EnvironmentSpec, mapSize: number): void {
     const cfg = CONFIG.sky.storm;
     look.stormShape.set(storm.shape);
+    const bearing = (storm.strokes * Math.PI) / 180;
+    const run = [Math.sin(bearing), Math.cos(bearing)] as const;
+    look.strokeAxis.set(run);
     this.strokesRun = run;
-    this.stormSeconds = run ? cfg.opening : CONFIG.sky.moonlit.opening;
+    this.stormSeconds = night ? CONFIG.sky.moonlit.opening : cfg.opening;
     const toLight = Vector3.FromArray(env.lighting.direction).normalize().negate();
     toLight.toArray(look.stormSun);
     look.stormSun[3] = env.fogStart;
@@ -315,7 +315,7 @@ export class Sky {
     this.pending.addPendingData(look);
     const level = Math.hypot(toLight.x, toLight.z);
     const [lx, lz] = [toLight.x / level, toLight.z / level];
-    this.stormDraw.setStorm(look, this.stormLite, [lx, lz], run && [lx * run[0] + lz * run[1], lz * run[0] - lx * run[1]], this.standStorm, (error) => {
+    this.stormDraw.setStorm(look, this.stormLite, night, [lx, lz], [lx * run[0] + lz * run[1], lz * run[0] - lx * run[1]], this.standStorm, (error) => {
       if (error) console.error("sky: the storm cannot be drawn", error);
       this.pending.removePendingData(look);
     });
@@ -341,13 +341,12 @@ export class Sky {
     slide(look.stormSlideA, 0, cfg.heapScale, 0.7648, 0.6442, cfg.heapSlip);
     slide(look.stormSlideA, 2, 1, 1, 0, 1);
     slide(look.stormSlideB, 0, cfg.curlScale, -0.9041, 0.4274, cfg.curlSlip);
-    slide(look.stormSlideB, 2, cfg.wispScale, -0.3233, 0.9463, cfg.wispSlip);
     slide(look.stormNear, 0, 1, 0.8192, 0.5736, cfg.near.slip, cfg.near.tile);
     slide(look.stormNear, 2, cfg.near.second, -0.4226, 0.9063, -cfg.near.slip * 0.6, cfg.near.tile);
-    if (this.strokesRun) this.slideStrokes(this.strokesRun);
+    this.slideStrokes(this.strokesRun);
   }
 
-  /** The same for a storm's strokes: each coat, and the banks under them all, along and across the way they run. */
+  /** The same for its strokes: each coat, and the banks under them all, along and across the way they run. */
   private slideStrokes([ax, az]: readonly [number, number]): void {
     const cfg = CONFIG.sky.strokes;
     const look = this.stormLook;

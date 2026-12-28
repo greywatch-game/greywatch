@@ -129,6 +129,8 @@ export const HollowmereEnvironment: EnvironmentSpec = {
     size: 0.12,
     riseSpeed: -0.25,
   },
+  /** Grey with the night's blue in it: a paler one is a lamp lit in the square, and the moon is the only one. */
+  smoke: { deep: "#151b29", shade: "#252d3e", body: "#465066", lit: "#838fa8", away: "#26344e" },
   /**
    * A full moon in the south-east (opposite the key light — see above), stars, and thin
    * broken cloud going by in front of them (`wgsl/nightSky.ts`). The sky is DARK and the
@@ -150,7 +152,9 @@ export const HollowmereEnvironment: EnvironmentSpec = {
       band: { color: "#7f95c4", strength: 0.13 },
       cloud: { heart: "#16213a", thin: "#43597f", silver: "#d3e3ff" },
       // About a third of the sky.
-      shape: [-0.3, 1.5, 1.5, 0.5],
+      shape: [-0.3, 1.5, 1.5],
+      // Across the moon, which is at 144.
+      strokes: 256,
       shaft: { color: "#a9c6f5", strength: 0.28 },
       // The mist is bluer and a little brighter toward the moon, so a body in it is a shape.
       haze: { color: "#2a4160", strength: 1, high: "#ffffff" },

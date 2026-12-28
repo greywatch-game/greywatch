@@ -638,7 +638,7 @@ surface must be nearer; **the MOON stands behind that depth**, so a cloud reject
 it and its bloom, and it paints over the particles. **Nothing on the floor writing
 NO depth is OPAQUE**. **A map may have a STORM or a MOONLIT night instead of all three**
 (`SkySpec.storm`, `.moonlit`; `StormSkyDraw`), and its BEAMS are two sets: far ones on the sky alone, and near ones
-that stand on the map, the only ones drawn over anything on it. **A storm's cloud is PAINTED
+that stand on the map, the only ones drawn over anything on it. **The cloud of both is PAINTED
 (`wgsl/strokes.ts`) and an explosion's smoke takes the map's `smoke` colours to match it**: a
 change to either is judged with a blast in the frame, and along the strokes.
 

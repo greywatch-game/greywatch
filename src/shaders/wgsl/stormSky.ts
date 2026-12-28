@@ -50,13 +50,12 @@ fn shell(y: f32, h: f32) -> f32 {
 }
 
 const TILE: f32 = ${f(S.tile)};
-// Four readings of one tile at four sizes, each turned its own way so no two line
+// Three readings of one tile at three sizes, each turned its own way so no two line
 // up, and each slid at its own rate: that is what changes a cloud's shape.
 fn turned(p: vec2f, c: f32, s: f32) -> vec2f { return vec2f(c * p.x - s * p.y, s * p.x + c * p.y); }
 fn heap(p: vec2f) -> vec2f { return turned(p, 0.7648, 0.6442) / (TILE * ${f(S.heapScale)}) + uniforms.stormSlideA.xy; }
 fn body(p: vec2f) -> vec2f { return p / TILE + uniforms.stormSlideA.zw; }
 fn curl(p: vec2f) -> vec2f { return turned(p, -0.9041, 0.4274) / (TILE * ${f(S.curlScale)}) + uniforms.stormSlideB.xy; }
-fn wisp(p: vec2f) -> vec2f { return turned(p, -0.3233, 0.9463) / (TILE * ${f(S.wispScale)}) + uniforms.stormSlideB.zw; }
 fn thickAt(p: vec2f, blur: f32) -> f32 {
   let h = textureSampleLevel(stormTexture, stormTextureSampler, heap(p), blur).r - 0.5;
   let b = textureSampleLevel(stormTexture, stormTextureSampler, body(p), 1.0 + blur).r - 0.5;
@@ -108,15 +107,12 @@ fn stormSurface() -> vec4f {
 
   // The wash under the strokes: how thick the sheet is, in one long breath of tone.
   let great = textureSampleGrad(stormTexture, stormTextureSampler, heap(p0), px / (TILE * ${f(S.heapScale)}), py / (TILE * ${f(S.heapScale)})).r - 0.5;
-  // Banks that run as the strokes do: a round one shows through them as a hole.
-  let kb = vec2f(1.0 / (${f(P.banks)} * ${f(P.drawnOut)}), 1.0 / ${f(P.banks)});
-  let some = textureSampleGrad(strokeTexture, strokeTextureSampler, q * kb + uniforms.strokeAxis.zw, qx * kb, qy * kb).b;
-  let mass = great * uniforms.stormShape.y + uniforms.stormShape.x + openedAt(high + great * ${f(S.uneven)}, warm) + some * 0.5;
+  let mass = great * uniforms.stormShape.y + uniforms.stormShape.x + openedAt(high + great * ${f(S.uneven)}, warm) + bankAt(q, qx, qy) * 0.5;
 
-  let a = coat(q, qx, qy, ${f(P.coats[0])}, uniforms.strokeSlideA.xy, 0.30 - 0.62 * mass, 0.75);
-  let b = coat(q, qx, qy, ${f(P.coats[1])}, uniforms.strokeSlideA.zw, 0.12, 0.60);
-  let c = coat(q, qx, qy, ${f(P.coats[2])}, uniforms.strokeSlideB.xy, 0.16, 0.45);
-  let d = coat(q, qx, qy, ${f(P.coats[3])}, uniforms.strokeSlideB.zw, 0.18, 0.40);
+  let a = coat(q, qx, qy, ${f(P.coats[0])}, uniforms.strokeSlideA.xy, 0.30 - 0.62 * mass, 0.75, 4.0);
+  let b = coat(q, qx, qy, ${f(P.coats[1])}, uniforms.strokeSlideA.zw, 0.12, 0.60, 4.0);
+  let c = coat(q, qx, qy, ${f(P.coats[2])}, uniforms.strokeSlideB.xy, 0.16, 0.45, 4.0);
+  let d = coat(q, qx, qy, ${f(P.coats[3])}, uniforms.strokeSlideB.zw, 0.18, 0.40, 4.0);
   // Small strokes gather along the edges of the greater ones, and leave a cloud's middle at rest.
   let byB = mix(0.45, 1.0, a.by); let byC = max(max(a.by, b.by * 0.75 * byB), 0.34); let byD = max(max(a.by * 0.8, c.by * byC), 0.40);
   // A coat gives out where its strokes would crowd into lines, and the finest is only for overhead.

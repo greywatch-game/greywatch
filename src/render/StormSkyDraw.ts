@@ -4,7 +4,7 @@
  * one triangle at the far plane behind the frame's opaque surfaces, so only sky that
  * shows is paid for, and one small pass that writes the layer's shadow.
  * Owns: `StormSkyDraw` — its pipelines, asked when a storm is first stood; the noise
- * tile and a storm's strokes, each made on the GPU once a session; its block and bind
+ * tile and the strokes, each made on the GPU once a session; its block and bind
  * groups; `StormLook`, what a storm is drawn with.
  * Invariants: every value is `Sky`'s, read each frame it draws; it draws only while a
  * map stands (`setStanding`) and only once its textures are whole; the shadow is
@@ -46,7 +46,7 @@ const STORM_BLOCK = {
     { name: "stormSlideB", type: "vec4f" },
     // The same, for the two readings the near beams are cut out of.
     { name: "stormNear", type: "vec4f" },
-    // x cover, y the heaps', z the billows' and w the wisps' share of it.
+    // x cover, y the heaps' and z the billows' share of it.
     { name: "stormShape", type: "vec4f" },
     { name: "stormDark", type: "vec4f" },
     { name: "stormDarkLow", type: "vec4f" },
@@ -69,7 +69,7 @@ const STORM_BLOCK = {
     { name: "nightSeas", type: "vec4f" },
     { name: "nightStar", type: "vec4f" },
     { name: "nightDust", type: "vec4f" },
-    // A storm's strokes (`wgsl/strokes.ts`): the way they run, and how far the wind has carried their banks and each coat.
+    // The strokes (`wgsl/strokes.ts`): the way they run, and how far the wind has carried their banks and each coat.
     { name: "strokeAxis", type: "vec4f" },
     { name: "strokeSlideA", type: "vec4f" },
     { name: "strokeSlideB", type: "vec4f" },
@@ -77,9 +77,9 @@ const STORM_BLOCK = {
 } as const satisfies Binding;
 const STORM_TEXTURE = { kind: "sampled", name: "stormTexture", type: "texture_2d<f32>" } as const satisfies Binding;
 const STROKE_TEXTURE = { kind: "sampled", name: "strokeTexture", type: "texture_2d<f32>" } as const satisfies Binding;
-/** What the shadow's pass and a night are drawn out of, and what a storm is. */
+/** What the shadow's pass is drawn out of, and what the sky is. */
 const DECK_GROUP = [STORM_BLOCK, STORM_TEXTURE] as const;
-const STORM_GROUP = [...DECK_GROUP, STROKE_TEXTURE] as const;
+const SKY_GROUP = [...DECK_GROUP, STROKE_TEXTURE] as const;
 
 export type StormField = (typeof STORM_BLOCK.fields)[number]["name"];
 /** What the storm is drawn with: each field written in place by `Sky`. */
@@ -122,11 +122,8 @@ export class StormSkyDraw {
   private readonly deck: Tile = { shown: new OwnTexture(), lean: 8, made: null, madeFor: "" };
   private readonly strokes: Tile = { shown: new OwnTexture(), lean: 16, made: null, madeFor: "" };
   private readonly textures = { stormTexture: this.deck.shown, strokeTexture: this.strokes.shown };
-  /** The deck's group, and the storm's with the strokes in it. */
   private readonly deckGroup: HostBindGroup;
-  private readonly stormGroup: HostBindGroup;
-  /** Which of them the sky standing is drawn with. */
-  private night = false;
+  private readonly skyGroup: HostBindGroup;
   private sky: BuiltPipeline | null = null;
   private shadow: BuiltPipeline | null = null;
   private look: StormLook | null = null;
@@ -143,23 +140,24 @@ export class StormSkyDraw {
     this.block = new UniformBlockBuffer(this.device, STORM_BLOCK, [], "storm: look");
     const buffers = { [STORM_BLOCK.var]: this.block.buffer };
     this.deckGroup = new HostBindGroup(this.device, "storm: deck", DECK_GROUP, [], buffers);
-    this.stormGroup = new HostBindGroup(this.device, "storm: strokes", STORM_GROUP, [], buffers);
+    this.skyGroup = new HostBindGroup(this.device, "storm: sky", SKY_GROUP, [], buffers);
     renderer.onFrame(this.prepare);
     renderer.add(this.draw, "afterSurfaces", () => this.standing && this.look !== null);
   }
 
   /**
-   * Stands a storm, its strokes painted for a light `toStrokes` along and across them, or a
-   * night if that is null, drawn with `look`, in fewer taps if `lite`. `stand` writes the
-   * camera into it, called as the main pass begins: any earlier and the sky trails a turning
-   * head by a frame.
+   * Stands a storm, or a `night`, drawn with `look`, off smaller tiles if `lite`. The light is
+   * at `toLight` over the map, and at `toStrokes` along and across the strokes. `stand` writes
+   * the camera into it, called as the main pass begins: any earlier and the sky trails a
+   * turning head by a frame.
    * `ready` is told once its textures are whole, or that one failed.
    */
   setStorm(
     look: StormLook,
     lite: boolean,
+    night: boolean,
     toLight: readonly [number, number],
-    toStrokes: readonly [number, number] | null,
+    toStrokes: readonly [number, number],
     stand: () => void,
     ready: (error: unknown) => void,
   ): void {
@@ -167,8 +165,6 @@ export class StormSkyDraw {
     this.stand = stand;
     this.sky = null;
     this.shadow = null;
-    const night = toStrokes === null;
-    this.night = night;
     const defines = [...(lite ? ["STORM_LITE"] : []), ...(night ? ["STORM_NIGHT"] : [])];
     const varyings = [{ name: "vAt", type: "vec2f" }] as const;
     const ask = (name: string, body: string, surface: string, groups: readonly (readonly Binding[])[], targets: PassTargets, keep: (b: BuiltPipeline) => void): Promise<void> =>
@@ -185,11 +181,11 @@ export class StormSkyDraw {
           if (this.look === look) keep(built);
         });
     void Promise.all([
-      ask(night ? "night-sky" : "storm-sky", night ? NIGHT_SURFACE : STORM_SURFACE, night ? "nightSurface" : "stormSurface", [[FRAME_BLOCK, ...FRAME_TEXTURES], night ? DECK_GROUP : STORM_GROUP], FRAME_TARGETS, (b) => (this.sky = b)),
+      ask(night ? "night-sky" : "storm-sky", night ? NIGHT_SURFACE : STORM_SURFACE, night ? "nightSurface" : "stormSurface", [[FRAME_BLOCK, ...FRAME_TEXTURES], SKY_GROUP], FRAME_TARGETS, (b) => (this.sky = b)),
       // Without the frame's group: that binds the very texture this draws into.
       ask("storm-shadow", STORM_SHADOW, "stormShadow", [DECK_GROUP], SHADOW_TARGET, (b) => (this.shadow = b)),
       this.make(this.deck, "storm-tile", STORM_TILE_WGSL, "rgba8unorm", lite, toLight),
-      toStrokes && this.make(this.strokes, "stroke-tile", STROKE_TILE_WGSL, "rgba16float", lite, toStrokes),
+      this.make(this.strokes, "stroke-tile", STROKE_TILE_WGSL, "rgba16float", lite, toStrokes),
     ]).then(() => ready(null), ready);
   }
 
@@ -292,7 +288,7 @@ export class StormSkyDraw {
     this.stand?.();
     this.block.write(look);
     this.deckGroup.refresh(this.textures);
-    if (!this.night) this.stormGroup.refresh(this.textures);
+    this.skyGroup.refresh(this.textures);
     const target = this.shadowMap().view;
     if (!target || !this.shadow) return;
     const material = this.deckGroup.get(this.shadow.groups[0]);
@@ -308,7 +304,7 @@ export class StormSkyDraw {
     const built = this.sky;
     if (!this.ours || !built) return;
     const frame = ctx.frameGroup(built.groups[0]);
-    const material = (this.night ? this.deckGroup : this.stormGroup).get(built.groups[1]);
+    const material = this.skyGroup.get(built.groups[1]);
     if (!frame || !material) return;
     pass.setPipeline(built.pipeline);
     pass.setBindGroup(0, frame);

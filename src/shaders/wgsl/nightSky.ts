@@ -2,20 +2,23 @@
  * wgsl/nightSky.ts — A moonlit night: a dark blue sky with its stars, the moon, and a
  * thin broken layer of cloud going by in front of them, drawn whole for every pixel of
  * sky on every frame (`render/StormSkyDraw.ts`). The layer is the storm's sheet
- * (`wgsl/stormSky.ts`, `DECK`), lit another way.
+ * (`wgsl/stormSky.ts`, `DECK`) painted in the storm's strokes (`wgsl/strokes.ts`), with
+ * the night between them.
  * Owns: `NIGHT_SURFACE` (`nightSurface`).
  * Invariants: a star, the moon's edge and its seas are sized in ANGLES and never under a
  * pixel, so they are as sharp as the frame is at any size and do not smear overhead; the
  * stars, the band and the moon stand still, and only the cloud moves; the sky's foot is
  * `hazeBase`, which is what the world fogs to; the alpha is 1, so the ink draws no line
- * on it. `STORM_LITE` is the phone's: the same sky in fewer taps.
+ * on it. `STORM_LITE` is the phone's: the same sky off smaller tiles, without the faintest stars.
  * Never: declares a binding; reads a clock; makes a star twinkle.
  */
 import { CONFIG } from "../../config";
 import { DECK } from "./stormSky";
+import { STROKES } from "./strokes";
 
 const S = CONFIG.sky.storm;
 const N = CONFIG.sky.moonlit;
+const P = CONFIG.sky.strokes;
 const f = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
 /** The moon's seas as they lie: across and up in shares of its radius, how wide, how tall, how dark. */
@@ -37,6 +40,7 @@ export const NIGHT_SURFACE = /* wgsl */ `
 #include<celHaze>
 #include<celDither>
 ${DECK}
+${STROKES}
 
 fn hash4(p: vec3f) -> vec4f {
   var q = fract(vec4f(p.xyzx) * vec4f(0.1031, 0.1030, 0.0973, 0.1099));
@@ -149,45 +153,37 @@ fn nightSurface() -> vec4f {
     col = mix(col, face, 1.0 - smoothstep(radius - pixel, radius + pixel * 0.5, far));
   }
 
-  // The cloud.
-  let over = smoothstep(0.5, 0.9, high);
+  // The cloud: the storm's strokes, thin and broken, with the night between them.
+  let q0 = laid(p0); let q = swept(q0); let qx = sweptBy(q0, laid(px)); let qy = sweptBy(q0, laid(py));
   let great = textureSampleGrad(stormTexture, stormTextureSampler, heap(p0), px / (TILE * ${f(S.heapScale)}), py / (TILE * ${f(S.heapScale)})).r - 0.5;
-  let heaps = great * uniforms.stormShape.y + uniforms.stormShape.x + ${f(N.bank)} * (1.0 - smoothstep(0.05, 0.22, high + great * 0.06))
-    - ${f(N.parted)} * pow(near, 60.0);
-#ifdef STORM_LITE
-  const STEPS = ${N.sagStepsLite};
-#else
-  const STEPS = ${N.sagSteps};
-#endif
-  let slope = up.xz / max(up.y, 0.03) * mix(0.55, 1.0, smoothstep(0.05, 0.3, up.y)) * ${f(N.sag)};
-  let texel = max(max(min(length(px), length(py)), 1.0), length(slope) / f32(STEPS) * 0.35);
-  let lod = log2(texel * f32(textureDimensions(stormTexture).x) / TILE);
-  let slant = ${f(N.dense)} / f32(STEPS);
-  var left = 1.0; var mass = 0.0; var lean = 0.0; var rise = 0.0;
-  for (var i = 0; i < STEPS; i++) {
-    let z = (f32(i) + 0.5) / f32(STEPS);
-    let s = textureSampleLevel(stormTexture, stormTextureSampler, body(p0 - slope * (1.0 - z)), lod);
-    let m = heaps + (s.r - 0.5) * uniforms.stormShape.z;
-    let inside = sat((z - 1.0 + m * ${f(N.hang)}) / ${f(N.soft)});
-    let o = left * (1.0 - exp(-inside * inside * slant));
-    mass += o * m; lean += o * (s.g - 0.5); rise += o * z; left -= o;
-  }
-  let roof = textureSampleGrad(stormTexture, stormTextureSampler, body(p0), px / TILE, py / TILE).rg - 0.5;
-  mass += left * (heaps + roof.r * uniforms.stormShape.z); lean += left * roof.g; rise += left;
-  let w = textureSampleGrad(stormTexture, stormTextureSampler, wisp(p0), px / (TILE * ${f(S.wispScale)}), py / (TILE * ${f(S.wispScale)})).rgb - 0.5;
-  let c = textureSampleGrad(stormTexture, stormTextureSampler, curl(p0), px / (TILE * ${f(S.curlScale)}), py / (TILE * ${f(S.curlScale)})).rgb - 0.5;
-  let edge = 1.0 - sat(abs(mass - 0.1) * 1.5);
-  let thick = mass + c.r * 0.34 + (w.r * mix(0.55, 0.8, over) + c.b * 0.42 + w.b * 0.28) * uniforms.stormShape.w * (0.15 + 1.2 * edge);
-  let rake = (lean + c.g * mix(0.3, 0.55, over) + w.g * mix(0.12, 0.3, over)) * ${f(N.rake)};
-  let thin = exp(-max(thick, 0.0) * ${f(N.absorb)});
-  let there = smoothstep(${f(N.edge[0])}, ${f(N.edge[1])}, thick);
+  let mass = great * uniforms.stormShape.y + uniforms.stormShape.x + ${f(N.bank)} * (1.0 - smoothstep(0.05, 0.22, high + great * 0.06))
+    - ${f(N.parted)} * pow(near, 60.0) + bankAt(q, qx, qy) * 0.6;
+  // Against a dark sky a tear that goes through is an eye looking out of the cloud.
+  const BITE = 0.09;
+  let a = coat(q, qx, qy, ${f(P.coats[0])}, uniforms.strokeSlideA.xy, -0.02 - 0.62 * mass, 0.80, BITE);
+  let b = coat(q, qx, qy, ${f(P.coats[1])}, uniforms.strokeSlideA.zw, 0.14 - 0.20 * mass, 0.60, BITE);
+  let c = coat(q, qx, qy, ${f(P.coats[2])}, uniforms.strokeSlideB.xy, 0.20, 0.45, BITE);
+  let d = coat(q, qx, qy, ${f(P.coats[3])}, uniforms.strokeSlideB.zw, 0.22, 0.40, BITE);
+  // Small strokes gather along the great ones, and few of them lie out over the stars.
+  let byB = max(mix(0.10, 1.0, sat(a.by * 1.3 - 0.2)), a.body * 0.75); let byC = max(max(a.by * a.by, b.by * 0.6 * byB), 0.05); let byD = max(max(a.by * a.by * 0.8, c.by * byC), 0.07);
+  let nearB = 1.0 - 0.65 * smoothstep(9000.0, 20000.0, reach); let nearC = 1.0 - smoothstep(4200.0, 9000.0, reach); let nearD = 1.0 - smoothstep(1900.0, 3400.0, reach);
 
-  // Dark at its heart, moonlit where it is thin, and silver where the moon is behind it.
+  // Dark at its heart, paler where it is thin, silver along the rims the moon finds and where it is behind.
   let through = 0.20 * pow(near, 4.0) + 0.80 * pow(near, 24.0) + 1.1 * pow(near, 170.0);
-  var cloud = mix(uniforms.stormDark.rgb, uniforms.stormMid.rgb, sat(thin * 0.85 + rake * 0.9 - 0.08));
-  cloud = mix(cloud, uniforms.stormBright.rgb, sat(through * (pow(thin, 1.4) * 1.5 + rake * 0.7)));
-  cloud = mix(cloud, foot, 0.35 * (1.0 - smoothstep(0.04, 0.3, high)));
-  col = mix(col, cloud, there);
+  let glare = sat(0.10 + 0.25 * pow(near, 3.0) + 1.4 * through);
+  let heart = uniforms.stormDark.rgb; let thin = uniforms.stormMid.rgb;
+  let lit = mix(mix(thin, uniforms.stormBright.rgb, 0.22), uniforms.stormBright.rgb, glare);
+  let deep = sat(0.46 - 0.45 * mass);
+  col = mix(col, mix(heart, thin, sat(deep + a.tone * 0.5)), a.body * 0.92);
+  col = mix(col, mix(heart, thin, sat(deep - 0.30 + a.tone * 0.9)), a.body * smoothstep(0.05, 0.35, a.tone) * 0.6);
+  col = mix(col, uniforms.stormBright.rgb, sat(through * 1.1) * a.body * a.by * 0.75);
+  col = mix(col, lit, a.edge * (0.30 + 0.65 * glare));
+  col = mix(col, mix(heart, thin, sat(deep + 0.20 + b.tone)), b.body * 0.55 * nearB * byB);
+  col = mix(col, lit, b.edge * (0.20 + 0.66 * glare) * smoothstep(-0.25, 0.15, b.tone) * nearB * byB);
+  col = mix(col, mix(heart, thin, sat(deep + 0.28 + c.tone * 0.9)), c.body * 0.45 * nearC * byC);
+  col = mix(col, lit, c.edge * (0.15 + 0.60 * glare) * smoothstep(-0.1, 0.25, c.tone) * nearC * byC);
+  col = mix(col, mix(heart, thin, sat(deep + 0.30 + d.tone * 0.9)), d.body * 0.38 * nearD * byD);
+  col = mix(col, lit, d.edge * 0.20 * smoothstep(-0.1, 0.25, d.tone) * nearD * byD);
 
   // Air, and the moonlight standing in it.
   let fan = fanFor(ray);
