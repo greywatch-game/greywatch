@@ -3271,5 +3271,5 @@ taps' slant, one of them of a sixteen-bit tile; a phone's GPU is where either co
 A `?gpu&profile` capture on the phone at Greyfen's north-west spawn, facing the light; one at
 Hollowmere, facing the moon; one at Cinderhaven, from the quay, facing the mountain; one at
 Harrowmead, from Orchard Hill, facing the sun; and `?bench=sarab&gpu`, the map with least of its
-frame to spare. Each beside the same on a build with the painted dome (`ae48fd1e`): no shipped
-map stands one any more.
+frame to spare. Each beside the same on a build with the painted dome (`ae48fd1e`), which is
+not in the tree any more.

@@ -595,8 +595,9 @@ src/
     world.ts            # Map extents, occlusion, water, grass, and how many
                         #   variants a scatter kind is built as (map, ao,
                         #   water, grass, scatter)
-    sky.ts              # The sky (sky): the dome, the stars, the disc, and the
-                        #   cloud ring's count, spread, shape and drift
+    sky.ts              # The sky (sky): the layer of cloud every sky draws, its
+                        #   drift, shadow, beams and strokes, and what a moonlit
+                        #   night, an eruption and a fair sky do with it
     wind.ts             # The one wind: a shared bearing, and what the grass
                         #   field and the world's foliage each do with it
     teams.ts            # The two sides; index 0 is the player's
@@ -1686,25 +1687,10 @@ src/
                         #   capacity the map's density needs; the mote texture
                         #   (a canvas, ours since X5.4d). render/ParticleDraw.ts
                         #   steps and draws it (X4.7c). No CPU fallback
-    Sky.ts              # Generated dome, textured moon, and the cloud RING —
-                        #   one soup of faceted masses standing in the
-                        #   world over the map, drawn back to front at one
-                        #   shared depth 7 km out (the disc stands at 9 km). The
-                        #   paint, where dome and disc stand, the ring's turn,
-                        #   clock, order and shadow are here; render/SkyDraw.ts
-                        #   and render/CloudDraw.ts draw them (X4.5b, X4.5c): no
-                        #   sky mesh and no sky material; the dome's and the
-                        #   disc's canvases and the shadow field our textures
-                        #   (TextureMaker, X5.4d)
-    cloudMasses.ts      # The cloud ring's SHAPE: cumulus heaps, banks and
-                        #   puffs of round lobes on flat bellies, buried facets
-                        #   dropped, as one triangle soup carrying the facet
-                        #   normal and a smooth one blended toward the whole
-                        #   cloud's dome. Pure arithmetic — no Babylon, no state
-    cloudShadow.ts      # The clouds' SHADOW on the ground: each lobe cast along
-                        #   the key onto one plane in KEY space, written as a
-                        #   field a slice at a time for Sky to crossfade and
-                        #   celCloud to cut. Pure arithmetic — no Babylon
+    Sky.ts              # The sky over a map, stood from its SkySpec: every value
+                        #   render/StormSkyDraw.ts draws it with, the wind's clock
+                        #   (the authority's in a server's match), the camera, and
+                        #   cloudShadowMap, the texture its shadow is drawn into
     WorldCulling.ts     # How much of the map the frame's own mesh walk was
                         #   offered, and what our renderer's culls are handed
                         #   in its place. Replaced scene.getActiveMeshCandidates
@@ -2411,7 +2397,7 @@ src/
                               #   be run on this map (ENGINE_UPGRADE.md S9). The
                               #   fourth string check-proving.mjs greps for
     proving/environment.ts    # The one hand-written file there. A dry noon
-                              #   with `fogEnd` past the map's own diagonal, so
+                              #   under the fair sky, `fogEnd` past the map's own diagonal, so
                               #   nothing measured on it is hidden by weather
   ui/                   # One .css beside each module that writes markup
     base.css            #   Reset, canvas, #hud root, and ONLY primitives two
@@ -2934,11 +2920,6 @@ src/
                         #   lit smoke, dissolve — and its bloom under GLOW_MASK,
                         #   one vertex text for both; PLUME is a crater's column. Babylon-free:
                         #   render/blastProgram.ts declares them
-      sky.ts            # The dome and the moon as plain strings (X4.5c): what
-                        #   StandardMaterial compiled for them (the clamped sum
-                        #   of the emissive colour and the texture) and the mask
-                        #   material's bloom. Babylon-free: render/skyProgram.ts
-                        #   declares them
       particles.ts      # Every particle field's WHOLE modules: Babylon's
                         #   gpuUpdateParticles and gpuRenderParticles AS
                         #   COMPILED for the ash's box feature set (X4.7c) and
@@ -2948,14 +2929,6 @@ src/
                         #   the attribute fetch (pulled out of storage)
                         #   changed; PARTICLE_STRIDE, PARTICLE_RING_STRIDE.
                         #   Babylon-free: render/particleProgram.ts builds them
-      cloud.ts          # The cloud masses as plain strings (X4.5b): the vertex
-                        #   stage pinned short of the far plane and the pixel in
-                        #   cel TONES — lit mostly off the lump's smooth normal so
-                        #   a terminator is one cut line, shade pulled toward the
-                        #   dome's gradient behind it, a highlight cut, a belly, a
-                        #   rim-only lining, the dome's haze — writing the depth
-                        #   of a point 7 km out along its own ray. Babylon-free:
-                        #   render/cloudProgram.ts declares them
       emissiveWorld.ts  # The emissive palette's two BODIES (its vertex, its
                         #   pixel and the glow mask's) and MAX_EMISSIVE_PALETTE,
                         #   Babylon-free: render/emissiveWorld.ts declares
@@ -3029,11 +3002,6 @@ src/
                         #   hold them, air) and volumetricStages, one post chain
                         #   stage a RUNG, all declared (X5.2c2; modules
                         #   wgsl/volumetrics.ts)
-    CloudShader.ts      # What the cloud masses are drawn WITH, as plain data
-                        #   since X4.5b (CloudLook, CloudPaint): the map's look,
-                        #   and the world, eye, depth line and flash Sky writes
-                        #   into it every frame. The argument for the cel TONES;
-                        #   the WGSL is shaders/wgsl/cloud.ts
     MotionBlur.ts       # Camera-rotation smear, reprojected from the aim
                         #   angles. The viewmodel is held out of it by DEPTH —
                         #   masked shift AND weighted taps — because a gun
@@ -3104,17 +3072,16 @@ src/
                         #   the mask, the blur's, into the prepare encoder
                         #   after the prepares, with Babylon's load ops and
                         #   clear values), the FrameDraws it
-                        #   records at seven points of the MAIN pass — first,
-                        #   ahead of everything Babylon drew (X4.5a; the dome,
-                        #   X4.5c), and of group 0, needing nothing in it:
+                        #   records at six points of the MAIN pass, in
+                        #   group 0's order, needing nothing in it:
                         #   before its alpha-tested meshes (the palette FIRST
                         #   in that draw, X3.6e), after every opaque surface
-                        #   (afterSurfaces; the clouds, X4.5b), where its
+                        #   (afterSurfaces; the sky), where its
                         #   opaque and alpha-tested meshes end, right behind
                         #   that (particles; every particle field, X4.7c and
                         #   X4.7d), past where its particles were and ahead of
                         #   its blended list
-                        #   (beforeBlended; the moon, X4.5c), and after it —
+                        #   (beforeBlended; FarthestRun, X4.6e), and after it —
                         #   and the
                         #   FramePrepares run as it begins (a compute cull),
                         #   the LATE ones after the rest (a probe's bake, which
@@ -3124,7 +3091,7 @@ src/
                         #   targets are not made yet draws nothing, and tells
                         #   onRefused listeners. And the GLOW MASK's draws
                         #   (addGlowMask, X3.6d, and behind those
-                        #   addGlowMaskBlended, the moon's bloom, X4.5c, and
+                        #   addGlowMaskBlended, the sparks' blooms, and
                         #   addGlowMaskLate, the weapon's): FIRST and LAST in
                         #   the mask's pass (recordGlowMask), off the main
                         #   pass's frame (onGlowMaskRefused); a GLOW BLUR
@@ -3406,37 +3373,17 @@ src/
                         #   drawn fade's world, look and bloom; four variants
     FarthestRun.ts      # THE BACK-TO-FRONT RUN (X4.6e): the see-through panes
                         #   and the fades in Babylon's one transparent order, at
-                        #   "beforeBlended" behind the moon, and the sparks'
+                        #   "beforeBlended", and the sparks'
                         #   blooms in the mask; the order Game.farthestPull's
     grassProgram.ts     # Its program (X4.6c): the field's block and mask (one
                         #   group 1), the two geometries, the frame's block with
                         #   the field's own names renamed out of it, the blades'
                         #   and the turf's state, TURF_BLEND
-    SkyDraw.ts          # The sky's DOME and MOON as OUR renderer draws them
-                        #   (X4.5c): the session's three pipelines, each piece's
-                        #   arrays and block from setSky to clearSky, the dome at
-                        #   "first", the disc at "beforeBlended", its bloom behind
-                        #   every other draw of ours at the mask's open; every
-                        #   value and the textures Sky's, the bloom's admission
-                        #   Game's; a failure (or a refused pass) the round's
-    skyProgram.ts       # Their program (X4.5c): the block, the texture, the
-                        #   geometry and the index it pulls through, SkyRecipe,
-                        #   the blend, one vertex module and three fragments
-    StormSkyDraw.ts     # A STORM, a MOONLIT night, an ERUPTION or a FAIR sky (SkySpec)
-                        #   in place of the dome, the disc and the ring: its noise tile
+    StormSkyDraw.ts     # THE SKY'S DRAW: a STORM, a MOONLIT night, an ERUPTION or a
+                        #   FAIR sky (SkySpec): its noise tile
                         #   and its strokes, made once a session, one triangle at
                         #   the far plane, and the pass that writes its
                         #   shadow and its beams into Sky.cloudShadowMap every frame
-    CloudDraw.ts        # The sky's cloud RING as OUR renderer draws it (X4.5b):
-                        #   the session's pipeline and block, a ring's soup and
-                        #   index on the GPU from setRing to clearRing, the
-                        #   sort's partial rewrite (writeIndices), one draw at
-                        #   "afterSurfaces", every value Sky's; a failure (or a
-                        #   refused pass) the round's (Game.worldFailed)
-    cloudProgram.ts     # The ring's program (X4.5b): its block, its geometry
-                        #   (the soup and the index it pulls through), CloudRecipe,
-                        #   and both modules; the frame's camera, the rest the
-                        #   block's; a fragment that writes its own depth
     PoolDraw.ts         # The effect POOLS' pieces as OUR renderer draws them
                         #   (X4.4b), one draw-set of these for the tracers,
                         #   brass and thrown and laid bodies, one for the
@@ -3521,7 +3468,7 @@ src/
     TextureMaker.ts     # THE TEXTURES THE GAME MAKES FOR ITSELF as OURS
                         #   (X5.4d), each as Babylon made it, read off the
                         #   device: a painted canvas (Picture — the grounds,
-                        #   the sky's dome and moon, the motes, the puff, the
+                        #   the motes, the puff, the
                         #   scorch, the blob), raw texels (the cloud field, the
                         #   no-cloud texel, the lit texel) and the foam decoded;
                         #   rgba8unorm/rg8unorm, usage 23, Babylon's flips, mip

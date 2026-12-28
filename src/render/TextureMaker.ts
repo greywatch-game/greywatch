@@ -35,8 +35,7 @@
  * its mip pipeline synchronously at its engine's boot and recorded a chain
  * with its upload, and ours is the cache's one (`PipelineCache`, the
  * reflection bake's own, asked at the renderer's construction), so a texture
- * painted before it is built — the sky's dome, in `Game`'s constructor, which
- * no frame draws until a map stands — waits for it, and every chain owed is
+ * painted before it is built waits for it, and every chain owed is
  * recorded the moment it settles; a texture that is still decoding is bound
  * as Babylon bound one not ready (the engine's empty texel, sampled `NEAREST`
  * with the texture's own wrap) until it is; a sampling state is a

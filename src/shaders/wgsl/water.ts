@@ -35,7 +35,7 @@ import { MAX_POINT_LIGHTS } from "./celSurface";
  *   the baked bed-depth map, lit by the same banded key and ambient as the
  *   ground it sits in — banded on the SWELL's normal, so the tone patches are
  *   the shapes of the waves rather than of the chop;
- * - the **mirror**, the map's own dome with the light's glare in it, and a
+ * - the **mirror**, the map's own sky with the light's glare in it, and a
  *   picture of the world out of the cube `ReflectionSystem` bakes per body —
  *   `celProbe`, never `celProbeBox` — following the swell and only part of
  *   the chop;
@@ -386,8 +386,8 @@ fn rotorWash(p: vec2f, footprint: f32) -> Wash {
 }
 
 /**
- * The map's own sky, at an elevation, and it is the SAME gradient 'Sky'
- * paints onto the dome — the four stops read off 'paintDomeTexture'. A
+ * The map's own sky, at an elevation: its zenith, its horizon colour in a band
+ * low down, and the haze at its foot. A plain
  * two-colour lerp is what a mirror this big cannot use: a pond is a third of
  * the screen and its Fresnel is 1 at every angle a player looks at it from,
  * so whatever this function returns IS the water.

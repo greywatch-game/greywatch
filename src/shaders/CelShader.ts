@@ -494,10 +494,10 @@ export class CelMaterialFactory {
   private ambientColor = new Color3(0.16, 0.18, 0.24);
   private skyLightColor = new Color3(0.08, 0.11, 0.18);
   /**
-   * The top of the sky dome, as glazing reflects it — a picture of the sky
+   * The top of the sky, as glazing reflects it — a picture of the sky
    * rather than the light it throws, which is what `skyLightColor` above is
    * and why the two are different values. Falls back to the map's flat
-   * `skyColor` when it states no dome at all (`world/environment.ts`).
+   * `skyColor` when it states no sky at all (`world/environment.ts`).
    */
   private skyZenithColor = new Color3(0.1, 0.14, 0.22);
   /** What the fog is toward the light (`wgsl/haze.ts`); w 0, the fog alone. */

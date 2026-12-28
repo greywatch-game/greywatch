@@ -54,13 +54,9 @@
  * with the value range unchanged (91..137 against 92..138), which is what says
  * the runs broke up rather than the picture changing.
  *
- * **The sky was the expected customer and turns out not to need it**, which is
- * why the row is here rather than the change: its dome ramp is painted over with
- * stars, the galactic band and the halo's additive bloom, and the cloud decks
- * sit in front of it, so it arrives at 1.55 px runs already and a dither moves
- * nothing. `Sky.apply` carries the same note beside the dome, which does not
- * get one. Anything that ever flattens that dome — a starless overcast, a map
- * with no halo — puts the question back.
+ * The sky's row was read off a painted one, broken up already by its stars and
+ * its clouds. The skies drawn in code have long clean ramps in them, and each is
+ * dithered where it is drawn (`wgsl/stormSky.ts` and its like).
  *
  * HOW THE NOISE IS SHAPED, which is three decisions and each has a wrong
  * answer that looks the same in a screenshot.

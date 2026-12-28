@@ -101,11 +101,9 @@ export function writeDifficulty(tier: number): void {
  * The remembered map, resolved by id against `MAPS`.
  *
  * It MUST return an entry out of that array rather than anything built here.
- * `applySky` skips repainting an 8-megapixel dome — two thousand stars, a
- * galactic band, a stretched halo and two fBm cloud masks — by comparing the
- * environment by OBJECT IDENTITY, so a `MapDef` assembled on the way past
- * fails that test open and repaints the whole sky on every round start. The
- * symptom is a hitch with nothing in the profile to point at it.
+ * `applySky` keeps the sky that stands by comparing the environment by OBJECT
+ * IDENTITY, so a `MapDef` assembled on the way past fails that test open: the
+ * same map's clouds jump back to their opening at every round start.
  */
 export function readMap(): MapDef {
   try {

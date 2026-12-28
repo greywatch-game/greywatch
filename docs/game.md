@@ -107,7 +107,7 @@ Another round plate and the pause menu's Restart, both DRAWN and so absent in a
 server's match rather than dimmed, and the round-over card's confirm KEY, which
 is a guard — `updateMenuCard`'s `!this.remoteRound`; `docs/states.md`), whether a lid or the deploy screen holds the world (`worldHeld`,
 `updateRoundBehind`, `docs/states.md`), and the facts that follow from there
-being a server at all: the clouds' turn and the storm on the authority's
+being a server at all: the clouds and the lightning on the authority's
 clock, the ping column, whose seed a capture names, and the flow fields
 (`BuildOptions.navFields`, baked on the page only for a server's match, whose
 netplay smoke steers by them). **Never what the page
@@ -528,7 +528,7 @@ site:
 | `LocalOwner.pass` | every state, in the page's own match once seated | after the arm, so what `updateWorld` advanced is counted first: the rest of the frame's real time is posted as `hold`, so the match's clock stays on the wall's and the client's offset never sees a hold (`docs/multiplayer.md`, "Holding the world") |
 | `netShots.clear` | every state | the wire's shots a state did not draw are DROPPED, or the menu's worth leave the barrel on the next round's first frame |
 | `hud.update` | every state, at `dt` 0 under a held world | a pause over the page's own match freezes the killfeed with the world; one over a server's round holds nothing, so neither does the feed |
-| `post.update`, `sky.update`, `setCloudShadow`, `pushLightning` | every state | the sky's clocks and the weather do not stop for a menu, though with no map standing nothing draws it (`Sky.setStanding`); in a server's match the clouds' turn and the lightning run on the authority's clock, so every client agrees |
+| `post.update`, `sky.update`, `setCloudShadow`, `pushLightning` | every state | the sky's clocks and the weather do not stop for a menu, though with no map standing nothing draws it (`Sky.setStanding`); in a server's match the clouds and the lightning run on the authority's clock, so every client agrees |
 | `syncVolumetrics`, `motionBlur.update` | every state | after every arm has placed the camera, before the render they are drawn into |
 | `followEye` — `mats.updateCamera`, `water.follow`, `grass.follow`, `culling.update`, `atmosphere.update` | every state | the EYE; see below |
 | `followEye` — `fadeHulls` | every state, straight after `culling.update` | every present hull's joints composed (`vehicleRig.composeHull`, its one compose a frame) and its whole measure asked its FADE at the map's draw distance (`WorldCulling.hullFade`, `BABYLON_EXIT.md` X4.2d; off the eye the cull's `offer` just set; 1 on a map stating none, for a hull not present and with no draw installed) into `Game.hullFades`, by fleet index — BEFORE its two readers, `rotorWash.update` and `drawHulls`; after every write to a joint (`VehicleViews.update`, in the world step) |

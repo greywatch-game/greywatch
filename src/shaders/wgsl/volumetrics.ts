@@ -12,7 +12,8 @@
  * Owns: `VOLUMETRICS_VERTEX`, `volumetricsFragment(rung)`, their bindings
  * (`VOLUMETRICS_VERTEX_BINDINGS`, `VOLUMETRICS_FRAGMENT_BINDINGS`) and the
  * 320-byte block's layout (`VOLUMETRICS_BLOCK`, in floats).
- * Invariants: the text is the PROCESSOR'S, not a source it would process —
+ * Invariants: the text is the PROCESSOR'S, not a source it would process, but for
+ * the clouds' field, read in RED alone as `celCloud` reads it —
  * comments gone, one statement a line, `#include<celCloud>` expanded where it
  * stood, the fifteen `uniform` lines folded into `struct LeftOver` behind the
  * vertex stage's `scale` in the processor's order (the include's two first,
@@ -211,8 +212,7 @@ textureOutputHeight_: f32,
 fn cloudShadowAt(p: vec3f) -> vec2f {
 let key = p.xz - uniforms.cloudShadowRay.xy * p.y;
 let uv = (key - uniforms.cloudShadow.xy) * uniforms.cloudShadow.z;
-let two = textureSampleLevel(cloudShadowMap, cloudShadowMapSampler, uv, 0.0).rg;
-let field = mix(two.x, two.y, uniforms.cloudShadowRay.z) - 0.5;
+let field = textureSampleLevel(cloudShadowMap, cloudShadowMapSampler, uv, 0.0).r - 0.5;
 let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
 return vec2f(field, smoothstep(0.0, 0.05, edge));
 }

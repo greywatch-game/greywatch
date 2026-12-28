@@ -44,10 +44,10 @@ import { SarabLayout } from "./sarab/layout";
  * A map: the level data, the conditions it is seen under, and what to call it
  * on a scoreboard.
  *
- * Held by identity, not by id — `Game.applySky` skips repainting eight
- * megapixels of dome when the environment object is unchanged, and the
- * cheapest way to know that is that it is the same object. So a `MapDef` must
- * be a module-level constant, never rebuilt per round.
+ * Held by identity, not by id — `Game.applySky` keeps the sky that stands when
+ * the environment object is unchanged, and the cheapest way to know that is that
+ * it is the same object. So a `MapDef` must be a module-level constant, never
+ * rebuilt per round.
  */
 export interface MapDef {
   /** Stable key. What a saved preference or a URL would name. */

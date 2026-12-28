@@ -211,8 +211,7 @@ export class Volumetrics {
 
   /**
    * The clouds' shadow field and the two vectors that read it — `Sky`'s, via
-   * `Game`, on the line after `setBodyShadow` and every frame, because the
-   * crossfade moves with the drift. See `celCloud`.
+   * `Game`, on the line after `setBodyShadow` and every frame. See `celCloud`.
    */
   setCloudShadow(map: OwnTexture, area: Vector4, ray: Vector4): void {
     this.cloudShadowMap = map;
@@ -229,14 +228,9 @@ export class Volumetrics {
    * The direction TOWARD the key light, unit — the negated
    * `EnvironmentSpec.lighting.direction`.
    *
-   * **It is the light whose shadow map this marches, and NOT the sky's moon
-   * disc, which is the same vector by a different route and can be zero.**
-   * `Sky` derives its disc from this very field and then withholds it when a
-   * map draws no disc (`discRadius: 0`), which the screen-space pass read as
-   * "switch off". A march has no such switch — it would simply get a zero
-   * vector into the phase function's cosine and scatter sideways everywhere.
-   * Reading the authority instead means a sky with no disc drawn is still air
-   * lit from where the shadows actually come from.
+   * **It is the light whose shadow map this marches**, and not a sky's: a night
+   * over a crater is lit from a place, and its air is still lit from where the
+   * shadows come from.
    */
   setLightDir(x: number, y: number, z: number): void {
     this.moon.set(x, y, z).normalize();

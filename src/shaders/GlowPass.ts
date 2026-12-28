@@ -140,11 +140,8 @@
  * them — at the pass's close, `onMaskCloseObservable` until X5.4e (X4.3c's
  * review, the owner's decision): so a blended emissive that writes no depth (an impact's spark
  * fading) in front of a lit weapon part lands UNDER the weapon's colour, as
- * it did. The MOON is ours too (`render/SkyDraw.ts`, X4.5c: no sky piece is a
- * Babylon mesh), drawn at the open behind every other draw of ours, so still
- * ahead of the blended meshes here, of which it was the first by distance; the
- * opaque ones lying between, each having written the depth it is rejected by,
- * cannot be told from either order. So are the sparks, the pools' pieces,
+ * it did. The SKY has no draw here: its sun and its moon carry their own light
+ * (`wgsl/fairSky.ts`, `wgsl/nightSky.ts`). So are the sparks, the pools' pieces,
  * the billows and the fires (X4.4), each told where Babylon's mask drew its
  * meshes. Nothing of Babylon's draws in the mask since X5.3c: the `EMISSIVE`
  * and `OPACITY` variants, `SelfMasking` (a material whose vertices move

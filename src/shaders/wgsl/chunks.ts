@@ -104,23 +104,19 @@ fn band(ndl: f32, steps: f32) -> f32 {
 `;
 
 /**
- * `celCloud` — the CLOUDS' shadow on the ground: the field `Sky` writes
- * (`systems/cloudShadow.ts`) and the two ways of reading it. Included by
- * `celShadow`, so every consumer of that owes its names too — they are in the
- * frame's block and textures (`render/frame.ts`) — and by `Volumetrics`,
- * which lists them itself.
+ * `celCloud` — the CLOUDS' shadow on the ground: the field the sky's own pass
+ * draws every frame (`wgsl/stormSky.ts`, `STORM_SHADOW`) and the two ways of
+ * reading it. Included by `celShadow`, so every consumer of that owes its names
+ * too — they are in the frame's block and textures (`render/frame.ts`) — and by
+ * `Volumetrics`, which lists them itself.
  *
  * **A lookup and not a shadow map**, because a cloud is kilometres away and
  * what it hides is the SKY: the field is laid in KEY space, where a point's key
  * is where its ray toward the light crosses y = 0, so one 2D texture answers
- * for a roof and the street under it alike. See `cloudShadow.ts` for why what
- * is stored is a field rather than coverage.
- *
- * **Two fields, crossfaded**, because the ring drifts and a field rewritten on
- * a clock would step the shadow's edge forward on that clock — the "low frame
- * rate" the water's twinkle was taken out for. `Sky` writes the field for the
- * ring's NEXT position while this blends the two before it; a moving outline
- * is the zero of a moving blend, so it slides.
+ * for a roof and the street under it alike. What is stored is a FIELD, 0.5 on a
+ * cloud's outline and rising inside, and not coverage: a texel is metres across,
+ * and coverage would be a staircase at its scale. RED alone: the beams are in
+ * the green (`wgsl/haze.ts`).
  *
  * **It MINS with the other shadows and never multiplies**: a wall's shadow
  * under a cloud's is the same shade as either alone, because either is enough
@@ -128,9 +124,9 @@ fn band(ndl: f32, steps: f32) -> f32 {
  * is a floor at or above the maps' own darkness.
  */
 export const CEL_CLOUD = `
-// ---- THE CLOUDS' SHADOW (systems/cloudShadow.ts, driven by Sky) ----
+// ---- THE CLOUDS' SHADOW ----
 
-// x: how far inside a cloud's shadow p is — the crossfaded field less its 0.5
+// x: how far inside a cloud's shadow p is — the field less its 0.5
 // outline, positive inside. y: 1 over the field, falling to 0 over its last
 // twentieth, so a shadow runs out at the edge of what is known rather than
 // being cut off there by a straight line. Branch-free and derivative-free, so
@@ -138,8 +134,7 @@ export const CEL_CLOUD = `
 fn cloudShadowAt(p: vec3f) -> vec2f {
   let key = p.xz - uniforms.cloudShadowRay.xy * p.y;
   let uv = (key - uniforms.cloudShadow.xy) * uniforms.cloudShadow.z;
-  let two = textureSampleLevel(cloudShadowMap, cloudShadowMapSampler, uv, 0.0).rg;
-  let field = mix(two.x, two.y, uniforms.cloudShadowRay.z) - 0.5;
+  let field = textureSampleLevel(cloudShadowMap, cloudShadowMapSampler, uv, 0.0).r - 0.5;
   let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
   return vec2f(field, smoothstep(0.0, 0.05, edge));
 }

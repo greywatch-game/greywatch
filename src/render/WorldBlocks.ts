@@ -47,7 +47,7 @@
  * WHY THAT POINT, AND THE LANDFORM LAST: the turf (`GrassDraw`) is a blend
  * laid over the floor at `"opaque"`, and it writes no depth
  * of its own — so the floor, and a road beside it, must be drawn before that
- * point, or they would paint over it. The point is after the sky dome, so the
+ * point, or they would paint over it. The
  * blocks are drawn there too, AHEAD of the landform: the floor behind a
  * building then fails the depth test before it shades, rather than being
  * shaded and painted over (`BABYLON_EXIT.md` X3.5, `FINDINGS.md` 61).

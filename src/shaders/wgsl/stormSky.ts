@@ -11,7 +11,7 @@
  * beams and its picture share the great heaps and `openedAt`, so light comes down where
  * the sky is thin, and the strokes are the picture's alone;
  * the sky's foot is `hazeToward`, which is what the world fogs to; the alpha is 1,
- * as the dome's was, so the ink draws no line on it.
+ * so the ink draws no line on it.
  * `STORM_LITE` is the phone's: the same picture off smaller tiles, and beams in fewer steps.
  * Never: declares a binding; reads a clock (the slide is handed to it).
  */

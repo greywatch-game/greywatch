@@ -5,7 +5,7 @@
  * behind it.
  * Owns: the text of `hazeToward`, `hazeBase`, `fanFor`, `farBeams`, `nearBeams` and
  * `beamLit`, and `FAN`, how the beams are laid in their texture.
- * Invariants: at a strength of 0 (`hazeSun.a`, every map that states no storm) it
+ * Invariants: at a strength of 0 (`hazeSun.a`, a map that states no sky) it
  * returns `fogColor` to the bit and reads no texture. TWO sets of beams, by how far
  * off they are, because that is how they move against the world as one walks: the FAR
  * ones, kilometres away, go along with the eye as the clouds do, and so are drawn on
@@ -13,8 +13,7 @@
  * are the only ones drawn over anything that stands on it. Every beam of one light
  * meets the others where that light is, so both are pictures in ANGLES ROUND THE
  * LIGHT, laid by `stormShadow` (`wgsl/stormSky.ts`) into the GREEN of
- * `cloudShadowMap`, which a storm has no other use for (`cloudShadowRay.z` is 0 under
- * one, so `celCloud` reads red alone).
+ * `cloudShadowMap`, whose red is the layer's shadow (`celCloud`).
  * Never: declares a binding: its values are the frame's (`render/frame.ts`).
  */
 import { CONFIG } from "../../config";
@@ -24,7 +23,7 @@ import { CONFIG } from "../../config";
  * into `strips` laid one over another and `rows` deep; and how far off the light, in
  * radians, the last row is.
  */
-export const FAN = { side: CONFIG.sky.clouds.shadow.size, strips: 4, rows: CONFIG.sky.clouds.shadow.size / 8, span: 2.3 } as const;
+export const FAN = { side: CONFIG.sky.storm.shadowTexels, strips: 4, rows: CONFIG.sky.storm.shadowTexels / 8, span: 2.3 } as const;
 
 export const CEL_HAZE = /* wgsl */ `
 /** Where a way of looking is in the first fan, in texels. */
