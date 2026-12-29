@@ -62,11 +62,12 @@ export const LONGEST_WALL = 60;
 /**
  * The kinds whose walls have relief (`shaders/wgsl/celWall.ts`), and the least a face of
  * each must be, metres along and up, to be one: any piece of brickwork bigger than a
- * brick, and no scrap of mud too small to have been rendered.
+ * brick, and no scrap of a coat too small to have been one.
  */
 const WALL_KINDS: ReadonlyMap<number, readonly [number, number]> = new Map([
   [SURFACE_KINDS.indexOf("brick"), [0.24, 0.15]],
   [SURFACE_KINDS.indexOf("mud"), [1.2, 0.8]],
+  [SURFACE_KINDS.indexOf("plaster"), [1.2, 0.8]],
 ]);
 
 /** An upright flat face of a wall kind: the vertices it holds, and where it lies in its plane. */

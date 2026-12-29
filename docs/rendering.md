@@ -7301,11 +7301,11 @@ stage may sample in the world's variant, and no draw. No phone has been measured
 ## The walls' relief: brick in courses, and a coat broken off it
 
 A mark changes a wall's colour and the light goes on treating it as one sheet, which
-beside a street of cobbles that each catch the sun reads as card. So a wall of **brick** or
-**mud** has relief (`shaders/wgsl/celWall.ts`, `CONFIG.graphics.wallRelief`): a brick leans
-a little out of true, its arris takes the light on one side and loses it on the other, and
-where a mud coat has gone there is a lip, the shade it throws, and mud brick behind. It is
-on with the Painted detail setting and off with it.
+beside a street of cobbles that each catch the sun reads as card. So a wall of **brick**,
+**mud** or **plaster** has relief (`shaders/wgsl/celWall.ts`, `CONFIG.graphics.wallRelief`): a
+brick leans a little out of true, its arris takes the light on one side and loses it on the
+other, and where a coat has gone there is a lip, the shade it throws, and what it was laid
+on behind. It is on with the Painted detail setting and off with it.
 
 - **It bends the normal before the light's bands are cut**, exactly as the ground's relief
   does (`perturbNormal`), so what it draws is hard steps of the frame's own light. Every
@@ -7315,7 +7315,7 @@ on with the Painted detail setting and off with it.
   nothing, so a patch of bare brick was a sticker on a sheet. The sheet is the TOP, as it is
   for the ground (`reliefParallax`), and all of it is carved in, so nothing stands proud of
   the mesh that the depth buffer and the ink know. Where the coat has gone the look goes on
-  in until it meets the coat's broken side or the brick `coat.thick` behind, marched and then
+  in until it meets the coat's broken side or what is `thick` behind it, marched and then
   halved in on, since the edge is a noise. A joint is a slot with straight walls and a brick
   whose face has gone is a box, so where a look meets either is worked out and costs no march.
   The shade each throws is the same question asked toward the light. What the depth moves
@@ -7329,9 +7329,19 @@ on with the Painted detail setting and off with it.
   on a lattice of triangles with a plane over each, so its contours are straight lines and
   its slope is exact and one a triangle. A smooth noise's contours are round, and a wall of
   them is a cheese.
+- **What is behind a coat is the BUILDING's, and its colour says which** (`BACKINGS` and
+  `backingOf`, `world/surfaceKinds.ts`): mud brick under Sarab's mud and its limewashes, fired
+  brick under the city's render and the manor's stucco, riven lath in a timber frame, split
+  bamboo and earth under shikkui, stone under the chapel's limewash. It rides the palette's
+  `w` beside the kind (`BACKING_STEP`), so a colour used for two sorts of wall has one thing
+  behind both, and **a new coat's colour owes a row there or it never breaks**.
+- **Every backing is a course of units** (`wallRelief.backs`): a lath is a unit 1.2 m long and
+  4.6 cm high, and one that has gone is a sunk unit 9 cm deep. A new one is a row of numbers. Each
+  states how `thick` the coat over it is and whether the coat's broken side is the coat's own
+  colour (`core`): a limewash is a skin on brown mud, and lime plaster is lime right through.
 - **A coat goes where a coat goes**: at a wall's two ends, along its foot, and on some
-  houses sooner than others. Evenly scattered it is a pattern. How readily is `coat.gone`
-  and what is added to it; at a quarter with the rest on top a street is a bombed one.
+  houses sooner than others. Evenly scattered it is a pattern. How readily is a backing's
+  `gone` and what `coat` adds to it; at a quarter with the rest on top a street is a bombed one.
 - **`world/paintLayout.ts` says where a wall ENDS.** A builder cuts a wall up round its
   windows and the merge keeps nothing of it, so the faces of one plane that touch are
   gathered back into one wall, laid from its own left end in a stretch of `uv.x` to itself
@@ -7344,7 +7354,7 @@ on with the Painted detail setting and off with it.
   own tone and lean to none. A wall keeps its value down the whole street, and nothing in
   it crawls. The lean goes first, because the bands make a step of it.
 - **It samples nothing.** The world's variant has one texture left and the bumped ground
-  none. Over most of a mud wall the widest noise alone says the coat is whole and the rest is
+  none. Over most of a coat the widest noise alone says the coat is whole and the rest is
   never asked.
 - **A colour is still what says what a wall is**, so a thing painted a wall's colour is laid
   in courses. Earth that is one thing right through (a kura's, a rammed garden wall's,
@@ -7354,15 +7364,18 @@ on with the Painted detail setting and off with it.
 **Does it crawl?** The camera crept 11 mm a frame over nine frames, 1080p, counting pixels
 that went up and back by more than 12 of 255: a brick gable at 25 m 0.24% (0.20% without
 relief or marks), a depot wall from 10 to 40 m 0.11% (0.26%), a row of mud houses 1.69%
-(0.67%), a broken patch of mud 3 m off 2.48% (0.06%), and the cobbles in the row's shot 2.0
-to 2.2%.
+(0.67%), a broken patch of mud 3 m off 2.48% (0.06%), bare laths 2.9% at 4 m (0.5%) and 5.1% at
+12 m (1.8%), and the cobbles in the row's shot 2.0 to 2.2%. The count takes in any line a pixel
+wide that the creep carries over a pixel, and a gap between laths at 12 m is one.
 
 **What it costs**, on the RTX box, the relief alone against the marks without it, one page,
 interleaved, lower quartiles: `gpu.frame` at 3840x2160 and render scale 1 rises 0.09 ms down
 a street of Sarab and 0.25 ms with a mud wall filling the frame (5.3 ms), and 0.13 ms with
-Coldharbour's brick doing so (7.9 ms). The depth is a third of the first two. **Read the card's
+Coldharbour's brick doing so (7.9 ms). The depth is a third of the first two. Plaster filling
+the frame costs the same: 0.12 ms for a limewashed house, 0.13 ms for render over brick, 0.16 ms
+for a timber frame's laths. **Read the card's
 clock beside it**: a run begun on an idle card read 15 ms for that same wall. Gathering the
-walls is 0.1 s of Sarab's build and less elsewhere. No phone has been measured, and a finger's
+walls is 0.12 s of Sarab's build and less elsewhere. No phone has been measured, and a finger's
 machine has it off by default with the marks.
 
 ## The rim of a road

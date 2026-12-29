@@ -56,7 +56,7 @@ import { MAX_EMISSIVE_PALETTE } from "../shaders/wgsl/emissiveWorld";
 import { bakeVertexShading, shadeVertices, shadingContext, takesShading } from "./vertexShading";
 import { swayLayerOf } from "./sway";
 import { layPaint } from "./paintLayout";
-import { surfaceKindOf } from "./surfaceKinds";
+import { backingOf, surfaceKindOf } from "./surfaceKinds";
 import { begin as beginProfile, record, since } from "./buildProfile";
 import type { LightingSystem } from "../systems/LightingSystem";
 import type { AmbienceSystem } from "../systems/AmbienceSystem";
@@ -675,6 +675,8 @@ export class MapBuilder {
   private paletteSlots = new Map<string, number>();
   /** What each slot's colour is a colour OF (`surfaceKindOf`), by the 1-based slot. */
   private paletteKinds = new Uint8Array(MAX_PALETTE + 1);
+  /** What is behind it where it is a wall's coat (`backingOf`), by the same slot. */
+  private paletteBackings = new Uint8Array(MAX_PALETTE + 1);
 
   /**
    * The 1-based palette slot for a hex, or **0 meaning "keep your own
@@ -695,6 +697,7 @@ export class MapBuilder {
     const slot = this.paletteColors.push(Color3.FromHexString(hex));
     this.paletteSlots.set(hex, slot);
     this.paletteKinds[slot] = surfaceKindOf(hex);
+    this.paletteBackings[slot] = backingOf(hex);
     return slot;
   }
 
@@ -733,6 +736,7 @@ export class MapBuilder {
     this.paletteColors = [];
     this.paletteSlots.clear();
     this.paletteKinds.fill(0);
+    this.paletteBackings.fill(0);
     this.glowColors = [];
     this.glowSlots.clear();
     this.keepClear = [];
@@ -1175,7 +1179,7 @@ export class MapBuilder {
     // Published before anything draws and after the merge that discovers it —
     // see `CelMaterialFactory.setPalette`. Unconditional, so a rebuild that
     // paletteises nothing still clears the last map's colours out.
-    this.mats.setPalette(this.paletteColors, this.paletteKinds);
+    this.mats.setPalette(this.paletteColors, this.paletteKinds, this.paletteBackings);
     this.mats.setEmissivePalette(this.glowColors);
     // And the same pass over the glazing, which keeps its ranges — see
     // `PaneBlocks`. Its surfaces join `surfaces` for the AO bake and the

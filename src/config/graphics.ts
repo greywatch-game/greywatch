@@ -1855,33 +1855,58 @@ export const graphics = {
      */
     brick: { unit: [0.225, 0.075], joint: 0.009, arris: 0.007, tilt: 0.3, shade: 0.2, recess: 0.26, deep: 0.012, sunk: 0.035, hole: 0.03 },
     /**
-     * Mud brick where the coat has gone: a course of 12 cm and a unit of 36 and its joint, the
-     * bond `kit/desert/adobe.ts` lays its own scars in. `tone` is its colour as a share
-     * of the coat's.
+     * What a coat was laid on, and shows where it has gone (`world/surfaceKinds.ts`' `BACKINGS`
+     * says which colour hides which). The course it is laid in, as brick's is above; its
+     * `color`, and what the coat's broken side is (`core`: null is the coat's own, right
+     * through); how `thick` the coat over it is; and how readily that goes (`gone`): against
+     * a noise about a half, a fifth is a scar here and there and a half is a ruin.
      */
-    mud: { unit: [0.38, 0.12], joint: 0.013, arris: 0.012, tilt: 0.34, shade: 0.2, recess: 0.26, deep: 0.022, sunk: 0.07, hole: 0.05, tone: [0.82, 0.79, 0.76] },
+    backs: {
+      /**
+       * A course of 12 cm and a unit of 36 and its joint, the bond `kit/desert/adobe.ts` lays
+       * its own scars in. Under a coat of its own mud it takes that coat's colour (`tone`,
+       * a share of it), and under a limewash its own.
+       */
+      mudBrick: {
+        unit: [0.38, 0.12], joint: 0.013, arris: 0.012, tilt: 0.34, shade: 0.2, recess: 0.26, deep: 0.022, sunk: 0.07, hole: 0.05,
+        color: "#735f45", core: "#85704f", thick: 0.05, gone: 0.17,
+      },
+      brick: {
+        unit: [0.225, 0.075], joint: 0.009, arris: 0.007, tilt: 0.3, shade: 0.24, recess: 0.26, deep: 0.012, sunk: 0.06, hole: 0.03,
+        color: "#64453a", core: null, thick: 0.03, gone: 0.19,
+      },
+      /** Riven laths nailed across the studs, a finger apart, and nothing but the dark where one is gone. */
+      lath: {
+        unit: [1.2, 0.046], joint: 0.013, arris: 0.005, tilt: 0.16, shade: 0.34, recess: 0.55, deep: 0.03, sunk: 0.07, hole: 0.09,
+        color: "#64543c", core: null, thick: 0.032, gone: 0.2,
+      },
+      /** Split bamboo tied across, with the earth of the wall pressed up between. */
+      bamboo: {
+        unit: [1.5, 0.062], joint: 0.026, arris: 0.009, tilt: 0.26, shade: 0.28, recess: 0.3, deep: 0.012, sunk: 0.1, hole: 0.025,
+        color: "#7b6a48", core: "#6f5a3f", thick: 0.036, gone: 0.17,
+      },
+      stone: {
+        unit: [0.44, 0.21], joint: 0.02, arris: 0.016, tilt: 0.42, shade: 0.26, recess: 0.24, deep: 0.024, sunk: 0.05, hole: 0.04,
+        color: "#5f6461", core: null, thick: 0.028, gone: 0.18,
+      },
+    },
+    /** What mud brick is of the colour of the mud coat over it. */
+    tone: [0.82, 0.79, 0.76],
     coat: {
       /** Metres across of the three sizes it breaks in: a patch, a flake, a chip. */
       patch: 1.5,
       flake: 0.42,
       chip: 0.12,
-      /**
-       * How thick it is, which is how far back the brick lies and how far its edge throws a
-       * shade; how much of that its broken side runs out over; and how wide the arris at the
-       * top of that side is.
-       */
-      thick: 0.05,
+      /** How far its broken side runs out, as a share of how thick it is, and how wide the arris at the top of it is. */
       batter: 0.5,
       lip: 0.02,
-      /** What its broken side is of the coat's own colour, and what the brick close under it loses. */
+      /** What its broken side is of the coat's own colour, and what lies close in under it loses. */
       core: 0.86,
       cavity: 0.24,
       /**
-       * How readily it goes: anywhere at all, at a wall's two ends and how far in from
-       * them, at its foot, and between one house and the next, over `ageMetres`. Against a
-       * noise about a half: a fifth is a scar here and there and a half is a ruin.
+       * What is added to how readily it goes (`gone`): at a wall's two ends and how far in
+       * from them, at its foot, and between one house and the next, over `ageMetres`.
        */
-      gone: 0.17,
       corner: 0.11,
       cornerReach: 1.1,
       foot: 0.09,

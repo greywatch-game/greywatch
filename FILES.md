@@ -1959,12 +1959,13 @@ src/
                         #   1 mm write-back. No geometry, no index, no mesh;
                         #   hulls and broken glass arrive through RayWorld
     surfaceKinds.ts     # What a paint colour is a colour OF (plaster, timber,
-                        #   stone…), which says which painted marks lie on it
+                        #   stone…), which says which painted marks lie on it, and what a
+                        #   coat was laid on, which shows where it has broken
     paintTiles.ts       # Those marks: one tile a kind, painted with a brush and
                         #   a pen on a canvas
     paintLayout.ts      # Where each lies: every world vertex's place on its
                         #   tile, in metres, written into `uv` after the merge; and
-                        #   where a brick or mud WALL starts and how broad it is
+                        #   where a WALL with relief starts and how broad it is
     vertexShading.ts    # The world's baked vertex-colour buffer, written after
                         #   every merge and before the upload: AO in the ALPHA,
                         #   the world mark in the GREEN, the wind's sway weight
@@ -2908,7 +2909,7 @@ src/
                         #   pixel with. Babylon-free; included by
                         #   src/render/. MAX_POINT_LIGHTS and MAX_PALETTE
       celWall.ts        # celWall: the relief on a wall — brick laid in courses, a
-                        #   mud coat broken off the brick under it, and how deep —
+                        #   coat broken off what it was laid on, and how deep —
                         #   as a normal, a tone and a shade for celSurface() to light
       celVertex.ts      # The cel VERTEX stage's body, celVertex(): the world
                         #   transform, the wind's ramp and rigged layers, the

@@ -23,7 +23,7 @@
 import { CONFIG } from "../../config";
 import { LONGEST_WALL, PAINT_PLANKED, PAINT_WRAPPED, WALL_STRIDE } from "../../world/paintLayout";
 import { LOOSE_TILES, PAINT_METRES } from "../../world/paintTiles";
-import { SURFACE_KINDS, type PaintedKind } from "../../world/surfaceKinds";
+import { BACKING_STEP, SURFACE_KINDS, type PaintedKind } from "../../world/surfaceKinds";
 
 const PAINT_TABLE = SURFACE_KINDS.map((kind) => {
   if (kind === "none") return "vec4f(0.0)";
@@ -658,9 +658,10 @@ fn celSurface() -> vec4f {
   #ifndef CEL_OWN_MARKS
   // A wall's relief, which every light term below sees and no shadow lookup above did, for
   // the reason the ground's is not one's business either.
-  var wall = WallRelief(n, vec3f(1.0), 1.0, 1.0);
+  var wall = WallRelief(n, vec4f(0.0), vec3f(1.0), 1.0, 1.0);
   if (uniforms.paintParams.x > 0.0 && fragmentInputs.vWall > 0.0 && fragmentInputs.vPalette >= 0.5) {
-    wall = wallRelief(nFacet, u32(uniforms.celPalette[u32(fragmentInputs.vPalette + 0.5) - 1u].w + 0.5));
+    let word = u32(uniforms.celPalette[u32(fragmentInputs.vPalette + 0.5) - 1u].w + 0.5);
+    wall = wallRelief(nFacet, word % ${BACKING_STEP}u, word / ${BACKING_STEP}u);
     n = wall.n;
     shadow *= wall.lit;
   }
@@ -905,7 +906,7 @@ fn celSurface() -> vec4f {
   if (uniforms.paintParams.x > 0.0) {
   #else
   if (uniforms.paintParams.x > 0.0 && fragmentInputs.vPalette >= 0.5) {
-    let kind = u32(uniforms.celPalette[u32(fragmentInputs.vPalette + 0.5) - 1u].w + 0.5);
+    let kind = u32(uniforms.celPalette[u32(fragmentInputs.vPalette + 0.5) - 1u].w + 0.5) % ${BACKING_STEP}u;
   #endif
     let near = 1.0 - smoothstep(uniforms.paintParams.y, uniforms.paintParams.z,
       distance(fragmentInputs.vPosW, uniforms.camPos));
@@ -917,7 +918,7 @@ fn celSurface() -> vec4f {
       #endif
     }
     #ifndef CEL_OWN_MARKS
-    base *= wall.tone;
+    base = mix(base, wall.bare.rgb, wall.bare.w) * wall.tone;
     #endif
   }
   #endif

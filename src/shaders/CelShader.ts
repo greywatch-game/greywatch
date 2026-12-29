@@ -83,6 +83,7 @@ import {
 import type { OwnTexture } from "../render/HostBindGroup";
 import { anisotropic, type Picture, type TextureMaker } from "../render/TextureMaker";
 import { paintTiles } from "../world/paintTiles";
+import { BACKING_STEP } from "../world/surfaceKinds";
 import { ShadowBindings } from "./ShadowBindings";
 // The two shader-sized numbers live with the fragment's body, which our own
 // renderer reads.
@@ -637,15 +638,15 @@ export class CelMaterialFactory {
    * kit's is its own (`bodyCelRecipe`), drawn by our renderer alone since
    * `BABYLON_EXIT.md` X4.1d, so the frame holds no table but this.
    */
-  setPalette(colors: readonly Color3[], kinds: ArrayLike<number>): void {
+  setPalette(colors: readonly Color3[], kinds: ArrayLike<number>, backings: ArrayLike<number>): void {
     this.palette.fill(0);
     const n = Math.min(colors.length, MAX_PALETTE);
     for (let i = 0; i < n; i++) {
       this.palette[i * 4] = colors[i].r;
       this.palette[i * 4 + 1] = colors[i].g;
       this.palette[i * 4 + 2] = colors[i].b;
-      // By the 1-based slot, as the layout step reads the same list.
-      this.palette[i * 4 + 3] = kinds[i + 1] ?? 0;
+      // Both by the 1-based slot, as the layout step reads the first of them.
+      this.palette[i * 4 + 3] = (kinds[i + 1] ?? 0) + BACKING_STEP * (backings[i + 1] ?? 0);
     }
   }
 
@@ -1912,7 +1913,7 @@ export class CelMaterialFactory {
    * `reliefParallax` and `reliefLit` take their early return on every pixel —
    * a uniform branch, no variant compiled — and the ground keeps its bumped
    * slope and its cavity: flatter up close, the same from the far side of the
-   * fade, where the marches had already gone to nothing. A brick or mud wall's depth
+   * fade, where the marches had already gone to nothing. The depth of a wall's relief
    * goes with it (`wgsl/celWall.ts`), and its slopes and shades stay.
    */
   setGroundRelief(on: boolean): void {

@@ -206,14 +206,14 @@ export type Settings = {
    * Ground relief — the depth and self-shadow the textured ground is marched
    * for near the eye (`CONFIG.graphics.relief`). Off keeps the bumped slope
    * and the cavity and drops the two marches, so nearby stones look flatter, and
-   * with them the depth of brick and mud walls (`CONFIG.graphics.wallRelief`).
+   * with them the depth of brick, mud and plaster walls (`CONFIG.graphics.wallRelief`).
    * Derived per MACHINE on a fresh install: see `defaultGroundRelief`.
    */
   groundRelief: boolean;
   /**
    * Painted detail — the hand-drawn marks on walls, timber, stone and roofs near
    * the eye, on soldiers and on the weapon in hand (`CONFIG.graphics.paintwork`), and the relief
-   * on brick and mud walls at any distance (`CONFIG.graphics.wallRelief`). Off is a flat fill. Derived per MACHINE on a fresh install, on
+   * on brick, mud and plaster walls at any distance (`CONFIG.graphics.wallRelief`). Off is a flat fill. Derived per MACHINE on a fresh install, on
    * `defaultGroundRelief`'s test.
    */
   paintwork: boolean;

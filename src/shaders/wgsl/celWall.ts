@@ -1,10 +1,11 @@
 /**
  * wgsl/celWall.ts — What stands proud on a wall and what has gone from it: brick laid
- * in courses, and a mud coat broken away from the brick under it, with the depth of both.
+ * in courses, and a coat of mud, limewash, plaster or render broken away from what it was
+ * laid on, with the depth of both.
  * Owns: `CEL_WALL` (the chunk `celWall` in `WGSL_CHUNKS`), one function,
- * `wallRelief(n, kind)`, which hands back the normal the light is to see, what the
- * surface's colour is multiplied by, how much of the key reaches it and how much of the
- * painted marks lie on it.
+ * `wallRelief(n, kind, backing)`, which hands back the normal the light is to see, what the
+ * surface's colour is changed for and multiplied by, how much of the key reaches it and
+ * how much of the painted marks lie on it.
  * Invariants: it is a function of where a pixel lies on its wall (`vPaint`, metres) and
  * of the wall's breadth (`vWall`, 0 on what is no wall: `world/paintLayout.ts` writes
  * both), so it stands still and is the same on every load. It declares nothing
@@ -19,7 +20,7 @@
  * Contract: `docs/rendering.md`, "The walls' relief".
  */
 import { CONFIG } from "../../config";
-import { SURFACE_KINDS } from "../../world/surfaceKinds";
+import { BACKINGS, SURFACE_KINDS, type Backing } from "../../world/surfaceKinds";
 
 const R = CONFIG.graphics.wallRelief;
 /** The slope a coat's noise has at a broken edge, on the whole: what turns it into metres. */
@@ -28,9 +29,39 @@ const f = (v: number): string => v.toFixed(5);
 const v2 = (v: readonly [number, number]): string => `vec2f(${f(v[0])}, ${f(v[1])})`;
 const v3 = (v: readonly [number, number, number]): string => `vec3f(${v.map(f).join(", ")})`;
 
+const rgb = (hex: string): string => `vec3f(${[1, 3, 5].map((at) => f(parseInt(hex.slice(at, at + 2), 16) / 255)).join(", ")})`;
+
+/** One row a backing, `none`'s never read. */
+const BACK_TABLE = BACKINGS.map((name) => {
+  const b = R.backs[name === "none" ? "brick" : (name satisfies Backing)];
+  return `WallBack(${v2(b.unit)}, ${[b.joint, b.arris, b.tilt, b.shade, b.deep, b.sunk, b.hole, b.recess, b.thick, b.gone].map(f).join(", ")}, ${rgb(b.color)}, vec4f(${b.core ? `${rgb(b.core)}, 1.0` : "vec3f(0.0), 0.0"}))`;
+}).join(",\n  ");
+
 export const CEL_WALL = `
+// What a coat was laid on: \`CONFIG.graphics.wallRelief.backs\`, by \`BACKINGS\`.
+struct WallBack {
+  unit: vec2f,
+  joint: f32,
+  arris: f32,
+  tilt: f32,
+  shade: f32,
+  deep: f32,
+  sunk: f32,
+  hole: f32,
+  recess: f32,
+  thick: f32,
+  gone: f32,
+  color: vec3f,
+  // The coat's broken side, w 0 where it is the coat's own colour.
+  core: vec4f,
+}
+const WALL_BACKS = array<WallBack, ${BACKINGS.length}>(
+  ${BACK_TABLE});
+
 struct WallRelief {
   n: vec3f,
+  // A colour the surface has here in place of its own, and w how much of it.
+  bare: vec4f,
   // What the surface's colour is multiplied by.
   tone: vec3f,
   // How much of the key gets to it: 0 in the shade of a coat's broken edge.
@@ -153,17 +184,18 @@ fn coatOver(coat: vec3f) -> f32 {
   return coat.x * ${f(1 / EDGE_SLOPE)};
 }
 
-// How far back the wall lies, 0 the coat's face and 1 the brick: its side runs out as it
-// goes back, and further where the noise is gentle.
-fn coatDeep(coat: vec3f) -> f32 {
-  return clamp(-coatOver(coat) * ${f(1 / (R.coat.thick * R.coat.batter))}, 0.0, 1.0);
+// How far back the wall lies, 0 the coat's face and 1 what is behind it: its side runs out as it
+// goes back, and further where the noise is gentle. \`thick\` is the coat's, metres.
+fn coatDeep(coat: vec3f, thick: f32) -> f32 {
+  return clamp(-coatOver(coat) / (thick * ${f(R.coat.batter)}), 0.0, 1.0);
 }
 
-fn wallRelief(n: vec3f, kind: u32) -> WallRelief {
-  var out = WallRelief(n, vec3f(1.0), 1.0, 1.0);
+fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
+  var out = WallRelief(n, vec4f(0.0), vec3f(1.0), 1.0, 1.0);
   let brick = kind == ${SURFACE_KINDS.indexOf("brick")}u;
+  // Under a coat of its own mud a brick is that mud's colour, whatever it is on this house.
   let mud = kind == ${SURFACE_KINDS.indexOf("mud")}u;
-  if (!(brick || mud) || fragmentInputs.vWall <= 0.0) {
+  if (!(brick || backing > 0u) || fragmentInputs.vWall <= 0.0) {
     return out;
   }
   let p = fragmentInputs.vPaint;
@@ -195,7 +227,8 @@ fn wallRelief(n: vec3f, kind: u32) -> WallRelief {
     return out;
   }
 
-  // --- a coat of mud over mud brick ---
+  // --- a coat, over what it was laid on ---
+  let back = WALL_BACKS[backing];
   // Where it goes first: the arris at either end of a wall, the foot the rain splashes,
   // and some walls sooner than others.
   let inset = p.x - WALL_STRIDE * floor(p.x / WALL_STRIDE);
@@ -203,7 +236,7 @@ fn wallRelief(n: vec3f, kind: u32) -> WallRelief {
   let corner = ends * (1.0 - smoothstep(0.0, ${f(R.coat.cornerReach)}, min(inset, fragmentInputs.vWall - inset)));
   let low = clamp(fragmentInputs.vBaked.z, 0.0, 1.0);
   let age = chipped(fragmentInputs.vPosW.xz / ${f(R.coat.ageMetres)}, 4.0).x - 0.5;
-  let weak = ${f(R.coat.gone)} + ${f(R.coat.corner)} * corner + ${f(R.coat.foot)} * low * low + ${f(R.coat.age)} * age;
+  let weak = back.gone + ${f(R.coat.corner)} * corner + ${f(R.coat.foot)} * low * low + ${f(R.coat.age)} * age;
   let fine = 1.0 - smoothstep(${f(R.coat.chip * 0.35)}, ${f(R.coat.chip)}, reach);
   let coat = coatLeft(p, weak, fine);
   // Metres to the broken edge, on the slope there.
@@ -217,11 +250,11 @@ fn wallRelief(n: vec3f, kind: u32) -> WallRelief {
     return out;
   }
 
-  // Past the edge the look goes on IN, until it meets the coat's broken side or the brick
-  // behind. What it meets is a slope over there, so nothing here moves with the eye
+  // Past the edge the look goes on IN, until it meets the coat's broken side or what
+  // is behind. What it meets is a slope over there, so nothing here moves with the eye
   // but what stands in front of what.
-  let eye = look * (1.0 - smoothstep(${f(R.coat.thick * 0.5)}, ${f(R.coat.thick * 1.2)}, reach));
-  let travel = eye * ${f(R.coat.thick)};
+  let eye = look * (1.0 - smoothstep(back.thick * 0.5, back.thick * 1.2, reach));
+  let travel = eye * back.thick;
   var t = 1.0;
   var hit = coat;
   let steps = clamp(ceil(length(travel) * ${f(1 / 0.02)}), 1.0, 12.0);
@@ -229,13 +262,13 @@ fn wallRelief(n: vec3f, kind: u32) -> WallRelief {
   for (var i = 1.0; i <= steps; i += 1.0) {
     let to = i / steps;
     hit = coatLeft(p + travel * to, weak, fine);
-    if (coatDeep(hit) < to) {
+    if (coatDeep(hit, back.thick) < to) {
       // Halved, always keeping the side that is in the coat.
       t = to;
       for (var j = 0; j < 4; j++) {
         let mid = 0.5 * (above + t);
         let there = coatLeft(p + travel * mid, weak, fine);
-        if (coatDeep(there) < mid) {
+        if (coatDeep(there, back.thick) < mid) {
           t = mid;
           hit = there;
         } else {
@@ -247,32 +280,34 @@ fn wallRelief(n: vec3f, kind: u32) -> WallRelief {
     above = to;
   }
   let q = p + travel * t;
-  let deep = coatDeep(hit);
+  let deep = coatDeep(hit, back.thick);
   // The coat between here and the light, looked for on the way out: a side turned from it is
   // dark by its own normal.
   if (toward.z < 0.0) {
     var over = -1.0;
     for (var i = 0.0; i < 3.0; i += 1.0) {
       let s = t * i / 3.0;
-      let there = coatLeft(q + sun * ((t - s) * ${f(R.coat.thick)}), weak, fine);
-      over = max(over, (coatOver(there) + s * ${f(R.coat.thick * R.coat.batter)}) / max(reach, 1e-5));
+      let there = coatLeft(q + sun * ((t - s) * back.thick), weak, fine);
+      over = max(over, (coatOver(there) + s * back.thick * ${f(R.coat.batter)}) / max(reach, 1e-5));
     }
     out.lit = 1.0 - bare * smoothstep(-0.5, 0.5, over);
   }
   if (deep < 0.98) {
     let side = hit.yz * ${f(1 / (EDGE_SLOPE * R.coat.batter))};
     out.n = normalize(n - (along * side.x + up * side.y) * bare);
-    out.tone = vec3f(mix(1.0, ${f(R.coat.core)}, bare));
+    let own = select(back.core.w, 0.0, mud);
+    out.bare = vec4f(back.core.rgb, own * bare);
+    out.tone = vec3f(mix(1.0, ${f(R.coat.core)}, bare * (1.0 - own)));
     out.marks = 1.0 - bare;
     return out;
   }
-  let brickEye = look * (1.0 - smoothstep(${f(R.mud.joint * 0.5)}, ${f(R.mud.joint * 1.5)}, reach));
-  let face = laid(q, foot, ${v2(R.mud.unit)}, ${f(R.mud.joint)}, ${f(R.mud.arris)}, ${f(R.mud.tilt)}, ${f(R.mud.shade)},
-    ${f(R.mud.deep)}, ${f(R.mud.sunk)}, ${f(R.mud.hole)}, brickEye, sun);
-  // Close in under the edge the brick sees less of the sky.
-  let under = smoothstep(-0.5, 0.5, (coatOver(hit) + ${f(R.coat.thick * 1.3)}) / max(reach, 1e-5));
+  let backEye = look * (1.0 - smoothstep(back.joint * 0.5, back.joint * 1.5, reach));
+  let face = laid(q, foot, back.unit, back.joint, back.arris, back.tilt, back.shade, back.deep, back.sunk, back.hole, backEye, sun);
+  // Close in under the edge it sees less of the sky.
+  let under = smoothstep(-0.5, 0.5, (coatOver(hit) + back.thick * 1.3) / max(reach, 1e-5));
   out.n = normalize(n - (along * face.slope.x + up * face.slope.y) * bare);
-  out.tone = mix(vec3f(1.0), ${v3(R.mud.tone)} * face.tone * (1.0 - ${f(R.mud.recess)} * face.seam) * (1.0 - ${f(R.coat.cavity)} * under), bare);
+  out.bare = vec4f(back.color, select(bare, 0.0, mud));
+  out.tone = mix(vec3f(1.0), select(vec3f(1.0), ${v3(R.tone)}, mud) * face.tone * (1.0 - back.recess * face.seam) * (1.0 - ${f(R.coat.cavity)} * under), bare);
   out.marks = 1.0 - bare;
   out.lit *= mix(1.0, face.lit, bare);
   return out;

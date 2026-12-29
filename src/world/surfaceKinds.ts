@@ -4,7 +4,8 @@
  * wall but its colour, so the colour is what says which hand-painted marks lie
  * on it.
  * Owns: the kinds (`SURFACE_KINDS`, whose order is the shader's), which colour
- * is which (`KIND_OF`), and `surfaceKindOf`.
+ * is which (`KIND_OF`), and `surfaceKindOf`; and what a coat has BEHIND it where it has
+ * broken away (`BACKINGS`, `backingOf`), which is the building's and so the colour's too.
  * Invariants: `none` is first and is 0, what an unlisted colour gets: a surface
  * nobody has classed keeps its flat fill, so a new colour is never wrong, only
  * plain. A colour has ONE kind on every map; two materials that share a hex
@@ -82,6 +83,42 @@ const KIND_OF: ReadonlyMap<string, number> = new Map(
     hexes.map((hex) => [hex, SURFACE_KINDS.indexOf(kind)] as const),
   ),
 );
+
+/**
+ * What a wall's coat was laid on, in the order of the shader's table (`wgsl/celWall.ts`,
+ * `CONFIG.graphics.wallRelief.backs`). `none` is every colour that is no coat.
+ */
+export const BACKINGS = ["none", "mudBrick", "brick", "lath", "bamboo", "stone"] as const;
+
+/** What a palette slot's word is made of: the kind, and this many times the backing. */
+export const BACKING_STEP = 64;
+
+export type Backing = Exclude<(typeof BACKINGS)[number], "none">;
+
+/** Every colour of a kind that is a COAT, by what it covers. One left out never breaks. */
+const BEHIND: Record<Backing, readonly string[]> = {
+  // Mud render, and Sarab's limewashes over it.
+  mudBrick: [...LISTS.mud!, "#b6a68f", "#a59c8c", "#9a8f7d", "#c2b8a6", "#b6a98f"],
+  // The city's render and the manor's stucco.
+  brick: ["#6e6a5e", "#7f8474"],
+  // Lime plaster in a timber frame.
+  lath: ["#6b6459"],
+  // Shikkui, over earth on split bamboo.
+  bamboo: ["#b3aa97", "#a39478"],
+  // The chapel's limewash.
+  stone: ["#77705f"],
+};
+
+const BACKING_OF: ReadonlyMap<string, number> = new Map(
+  (Object.entries(BEHIND) as [Backing, readonly string[]][]).flatMap(([backing, hexes]) =>
+    hexes.map((hex) => [hex, BACKINGS.indexOf(backing)] as const),
+  ),
+);
+
+/** What is behind a colour's coat, as an index into `BACKINGS`; 0 for what is no coat. */
+export function backingOf(hex: string): number {
+  return BACKING_OF.get(hex.toLowerCase()) ?? 0;
+}
 
 /** A colour's kind, as an index into `SURFACE_KINDS`; 0 for one nobody has classed. */
 export function surfaceKindOf(hex: string): number {
