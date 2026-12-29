@@ -2732,7 +2732,8 @@ persists to `localStorage` like the difficulty tier, so confirm just closes.
 - **The stat bars are derived from the table**, each weapon's figure against the
   best any weapon has, so a third weapon re-scales the chart instead of dating it.
   Accuracy is the aimed spread *inverted* — a bar that grew with the number would rank
-  the SMG as the accurate one.
+  the SMG as the accurate one. Weight is the exception, long for heavy and drawn
+  neutral (`docs/ui.md`).
 - **The buttons that OPEN the screen fire on `pointerdown`, not click**, the same
   edge every button that *leaves* a screen uses. It was once load-bearing — the
   menu's confirm was "a mouse button went down anywhere", read from the button mask

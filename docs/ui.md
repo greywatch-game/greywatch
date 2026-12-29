@@ -1692,11 +1692,18 @@ four templates over them.
   plate and the intel. The lit swatch is RINGED rather than filled (a hot fill
   would paint over the only thing it has to say), inset because the clip-path
   cuts an outer ring off.
-- **The intel describes the cursor's slot**: the weapon's chart (six SEGMENTED
-  bars, each a share of the best in the kit), an optic's zoom and aim speed, a
+- **The intel describes the cursor's slot**: the weapon's chart (seven
+  SEGMENTED bars, each a share of the best in the kit but the last), an optic's zoom and aim speed, a
   pouch's counts, a finish's colours with a line saying it changes nothing. It
   is the first block a viewport short of room drops, and the title's strip
-  takes back the two figures (`.x`) it was carrying in its bars.
+  takes back the three figures (`.x`) it was carrying in its bars, on every
+  viewport but a sideways phone, which has room for four.
+- **The WEIGHT is the one bar where longer is not better, so it is not in the
+  chart's colour** (`.cost`, neutral). It is a share of the HEAVIEST, because a
+  bar called Weight that is shortest on the machine gun says the opposite of
+  itself, and where the weight slows whoever carries it the figure says by how
+  much (`−14% pace · 10.6 kg`). That share is `loadedPace`, the one formula the
+  body is slowed by, so the screen cannot come to disagree with it.
 - **The sidearm is named once, under the plates, as the one line of the kit
   nobody chooses** — no plate, no cursor, no rail. The kit screen is the only
   place the whole kit is shown, and a second weapon nobody knows about is one

@@ -120,6 +120,7 @@ import {
 import {
   DEFAULT_WEAPON,
   EQUIP_SLOT,
+  loadedPace,
   PRIMARY_SLOT,
   SIDEARM,
   weaponSetup,
@@ -1736,7 +1737,7 @@ export class Player implements Combatant {
     // body rather than halving its speed between two frames.
     const pace =
       p.moveSpeed *
-      (1 - p.loadSlows * Math.max(0, this.weapon.mass - 1)) *
+      loadedPace(this.weapon.mass) *
       (1 - (1 - p.adsMoveMult) * cam.adsBlend) *
       (1 - (1 - p.crouchMoveMult) * this.crouchBlend);
     // Built in scratch, on the one path that runs on every frame of a round.

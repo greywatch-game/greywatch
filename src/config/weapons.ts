@@ -991,7 +991,7 @@ export const weapons = {
      * bigger optic — the same wander on screen, bought back.
      */
     swayMult: 0.42,
-    /** A long bolt rifle and a 6x, 7 kg. */
+    /** A long bolt rifle and a 6x, 7.1 kg. */
     mass: 1.5,
     /** A second, flat. Nothing else here is slower to get into your hands, and
      *  a weapon you cannot bring up in a hurry is one you have to have been
@@ -1143,7 +1143,7 @@ export const weapons = {
     /** Heavy, and carried low on a bipod's worth of nose weight. Steadier than
      *  anything but the DMR, which is the trade its own optic pays for. */
     swayMult: 0.75,
-    /** An M249 with a full box under it, 10.5 kg. */
+    /** An M249 with a full box under it, 10.6 kg. */
     mass: 2.25,
     /** Nothing here is slower to get up. Caught with it slung is caught. */
     drawTime: 0.95,
