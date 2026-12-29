@@ -451,9 +451,9 @@ const PAGES: readonly Page[] = [
       {
         key: "gi",
         label: "Bounce light",
-        hint: "Light off walls and ground, sky shade in alleys, and lamps that stop at walls.",
+        hint: "Light carried off walls and ground, and sky shade in alleys. Off is flatter; closed rooms stay dark either way.",
         // Off the config's tier table with `off` in front, for the shafts'
-        // reason. `off` is the flat ambient the cel shader always had.
+        // reason. `off` is the flat ambient, still kept out of closed rooms.
         options: [
           { value: "off", label: "Off" } as const,
           ...(Object.keys(CONFIG.gi.tiers) as (keyof typeof CONFIG.gi.tiers)[]).map(

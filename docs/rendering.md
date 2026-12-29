@@ -557,6 +557,38 @@ It only reaches where the volume is wider than the shadow window, which is the
 small maps (110-140 m windows against 192 m); on the big ones the window is the
 wider of the two and it does nothing.
 
+### With bounce light off, a closed room is still dark
+
+**`off` carries no light and still says what a point can SEE**
+(`CONFIG.gi.rooms`, `giExtra.z`). It was the volume taken out whole, and what
+that put back was the map's flat ambient in every closed room and every lantern
+through its wall — sight into the rooms the other rungs keep dark, which is the
+reason `Shadows` has no `off`. So `off` runs `low`'s grid with the trace
+stopping at whether a ray hit (`radiance`'s early return, no steady or fast
+lights chosen), and the shader keeps its flat pair and dims it by the share of
+the sky the probes see (`giRoomShare`; the probes' validity rides the aux blue,
+dividing out the buried ones as `giIrradiance` does). A lamp's channel is
+fetched only by a pixel in that lamp's reach (`giLampVis`), so a pixel no lamp
+reaches pays two fetches for the whole term.
+
+**It is asked of every surface that reads the volume, bodies included, and that
+is why it is not the baked vertex AO.** The AO is the world's alone and a body
+reads 1, so a room darkened by it stands its enemy up lit against a black wall.
+
+Medians of a frame (0-255) with shadows `low`:
+
+| spot | `low` | `off`, as it was | `off` |
+| --- | --- | --- | --- |
+| a dark cottage, Hollowmere | 19 | 58 | 21 |
+| the tavern, Hollowmere | 54 | 83 | 50 |
+| a passage, Sarab | 15 | 31 | 22 |
+| the square, Hollowmere | 69 | 68 | 67 |
+
+GPU, the RTX box, 3840x2160, clocks up: `off` is +0.17 ms (the square) and
++0.27 (the tavern) over the volume taken out, where `low` is +1.33 and +1.69.
+About 0.1 of it is the passes and does not shrink with the resolution. **No
+phone has read it** (`FINDINGS.md` 44).
+
 ### Its GPU half, ours
 
 Since `BABYLON_EXIT.md` X5.1b the passes, the buffers and the textures are our

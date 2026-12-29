@@ -43,9 +43,10 @@ export type VolumetricQuality =
 
 /**
  * How much bounce light, as `off` plus one of `CONFIG.gi.tiers` — derived from
- * that table for `VolumetricQuality`'s reason. `off` takes the irradiance
- * volume out entirely (`systems/GiVolume.ts`) and puts back the flat ambient
- * and sky fill the cel shader always had.
+ * that table for `VolumetricQuality`'s reason. `off` lights a surface with the
+ * map's flat ambient and sky fill, and still not through a wall: a closed room
+ * is as dark as it is on `low`, and a lamp stops where it did
+ * (`CONFIG.gi.rooms`), or `off` would be `ShadowQuality`'s missing rung again.
  */
 export type GiQuality = "off" | keyof typeof CONFIG.gi.tiers;
 

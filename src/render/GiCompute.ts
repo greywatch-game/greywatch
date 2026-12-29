@@ -8,7 +8,7 @@
  * layouts and declared on `Game.roundPipelines` as "the irradiance volume"
  * (`ready`); the params buffer (made once), the tier's state and visibility
  * buffers and the map's boxes, index and heights (each replaced whole by its
- * door); the seven textures at the tier's size (one texel each at `off`), one
+ * door); the seven textures at the tier's size (one texel each until the first `setTier`), one
  * view each, and the one sampler the frame reads them with, handed to the
  * frame as `OwnTexture`s whose view is rewritten in place (`frameTextures`);
  * the bind groups over them, made at the first dispatch after anything behind
@@ -286,22 +286,17 @@ export class GiCompute {
   }
 
   /**
-   * Stands the tier's buffers and textures up (one texel each and no
-   * buffers for `null`, the setting `off`), retiring the old ones, and points
+   * Stands the tier's buffers and textures up, retiring the old ones, and points
    * the frame's seven at the new views.
    */
-  setTier(tier: GiTierShape | null): void {
+  setTier(tier: GiTierShape): void {
     const r = this.res;
     this.retire(r.state);
     this.retire(r.vis);
     for (const t of r.textures) this.retire(t);
-    let state: GPUBuffer | null = null;
-    let vis: GPUBuffer | null = null;
-    if (tier) {
-      const total = tier.columns * tier.columns * tier.layers;
-      state = this.buffer("gi-state", total * GI_STATE_VEC4 * 16);
-      vis = this.buffer("gi-vis", total * 16);
-    }
+    const total = tier.columns * tier.columns * tier.layers;
+    const state = this.buffer("gi-state", total * GI_STATE_VEC4 * 16);
+    const vis = this.buffer("gi-vis", total * 16);
     const set = this.makeTextures(tier);
     this.res = this.resources(state, vis, r.boxes, r.index, r.heights, set.textures, set.views);
   }

@@ -223,7 +223,8 @@ export const FRAME_FIELDS = [
   // AO still applies, w = 1 while a volume is live; giBand: x = band steps per
   // reference, y = 1 / the reference luminance, z = the normal offset in
   // metres, w = 1 when point lights are occluded; giExtra: x = the band's
-  // ceiling in references, y = the lightning flash's sky fill.
+  // ceiling in references, y = the lightning flash's sky fill, z = 1 while
+  // bounce light is off and the volume says only what a point can see.
   { name: "giGrid", type: "vec4f" },
   { name: "giWindow", type: "vec4f" },
   { name: "giShade", type: "vec4f" },

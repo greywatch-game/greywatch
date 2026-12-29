@@ -133,7 +133,7 @@ interface GiLight {
 
 export class GiVolume {
   private quality: GiQuality;
-  private tier: Tier | null = null;
+  private tier: Tier = CONFIG.gi.tiers.low;
   private readonly binding: GiBinding;
   /**
    * The GPU half, OUR renderer's (`render/GiCompute.ts`, `BABYLON_EXIT.md`
@@ -220,6 +220,11 @@ export class GiVolume {
     return this.gpu.ready;
   }
 
+  /** Whether the volume carries light: `off` keeps only what each probe can SEE (`CONFIG.gi.rooms`). */
+  private get bounces(): boolean {
+    return this.quality !== "off";
+  }
+
   /** The current setting — `Game.applySettings` compares before calling in. */
   get setting(): GiQuality {
     return this.quality;
@@ -235,7 +240,7 @@ export class GiVolume {
   /**
    * The lightning's sky fill, 0 when no flash is up. Written into the binding's
    * own vector, which every cel material holds by reference, so nothing is
-   * walked; it rides whatever the tier, `off` included — the shader answers
+   * walked; it rides whatever the setting — the shader answers
    * "sees the sky" where there is no volume to ask.
    */
   setFlash(amount: number): void {
@@ -279,7 +284,7 @@ export class GiVolume {
   update(eye: Vector3Like, lighting: LightingSystem, hulls: readonly RayHull[]): void {
     const tier = this.tier;
     const map = this.map;
-    if (!tier || !map || !this.gpu.traceable) return;
+    if (!map || !this.gpu.traceable) return;
 
     const sp = tier.spacing;
     const n = tier.columns;
@@ -306,8 +311,14 @@ export class GiVolume {
       );
     }
 
-    this.chooseSlow(lighting, tier);
-    this.chooseFast(eye, lighting);
+    if (this.bounces) {
+      this.chooseSlow(lighting, tier);
+      this.chooseFast(eye, lighting);
+    } else {
+      this.slow.length = 0;
+      this.fast.length = 0;
+      this.slowOf = -1;
+    }
     const hullCount = this.writeHulls(hulls, eye);
     this.assignChannels(lighting.activeLights);
     const budget = Math.min(
@@ -341,12 +352,11 @@ export class GiVolume {
    * Whether the window has had its warm-up — two full sweeps traced since the
    * map, the setting or a jump across the map last cleared it — so what the
    * cel shader reads through the textures is the volume's answer rather than
-   * its first pass at one. True with the setting off: there is nothing to
-   * wait for. `Game` holds the reflection bake on it, since a cube is baked
+   * its first pass at one. `Game` holds the reflection bake on it, since a cube is baked
    * once and keeps whatever bounce it was baked under for the round.
    */
   get converged(): boolean {
-    return !this.tier || (this.placed && this.warmFrames === 0);
+    return this.placed && this.warmFrames === 0;
   }
 
   dispose(): void {
@@ -356,34 +366,31 @@ export class GiVolume {
   // --- the tier -------------------------------------------------------------
 
   private applyTier(): void {
-    const tier = this.quality === "off" ? null : CONFIG.gi.tiers[this.quality];
+    const tier = CONFIG.gi.tiers[this.quality === "off" ? "low" : this.quality];
     this.tier = tier;
-    // The tier's buffers and textures (a single texel each with the setting
-    // off: they have to EXIST either way), the old set retired past the
+    // The tier's buffers and textures, the old set retired past the
     // frame's submit; the frame's seven are the same objects, re-pointed.
     this.gpu.setTier(tier);
     const g = CONFIG.gi;
-    if (tier) {
-      this.binding.grid.set(
-        1 / tier.spacing,
-        tier.columns,
-        tier.layers,
-        1 / (tier.layerHeight * tier.layers),
-      );
-      this.binding.band.set(
-        g.bands,
-        1,
-        g.normalOffset * tier.spacing,
-        g.pointOcclusion ? 1 : 0,
-      );
-      const total = tier.columns * tier.columns * tier.layers;
-      this.forgetChannels();
-      this.cursor = 0;
-      this.placed = false;
-      this.warmFrames = this.sweepFrames(tier, total) * 2;
-    }
+    this.binding.grid.set(
+      1 / tier.spacing,
+      tier.columns,
+      tier.layers,
+      1 / (tier.layerHeight * tier.layers),
+    );
+    this.binding.band.set(
+      g.bands,
+      1,
+      g.normalOffset * tier.spacing,
+      g.pointOcclusion ? 1 : 0,
+    );
+    const total = tier.columns * tier.columns * tier.layers;
+    this.forgetChannels();
+    this.cursor = 0;
+    this.placed = false;
+    this.warmFrames = this.sweepFrames(tier, total) * 2;
     this.binding.shade.set(g.strength, g.floor, g.aoKeep, 0);
-    this.binding.extra.set(g.bandSpan, 0, 0, 0);
+    this.binding.extra.set(g.bandSpan, this.binding.extra.y, this.bounces ? 0 : 1, 0);
     this.mats.setGi(this.binding);
   }
 
@@ -406,7 +413,6 @@ export class GiVolume {
   private uploadMap(map: GameMap): void {
     this.disposeMapBuffers();
     this.binding.shade.w = 0;
-    if (!this.tier) return;
 
     const all = map.colliderBoxes;
     const albedo = map.colliderAlbedo;
@@ -511,7 +517,7 @@ export class GiVolume {
 
   private total(): number {
     const t = this.tier;
-    return t ? t.columns * t.columns * t.layers : 0;
+    return t.columns * t.columns * t.layers;
   }
 
   // --- the lights -----------------------------------------------------------
@@ -854,7 +860,7 @@ export class GiVolume {
       Math.min(hullCount, GI_HULL_SLOTS),
     );
     put4(p, s + 40, this.ox, this.oz, this.refY, total);
-    put4(p, s + 44, this.cursor, 0, 0, 0);
+    put4(p, s + 44, this.cursor, this.bounces ? 1 : 0, 0, 0);
     // The clouds' shadow, read off the factory like the key itself, so a wall
     // under a cloud bounces the key it is lit by (`cloudLitAt`). The texture
     // is handed over here rather than once because `ShadowBindings` swaps its

@@ -690,7 +690,7 @@ fn giIrradiance(c: vec4f, n: vec3f) -> vec4f {
 // inside it.
 fn giPointVis(c: vec4f) -> array<vec4f, 4> {
   var v = array<vec4f, 4>(vec4f(1.0), vec4f(1.0), vec4f(1.0), vec4f(1.0));
-  if (c.w <= 0.0 || uniforms.giBand.w < 0.5) {
+  if (c.w <= 0.0 || uniforms.giBand.w < 0.5 || uniforms.giExtra.z > 0.5) {
     return v;
   }
   let one = vec4f(1.0);
@@ -737,6 +737,36 @@ fn giSkySeen(c: vec4f) -> f32 {
     return 1.0;
   }
   return mix(1.0, textureSampleLevel(giAux, giAuxSampler, c.xyz, 0.0).g, c.w);
+}
+
+// Bounce light OFF: how much of the flat ambient and sky fill reaches a point,
+// 1 in the open and CONFIG.gi.rooms.shade in a closed room, off the share of the sky its
+// probes see. aux blue is the probes' validity, dividing out the buried ones
+// as giIrradiance does; a probe with no answer yet says open.
+fn giRoomShare(c: vec4f) -> f32 {
+  if (c.w <= 0.0) {
+    return 1.0;
+  }
+  let a = textureSampleLevel(giAux, giAuxSampler, c.xyz, 0.0);
+  let sky = select(1.0, clamp(a.g / max(a.b, 1e-3), 0.0, 1.0), a.b > 0.02);
+  let open = smoothstep(${CONFIG.gi.rooms.skyFrom.toFixed(4)}, ${CONFIG.gi.rooms.skyTo.toFixed(4)}, sky);
+  return mix(1.0, mix(${CONFIG.gi.rooms.shade.toFixed(4)}, 1.0, open), c.w);
+}
+
+// One lamp's channel at one point: giPointVis for a pixel that reads only the
+// lamps in reach of it.
+fn giLampVis(c: vec4f, ch: i32) -> f32 {
+  if (c.w <= 0.0 || uniforms.giBand.w < 0.5) {
+    return 1.0;
+  }
+  var v = vec4f(1.0);
+  switch (ch / 4) {
+    case 0: { v = textureSampleLevel(giVis0, giVis0Sampler, c.xyz, 0.0); }
+    case 1: { v = textureSampleLevel(giVis1, giVis1Sampler, c.xyz, 0.0); }
+    case 2: { v = textureSampleLevel(giVis2, giVis2Sampler, c.xyz, 0.0); }
+    default: { v = textureSampleLevel(giVis3, giVis3Sampler, c.xyz, 0.0); }
+  }
+  return mix(1.0, v[ch % 4], c.w);
 }
 
 // A band whose ceiling is not 1: the indirect term is cut into steps of the

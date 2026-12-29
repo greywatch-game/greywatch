@@ -1784,6 +1784,15 @@ with the three dispatches stubbed out of a live page:
 
 - **A phone, at all.** Low was chosen for a coarse pointer on the ~2.4x ratio
   in 43, not on a measurement.
+- **What `off` costs a phone**, which is where it is chosen. It runs `low`'s
+  grid for what each probe can see (`docs/rendering.md`, "With bounce light
+  off, a closed room is still dark"): +0.17-0.27 ms on the RTX box at 4K, ~0.1 of
+  it the three passes, which cost the same at any render scale. `?gi=off` no
+  longer takes the volume out, so its price is a `?bench=sarab&gpu` capture
+  against one from a build before it. If it is over ~0.5 ms the lever is the
+  passes: compose and vis run over every probe every frame, and with no light in
+  the volume they are owed only when the window has moved or a lamp's channel is
+  dirty.
 - **Why low is not proportionally cheaper.** It traces a fifth of high's rays
   (384 probes x 32 against 1,024 x 64) for about half the time. The suspect,
   derived and not measured, is LATENCY rather than throughput: each trace
@@ -1805,7 +1814,7 @@ with the three dispatches stubbed out of a live page:
 
 ### How to settle it
 
-On a phone: `?profile&gpu&gi=low` and `?gi=off` captures at the same vantage
+On a phone: `?profile&gpu&gi=low` and `?gi=off` captures (`off` still traces, above) at the same vantage
 on Hollowmere and Cinderhaven, and a sprint down a street with each. If low is
 over ~1 ms there, the first lever is the latency test above, then
 `probesPerFrame`.

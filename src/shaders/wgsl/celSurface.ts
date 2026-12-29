@@ -714,7 +714,15 @@ fn celSurface() -> vec4f {
   // "how black does the unlit side go" — so a closed room is dark rather than
   // void; and the baked AO is kept at a share, for occlusion finer than the
   // volume's own spacing.
-  let gi = giIrradiance(giC, n);
+  //
+  // With bounce light OFF there is no answer to replace them with, only how
+  // closed in the point is, and the flat pair is dimmed by that.
+  var gi = vec4f(0.0);
+  if (uniforms.giExtra.z > 0.5) {
+    indirect *= giRoomShare(giC);
+  } else {
+    gi = giIrradiance(giC, n);
+  }
   if (gi.w > 0.0) {
     let lum = dot(gi.rgb, vec3f(0.2126, 0.7152, 0.0722)) * uniforms.giBand.y;
     let stepped = giBandOpen(lum, uniforms.giBand.x);
@@ -768,7 +776,11 @@ fn celSurface() -> vec4f {
       if (atten > 0.0) {
         loc = pointLocal(i, fragmentInputs.vPosW, nFacet);
       }
-      let vis = select(giVis[ch / 4][ch % 4], loc.y, loc.y >= 0.0);
+      var vis = select(giVis[ch / 4][ch % 4], loc.y, loc.y >= 0.0);
+      // Bounce light off fetches a lamp's channel only where the lamp reaches.
+      if (uniforms.giExtra.z > 0.5 && atten > 0.0 && loc.y < 0.0) {
+        vis = giLampVis(giC, ch);
+      }
       // Lift the floor a little so lit surfaces read as glowing pools of
       // light rather than only the faces pointed at the flame.
       light += uniforms.pointColor[i] * atten * vis * loc.x

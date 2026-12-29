@@ -47,6 +47,19 @@ export const gi = {
     },
   },
   /**
+   * Bounce light `off`: the flat light still stops at a closed room. The
+   * volume runs `low`'s grid and carries no light, only what each probe can
+   * SEE — how much sky, and which lamps — because without that a dark room
+   * takes the whole of the map's flat ambient and every lantern shines through
+   * its wall, and `off` is sight into the rooms the other rungs keep dark.
+   *
+   * `skyFrom`/`skyTo` are the shares of the sky over which a point goes from
+   * a closed room, lit by `shade` of the flat light, to open air, lit by all
+   * of it: a street sees more than `skyTo`. `shade` is judged against `low`
+   * in the same room — `floor` below is the same quantity there.
+   */
+  rooms: { skyFrom: 0.02, skyTo: 0.25, shade: 0.28 },
+  /**
    * How much of a re-trace a probe takes — DDGI's hysteresis, inverted, and
    * **1: the whole answer, every time**, which is the opposite of DDGI's and
    * for the reason the rest of this design differs from it.
