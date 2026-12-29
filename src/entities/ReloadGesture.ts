@@ -64,10 +64,12 @@ export interface ReloadRig {
   bolt: BoltGrip | null;
   /** The line a magazine leaves its well along. */
   magDrop: Vector3;
-  /** The fresh magazine's pivot: its top, at the mouth of the well. */
+  /** The fresh magazine's pivot: its top, where that is with it seated. */
   magMouth: Vector3;
   /** The spent magazine's pivot: its middle, which it tumbles about. */
   magCenter: Vector3;
+  /** How far along `magDrop` a magazine comes before its top is clear of the well (`wellDepth`). */
+  magDepth: number;
 }
 
 /** What the gesture is asked about this frame. */
@@ -531,6 +533,10 @@ export class ReloadGesture {
    * The fresh magazine's offset from seated and its rotation about its mouth,
    * from the pouch to the well. `fresh` in the config has the shape. Uses only
    * `f1`/`f2`/`f3`, so `pos` and `rot` may be any of the caller's vectors.
+   *
+   * It is offered BELOW the mouth, however deep this weapon's well is, and is
+   * square to it before its lips go in: canted or to one side any later, it
+   * comes out through the wall.
    */
   private freshAt(rig: ReloadRig, ph: number, pos: Vector3, rot: Vector3): void {
     const r = CONFIG.viewmodel.reload;
@@ -540,7 +546,8 @@ export class ReloadGesture {
       rot.setAll(0);
       return;
     }
-    const idx = this.f1.copyFrom(rig.magDrop).scaleInPlace(f.indexDist);
+    const dist = rig.magDepth + f.clear;
+    const idx = this.f1.copyFrom(rig.magDrop).scaleInPlace(dist);
     addXYZ(idx, f.indexSide, 1);
     if (ph < f.index) {
       const x = Math.max(0, (ph - f.from) / (f.index - f.from));
@@ -558,14 +565,16 @@ export class ReloadGesture {
     // Driven home: the distance to go falls as 1 - x², so it is at its
     // fastest on the frame it seats.
     const x = (ph - f.index) / (r.magSeat - f.index);
-    const k = 1 - x * x;
-    pos.copyFrom(idx).scaleInPlace(k);
-    put(rot, f.indexRot, k * k);
+    const left = dist * (1 - x * x);
+    const canted = Math.max(0, (left - rig.magDepth) / f.clear) ** 2;
+    pos.copyFrom(rig.magDrop).scaleInPlace(left);
+    addXYZ(pos, f.indexSide, canted);
+    put(rot, f.indexRot, canted);
   }
 
   /**
-   * The tactically stripped magazine: straight out down its own axis first —
-   * it is still in the well — and then away below the frame, to EXACTLY where
+   * The tactically stripped magazine: straight out down its own axis until its
+   * top is clear of the well, and then turning away below the frame, to EXACTLY where
    * the fresh one is picked up (`fresh.fetch`). That is the dump pouch and the
    * magazine pouch being one reach apart, and it is what lets the hand's path
    * run on without a break: the two magazines are identical and in one place
@@ -584,9 +593,13 @@ export class ReloadGesture {
     end.rotateByQuaternionToRef(this.sq, end);
     end.addInPlace(rig.magMouth).subtractInPlace(rig.magCenter);
     addXYZ(end, fetch.pos, 1);
-    const via = this.s1.copyFrom(rig.magDrop).scaleInPlace(0.22);
-    bez(pos, this.zero, via, end, s);
-    put(rot, fetch.rot, s * s);
+    // How far out along the axis, and how much of the way off it that allows.
+    const all = Vector3.Dot(end, rig.magDrop);
+    const out = 2 * (1 - s) * s * 0.22 + s * s * all;
+    const off = Math.max(0, (out - rig.magDepth) / (all - rig.magDepth)) ** 2;
+    const aside = this.s1.copyFrom(rig.magDrop).scaleInPlace(-all).addInPlace(end);
+    pos.copyFrom(rig.magDrop).scaleInPlace(out).addInPlace(aside.scaleInPlace(off));
+    put(rot, fetch.rot, off);
   }
 
   /**

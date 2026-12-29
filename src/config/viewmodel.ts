@@ -274,10 +274,12 @@ export const viewmodel = {
      * way a hand coming off a belt holds one), comes up on an ARC — a
      * quadratic through a point `arc.drop` back down the well's own axis and
      * `arc.side` inboard, so it finishes travelling UP the axis rather than
-     * across it — and reaches `index` with its lips at the mouth, `indexDist`
-     * short of home and still rocked `indexRot`. Then it is driven in: the
-     * distance to go falls as `1 - x²`, so it is at its fastest on the frame it
-     * seats and the slap is something arriving rather than something parked.
+     * across it — and reaches `index` with its lips `clear` of the mouth, still
+     * rocked `indexRot` and `indexSide` out of line. How far that is from home is
+     * the weapon's own (`wellDepth`). Then it is driven in, coming square to the
+     * well over that `clear`: the distance to go falls as `1 - x²`, so it is at
+     * its fastest on the frame it seats and the slap is something arriving
+     * rather than something parked.
      *
      * The approach is a MINIMUM-JERK reach, which is what a practised hand's
      * path to a target measures as — a bell of speed, fast through the middle
@@ -292,7 +294,7 @@ export const viewmodel = {
       from: 0.32,
       index: 0.47,
       fetch: { pos: { x: -0.16, y: -0.66, z: -0.22 }, rot: { x: -0.6, y: 0.32, z: 0.42 } },
-      indexDist: 0.05,
+      clear: 0.016,
       indexSide: { x: -0.012, y: 0, z: -0.006 },
       indexRot: { x: -0.17, y: 0.02, z: 0.07 },
       arc: { drop: 0.26, side: -0.07 },

@@ -1045,6 +1045,9 @@ src/
                         #   slide, and the head looking down at the work.
                         #   ViewModel draws it on a BODY joint that takes
                         #   the inverse of that look
+    magWell.ts          # How deep a seated magazine stands in its weapon, off
+                        #   the two models' triangles: what the reload offers a
+                        #   fresh one clear of
     weaponKit.ts        # The build accumulator every weapon model is written
                         #   in + WeaponParts and WeaponSights (rail, or fixed),
                         #   the ReloadSpec a model declares (its pose, and the
@@ -1058,10 +1061,11 @@ src/
                         #   renderer draws (X4.3c), hung from the viewmodel's
                         #   joints (a weapon's live parts are joints of its
                         #   ViewTree)
-    RifleModel.ts       # Low-poly SCAR-H battle rifle — the first
-                        #   weapon SCULPTED rather than stacked: bevelled
-                        #   profile slabs and contoured lofts, the design
-                        #   language the rest of the kit is to follow
+    RifleModel.ts       # The battle rifle, an FN SCAR-H measured off the
+                        #   maker's photographs of both sides: sections run
+                        #   along the bore, bevelled profile slabs and
+                        #   contoured lofts, its hardware and its magazine
+                        #   black on every finish
     CarbineModel.ts     # Bullpup burst carbine, a FAMAS drawn from photos
                         #   in the rifle's design language — magazine behind
                         #   the grip, the rail on top of the carry handle over
