@@ -1903,10 +1903,14 @@ export const graphics = {
         unit: [0.44, 0.22], joint: 0.018, arris: 0.014, tilt: 0.34, shade: 0.24, recess: 0.3, deep: 0.018, sunk: 0.03, hole: 0.035,
         wild: 0.62, round: 0.02, color: "#5f6461", core: null, thick: 0.028, gone: 0.18,
       },
-      /** No mortar: the gaps go a hand deep and there is nothing in them but the dark. */
+      /**
+       * No mortar, and no heavier a line for it than `rubble`'s: a joint is dark by the shade in it,
+       * and a wide, deep one round every stone is a wall inked in bold beside the chapel. What
+       * says field wall is the stones, smaller and further out of true.
+       */
       drystone: {
-        unit: [0.4, 0.17], joint: 0.022, arris: 0.026, tilt: 0.5, shade: 0.34, recess: 0.7, deep: 0.07, sunk: 0.05, hole: 0.06,
-        wild: 0.8, round: 0.045, color: "#4f574c", core: null, thick: 0, gone: 0,
+        unit: [0.34, 0.13], joint: 0.011, arris: 0.012, tilt: 0.4, shade: 0.36, recess: 0.3, deep: 0.02, sunk: 0.04, hole: 0.035,
+        wild: 0.8, round: 0.016, color: "#4f574c", core: null, thick: 0, gone: 0,
       },
       /** Squared, big and close. */
       block: {

@@ -7385,8 +7385,10 @@ down to its bars. It is on with the Painted detail setting and off with it.
 - **Bare stone is a backing with no coat over it**, so the same row lays a chapel's wall and
   what shows where its limewash has gone. `wild` is what makes it stone: each joint strays
   from its place by a hash of its own and a course of long stones follows one of short
-  (`masoned`), and `round` is what is gone from their corners. A field wall has no mortar, so its
-  gaps go 7 cm in and hold nothing but the dark; a gatehouse's blocks are big, close and near true.
+  (`masoned`), and `round` is what is gone from their corners. A field wall's stones are small and
+  furthest out of true; a gatehouse's blocks are big, close and near true. **No row's joints are
+  heavier than another's**: a field wall whose gaps were 22 mm wide and 7 cm deep, as dry stone's
+  are, was a wall drawn in bold beside the chapel, with a dark diamond wherever four corners met.
 - **Stone is laid only where it is FLAT.** Half the stone in the kit is modelled, joints and
   all, and courses drawn over those are a second wall on the first. So a stone's colour has a
   row in `BACKINGS` or it has none: `DARK_STONE` has none, being the core behind a ruin's
@@ -7473,11 +7475,13 @@ relief or marks), a depot wall from 10 to 40 m 0.11% (0.26%), a row of mud house
 wide that the creep carries over a pixel, and a gap between laths at 12 m is one. **So boards and
 beams are read at a creep under half a pixel**, 2.5 mm: a boarded shed at 5 m 0.53%, against 0.24%
 with its painted grain alone, and a townhouse's framing 0.43% against 0.41%. A slate roof at the
-full creep is 0.29% (0.28%). Stone and concrete at that small creep: a field wall at 8 m 0.19%
-(0.16%), a chapel among grass 1.43% (1.41%, the grass's), Coldharbour's towers from 50 m 0.20%
+full creep is 0.29% (0.28%). Stone and concrete at that small creep: a chapel among grass 1.43%
+(1.41%, the grass's), Coldharbour's towers from 50 m 0.20%
 (0.09%), a blast wall 0.03% (0.03%). The runs add nothing to it: 0.19, 0.15 and 0.13% on three fronts,
 0.19, 0.14 and 0.13% with them dry. Soot adds nothing
-either: none on a hearth's sooted stone, and 0.01% on a furnace wall with it or without.
+either: none on a hearth's sooted stone, and 0.01% on a furnace wall with it or without. A field wall was read
+with nothing else in the count and half a pixel of travel in all: 0.26% at 5 m, 0.66% at 8 m and
+0.30% at 20 m.
 
 **What it costs**, on the RTX box, the relief alone against the marks without it, one page,
 interleaved, lower quartiles: `gpu.frame` at 3840x2160 and render scale 1 rises 0.09 ms down
