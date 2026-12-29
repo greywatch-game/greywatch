@@ -21,7 +21,7 @@
  * split); `CelShader.ts`'s header is the material's own.
  */
 import { CONFIG } from "../../config";
-import { BOARD_STRIDE, LONGEST_WALL, PAINT_PLANKED, PAINT_WRAPPED, WALL_STRIDE } from "../../world/paintLayout";
+import { BOARD_STRIDE, PAINT_PLANKED, PAINT_WRAPPED } from "../../world/paintLayout";
 import { LOOSE_TILES, PAINT_METRES } from "../../world/paintTiles";
 import { BACKING_STEP, SURFACE_KINDS, type PaintedKind } from "../../world/surfaceKinds";
 
@@ -226,11 +226,6 @@ fn roadRimIn(at: vec2f, rim: f32, inward: vec2f, foot: f32) -> f32 {
 const PAINT_KINDS = array<vec4f, ${SURFACE_KINDS.length}>(${PAINT_TABLE});
 // Tiles a metre, along and up.
 const PAINT_SCALE = array<vec2f, ${SURFACE_KINDS.length}>(${PAINT_SCALES});
-
-// Metres of \`vPaint.x\` a wall has to itself, its left end at the foot of them.
-const WALL_STRIDE: f32 = ${WALL_STRIDE.toFixed(3)};
-// Metres past which it is not laid so, and has no ends to find.
-const LONGEST_WALL: f32 = ${LONGEST_WALL.toFixed(1)};
 
 // A plank's breadth and length, in metres, on a face that is boarded.
 const PLANK = vec2f(0.21, 3.1);

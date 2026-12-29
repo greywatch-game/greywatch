@@ -1938,6 +1938,34 @@ export const graphics = {
      * `concrete`), metres across and deep.
      */
     ties: { wide: 0.042, deep: 0.03 },
+    /**
+     * Where WATER RUNS (`world/wallRuns.ts`): off both ends of whatever stands `proud` of an
+     * outdoor wall, metres least and most, and is as `long` as a sill or a hood; `inset` from its
+     * end and more than `over` the wall's foot; `often` of them, for `down` metres, but not at an
+     * end that butts against a `post` no broader than that. And from the
+     * eave of a wall `leak.least` high, about one in every `leak.every` metres of it.
+     * `wide` is half a run's breadth, and what a hard one adds. Under one the coat is `weak`er and
+     * more units lose their faces (`sunk`), from `rise` over where it starts and worst as far
+     * under it; and a stain, of streaks about a `lane` broad, takes it to `dark` of the wall's
+     * own colour. `cell` is the squares a pixel finds them by.
+     */
+    water: {
+      proud: [0.08, 0.55],
+      long: [0.35, 4.2],
+      inset: 0.04,
+      over: 0.35,
+      post: 0.5,
+      often: 0.7,
+      down: [0.7, 2.1],
+      leak: { least: 2.2, every: 8, down: [1.4, 3.8] },
+      wide: [0.1, 0.15],
+      rise: 0.12,
+      weak: 0.42,
+      sunk: 0.55,
+      lane: 0.04,
+      dark: [0.45, 0.46, 0.42],
+      cell: [2, 2.5],
+    },
     /** What mud brick is of the colour of the mud coat over it. */
     tone: [0.82, 0.79, 0.76],
     coat: {

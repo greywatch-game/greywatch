@@ -53,9 +53,10 @@ import { kindOf } from "../entities/vehicleKinds";
 import { MAX_PALETTE, type CelMaterialFactory } from "../shaders/CelShader";
 import type { MaterialKey } from "../shaders/MaterialKey";
 import { MAX_EMISSIVE_PALETTE } from "../shaders/wgsl/emissiveWorld";
-import { bakeVertexShading, shadeVertices, shadingContext, takesShading } from "./vertexShading";
+import { bakeVertexShading, shadeVertices, shadingContext, shelterOf, takesShading } from "./vertexShading";
 import { swayLayerOf } from "./sway";
 import { layPaint } from "./paintLayout";
+import { WallBook } from "./wallRuns";
 import { backingOf, surfaceKindOf } from "./surfaceKinds";
 import { begin as beginProfile, record, since } from "./buildProfile";
 import type { LightingSystem } from "../systems/LightingSystem";
@@ -675,6 +676,8 @@ export class MapBuilder {
   private paletteSlots = new Map<string, number>();
   /** What each slot's colour is a colour OF (`surfaceKindOf`), by the 1-based slot. */
   private paletteKinds = new Uint8Array(MAX_PALETTE + 1);
+  /** Every wall with relief this build has laid paint on, the scatter's first (`world/wallRuns.ts`). */
+  private wallBook = new WallBook();
   /** What is behind it where it is a wall's coat (`backingOf`), by the same slot. */
   private paletteBackings = new Uint8Array(MAX_PALETTE + 1);
 
@@ -736,6 +739,7 @@ export class MapBuilder {
     this.paletteColors = [];
     this.paletteSlots.clear();
     this.paletteKinds.fill(0);
+    this.wallBook = new WallBook();
     this.paletteBackings.fill(0);
     this.glowColors = [];
     this.glowSlots.clear();
@@ -958,7 +962,7 @@ export class MapBuilder {
       (part) => {
         const { positions, normals } = part.geometry;
         part.geometry.colors = shadeVertices(ctx, positions, normals!, identity, swayLayerOf(part));
-        layPaint([part], this.paletteKinds);
+        layPaint([part], this.paletteKinds, this.wallBook, false);
       },
       blockSize,
     );
@@ -1243,14 +1247,8 @@ export class MapBuilder {
     // the whole input besides the terrain. See `world/vertexShading.ts` for
     // what each channel of the colour buffer carries and why.
     const bakeStart = performance.now();
-    const bakedVerts = record("aoBake", () =>
-      bakeVertexShading(
-        surfaces.map((surface) => surface.part),
-        this.boxes,
-        terrain,
-        size,
-      ),
-    );
+    const shading = record("aoBake", () => shadingContext(this.boxes, terrain, size));
+    const bakedVerts = record("aoBake", () => bakeVertexShading(surfaces.map((surface) => surface.part), shading));
     if (import.meta.env.DEV) {
       console.info(
         `[bake] ${bakedVerts} vertices in ${(performance.now() - bakeStart).toFixed(1)} ms`,
@@ -1260,7 +1258,11 @@ export class MapBuilder {
     // Where on its painted tile each vertex lies (`world/paintLayout.ts`): after
     // every merge, on the positions the world is drawn at, and over the filler
     // `uv` nothing but a rigged leaf reads.
-    record("paint", () => layPaint(surfaces.map((surface) => surface.part), this.paletteKinds));
+    // It files every wall as it goes, and where water runs down each is the last
+    // thing known of them, since it asks what stands over it.
+    record("paint", () => layPaint(surfaces.map((surface) => surface.part), this.paletteKinds, this.wallBook, true));
+    record("wallRuns", () => this.mats.setWallRuns(this.wallBook.words(shelterOf(shading))));
+    if (import.meta.env.DEV) console.info(`[walls] ${JSON.stringify(this.wallBook.size)}`);
 
     // **The one place the world becomes records** (`worldRecords`): every
     // surface handed to our renderer (`onSurface`) in the order Babylon made

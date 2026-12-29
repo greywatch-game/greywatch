@@ -1,8 +1,8 @@
 /**
  * paintLayout.ts — Lays each surface's PAINT COORDINATES: where on its kind's
  * hand-painted tile every vertex is, in metres, written into `uv`.
- * Owns: `layPaint`, the encoding the shader reads back (`PAINT_WRAPPED`), and where
- * a WALL is and how broad (`WALL_KINDS`, `WALL_STRIDE`), written into `uv2.y`.
+ * Owns: `layPaint`, the encoding the shader reads back (`PAINT_WRAPPED`), and which
+ * WALL a face is of (`WALL_KINDS`, `WALL_STRIDE`), its number written into `uv2.y`.
  * Invariants: runs AFTER every merge, on world (or a scatter variant's own)
  * positions; writes `uv` whole, and never on a RIGGED sway layer, whose `uv` is
  * the wind's (`world/sway.ts`); of `uv2` writes y alone, whose x is the palette's
@@ -28,8 +28,9 @@
  *   gathered back into the wall they were cut from — one plane, edge to edge — and
  *   laid from that wall's left end, in a stretch of `uv.x` no other wall near it has, so
  *   that what has broken off it is its own and starts at its corners.
+ *   What else the shader is to know of it is filed under its number (`world/wallRuns.ts`).
  * - **A board knows its own edges** (`BOARD_STRIDE`), and a slope of slate is coursed from
- *   its own eave. Both say how broad they are in `uv2.y`, as a wall does.
+ *   its own eave. Both say how broad they are in `uv2.y`, metres, where a wall has its number.
  *
  * Never: reads a material or a colour but through the kinds it is handed.
  * Contract: `docs/rendering.md`, "The paintwork" and "The walls' relief".
@@ -37,6 +38,7 @@
 import type { Part } from "./parts";
 import { SURFACE_KINDS } from "./surfaceKinds";
 import { swayLayerOf } from "./sway";
+import type { WallBook } from "./wallRuns";
 
 /**
  * `uv.x` of a vertex on a round thing: -(1 + axis) times this, the axis the one it
@@ -56,7 +58,7 @@ const SLATE = SURFACE_KINDS.indexOf("slate");
  * Metres of `uv.x` a wall has to itself: its left end is at a multiple of this. A whole
  * number of every tile a wall kind is painted on, so its marks and its courses agree.
  */
-export const WALL_STRIDE = 64.8;
+const WALL_STRIDE = 64.8;
 /** How many such stretches there are. More and a float32 cannot say where a pixel is in one. */
 const STRETCHES = 16;
 /**
@@ -71,7 +73,7 @@ const BOARD_STRETCHES = 60;
 const LEAST_SLATED = [0.6, 0.4] as const;
 const LEVEL = 0.985;
 /** Metres past which a wall does not fit a stretch: it is laid in world metres, as any other face, and its ends are not looked for. */
-export const LONGEST_WALL = 60;
+const LONGEST_WALL = 60;
 
 /**
  * The kinds whose walls have relief (`shaders/wgsl/celWall.ts`), and the least a face of
@@ -98,12 +100,17 @@ interface WallFace {
   readonly s1: number;
   readonly r0: number;
   readonly r1: number;
+  /** The plane it lies in: the way it faces, and how far along that. */
+  readonly nx: number;
+  readonly ny: number;
+  readonly nz: number;
+  readonly off: number;
   /** A face of the same wall that stands for it, or null while it stands for itself. */
   of: WallFace | null;
 }
 
 /** A cheap hash of three integers to [0, 1). */
-function hash(a: number, b: number, c: number): number {
+export function hash(a: number, b: number, c: number): number {
   let h = Math.imul(a, 0x27d4eb2d) ^ Math.imul(b, 0x165667b1) ^ Math.imul(c, 0x9e3779b1);
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
@@ -112,10 +119,11 @@ function hash(a: number, b: number, c: number): number {
 
 /**
  * Lays the paint on every part drawn with the palette, by the kind of each
- * vertex's slot (`kindOf`, by the 1-based slot). Returns how many vertices
- * took a coordinate.
+ * vertex's slot (`kindOf`, by the 1-based slot), filing every wall in `book`; and, of parts
+ * that stand in the world and not in a scatter variant's own space (`placed`), every ledge.
+ * Returns how many vertices took a coordinate.
  */
-export function layPaint(parts: Iterable<Part>, kindOf: ArrayLike<number>): number {
+export function layPaint(parts: Iterable<Part>, kindOf: ArrayLike<number>, book: WallBook, placed: boolean): number {
   let laid = 0;
   const walls = new Map<number, WallFace[]>();
   for (const part of parts) {
@@ -142,7 +150,7 @@ export function layPaint(parts: Iterable<Part>, kindOf: ArrayLike<number>): numb
       const kind = kindOf[Math.round(uvs2[lo * 2])] ?? 0;
       if (kind === 0) continue;
       laid += hi - lo + 1;
-      const plane = layRun(P, I, uv, uvs2, first, t, lo, hi, kind);
+      const plane = layRun(P, I, uv, uvs2, first, t, lo, hi, kind, placed ? book : null);
       if (plane === null) continue;
       let s0 = Infinity;
       let s1 = -Infinity;
@@ -154,14 +162,16 @@ export function layPaint(parts: Iterable<Part>, kindOf: ArrayLike<number>): numb
         r0 = Math.min(r0, uv[v * 2 + 1]);
         r1 = Math.max(r1, uv[v * 2 + 1]);
       }
-      const face: WallFace = { uv, uv2: uvs2, lo, hi, kind, s0, s1, r0, r1, of: null };
+      const face: WallFace = {
+        uv, uv2: uvs2, lo, hi, kind, s0, s1, r0, r1, nx: FACING[0], ny: FACING[1], nz: FACING[2], off: FACING[3], of: null,
+      };
       const there = walls.get(plane);
       if (there) there.push(face);
       else walls.set(plane, [face]);
     }
     part.geometry.uvs = uv;
   }
-  for (const faces of walls.values()) layWalls(faces);
+  for (const faces of walls.values()) layWalls(faces, book, placed);
   return laid;
 }
 
@@ -180,9 +190,9 @@ const TOUCHING = 0.012;
 
 /**
  * The faces of one plane gathered into walls, each laid from its own left end, with
- * its breadth on every vertex.
+ * its number in `book` on every vertex.
  */
-function layWalls(faces: WallFace[]): void {
+function layWalls(faces: WallFace[], book: WallBook, placed: boolean): void {
   faces.sort((a, b) => a.s0 - b.s0);
   let open: WallFace[] = [];
   for (const face of faces) {
@@ -207,23 +217,35 @@ function layWalls(faces: WallFace[]): void {
     all[2] = Math.min(all[2], face.r0);
     all[3] = Math.max(all[3], face.r1);
   }
+  const numbers = new Map<WallFace, number>();
   for (const face of faces) {
-    const [s0, s1, r0, r1] = span.get(wallOf(face))!;
+    const wall = wallOf(face);
+    const [s0, s1, r0, r1] = span.get(wall)!;
     const least = WALL_KINDS.get(face.kind)!;
     if (s1 - s0 < least[0] || r1 - r0 < least[1]) continue;
     const stretch = Math.floor(hash(Math.round(s0 * 4), Math.round(r0 * 4), Math.round((s1 + r1) * 4)) * STRETCHES);
     const shift = s1 - s0 > LONGEST_WALL ? 0 : stretch * WALL_STRIDE - s0;
+    let number = numbers.get(wall);
+    if (number === undefined) {
+      const upright = placed && Math.abs(face.ny) < 0.02;
+      number = book.wall(s0 + shift, s0, s1, r0, r1, upright ? [face.nx, face.nz, face.off] : null);
+      numbers.set(wall, number);
+    }
     for (let v = face.lo; v <= face.hi; v++) {
       face.uv[v * 2] += shift;
-      face.uv2[v * 2 + 1] = s1 - s0;
+      face.uv2[v * 2 + 1] = number;
     }
   }
 }
 
+/** The way the last wall face `layRun` handed back looks, and how far along that it lies. */
+const FACING: [number, number, number, number] = [0, 0, 0, 0];
+
 /**
  * One run of triangles, `I[first, end)`, over the vertices `lo..hi`. Hands back the plane of
  * an upright face of a wall kind, as a key every other face in it has, and null for all
- * the rest.
+ * the rest. A level underside of two triangles is filed in `ledges`, and an upright front,
+ * whatever either is made of.
  */
 function layRun(
   P: ArrayLike<number>,
@@ -235,6 +257,7 @@ function layRun(
   lo: number,
   hi: number,
   kind: number,
+  ledges: WallBook | null,
 ): number | null {
   // --- is it flat? ---
   let nx = 0;
@@ -283,6 +306,13 @@ function layRun(
     }
     for (let v = lo; v <= hi; v++) uv[v * 2] = -PAINT_WRAPPED * (1 + run);
     return null;
+  }
+
+  // A triangle is wound against the way it faces, so what looks up has `ny` under 0 and what
+  // looks down has it over.
+  if (ledges && end - first === 6) {
+    if (ny > LEVEL) ledges.ledge(P, I, first);
+    else if (Math.abs(ny) < 0.02) ledges.post(P, I, first, -nx, -nz);
   }
 
   // --- the way it is laid: `s` along, `r` across ---
@@ -334,7 +364,6 @@ function layRun(
   let r0 = 0;
   /** What `uv2.y` says of it: a board's breadth, or a slated slope's. */
   let broad = 0;
-  // A triangle is wound against the way it faces, so what looks up has `ny` under 0.
   const slated = kind === SLATE && ny < 0.05 && ny > -LEVEL;
   if (board || slated) {
     let minS = Infinity;
@@ -382,6 +411,10 @@ function layRun(
   }
   if (!WALL_KINDS.has(kind) || Math.abs(ny) > 0.35) return null;
   const off = P[lo * 3] * nx + P[lo * 3 + 1] * ny + P[lo * 3 + 2] * nz;
+  FACING[0] = -nx;
+  FACING[1] = -ny;
+  FACING[2] = -nz;
+  FACING[3] = -off;
   // Rounded off a whole centimetre, where a builder's own numbers put a wall; and packed
   // into one whole number, exactly, a digit a figure: well under 2 ** 53.
   let key = kind;

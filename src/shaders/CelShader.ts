@@ -77,6 +77,7 @@ import type { FrameTextures, FrameUniforms } from "../render/frame";
 import {
   createMaterialUniforms,
   type CelMaterialField,
+  type CelMaterialTable,
   type CelMaterialTexture,
   type CelRecipe,
 } from "../render/celMaterial";
@@ -222,6 +223,7 @@ export interface GiBinding extends GiWindow {
 /** A `CelRecipe` as the factory writes it. */
 interface MutableRecipe extends CelRecipe {
   readonly textures: Partial<Record<CelMaterialTexture, OwnTexture>>;
+  tables?: Readonly<Record<CelMaterialTable, Uint32Array<ArrayBuffer>>>;
 }
 
 /** The variants a recipe-keeping getter makes, bare — one statement each, the recipe's `defines`. */
@@ -651,6 +653,18 @@ export class CelMaterialFactory {
   }
 
   /**
+   * Publishes where water runs down the map's walls (`world/wallRuns.ts`), into the recipe the
+   * world is drawn with. Called once per map build, after its paint is laid and before
+   * the renderer uploads it.
+   */
+  setWallRuns(rows: Uint32Array<ArrayBuffer>): void {
+    this.tables.wallRuns = rows;
+  }
+
+  /** The world material's tables, by reference in its recipe. One empty row is a map with no wall. */
+  private readonly tables = { wallRuns: new Uint32Array(4) };
+
+  /**
    * Files a freshly built material in the cache — the one door into `cache`,
    * so that no creation path can file one by omission. It was also where a
    * Babylon `ShaderMaterial` was FROZEN, which that class needed to stop
@@ -767,7 +781,9 @@ export class CelMaterialFactory {
     if (!mat) {
       mat = new MaterialKey(WORLD_CEL_NAME, "cel");
       this.bear(mat, PALETTE_VARIANT, 0);
-      this.recipes.get(mat)!.textures.paintTiles = this.paintTiles();
+      const recipe = this.recipes.get(mat)!;
+      recipe.textures.paintTiles = this.paintTiles();
+      recipe.tables = this.tables;
       // `baseColor` is deliberately NOT set. Every vertex this material ever
       // draws carries an index, because `MapBuilder` only hands a mesh to this
       // material when it has one — so the uniform path is unreachable here and

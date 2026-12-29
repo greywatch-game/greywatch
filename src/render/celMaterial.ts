@@ -4,7 +4,7 @@
  * fixed-function state it carries; group 2, the draw's geometry, is the
  * vertex stage's (`celVertex.ts`).
  * Owns: `CEL_MATERIAL_FIELDS` and `CEL_MATERIAL_BLOCK` (group 1, binding 0
- * of the cel program), `CEL_MATERIAL_TEXTURES` (the rest of group 1),
+ * of the cel program), `CEL_MATERIAL_TEXTURES` and `CEL_MATERIAL_TABLES` (the rest of group 1),
  * `MaterialUniforms` and `createMaterialUniforms`, and `CelRecipe` — what a
  * material is drawn WITH, as plain data.
  * Invariants: a field or texture here is one a material is BORN with from its
@@ -119,6 +119,20 @@ export const CEL_MATERIAL_TEXTURES = [
   { kind: "sampled", name: "reflectionCube", type: "texture_cube<f32>", when: ["CEL_GLASS"] },
 ] as const satisfies readonly Binding[];
 
+/**
+ * The TABLES a material reads, after its textures and in every variant but the world's
+ * absent: rows of the map's own, which the material's owner fills and whoever draws with
+ * it uploads.
+ */
+export const CEL_MATERIAL_TABLES = [
+  // Every wall with relief, by its number (`vWall`), and where water runs down it, as
+  // `world/wallRuns.ts` packs them.
+  { kind: "storage", name: "wallRuns", type: "array<vec4u>", when: ["CEL_PAINT", "!CEL_OWN_MARKS"] },
+] as const satisfies readonly Binding[];
+
+/** The name of a table a material binds. */
+export type CelMaterialTable = (typeof CEL_MATERIAL_TABLES)[number]["name"];
+
 /** The name of a material field — what the shader calls it. */
 export type CelMaterialField = (typeof CEL_MATERIAL_FIELDS)[number]["name"];
 /** The name of a texture a material binds. */
@@ -161,4 +175,6 @@ export interface CelRecipe {
   readonly values: MaterialUniforms;
   /** One per texture the variant binds. */
   readonly textures: Readonly<Partial<Record<CelMaterialTexture, OwnTexture>>>;
+  /** One per table the variant binds, as it stands when a map is uploaded; absent where it binds none. */
+  readonly tables?: Readonly<Record<CelMaterialTable, Uint32Array<ArrayBuffer>>>;
 }

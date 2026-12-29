@@ -635,8 +635,10 @@ its marks. What is carried says its own kind (`KIT_SURFACES`,
 `ViewSegment.surface`), and **the accent never has marks**. **Brick, mud,
 plaster, timber, slate, flat stone and concrete have RELIEF, and depth** (`wgsl/celWall.ts`), carved INTO the sheet and never proud
 of it, and **a wall's colour also says what it is BUILT of** (`BACKINGS`): a new plaster hex
-owes a row there or never breaks, and **a stone gets one only if its builder models no joints**. `paintLayout` writes each wall's or board's breadth into
-`uv2.y` after the merge, 0 being "none", so that half of `uv2` is spoken for.
+owes a row there or never breaks, and **a stone gets one only if its builder models no joints**. `paintLayout` writes each wall's NUMBER, or a board's breadth, into
+`uv2.y` after the merge, 0 being "none", so that half of `uv2` is spoken for: **a new fact about a
+wall is a word in its row** (`world/wallRuns.ts`), which is where the water off a sill or an
+eave is, found in the geometry and never declared.
 
 **The frame's ALPHA CHANNEL is TRANSLUCENT COVERAGE, and every shader in the
 tree owes it.** Everything opaque writes **0** (`CelShader`'s `opaqueAlpha`),

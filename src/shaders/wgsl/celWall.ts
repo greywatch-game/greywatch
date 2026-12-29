@@ -8,8 +8,9 @@
  * surface's colour is changed for and multiplied by, how much of the key reaches it and
  * how much of the painted marks lie on it.
  * Invariants: it is a function of where a pixel lies on its wall (`vPaint`, metres) and
- * of the wall's breadth (`vWall`, 0 on what is no wall: `world/paintLayout.ts` writes
- * both), so it stands still and is the same on every load. It declares nothing
+ * of which wall that is (`vWall`, its row in `wallRuns`; a board's or a slope of slate's is its
+ * breadth, and 0 is none of them: `world/paintLayout.ts` writes both), so it stands still and is
+ * the same on every load. It declares nothing
  * (`wgsl/chunks.ts`' rule) and reads the names the world's variant declares. **Whatever is
  * smaller than a pixel goes to its own MEAN and never to nothing**, so a wall keeps
  * its value from the doorstep to the end of the street and nothing in it crawls. **The
@@ -27,6 +28,7 @@ import { BACKINGS, SURFACE_KINDS, type Backing } from "../../world/surfaceKinds"
 
 const R = CONFIG.graphics.wallRelief;
 const T = R.timber;
+const WET = R.water;
 /** The slope a coat's noise has at a broken edge, on the whole: what turns it into metres. */
 const EDGE_SLOPE = 0.7;
 const f = (v: number): string => v.toFixed(5);
@@ -95,9 +97,9 @@ fn chipped(p: vec2f, layer: f32) -> vec3f {
 }
 
 // How much of its coat a wall has here, under 0 where there is none: x that, yz its
-// slope. \`weak\` is how poor the coat is at this place, \`fine\` how much of the
-// smallest chips a pixel can still hold.
-fn coatLeft(p: vec2f, weak: f32, fine: f32) -> vec3f {
+// slope. \`weak\` is how poor the coat is at this place and \`pull\` how fast that grows along
+// and up, \`fine\` how much of the smallest chips a pixel can still hold.
+fn coatLeft(p: vec2f, weak: f32, pull: vec2f, fine: f32) -> vec3f {
   let wide = chipped(p / ${f(R.coat.patch)}, 1.0) * vec3f(1.0, vec2f(${f(1 / R.coat.patch)})) * 0.66;
   // The widest patches alone say no over most of a wall, and that is the whole cost of it.
   if (wide.x > weak + 0.06) {
@@ -105,7 +107,85 @@ fn coatLeft(p: vec2f, weak: f32, fine: f32) -> vec3f {
   }
   let mid = chipped(p / ${f(R.coat.flake)} + 17.3, 2.0) * vec3f(1.0, vec2f(${f(1 / R.coat.flake)})) * 0.27;
   let small = chipped(p / ${f(R.coat.chip)} + 5.1, 3.0) * vec3f(1.0, vec2f(${f(1 / R.coat.chip)})) * 0.07;
-  return wide + mid + mix(vec3f(0.035, 0.0, 0.0), small, fine) - vec3f(weak, 0.0, 0.0);
+  return wide + mid + mix(vec3f(0.035, 0.0, 0.0), small, fine) - vec3f(weak, pull);
+}
+
+// What water has done to a wall at one place: how much poorer it is and how fast that
+// grows along and up, and the stain on it, 0 to 1.
+struct Wet {
+  weak: f32,
+  pull: vec2f,
+  stain: f32,
+}
+
+// The water down wall \`number\` of \`wallRuns\` (\`world/wallRuns.ts\`) at \`x\`, metres from its left
+// end and its foot.
+fn wetted(row: vec4u, x: vec2f, foot: f32) -> Wet {
+  var out = Wet(0.0, vec2f(0.0), 0.0);
+  let across = (row.w >> 8u) & 63u;
+  let up = row.w & 255u;
+  if (across == 0u) {
+    return out;
+  }
+  let c = vec2u(clamp(floor(x / ${v2(WET.cell)}), vec2f(0.0), vec2f(f32(across), f32(up)) - 1.0));
+  let at = wallRuns[0].x + (row.w >> 14u) + c.y * across + c.x;
+  let word = wallRuns[at >> 2u][at & 3u];
+  let first = word >> 8u;
+  // A stain is a faint wash with a few darker streaks down it, no two one breadth.
+  let ragged = chipped(x * vec2f(9.0, 2.6), 23.0).x - 0.5;
+  let lanes = x.x * ${f(1 / WET.lane)} + (chipped(x * vec2f(5.0, 0.8), 24.0).x - 0.5) * 2.4;
+  let lane = floor(lanes);
+  let aside = abs(lanes - lane - 0.5) * 2.0;
+  let seed = f32(row.x & 255u);
+  let own = vec3f(variationHash(vec3f(lane, seed, 21.0)), variationHash(vec3f(lane, seed, 22.0)), variationHash(vec3f(lane, seed, 25.0)));
+  let told = 1.0 - smoothstep(0.3, 0.9, foot * ${f(1 / WET.lane)});
+  for (var i = first; i < first + (word & 255u); i++) {
+    // Where it starts, how far down it goes; and how hard, with which way is PAST the end of
+    // what it runs off: -1 or 1, and 0 for an eave, which has none.
+    let run = bitcast<vec4f>(wallRuns[i]);
+    let way = floor(run.w * 0.5) - 1.0;
+    let much = run.w - 2.0 * (way + 1.0);
+    let wide = ${f(WET.wide[0])} + ${f(WET.wide[1])} * much;
+    let d = x - run.xy;
+    let fall = -d.y;
+    let side = 1.0 - abs(d.x) / wide;
+    if (side <= 0.0 || fall <= ${f(-WET.rise)} || fall >= run.z) {
+      continue;
+    }
+    // How poor the coat is: a wedge, so its contours are straight, as the coat's own are, and
+    // one that comes to its worst a hand below, or the break has a ruled top.
+    let hard = ${f(WET.weak)} * much;
+    let climb = (fall + ${f(WET.rise)}) * ${f(1 / (WET.rise * 2))};
+    let sink = (run.z - fall) / (run.z - ${f(WET.rise)});
+    let tall = min(climb, sink);
+    out.weak += hard * side * tall;
+    out.pull += hard * vec2f(-sign(d.x) * tall / wide, side * select(1.0 / (run.z - ${f(WET.rise)}), ${f(-1 / (WET.rise * 2))}, climb < sink));
+    // Past the end nothing hangs level: the further out, the lower the wet begins.
+    let past = max(select(d.x * way, abs(d.x), way == 0.0), 0.0);
+    let start = past * 2.6;
+    let gone = (fall - start) / max(run.z - start, 0.05);
+    if (gone <= 0.0 || gone >= 1.0) {
+      continue;
+    }
+    let reach = max(foot, 0.002) / wide;
+    let wash = clamp((side - gone * (0.9 + ragged) - 0.12 - ragged * 0.3) / (reach + 0.05) + 0.5, 0.0, 1.0)
+      * clamp(gone * 22.0, 0.0, 1.0) * (1.0 - gone) * 0.7;
+    // A streak: thin where it starts, broadest a little under that, and drawn out to nothing.
+    let head = start + own.x * 0.09 * (1.0 + 2.0 * past / wide);
+    let share = (fall - head) / max(run.z * (0.25 + 0.75 * own.y) * (0.45 + 0.55 * side) - head, 0.04);
+    let broad = (0.25 + 0.7 * own.z) * min(share * 7.0, 1.0) * sqrt(max(1.0 - share, 0.0));
+    let streak = clamp((broad - aside) / max(foot * ${f(2 / WET.lane)}, 0.06) + 0.5, 0.0, 1.0)
+      * step(0.0, share) * (1.0 - 0.75 * share) * (0.35 + 0.65 * own.y) * step(0.02, side);
+    let deep = mix(wash * 0.35, streak, told);
+    out.stain = max(out.stain, (1.0 - (1.0 - wash) * (1.0 - 0.95 * clamp(deep, 0.0, 1.0))) * min(much, 1.0));
+  }
+  return out;
+}
+
+// How many more units have lost their faces there: asked at a unit's own MIDDLE, or half of
+// one has and half has not.
+fn fallen(row: vec4u, middle: vec2f) -> f32 {
+  return wetted(row, middle, 0.0).weak * ${f(WET.sunk / WET.weak)};
 }
 
 // What a course of units shows a pixel.
@@ -198,13 +278,11 @@ fn faced(cell: Unit, foot: vec2f, joint: f32, arris: f32, round: f32, tilt: f32,
 }
 
 // Units laid in courses to a gauge, each row \`slip\` of a unit along.
-fn laid(p: vec2f, slip: f32, foot: vec2f, unit: vec2f, joint: f32, arris: f32, tilt: f32, shade: f32,
-  deep: f32, sunk: f32, hole: f32, eye: vec2f, sun: vec2f) -> Laid {
+fn laid(p: vec2f, slip: f32, unit: vec2f) -> Unit {
   let row = floor(p.y / unit.y);
   let x = p.x / unit.x + slip;
   let col = floor(x);
-  let cell = Unit(vec2f(col, row), unit, (vec2f(x - col, p.y / unit.y - row) - 0.5) * unit);
-  return faced(cell, foot, joint, arris, 0.0, tilt, shade, deep, sunk, hole, eye, sun);
+  return Unit(vec2f(col, row), unit, (vec2f(x - col, p.y / unit.y - row) - 0.5) * unit);
 }
 
 // Where one joint lies, in units: a whole number and as far off it as \`wild\` lets it stray.
@@ -250,11 +328,15 @@ fn masoned(p: vec2f, back: WallBack) -> Unit {
 }
 
 // What a wall is built of, as its backing says it is laid.
-fn built(p: vec2f, back: WallBack, foot: vec2f, eye: vec2f, sun: vec2f) -> Laid {
+// \`row\` and \`x\` are \`wetted\`'s.
+fn built(p: vec2f, back: WallBack, row: vec4u, x: vec2f, foot: vec2f, eye: vec2f, sun: vec2f) -> Laid {
+  var cell: Unit;
   if (back.wild > 0.0) {
-    return faced(masoned(p, back), foot, back.joint, back.arris, back.round, back.tilt, back.shade, back.deep, back.sunk, back.hole, eye, sun);
+    cell = masoned(p, back);
+  } else {
+    cell = laid(p, halfBond(p.y, back.unit.y), back.unit);
   }
-  return laid(p, halfBond(p.y, back.unit.y), foot, back.unit, back.joint, back.arris, back.tilt, back.shade, back.deep, back.sunk, back.hole, eye, sun);
+  return faced(cell, foot, back.joint, back.arris, back.round, back.tilt, back.shade, back.deep, back.sunk + fallen(row, x - cell.at), back.hole, eye, sun);
 }
 
 // About how many metres of coat there are to the broken edge, under 0 past it. Off ONE slope
@@ -280,7 +362,7 @@ fn timbered(p: vec2f, foot: vec2f, eye: vec2f, sun: vec2f) -> Laid {
     let up = p.y - ${f(PAINT_PLANKED)};
     let plank = floor(up / PLANK.x);
     let own = plankOwn(plank);
-    out = laid(vec2f(p.x, up), own * 7.0 / PLANK.y, foot, PLANK.yx, ${[T.plank.joint, T.plank.arris, T.plank.tilt, T.plank.shade, T.plank.deep, T.plank.sunk, T.plank.hole].map(f).join(", ")}, eye, sun);
+    out = faced(laid(vec2f(p.x, up), own * 7.0 / PLANK.y, PLANK.yx), foot, ${[T.plank.joint, T.plank.arris, 0, T.plank.tilt, T.plank.shade, T.plank.deep, T.plank.sunk, T.plank.hole].map(f).join(", ")}, eye, sun);
     grain = vec2f(p.x + own * 31.0, up);
   } else {
     // In from the one long edge, and from the other.
@@ -406,12 +488,24 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
   let toward = vec3f(dot(uniforms.lightDir, along), dot(uniforms.lightDir, up), dot(uniforms.lightDir, n));
   let sun = toward.xy / min(toward.z, -0.15);
 
+  // The wall it is of, and what water has done here; a board and a slate have neither.
+  var row = vec4u(0u);
+  var x = vec2f(0.0);
+  var wet = Wet(0.0, vec2f(0.0), 0.0);
+  if (!(timber || slate)) {
+    row = wallRuns[u32(fragmentInputs.vWall + 0.5)];
+    x = p - bitcast<vec2f>(row.xy);
+    wet = wetted(row, x, foot.x);
+  }
+  let stained = mix(vec3f(1.0), ${v3(WET.dark)}, wet.stain);
+
   if (brick) {
     let eye = look * (1.0 - smoothstep(${f(R.brick.joint * 0.5)}, ${f(R.brick.joint * 1.5)}, reach));
-    let face = laid(p, halfBond(p.y, ${f(R.brick.unit[1])}), foot, ${v2(R.brick.unit)}, ${f(R.brick.joint)}, ${f(R.brick.arris)}, ${f(R.brick.tilt)}, ${f(R.brick.shade)},
-      ${f(R.brick.deep)}, ${f(R.brick.sunk)}, ${f(R.brick.hole)}, eye, sun);
+    let cell = laid(p, halfBond(p.y, ${f(R.brick.unit[1])}), ${v2(R.brick.unit)});
+    let face = faced(cell, foot, ${f(R.brick.joint)}, ${f(R.brick.arris)}, 0.0, ${f(R.brick.tilt)}, ${f(R.brick.shade)},
+      ${f(R.brick.deep)}, ${f(R.brick.sunk)} + fallen(row, x - cell.at), ${f(R.brick.hole)}, eye, sun);
     out.n = normalize(n - along * face.slope.x - up * face.slope.y);
-    out.tone = vec3f(face.tone * (1.0 - ${f(R.brick.recess)} * face.seam));
+    out.tone = stained * face.tone * (1.0 - ${f(R.brick.recess)} * face.seam);
     out.lit = face.lit;
     out.marks = 1.0 - face.seam;
     return out;
@@ -435,9 +529,9 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
 
   let back = WALL_BACKS[backing];
   if (kind == ${SURFACE_KINDS.indexOf("stone")}u) {
-    let face = built(p, back, foot, look * (1.0 - smoothstep(back.joint * 0.5, back.joint * 1.5, reach)), sun);
+    let face = built(p, back, row, x, foot, look * (1.0 - smoothstep(back.joint * 0.5, back.joint * 1.5, reach)), sun);
     out.n = normalize(n - along * face.slope.x - up * face.slope.y);
-    out.tone = vec3f(face.tone * (1.0 - back.recess * face.seam));
+    out.tone = stained * face.tone * (1.0 - back.recess * face.seam);
     out.lit = face.lit;
     out.marks = 1.0 - face.seam;
     return out;
@@ -446,14 +540,13 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
   // --- a coat, over what it was laid on ---
   // Where it goes first: the arris at either end of a wall, the foot the rain splashes,
   // and some walls sooner than others.
-  let inset = p.x - WALL_STRIDE * floor(p.x / WALL_STRIDE);
-  let ends = select(1.0, 0.0, fragmentInputs.vWall > LONGEST_WALL);
-  let corner = ends * (1.0 - smoothstep(0.0, ${f(R.coat.cornerReach)}, min(inset, fragmentInputs.vWall - inset)));
+  let corner = 1.0 - smoothstep(0.0, ${f(R.coat.cornerReach)}, min(x.x, bitcast<f32>(row.z) - x.x));
   let low = clamp(fragmentInputs.vBaked.z, 0.0, 1.0);
   let age = chipped(fragmentInputs.vPosW.xz / ${f(R.coat.ageMetres)}, 4.0).x - 0.5;
-  let weak = back.gone + ${f(R.coat.corner)} * corner + ${f(R.coat.foot)} * low * low + ${f(R.coat.age)} * age;
+  let weak = back.gone + wet.weak + ${f(R.coat.corner)} * corner + ${f(R.coat.foot)} * low * low + ${f(R.coat.age)} * age;
   let fine = 1.0 - smoothstep(${f(R.coat.chip * 0.35)}, ${f(R.coat.chip)}, reach);
-  let coat = coatLeft(p, weak, fine);
+  let coat = coatLeft(p, weak, wet.pull, fine);
+  out.tone = stained;
   // Metres to the broken edge, on the slope there.
   let d = coat.x / max(length(coat.yz), 0.2);
   let bare = clamp(0.5 - d / max(reach, 1e-5), 0.0, 1.0);
@@ -478,7 +571,7 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
         let slope = down / max(length(down), 1e-5) * 1.8 * side * within;
         out.n = normalize(n - along * slope.x - up * slope.y);
         out.lit = 1.0 - within * shut * (1.0 - side);
-        out.tone = vec3f(1.0 - 0.35 * within);
+        out.tone = stained * (1.0 - 0.35 * within);
         out.marks = 1.0 - within;
       }
     }
@@ -496,13 +589,13 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
   var above = 0.0;
   for (var i = 1.0; i <= steps; i += 1.0) {
     let to = i / steps;
-    hit = coatLeft(p + travel * to, weak, fine);
+    hit = coatLeft(p + travel * to, weak + dot(wet.pull, travel * to), wet.pull, fine);
     if (coatDeep(hit, back.thick) < to) {
       // Halved, always keeping the side that is in the coat.
       t = to;
       for (var j = 0; j < 4; j++) {
         let mid = 0.5 * (above + t);
-        let there = coatLeft(p + travel * mid, weak, fine);
+        let there = coatLeft(p + travel * mid, weak + dot(wet.pull, travel * mid), wet.pull, fine);
         if (coatDeep(there, back.thick) < mid) {
           t = mid;
           hit = there;
@@ -522,7 +615,8 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
     var over = -1.0;
     for (var i = 0.0; i < 3.0; i += 1.0) {
       let s = t * i / 3.0;
-      let there = coatLeft(q + sun * ((t - s) * back.thick), weak, fine);
+      let toLight = sun * ((t - s) * back.thick);
+      let there = coatLeft(q + toLight, weak + dot(wet.pull, travel * t + toLight), wet.pull, fine);
       over = max(over, (coatOver(there) + s * back.thick * ${f(R.coat.batter)}) / max(reach, 1e-5));
     }
     out.lit = 1.0 - bare * smoothstep(-0.5, 0.5, over);
@@ -532,17 +626,17 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
     out.n = normalize(n - (along * side.x + up * side.y) * bare);
     let own = select(back.core.w, 0.0, mud);
     out.bare = vec4f(back.core.rgb, own * bare);
-    out.tone = vec3f(mix(1.0, ${f(R.coat.core)}, bare * (1.0 - own)));
+    out.tone = stained * mix(1.0, ${f(R.coat.core)}, bare * (1.0 - own));
     out.marks = 1.0 - bare;
     return out;
   }
   let backEye = look * (1.0 - smoothstep(back.joint * 0.5, back.joint * 1.5, reach));
-  let face = built(q, back, foot, backEye, sun);
+  let face = built(q, back, row, x + travel * t, foot, backEye, sun);
   // Close in under the edge it sees less of the sky.
   let under = smoothstep(-0.5, 0.5, (coatOver(hit) + back.thick * 1.3) / max(reach, 1e-5));
   out.n = normalize(n - (along * face.slope.x + up * face.slope.y) * bare);
   out.bare = vec4f(back.color, select(bare, 0.0, mud));
-  out.tone = mix(vec3f(1.0), select(vec3f(1.0), ${v3(R.tone)}, mud) * face.tone * (1.0 - back.recess * face.seam) * (1.0 - ${f(R.coat.cavity)} * under), bare);
+  out.tone = stained * mix(vec3f(1.0), select(vec3f(1.0), ${v3(R.tone)}, mud) * face.tone * (1.0 - back.recess * face.seam) * (1.0 - ${f(R.coat.cavity)} * under), bare);
   out.marks = 1.0 - bare;
   out.lit *= mix(1.0, face.lit, bare);
   if (backing == REBAR) {

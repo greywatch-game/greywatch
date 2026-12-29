@@ -1965,7 +1965,11 @@ src/
                         #   a pen on a canvas
     paintLayout.ts      # Where each lies: every world vertex's place on its
                         #   tile, in metres, written into `uv` after the merge; and
-                        #   where a WALL with relief starts and how broad it is
+                        #   which WALL with relief it is on
+    wallRuns.ts         # WallBook: every such wall by its number, and where
+                        #   water runs down it — off the ends of a sill, a hood,
+                        #   a spout, and from its eave — found in the finished
+                        #   geometry and packed into the table the shader reads
     vertexShading.ts    # The world's baked vertex-colour buffer, written after
                         #   every merge and before the upload: AO in the ALPHA,
                         #   the world mark in the GREEN, the wind's sway weight

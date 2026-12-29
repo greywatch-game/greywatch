@@ -7378,11 +7378,30 @@ down to its bars. It is on with the Painted detail setting and off with it.
 - **`world/paintLayout.ts` says where a wall ENDS.** A builder cuts a wall up round its
   windows and the merge keeps nothing of it, so the faces of one plane that touch are
   gathered back into one wall, laid from its own left end in a stretch of `uv.x` to itself
-  (`WALL_STRIDE`), with its breadth in `uv2.y` on every vertex. The stretch is a whole number
+  (`WALL_STRIDE`), with its NUMBER in `uv2.y` on every vertex. The stretch is a whole number
   of tiles, so the painted bricks and the laid ones are the same bricks. 0 is no wall: a
   round thing, a level face, a scrap under `WALL_KINDS`' least, and every surface that is
-  not the world's. A wall past 60 m does not fit a stretch: it is laid
-  in world metres and only its ends are not looked for.
+  not the world's. A wall past 60 m does not fit a stretch and is laid in world metres.
+- **What else is to be known of a wall is a ROW of a table, not a vertex's** (`world/wallRuns.ts`).
+  A wall's face is one rectangle however much happens on it, so four corners can say nothing of a
+  sill in the middle. Its row holds its left end, its foot, its breadth and the cells its runs are found
+  by; the shader reads it by number out of `wallRuns`, a storage buffer in the world
+  material's group (`CEL_MATERIAL_TABLES`), which costs none of the sixteen textures. The factory holds
+  the words (`setWallRuns`) and `WorldBlocks` uploads them when the map is cut.
+- **It breaks where the WATER runs.** Whatever stands 8 cm proud of a wall and is as long as a sill
+  sheds at its two ends, and an eave leaks somewhere about every eight metres. Down each run the coat goes
+  sooner (`weak`), more bricks and stones have lost their faces (`sunk`), and a stain runs down: a
+  faint wash with darker streaks in it, no two one breadth, drawn out to nothing. **Nothing hangs level
+  past the end of what it ran off**: a run knows which way that is (`past`), and out there the wet begins
+  lower the further out it is, since half of a stain with a ruled top is a stain in mid-air. The ledge
+  has to END, too: a window's own bars butt against its jambs and shed nothing (`post`). **The ledges are FOUND, never declared**: an underside of two triangles against a wall's
+  plane is one, so a new builder's sill sheds with nothing said, and a corner stone, 5 to 7 cm
+  proud, does not. **Nothing runs where a roof stands over it**, by the test that keeps the
+  grime outside (`shelterOf`), so a shelf and a mantelpiece are dry.
+- **What a run does to the coat is a WEDGE**, worst a hand below where it starts, so its contours are straight as the coat's are, and its slope goes with it
+  (`pull`): the march for a broken edge reads the coat up to a hand away, and one read with the run's
+  strength here and not there tears. **A unit's lost face is asked at the unit's own middle**
+  (`fallen`), or half a brick has gone and half has not.
 - **What is under a pixel goes to its MEAN**: a joint to its share of the course, a brick's
   own tone and lean to none. A wall keeps its value down the whole street, and nothing in
   it crawls. The lean goes first, because the bands make a step of it.
@@ -7404,7 +7423,8 @@ beams are read at a creep under half a pixel**, 2.5 mm: a boarded shed at 5 m 0.
 with its painted grain alone, and a townhouse's framing 0.43% against 0.41%. A slate roof at the
 full creep is 0.29% (0.28%). Stone and concrete at that small creep: a field wall at 8 m 0.19%
 (0.16%), a chapel among grass 1.43% (1.41%, the grass's), Coldharbour's towers from 50 m 0.20%
-(0.09%), a blast wall 0.03% (0.03%).
+(0.09%), a blast wall 0.03% (0.03%). The runs add nothing to it: 0.19, 0.15 and 0.13% on three fronts,
+0.19, 0.14 and 0.13% with them dry.
 
 **What it costs**, on the RTX box, the relief alone against the marks without it, one page,
 interleaved, lower quartiles: `gpu.frame` at 3840x2160 and render scale 1 rises 0.09 ms down
@@ -7414,9 +7434,10 @@ the frame costs the same: 0.12 ms for a limewashed house, 0.13 ms for render ove
 for a timber frame's laths. Timber is the dearest: 0.46 ms with a boarded wall filling the
 frame (10 ms), 0.37 ms with a townhouse's framing and 0.12 ms down a street of it; a slate roof is
 0.14 ms. With the frame full of it, dry stone is 0.19 ms, a smelter's blocks 0.25 ms, a blast wall's
-concrete 0.25 ms and a chapel's rubble 0.28 to 0.49 ms. **Read the card's
+concrete 0.25 ms and a chapel's rubble 0.28 to 0.49 ms. The runs are 0.03 to 0.08 ms of any of these. **Read the card's
 clock beside it**: a run begun on an idle card read 15 ms for that same wall. Gathering the
-walls is 0.12 s of Sarab's build and less elsewhere. No phone has been measured, and a finger's
+walls is 0.12 s of Sarab's build and finding where water runs down them as much again (11,000 walls,
+20,000 runs, 1 MB), and less elsewhere. No phone has been measured, and a finger's
 machine has it off by default with the marks.
 
 ## The rim of a road
