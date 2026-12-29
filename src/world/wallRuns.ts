@@ -1,11 +1,12 @@
 /**
- * wallRuns.ts — Where WATER RUNS down the world's walls: off the two ends of whatever
- * stands proud of one, and here and there from its eave where a gutter has failed.
+ * wallRuns.ts — Where WATER RUNS down the world's walls and where SOOT goes up them: off
+ * the two ends of whatever stands proud of one, here and there from its eave where a gutter
+ * has failed, and over anything that burns beside it.
  * Owns: `WallBook` — every relief wall's NUMBER, its record, the runs down it and the cells a
  * pixel finds them by — and the one array of words the shader reads it all from (`words`).
  * Invariants: a ledge is found in the finished geometry and never declared, so a new builder's
- * sill has its runs with nothing said; nothing runs where a roof stands over it (`dry`), so
- * none is indoors; every choice is a hash of where the thing stands, so a map is the same on
+ * sill has its runs with nothing said; no water runs where a roof stands over it (`dry`), so
+ * none is indoors, where most of the soot is; every choice is a hash of where the thing stands, so a map is the same on
  * every load; the scatter's walls have a number and no runs, being laid in their own space.
  * Never: writes a vertex (`world/paintLayout.ts` writes the number); reads a builder, a
  * material or a colour; touches anything the authority reads.
@@ -15,6 +16,7 @@ import { CONFIG } from "../config";
 import { hash } from "./paintLayout";
 
 const W = CONFIG.graphics.wallRelief.water;
+const S = CONFIG.graphics.wallRelief.soot;
 
 /** Bits of a record's last word: which cell is its first, how many across, how many up. */
 const ACROSS_BITS = 6;
@@ -37,19 +39,41 @@ interface Wall {
   readonly r1: number;
   /** Which way it faces, over the ground, and how far along that way it stands; null is no upright wall in its place. */
   readonly face: readonly [nx: number, nz: number, off: number] | null;
+  /** The faces it was cut into, in its own ways. */
+  readonly cut: readonly Cut[];
   runs: Run[];
+}
+
+/** One face of a wall: how far along it reaches, and up. */
+interface Cut {
+  readonly s0: number;
+  readonly s1: number;
+  readonly r0: number;
+  readonly r1: number;
+}
+
+/** Something burning: the middle of its top, which way it lies over the ground and half of each breadth. */
+export interface Fire {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly ux: number;
+  readonly uz: number;
+  readonly long: number;
+  readonly short: number;
 }
 
 /**
  * Metres from the wall's left end and its foot; how far down it goes, and how hard, under 2; and
- * which way along the wall is PAST the end it comes off, 0 for an eave's.
+ * which way along the wall is PAST the end it comes off, 0 for an eave's. SOOT is one with that
+ * at 2: it goes UP, no further than `down`, and `hard` is half its breadth where it starts, metres.
  */
 interface Run {
   readonly x: number;
   readonly y: number;
   readonly down: number;
   readonly hard: number;
-  readonly past: -1 | 0 | 1;
+  readonly past: -1 | 0 | 1 | 2;
 }
 
 /** The underside of something: its middle, its long way over the ground and half of each breadth. */
@@ -96,11 +120,17 @@ export class WallBook {
   private readonly walls: Wall[] = [];
   private readonly ledges: Ledge[] = [];
   private readonly posts = new Map<number, Post[]>();
+  private readonly fires: Fire[] = [];
 
-  /** Files a wall and hands back its number, from 1. `face` as `Wall.face`'s. */
-  wall(left: number, s0: number, s1: number, r0: number, r1: number, face: Wall["face"]): number {
-    this.walls.push({ left, s0, s1, r0, r1, face, runs: [] });
+  /** Files a wall and hands back its number, from 1. `face` as `Wall.face`'s, `cut` as its own, which may still be added to. */
+  wall(left: number, s0: number, s1: number, r0: number, r1: number, face: Wall["face"], cut: readonly Cut[]): number {
+    this.walls.push({ left, s0, s1, r0, r1, face, cut, runs: [] });
     return this.walls.length;
+  }
+
+  /** Files something burning. */
+  fire(fire: Fire): void {
+    this.fires.push(fire);
   }
 
   /**
@@ -187,7 +217,70 @@ export class WallBook {
       const walls = near.get(square(ledge.x, ledge.z));
       if (walls) this.sheds(ledge, walls, dry);
     }
+    for (const fire of this.fires) this.smokes(fire, near);
     return this.pack();
+  }
+
+  /**
+   * The soot of one fire, up every wall it stands against or burns in an opening of, as far as
+   * whatever is over it: a mantel throws the smoke out into the room.
+   */
+  private smokes(fire: Fire, near: ReadonlyMap<number, readonly Wall[]>): void {
+    const { x, y, z } = fire;
+    const walls = new Set<Wall>();
+    for (const dx of [-S.reach, S.reach]) {
+      for (const dz of [-S.reach, S.reach]) for (const wall of near.get(square(x + dx, z + dz)) ?? []) walls.add(wall);
+    }
+    const sooted: { wall: Wall; s: number; from: number }[] = [];
+    for (const wall of walls) {
+      const [nx, nz, off] = wall.face!;
+      const out = x * nx + z * nz - off;
+      const s = x * nz - z * nx;
+      if (s < wall.s0 || s > wall.s1 || out > S.reach || out < -S.behind) continue;
+      if (wall.r1 < y + 0.3 || wall.r0 > y + S.head) continue;
+      // Behind the wall's face it is a hearth only if there is no wall in front of it: the
+      // outside of a chimney is as near its fire as the inside is.
+      const over = wall.cut.filter((c) => s > c.s0 && s < c.s1);
+      if (out <= 0 && over.some((c) => y > c.r0 && y < c.r1)) continue;
+      // It blackens from the head of its opening up, and in front of a wall from its own top.
+      const from = out > 0 ? y : over.reduce((least, c) => (c.r0 >= y ? Math.min(least, c.r0) : least), Infinity);
+      if (from <= y + S.head) sooted.push({ wall, s, from });
+    }
+    for (const { wall, s, from } of sooted) {
+      const [nx, nz] = wall.face!;
+      // The front of what it burns in, or the fire itself where that is nothing.
+      let front = x * nx + z * nz;
+      for (const { wall: other } of sooted) {
+        const [ox, oz, off] = other.face!;
+        if (ox * nx + oz * nz > 0.999) front = Math.max(front, off);
+      }
+      const stop = this.shelf(y, s, nx, nz, front) - from;
+      const turn = Math.abs(fire.ux * nx + fire.uz * nz);
+      const broad = Math.sqrt(1 - Math.min(1, turn * turn)) * fire.long + turn * fire.short;
+      const half = Math.min(1.4, Math.max(0.25, broad));
+      const down = Math.min(stop, S.rise[0] + S.rise[1] * half);
+      if (down < 0.05 || from + down < wall.r0) continue;
+      wall.runs.push({ x: s - wall.s0, y: from - wall.r0, down, hard: half, past: 2 });
+    }
+  }
+
+  /**
+   * How high the lowest thing is that stands over a fire at `(y, s)` and out past the `front` of
+   * its hearth, to someone facing `(-nx, -nz)`. A lintel is flush with that and stops nothing.
+   */
+  private shelf(y: number, s: number, nx: number, nz: number, front: number): number {
+    let least = Infinity;
+    for (const ledge of this.ledges) {
+      if (ledge.y >= least || ledge.y < y + 0.1) continue;
+      const along = ledge.x * nz - ledge.z * nx;
+      const out = ledge.x * nx + ledge.z * nz - front;
+      if (Math.abs(along - s) > ledge.long || Math.abs(out) > ledge.long) continue;
+      const turn = Math.abs(ledge.ux * nx + ledge.uz * nz);
+      if (turn > 0.1 && turn < 0.995) continue;
+      const [half, reach] = turn < 0.5 ? [ledge.long, ledge.short] : [ledge.short, ledge.long];
+      if (Math.abs(along - s) < half && out - reach < 0.03 && out + reach > 0.06) least = ledge.y;
+    }
+    return least;
   }
 
   /** The runs off a ledge's two ends, down the outermost wall it stands on. */
@@ -277,9 +370,11 @@ export class WallBook {
       record[at + 3] = cells.length * 2 ** (ACROSS_BITS + UP_BITS) + across * 2 ** UP_BITS + up;
       const mine: number[][] = Array.from({ length: across * up }, () => []);
       for (const run of wall.runs) {
-        const wide = W.wide[0] + W.wide[1] * run.hard;
+        const soot = run.past === 2;
+        const wide = soot ? run.hard * 1.8 : W.wide[0] + W.wide[1] * run.hard;
+        const [low, high] = soot ? [run.y - run.hard, run.y + run.down] : [run.y - run.down, run.y + W.rise];
         const within = (v: number, most: number): number => Math.max(0, Math.min(most - 1, Math.floor(v)));
-        for (let y = within((run.y - run.down) / ch, up); y <= within((run.y + W.rise) / ch, up); y++) {
+        for (let y = within(low / ch, up); y <= within(high / ch, up); y++) {
           for (let x = within((run.x - wide) / cw, across); x <= within((run.x + wide) / cw, across); x++) mine[y * across + x].push(runs.length);
         }
         runs.push(run);
@@ -305,7 +400,9 @@ export class WallBook {
   }
 
   /** What is in it, for a build's report. */
-  get size(): { walls: number; ledges: number; runs: number } {
-    return { walls: this.walls.length, ledges: this.ledges.length, runs: this.walls.reduce((n, w) => n + w.runs.length, 0) };
+  get size(): { walls: number; ledges: number; runs: number; fires: number; sooted: number } {
+    const runs = this.walls.flatMap((w) => w.runs);
+    const sooted = runs.filter((r) => r.past === 2).length;
+    return { walls: this.walls.length, ledges: this.ledges.length, runs: runs.length - sooted, fires: this.fires.length, sooted };
   }
 }

@@ -1969,7 +1969,10 @@ src/
     wallRuns.ts         # WallBook: every such wall by its number, and where
                         #   water runs down it — off the ends of a sill, a hood,
                         #   a spout, and from its eave — found in the finished
-                        #   geometry and packed into the table the shader reads
+                        #   geometry and packed into the table the shader reads;
+                        #   and where soot goes up it, over a fire
+    burning.ts          # Which of a structure's parts burn, by the colour they
+                        #   are drawn in, for the soot above
     vertexShading.ts    # The world's baked vertex-colour buffer, written after
                         #   every merge and before the upload: AO in the ALPHA,
                         #   the world mark in the GREEN, the wind's sway weight

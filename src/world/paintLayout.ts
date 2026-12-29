@@ -218,6 +218,7 @@ function layWalls(faces: WallFace[], book: WallBook, placed: boolean): void {
     all[3] = Math.max(all[3], face.r1);
   }
   const numbers = new Map<WallFace, number>();
+  const cuts = new Map<WallFace, WallFace[]>();
   for (const face of faces) {
     const wall = wallOf(face);
     const [s0, s1, r0, r1] = span.get(wall)!;
@@ -228,9 +229,12 @@ function layWalls(faces: WallFace[], book: WallBook, placed: boolean): void {
     let number = numbers.get(wall);
     if (number === undefined) {
       const upright = placed && Math.abs(face.ny) < 0.02;
-      number = book.wall(s0 + shift, s0, s1, r0, r1, upright ? [face.nx, face.nz, face.off] : null);
+      const cut: WallFace[] = [];
+      cuts.set(wall, cut);
+      number = book.wall(s0 + shift, s0, s1, r0, r1, upright ? [face.nx, face.nz, face.off] : null, cut);
       numbers.set(wall, number);
     }
+    cuts.get(wall)!.push(face);
     for (let v = face.lo; v <= face.hi; v++) {
       face.uv[v * 2] += shift;
       face.uv2[v * 2 + 1] = number;

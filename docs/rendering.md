@@ -7397,7 +7397,19 @@ down to its bars. It is on with the Painted detail setting and off with it.
   has to END, too: a window's own bars butt against its jambs and shed nothing (`post`). **The ledges are FOUND, never declared**: an underside of two triangles against a wall's
   plane is one, so a new builder's sill sheds with nothing said, and a corner stone, 5 to 7 cm
   proud, does not. **Nothing runs where a roof stands over it**, by the test that keeps the
-  grime outside (`shelterOf`), so a shelf and a mantelpiece are dry.
+  grime outside (`shelterOf`), so a shelf and a mantelpiece are dry. An eave's leak has no edge to
+  hug, so its head is ragged and its wash softer than a sill's.
+- **It is BLACK over what burns** (`wallRelief.soot`). A fire is found by the colour it is drawn in
+  (`EMBER`, `world/burning.ts`), asked of a structure's parts before the merge puts that colour in the
+  palette, and never declared: a new builder's coals blacken their own hearth. It takes every wall it
+  stands within a metre in front of, from its own top up, and every wall it burns in an OPENING of,
+  from that opening's head up. **A MANTEL stops it** (`shelf`): the smoke rises until something over the
+  fire stands out past the front of its hearth, is thrown into the room there, and leaves what is above clean;
+  a lintel is flush with that front and stops nothing, so a furnace blackens its own and the wall over it. **A wall that is whole in front of a
+  fire is not sooted**, or the street side of every chimney would be. It is a run in the same table
+  that goes up instead of down (`past` 2), drawn in tongues, in four tones worked into each other.
+  A wall with no relief, a hearth's back or a furnace's lintel, still has a number and takes the soot,
+  and nothing else. A lantern hangs clear of its wall and leaves none.
 - **What a run does to the coat is a WEDGE**, worst a hand below where it starts, so its contours are straight as the coat's are, and its slope goes with it
   (`pull`): the march for a broken edge reads the coat up to a hand away, and one read with the run's
   strength here and not there tears. **A unit's lost face is asked at the unit's own middle**
@@ -7424,7 +7436,8 @@ with its painted grain alone, and a townhouse's framing 0.43% against 0.41%. A s
 full creep is 0.29% (0.28%). Stone and concrete at that small creep: a field wall at 8 m 0.19%
 (0.16%), a chapel among grass 1.43% (1.41%, the grass's), Coldharbour's towers from 50 m 0.20%
 (0.09%), a blast wall 0.03% (0.03%). The runs add nothing to it: 0.19, 0.15 and 0.13% on three fronts,
-0.19, 0.14 and 0.13% with them dry.
+0.19, 0.14 and 0.13% with them dry. Soot adds nothing
+either: none on a hearth's sooted stone, and 0.01% on a furnace wall with it or without.
 
 **What it costs**, on the RTX box, the relief alone against the marks without it, one page,
 interleaved, lower quartiles: `gpu.frame` at 3840x2160 and render scale 1 rises 0.09 ms down
@@ -7434,7 +7447,8 @@ the frame costs the same: 0.12 ms for a limewashed house, 0.13 ms for render ove
 for a timber frame's laths. Timber is the dearest: 0.46 ms with a boarded wall filling the
 frame (10 ms), 0.37 ms with a townhouse's framing and 0.12 ms down a street of it; a slate roof is
 0.14 ms. With the frame full of it, dry stone is 0.19 ms, a smelter's blocks 0.25 ms, a blast wall's
-concrete 0.25 ms and a chapel's rubble 0.28 to 0.49 ms. The runs are 0.03 to 0.08 ms of any of these. **Read the card's
+concrete 0.25 ms and a chapel's rubble 0.28 to 0.49 ms. The runs are 0.03 to 0.08 ms of any of these, and up
+to 0.16 ms with a sooted furnace wall filling the frame. **Read the card's
 clock beside it**: a run begun on an idle card read 15 ms for that same wall. Gathering the
 walls is 0.12 s of Sarab's build and finding where water runs down them as much again (11,000 walls,
 20,000 runs, 1 MB), and less elsewhere. No phone has been measured, and a finger's

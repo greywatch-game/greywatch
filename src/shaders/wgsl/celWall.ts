@@ -29,6 +29,7 @@ import { BACKINGS, SURFACE_KINDS, type Backing } from "../../world/surfaceKinds"
 const R = CONFIG.graphics.wallRelief;
 const T = R.timber;
 const WET = R.water;
+const SOOT = R.soot;
 /** The slope a coat's noise has at a broken edge, on the whole: what turns it into metres. */
 const EDGE_SLOPE = 0.7;
 const f = (v: number): string => v.toFixed(5);
@@ -111,17 +112,18 @@ fn coatLeft(p: vec2f, weak: f32, pull: vec2f, fine: f32) -> vec3f {
 }
 
 // What water has done to a wall at one place: how much poorer it is and how fast that
-// grows along and up, and the stain on it, 0 to 1.
+// grows along and up, and the stain on it, 0 to 1. And what a fire has: the soot.
 struct Wet {
   weak: f32,
   pull: vec2f,
   stain: f32,
+  soot: f32,
 }
 
 // The water down wall \`number\` of \`wallRuns\` (\`world/wallRuns.ts\`) at \`x\`, metres from its left
 // end and its foot.
 fn wetted(row: vec4u, x: vec2f, foot: f32) -> Wet {
-  var out = Wet(0.0, vec2f(0.0), 0.0);
+  var out = Wet(0.0, vec2f(0.0), 0.0, 0.0);
   let across = (row.w >> 8u) & 63u;
   let up = row.w & 255u;
   if (across == 0u) {
@@ -141,12 +143,31 @@ fn wetted(row: vec4u, x: vec2f, foot: f32) -> Wet {
   let told = 1.0 - smoothstep(0.3, 0.9, foot * ${f(1 / WET.lane)});
   for (var i = first; i < first + (word & 255u); i++) {
     // Where it starts, how far down it goes; and how hard, with which way is PAST the end of
-    // what it runs off: -1 or 1, and 0 for an eave, which has none.
+    // what it runs off: -1 or 1, and 0 for an eave, which has none. 2 is no water.
     let run = bitcast<vec4f>(wallRuns[i]);
     let way = floor(run.w * 0.5) - 1.0;
     let much = run.w - 2.0 * (way + 1.0);
-    let wide = ${f(WET.wide[0])} + ${f(WET.wide[1])} * much;
     let d = x - run.xy;
+    if (way == 2.0) {
+      // Soot: up from a fire \`much\` metres to either side, broader and thinner as it goes, in
+      // tongues, and a little of it round the sides of what it came out of. A mantel cuts it
+      // off short, in the thick of it.
+      if (d.y > run.z) {
+        continue;
+      }
+      let t = d.y / (${f(SOOT.rise[0])} + ${f(SOOT.rise[1])} * much);
+      let lick = chipped(d / much * vec2f(1.7, 0.55) + run.xy, 26.0).x * 0.7 + chipped(d / much * vec2f(4.6, 1.5) + run.yx, 27.0).x * 0.3;
+      let edge = 1.0 - abs(d.x) / (much * (1.05 + 0.6 * max(t, 0.0)));
+      let thick = clamp(edge * 1.5 + (lick - 0.5) * 1.3, 0.0, 1.0);
+      let thin = 1.0 - smoothstep(0.0, min(0.2 + 1.3 * lick, 1.0), max(t, -d.y / much));
+      // In four tones, each worked into the next, as a brush leaves it; and from where one is
+      // under a pixel, their mean.
+      let tones = thick * thin * 4.0;
+      let edged = clamp((fract(tones) - 0.5) / clamp(foot * 5.0 / much, 0.45, 1.0) + 0.5, 0.0, 1.0);
+      out.soot = max(out.soot, (floor(tones) + edged) * 0.25 * mix(0.6, 0.88, clamp(much * 2.0, 0.0, 1.0)));
+      continue;
+    }
+    let wide = ${f(WET.wide[0])} + ${f(WET.wide[1])} * much;
     let fall = -d.y;
     let side = 1.0 - abs(d.x) / wide;
     if (side <= 0.0 || fall <= ${f(-WET.rise)} || fall >= run.z) {
@@ -162,13 +183,15 @@ fn wetted(row: vec4u, x: vec2f, foot: f32) -> Wet {
     out.pull += hard * vec2f(-sign(d.x) * tall / wide, side * select(1.0 / (run.z - ${f(WET.rise)}), ${f(-1 / (WET.rise * 2))}, climb < sink));
     // Past the end nothing hangs level: the further out, the lower the wet begins.
     let past = max(select(d.x * way, abs(d.x), way == 0.0), 0.0);
-    let start = past * 2.6;
+    // An eave's has no edge to hug: it comes from wherever the wet found a way.
+    let start = select(past * 2.6, past * 1.3 + (ragged + 0.5) * 0.35, way == 0.0);
     let gone = (fall - start) / max(run.z - start, 0.05);
     if (gone <= 0.0 || gone >= 1.0) {
       continue;
     }
     let reach = max(foot, 0.002) / wide;
-    let wash = clamp((side - gone * (0.9 + ragged) - 0.12 - ragged * 0.3) / (reach + 0.05) + 0.5, 0.0, 1.0)
+    let soft = select(vec2f(0.05, 0.5), vec2f(0.35, 0.3), way == 0.0);
+    let wash = clamp((side - gone * (0.9 + ragged) - 0.12 - ragged * 0.3) / (reach + soft.x) + soft.y, 0.0, 1.0)
       * clamp(gone * 22.0, 0.0, 1.0) * (1.0 - gone) * 0.7;
     // A streak: thin where it starts, broadest a little under that, and drawn out to nothing.
     let head = start + own.x * 0.09 * (1.0 + 2.0 * past / wide);
@@ -457,10 +480,19 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
   let mud = kind == ${SURFACE_KINDS.indexOf("mud")}u;
   let timber = kind == ${SURFACE_KINDS.indexOf("timber")}u;
   let slate = kind == ${SURFACE_KINDS.indexOf("slate")}u;
-  if (!(brick || timber || slate || backing > 0u) || fragmentInputs.vWall <= 0.0) {
+  if (fragmentInputs.vWall <= 0.0) {
     return out;
   }
   let p = fragmentInputs.vPaint;
+  if (!(brick || timber || slate || backing > 0u)) {
+    // A wall with no relief of its own, a hearth's back or a lintel, has a number all the same
+    // if it is of a kind that can have: a fire blackens it, and nothing else is told of it.
+    if (kind == ${SURFACE_KINDS.indexOf("stone")}u || kind == ${SURFACE_KINDS.indexOf("plaster")}u || kind == ${SURFACE_KINDS.indexOf("concrete")}u) {
+      let row = wallRuns[u32(fragmentInputs.vWall + 0.5)];
+      out.tone = mix(vec3f(1.0), ${v3(SOOT.dark)}, wetted(row, p - bitcast<vec2f>(row.xy), length(vec2f(dpdx(p.x), dpdy(p.x)))).soot);
+    }
+    return out;
+  }
   let gx = dpdx(p);
   let gy = dpdy(p);
   // How far one pixel reaches over the wall, along and up.
@@ -491,13 +523,13 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
   // The wall it is of, and what water has done here; a board and a slate have neither.
   var row = vec4u(0u);
   var x = vec2f(0.0);
-  var wet = Wet(0.0, vec2f(0.0), 0.0);
+  var wet = Wet(0.0, vec2f(0.0), 0.0, 0.0);
   if (!(timber || slate)) {
     row = wallRuns[u32(fragmentInputs.vWall + 0.5)];
     x = p - bitcast<vec2f>(row.xy);
     wet = wetted(row, x, foot.x);
   }
-  let stained = mix(vec3f(1.0), ${v3(WET.dark)}, wet.stain);
+  let stained = mix(vec3f(1.0), ${v3(WET.dark)}, wet.stain) * mix(vec3f(1.0), ${v3(SOOT.dark)}, wet.soot);
 
   if (brick) {
     let eye = look * (1.0 - smoothstep(${f(R.brick.joint * 0.5)}, ${f(R.brick.joint * 1.5)}, reach));

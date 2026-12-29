@@ -1966,6 +1966,20 @@ export const graphics = {
       dark: [0.45, 0.46, 0.42],
       cell: [2, 2.5],
     },
+    /**
+     * SOOT, up the wall over anything that burns: a fire standing within `reach` metres in front of
+     * it, or as far as `behind` it in an opening of its own whose head is within `head` of the
+     * fire; for `rise` metres and so much more
+     * for each metre of half its breadth. `dark` is what the thick of it leaves of the wall's
+     * colour.
+     */
+    soot: {
+      reach: 1.1,
+      behind: 0.75,
+      head: 2.1,
+      rise: [1.5, 1.7],
+      dark: [0.17, 0.155, 0.15],
+    },
     /** What mud brick is of the colour of the mud coat over it. */
     tone: [0.82, 0.79, 0.76],
     coat: {

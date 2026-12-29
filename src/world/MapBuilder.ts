@@ -57,6 +57,7 @@ import { bakeVertexShading, shadeVertices, shadingContext, shelterOf, takesShadi
 import { swayLayerOf } from "./sway";
 import { layPaint } from "./paintLayout";
 import { WallBook } from "./wallRuns";
+import { burningOf } from "./burning";
 import { backingOf, surfaceKindOf } from "./surfaceKinds";
 import { begin as beginProfile, record, since } from "./buildProfile";
 import type { LightingSystem } from "../systems/LightingSystem";
@@ -1050,6 +1051,9 @@ export class MapBuilder {
       // asked at all — its footprint is `this.roads`, which feathers the grass
       // into the verge where a box would cut it off square.
       if (!isRoad) this.recordParts(built, origin, rotY, terrain);
+      // …and what of it burns, which soots the wall it stands by (`wallRuns.ts`): asked of
+      // the parts too, whose colour is gone once they are merged.
+      for (const fire of burningOf(built.meshes, origin, rotY)) this.wallBook.fire(fire);
 
       for (const merged of mergeByMaterial(admitted.meshes, p.kind, { mint })) {
         place(merged.part, origin, rotY);
