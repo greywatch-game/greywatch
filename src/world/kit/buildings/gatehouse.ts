@@ -9,10 +9,15 @@ import {
   Build,
   type BuildParams,
   type Structure,
-  DARK_STONE,
   STONE,
   TIMBER,
 } from "../core";
+
+/**
+ * The gate's own squared blocks (`surfaceKinds.ts`' `block`): `DARK_STONE` a hair off, which is the
+ * core behind the modelled stones of a ruin and may not be coursed.
+ */
+const GATE_STONE = "#3e4440";
 
 /**
  * Home-spawn gatehouse: a barricaded stone arch on the valley road. Not
@@ -29,10 +34,10 @@ export function buildGatehouse(
   const t = 1.2;
 
   for (const sx of [-1, 1]) {
-    b.wall(4, h, 4, (sx * w) / 2, h / 2, 0, DARK_STONE);
+    b.wall(4, h, 4, (sx * w) / 2, h / 2, 0, GATE_STONE);
     b.box(5, 0.6, 5, (sx * w) / 2, h, 0, STONE);
   }
-  b.wall(w - 4, 2.2, t, 0, h - 1.1, 0, STONE); // arch lintel
+  b.wall(w - 4, 2.2, t, 0, h - 1.1, 0, GATE_STONE); // arch lintel
   // Sandbag/timber barricades flanking the road.
   for (const sx of [-1, 1]) {
     for (let i = 0; i < 3; i++) {

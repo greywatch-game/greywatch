@@ -112,8 +112,8 @@ export function buildStoneWall(
     const x = (s.x0 + s.x1) / 2;
     const top = s.ground + h;
     b.wall(w, top - s.base, 0.5, x, (top + s.base) / 2, 0, MOSS_STONE);
-    // Capstones, and a stouter pier every few metres: the silhouette is what
-    // sells dry stone, since the shader gives it no texture.
+    // Capstones, and a stouter pier every few metres: the shader lays the stones on the face
+    // (`surfaceKinds.ts`' `drystone`), and it cannot move a silhouette.
     b.box(w, 0.18, 0.66, x, top + 0.09, 0, DARK_STONE);
   }
   for (const j of run.joints) {

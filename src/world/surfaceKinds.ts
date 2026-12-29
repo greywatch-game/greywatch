@@ -64,7 +64,7 @@ const LISTS: Partial<Record<PaintedKind, readonly string[]>> = {
     "#6d5440", "#8a7048", "#2a2723",
   ],
   stone: [
-    "#5a5f5c", "#4f574c", "#3d423f", "#5f6461", "#726c61", "#3f444b", "#5d616a",
+    "#5a5f5c", "#4f574c", "#3d423f", "#3e4440", "#5f6461", "#726c61", "#3f444b", "#5d616a",
     "#565d59", "#474e4a", "#7a7f7c", "#7a766d", "#56534d", "#5d5a4e", "#5f5a51", "#57534a", "#555a49",
   ],
   brick: ["#6b463a", "#5b4038", "#46332d"],
@@ -89,17 +89,22 @@ const KIND_OF: ReadonlyMap<string, number> = new Map(
 );
 
 /**
- * What a wall's coat was laid on, in the order of the shader's table (`wgsl/celWall.ts`,
- * `CONFIG.graphics.wallRelief.backs`). `none` is every colour that is no coat.
+ * What a wall is BUILT of, in the order of the shader's table (`wgsl/celWall.ts`,
+ * `CONFIG.graphics.wallRelief.backs`): what shows where its coat has gone, and on a wall of
+ * bare STONE the whole face of it. `none` is every colour that is neither.
  */
-export const BACKINGS = ["none", "mudBrick", "brick", "lath", "bamboo", "stone"] as const;
+export const BACKINGS = ["none", "mudBrick", "brick", "lath", "bamboo", "rubble", "drystone", "block", "rebar"] as const;
 
 /** What a palette slot's word is made of: the kind, and this many times the backing. */
 export const BACKING_STEP = 64;
 
 export type Backing = Exclude<(typeof BACKINGS)[number], "none">;
 
-/** Every colour of a kind that is a COAT, by what it covers. One left out never breaks. */
+/**
+ * Every colour that is a COAT, by what it covers, and every stone laid FLAT, by how. A coat left
+ * out never breaks. A stone is left out where its builder models the joints, or where it is
+ * the dark core behind stones that are modelled: `DARK_STONE` is both.
+ */
 const BEHIND: Record<Backing, readonly string[]> = {
   // Mud render, and Sarab's limewashes over it.
   mudBrick: [...LISTS.mud!, "#b6a68f", "#a59c8c", "#9a8f7d", "#c2b8a6", "#b6a98f"],
@@ -109,8 +114,14 @@ const BEHIND: Record<Backing, readonly string[]> = {
   lath: ["#6b6459"],
   // Shikkui, over earth on split bamboo.
   bamboo: ["#b3aa97", "#a39478"],
-  // The chapel's limewash.
-  stone: ["#77705f"],
+  // The chapel's limewash; and its walls, the mill's, the smithy's, the tavern's.
+  rubble: ["#77705f", "#5a5f5c"],
+  // Field walls, with no mortar in them.
+  drystone: ["#4f574c"],
+  // The gatehouse and the smelter, squared and big.
+  block: ["#3e4440", "#3f444b"],
+  // Poured concrete, and the bars it was poured round.
+  rebar: ["#57564f"],
 };
 
 const BACKING_OF: ReadonlyMap<string, number> = new Map(

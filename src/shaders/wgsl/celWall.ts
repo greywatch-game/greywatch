@@ -1,8 +1,8 @@
 /**
  * wgsl/celWall.ts — What stands proud on a wall, a beam or a roof and what has gone from
- * it: brick laid in courses; a coat of mud, limewash, plaster or render broken away from
- * what it was laid on; timber's planks, cuts and splits; slate lapped on slate; with the
- * depth of each.
+ * it: brick laid in courses, and stone laid as it came; a coat of mud, limewash, plaster or
+ * render broken away from what it was laid on, and concrete from its bars; timber's planks,
+ * cuts and splits; slate lapped on slate; with the depth of each.
  * Owns: `CEL_WALL` (the chunk `celWall` in `WGSL_CHUNKS`), one function,
  * `wallRelief(n, kind, backing)`, which hands back the normal the light is to see, what the
  * surface's colour is changed for and multiplied by, how much of the key reaches it and
@@ -38,11 +38,12 @@ const rgb = (hex: string): string => `vec3f(${[1, 3, 5].map((at) => f(parseInt(h
 /** One row a backing, `none`'s never read. */
 const BACK_TABLE = BACKINGS.map((name) => {
   const b = R.backs[name === "none" ? "brick" : (name satisfies Backing)];
-  return `WallBack(${v2(b.unit)}, ${[b.joint, b.arris, b.tilt, b.shade, b.deep, b.sunk, b.hole, b.recess, b.thick, b.gone].map(f).join(", ")}, ${rgb(b.color)}, vec4f(${b.core ? `${rgb(b.core)}, 1.0` : "vec3f(0.0), 0.0"}))`;
+  const [wild, round] = "wild" in b ? [b.wild, b.round] : [0, 0];
+  return `WallBack(${v2(b.unit)}, ${[b.joint, b.arris, b.tilt, b.shade, b.deep, b.sunk, b.hole, b.recess, b.thick, b.gone, wild, round].map(f).join(", ")}, ${rgb(b.color)}, vec4f(${b.core ? `${rgb(b.core)}, 1.0` : "vec3f(0.0), 0.0"}))`;
 }).join(",\n  ");
 
 export const CEL_WALL = `
-// What a coat was laid on: \`CONFIG.graphics.wallRelief.backs\`, by \`BACKINGS\`.
+// What a wall is built of: \`CONFIG.graphics.wallRelief.backs\`, by \`BACKINGS\`.
 struct WallBack {
   unit: vec2f,
   joint: f32,
@@ -55,6 +56,10 @@ struct WallBack {
   recess: f32,
   thick: f32,
   gone: f32,
+  // 0 for what is laid to a gauge: how far a stone's joints stray, and how much of its
+  // corners is gone, metres.
+  wild: f32,
+  round: f32,
   color: vec3f,
   // The coat's broken side, w 0 where it is the coat's own colour.
   core: vec4f,
@@ -118,21 +123,25 @@ fn halfBond(y: f32, high: f32) -> f32 {
   return 0.5 * (row - 2.0 * floor(row * 0.5));
 }
 
-// Units laid in courses, each row \`slip\` of a unit along, with the joints between them SLOTS
-// \`deep\` metres back and here and there a unit whose own face is gone. \`eye\` is how far
-// along and up the wall a look travels for a metre it goes in, \`sun\` how far for a metre back
-// out toward the light. A slot's walls are straight, so where either ray meets one is
-// worked out and not marched for.
-fn laid(p: vec2f, slip: f32, foot: vec2f, unit: vec2f, joint: f32, arris: f32, tilt: f32, shade: f32,
+// One unit of a wall: which it is, how big, and where in it this is, metres from its middle.
+struct Unit {
+  id: vec2f,
+  size: vec2f,
+  at: vec2f,
+}
+
+// What a unit and the joints round it show. The joints are SLOTS \`deep\` metres back, and here
+// and there a unit's own face is gone. \`eye\` is how far along and up the wall a look travels
+// for a metre it goes in, \`sun\` how far for a metre back out toward the light. A slot's
+// walls are straight, so where either ray meets one is worked out and not marched for.
+fn faced(cell: Unit, foot: vec2f, joint: f32, arris: f32, round: f32, tilt: f32, shade: f32,
   deep: f32, sunk: f32, hole: f32, eye: vec2f, sun: vec2f) -> Laid {
-  let row = floor(p.y / unit.y);
-  let x = p.x / unit.x + slip;
-  let col = floor(x);
-  let at = vec2f(x - col, p.y / unit.y - row);
-  // Metres in from the unit's own edge, along and up.
-  let e = (0.5 - abs(at - 0.5)) * unit;
+  let unit = cell.size;
+  // Metres in from its own edge, along and up, and across the nearest joint from its middle.
+  let e = unit * 0.5 - abs(cell.at);
+  let across = cell.at - sign(cell.at) * unit * 0.5;
   let own = vec3f(
-    variationHash(vec3f(col, row, 11.0)), variationHash(vec3f(col, row, 12.0)), variationHash(vec3f(col, row, 13.0)));
+    variationHash(vec3f(cell.id, 11.0)), variationHash(vec3f(cell.id, 12.0)), variationHash(vec3f(cell.id, 13.0)));
   // How much of each a pixel can still hold. The lean goes first: the light's bands make a
   // step of it, and a step a pixel high crawls.
   let small = foot / unit;
@@ -148,9 +157,8 @@ fn laid(p: vec2f, slip: f32, foot: vec2f, unit: vec2f, joint: f32, arris: f32, t
   let far = smoothstep(vec2f(0.35), vec2f(0.8), small);
   let cover = clamp(rim + f2 * 0.5 - e, vec2f(0.0), min(f2, vec2f(joint))) / f2;
   let seam = mix(cover, vec2f(joint) / unit, far);
-  // Across the slot from its middle, and how much of it is the side of the unit beyond,
-  // which is what a look from the side sees in place of the bed.
-  let across = (at - step(vec2f(0.5), at)) * unit;
+  // How much of the slot is the side of the unit beyond, which is what a look from the side
+  // sees in place of the bed.
   let run = min(abs(eye) * deep, vec2f(joint));
   let side = mix(clamp((across * sign(eye) - (rim - run)) / f2 + 0.5, vec2f(0.0), vec2f(1.0)), run / joint, far) * step(vec2f(1e-4), run);
   // How much of the bed the unit on the light's side shades.
@@ -159,16 +167,18 @@ fn laid(p: vec2f, slip: f32, foot: vec2f, unit: vec2f, joint: f32, arris: f32, t
   let shut = mix(clamp((bed * sign(sun) - (rim - dark)) / f2 + 0.5, vec2f(0.0), vec2f(1.0)), dark / joint, far);
   // A side that is turned to the light has it, and one turned from it is dark by its own normal.
   let gone = seam * mix(shut, vec2f(0.0), side);
-  out.seam = 1.0 - (1.0 - seam.x) * (1.0 - seam.y);
+  // A corner that is gone is the joint's too.
+  let bevel = clamp((round - (e.x + e.y - joint)) / max(foot.x, foot.y) + 0.5, 0.0, 1.0) * step(1e-5, round) * whole;
+  out.seam = 1.0 - (1.0 - seam.x) * (1.0 - seam.y) * (1.0 - bevel);
   out.lit = (1.0 - gone.x) * (1.0 - gone.y);
 
   let near = vec2f(step(e.x, rim + arris), step(e.y, rim + arris)) * (1.0 - cover);
-  let lost = variationHash(vec3f(col, row, 14.0));
+  let lost = variationHash(vec3f(cell.id, 14.0));
   if (lost < sunk && whole > 0.0 && out.seam < 1.0) {
     // The face gone: a box, seen into and shaded as the slot is.
     let back = hole * (0.45 + 0.55 * own.z) * whole;
     let box = unit * 0.5 - rim;
-    let c = (at - 0.5) * unit;
+    let c = cell.at;
     let travel = eye * back;
     let meets = (box - c * sign(travel)) / max(abs(travel), vec2f(1e-6));
     let t = min(min(meets.x, meets.y), 1.0);
@@ -181,10 +191,70 @@ fn laid(p: vec2f, slip: f32, foot: vec2f, unit: vec2f, joint: f32, arris: f32, t
     out.lit *= 1.0 - inside * smoothstep(-0.5, 0.5, max(over.x / f2.x, over.y / f2.y));
     out.tone *= mix(1.0, 0.84, inside * whole);
   } else {
-    out.slope += near * sign(0.5 - at) * 0.85 * edge;
+    out.slope += near * sign(-cell.at) * 0.85 * edge;
   }
   out.slope += sign(eye) * cover * side * 1.8 * edge;
   return out;
+}
+
+// Units laid in courses to a gauge, each row \`slip\` of a unit along.
+fn laid(p: vec2f, slip: f32, foot: vec2f, unit: vec2f, joint: f32, arris: f32, tilt: f32, shade: f32,
+  deep: f32, sunk: f32, hole: f32, eye: vec2f, sun: vec2f) -> Laid {
+  let row = floor(p.y / unit.y);
+  let x = p.x / unit.x + slip;
+  let col = floor(x);
+  let cell = Unit(vec2f(col, row), unit, (vec2f(x - col, p.y / unit.y - row) - 0.5) * unit);
+  return faced(cell, foot, joint, arris, 0.0, tilt, shade, deep, sunk, hole, eye, sun);
+}
+
+// Where one joint lies, in units: a whole number and as far off it as \`wild\` lets it stray.
+fn strayed(k: f32, line: f32, layer: f32, wild: f32) -> f32 {
+  return k + (variationHash(vec3f(k, line, layer)) - 0.5) * wild;
+}
+
+// Stone laid as it came: no two courses one height, no two stones one length, and no joint
+// quite straight.
+fn masoned(p: vec2f, back: WallBack) -> Unit {
+  let bend = (chipped(p / (back.unit.x * 1.3), 8.0).x - 0.5) * back.wild * 0.16;
+  let q = p + vec2f(-bend, bend) * back.unit;
+  let v = q.y / back.unit.y;
+  var row = floor(v);
+  var low = strayed(row, 3.0, 9.0, back.wild);
+  var high = strayed(row + 1.0, 3.0, 9.0, back.wild);
+  if (v < low) {
+    row -= 1.0;
+    high = low;
+    low = strayed(row, 3.0, 9.0, back.wild);
+  } else if (v >= high) {
+    row += 1.0;
+    low = high;
+    high = strayed(row + 1.0, 3.0, 9.0, back.wild);
+  }
+  // A course of long stones and a course of short, and none starting where the last one did.
+  let long = back.unit.x * (1.0 + (variationHash(vec3f(row, 5.0, 9.0)) - 0.5) * back.wild);
+  let u = q.x / long + variationHash(vec3f(row, 6.0, 9.0)) * 7.0;
+  var col = floor(u);
+  var left = strayed(col, row, 10.0, back.wild);
+  var right = strayed(col + 1.0, row, 10.0, back.wild);
+  if (u < left) {
+    col -= 1.0;
+    right = left;
+    left = strayed(col, row, 10.0, back.wild);
+  } else if (u >= right) {
+    col += 1.0;
+    left = right;
+    right = strayed(col + 1.0, row, 10.0, back.wild);
+  }
+  let size = vec2f((right - left) * long, (high - low) * back.unit.y);
+  return Unit(vec2f(col, row), size, vec2f((u - (left + right) * 0.5) * long, (v - (low + high) * 0.5) * back.unit.y));
+}
+
+// What a wall is built of, as its backing says it is laid.
+fn built(p: vec2f, back: WallBack, foot: vec2f, eye: vec2f, sun: vec2f) -> Laid {
+  if (back.wild > 0.0) {
+    return faced(masoned(p, back), foot, back.joint, back.arris, back.round, back.tilt, back.shade, back.deep, back.sunk, back.hole, eye, sun);
+  }
+  return laid(p, halfBond(p.y, back.unit.y), foot, back.unit, back.joint, back.arris, back.tilt, back.shade, back.deep, back.sunk, back.hole, eye, sun);
 }
 
 // About how many metres of coat there are to the broken edge, under 0 past it. Off ONE slope
@@ -291,6 +361,13 @@ fn slated(p: vec2f, foot: vec2f, eye: vec2f, sun: vec2f) -> Laid {
   return out;
 }
 
+const REBAR = ${BACKINGS.indexOf("rebar")}u;
+
+// Metres from the middle of the nearest upright bar and of the nearest level one.
+fn barred(p: vec2f) -> vec2f {
+  return (fract(p / ${f(R.bars.pitch)}) - 0.5) * ${f(R.bars.pitch)};
+}
+
 fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
   var out = WallRelief(n, vec4f(0.0), vec3f(1.0), 1.0, 1.0);
   let brick = kind == ${SURFACE_KINDS.indexOf("brick")}u;
@@ -356,8 +433,17 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
     return out;
   }
 
-  // --- a coat, over what it was laid on ---
   let back = WALL_BACKS[backing];
+  if (kind == ${SURFACE_KINDS.indexOf("stone")}u) {
+    let face = built(p, back, foot, look * (1.0 - smoothstep(back.joint * 0.5, back.joint * 1.5, reach)), sun);
+    out.n = normalize(n - along * face.slope.x - up * face.slope.y);
+    out.tone = vec3f(face.tone * (1.0 - back.recess * face.seam));
+    out.lit = face.lit;
+    out.marks = 1.0 - face.seam;
+    return out;
+  }
+
+  // --- a coat, over what it was laid on ---
   // Where it goes first: the arris at either end of a wall, the foot the rain splashes,
   // and some walls sooner than others.
   let inset = p.x - WALL_STRIDE * floor(p.x / WALL_STRIDE);
@@ -376,6 +462,26 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
     let lip = (1.0 - step(${f(R.coat.lip)}, d)) * (1.0 - smoothstep(${f(R.coat.lip)}, ${f(R.coat.lip * 3)}, reach));
     let fall = coat.yz / max(length(coat.yz), 1e-4) * 0.8 * lip;
     out.n = normalize(n - along * fall.x - up * fall.y);
+    if (backing == REBAR) {
+      // Where a tie went through the form there is a hole, and the look goes down it: at the
+      // places \`paintTiles\`' \`concrete\` draws one, which move with these.
+      let line = floor((p.y - 0.06) / 1.2);
+      let third = line - 3.0 * floor(line / 3.0);
+      let x = (p.x - select(0.6, 1.5, third == 1.0)) / 1.8;
+      let off = vec2f((x - floor(x + 0.5)) * 1.8, p.y - 0.66 - line * 1.2);
+      let round = ${f(R.ties.wide / 2)};
+      let within = clamp((round - length(off)) / max(reach, 1e-5) + 0.5, 0.0, 1.0) * (1.0 - smoothstep(round * 0.6, round * 1.6, reach));
+      if (within > 0.0) {
+        let down = off + look * ${f(R.ties.deep)};
+        let side = clamp((length(down) - round) / max(reach, 1e-5) + 0.5, 0.0, 1.0);
+        let shut = clamp((length(down + sun * ${f(R.ties.deep)}) - round) / max(reach, 1e-5) + 0.5, 0.0, 1.0);
+        let slope = down / max(length(down), 1e-5) * 1.8 * side * within;
+        out.n = normalize(n - along * slope.x - up * slope.y);
+        out.lit = 1.0 - within * shut * (1.0 - side);
+        out.tone = vec3f(1.0 - 0.35 * within);
+        out.marks = 1.0 - within;
+      }
+    }
     return out;
   }
 
@@ -431,7 +537,7 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
     return out;
   }
   let backEye = look * (1.0 - smoothstep(back.joint * 0.5, back.joint * 1.5, reach));
-  let face = laid(q, halfBond(q.y, back.unit.y), foot, back.unit, back.joint, back.arris, back.tilt, back.shade, back.deep, back.sunk, back.hole, backEye, sun);
+  let face = built(q, back, foot, backEye, sun);
   // Close in under the edge it sees less of the sky.
   let under = smoothstep(-0.5, 0.5, (coatOver(hit) + back.thick * 1.3) / max(reach, 1e-5));
   out.n = normalize(n - (along * face.slope.x + up * face.slope.y) * bare);
@@ -439,6 +545,21 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
   out.tone = mix(vec3f(1.0), select(vec3f(1.0), ${v3(R.tone)}, mud) * face.tone * (1.0 - back.recess * face.seam) * (1.0 - ${f(R.coat.cavity)} * under), bare);
   out.marks = 1.0 - bare;
   out.lit *= mix(1.0, face.lit, bare);
+  if (backing == REBAR) {
+    // The bars, met before what is behind them, and the shade they lay on it.
+    let held = 1.0 - smoothstep(${f(R.bars.thick * 0.6)}, ${f(R.bars.thick * 1.6)}, reach);
+    let r = ${f(R.bars.thick / 2)};
+    let on = barred(q - eye * ${f(R.bars.proud)});
+    let cover = clamp((r - abs(on)) / max(reach, 1e-5) + 0.5, vec2f(0.0), vec2f(1.0)) * held;
+    let bar = max(cover.x, cover.y) * bare;
+    let thrown = clamp((r - abs(barred(q + sun * ${f(R.bars.proud)}))) / max(reach, 1e-5) + 0.5, vec2f(0.0), vec2f(1.0)) * held;
+    out.lit *= mix(1.0 - max(thrown.x, thrown.y) * bare, 1.0, bar);
+    // Round, so one side of it has the light: the upright stands in front.
+    let bend = select(vec2f(0.0, -on.y / r), vec2f(-on.x / r, 0.0), cover.x > 0.5) * 1.1;
+    out.n = normalize(mix(out.n, normalize(n - along * bend.x - up * bend.y), bar));
+    out.bare = vec4f(mix(back.color, ${rgb(R.bars.color)}, bar), bare);
+    out.tone = mix(out.tone, vec3f(1.0), bar);
+  }
   return out;
 }
 `;

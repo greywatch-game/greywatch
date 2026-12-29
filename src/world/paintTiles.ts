@@ -378,6 +378,7 @@ const PAINTERS: Record<PaintedKind, (t: Tile) => void> = {
         x += len + t.between(0.05, 0.55);
       }
     }
+    // The ties' holes: `wgsl/celWall.ts` cuts them at these same places.
     for (const [x, y] of [[0.6, 0.66], [2.4, 0.66], [1.5, 1.86], [3.3, 1.86], [0.6, 3.06], [2.4, 3.06]] as const) {
       t.chip(x, y, 0.021, DARK, 1, 0);
       if (t.rnd() < 0.7) t.dab(x + 0.004, y - 0.17, t.between(0.18, 0.34), t.between(0.012, 0.024), Math.PI / 2, DARK);

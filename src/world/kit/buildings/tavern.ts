@@ -154,7 +154,7 @@ export function buildTavern(mats: CelMaterialFactory): Structure {
     for (const sz of [-1, 1]) {
       for (let i = 0; i < 10; i++) {
         const [lx, lz] = i % 2 === 0 ? [0.6, 0.37] : [0.35, 0.65];
-        b.box(lx, QH, lz, sx * (gx + 0.07 - lx / 2), 0.3 + (i + 0.5) * QH, sz * (gz + 0.07 - lz / 2), DARK_STONE);
+        b.box(lx, QH - 0.014, lz, sx * (gx + 0.07 - lx / 2), 0.3 + (i + 0.5) * QH, sz * (gz + 0.07 - lz / 2), DARK_STONE);
       }
     }
   }

@@ -1856,8 +1856,8 @@ export const graphics = {
      */
     brick: { unit: [0.225, 0.075], joint: 0.009, arris: 0.007, tilt: 0.3, shade: 0.2, recess: 0.26, deep: 0.012, sunk: 0.035, hole: 0.03 },
     /**
-     * What a coat was laid on, and shows where it has gone (`world/surfaceKinds.ts`' `BACKINGS`
-     * says which colour hides which). The course it is laid in, as brick's is above; its
+     * What a wall is built of: what shows where its coat has gone, and the whole face of bare
+     * stone (`world/surfaceKinds.ts`' `BACKINGS` says which colour is which). The course it is laid in, as brick's is above; its
      * `color`, and what the coat's broken side is (`core`: null is the coat's own, right
      * through); how `thick` the coat over it is; and how readily that goes (`gone`): against
      * a noise about a half, a fifth is a scar here and there and a half is a ruin.
@@ -1886,9 +1886,29 @@ export const graphics = {
         unit: [1.5, 0.062], joint: 0.026, arris: 0.009, tilt: 0.26, shade: 0.28, recess: 0.3, deep: 0.012, sunk: 0.1, hole: 0.025,
         color: "#7b6a48", core: "#6f5a3f", thick: 0.036, gone: 0.17,
       },
-      stone: {
-        unit: [0.44, 0.21], joint: 0.02, arris: 0.016, tilt: 0.42, shade: 0.26, recess: 0.24, deep: 0.024, sunk: 0.05, hole: 0.04,
-        color: "#5f6461", core: null, thick: 0.028, gone: 0.18,
+      /**
+       * Stone as it came, laid to courses that are not one height (`wild`: how far a joint
+       * strays from where a brick's would be, as a share of the stone) and with its corners gone
+       * (`round`, metres). A bare wall of it has no coat and reads neither `thick` nor `gone`.
+       */
+      rubble: {
+        unit: [0.44, 0.22], joint: 0.018, arris: 0.014, tilt: 0.34, shade: 0.24, recess: 0.3, deep: 0.018, sunk: 0.03, hole: 0.035,
+        wild: 0.62, round: 0.02, color: "#5f6461", core: null, thick: 0.028, gone: 0.18,
+      },
+      /** No mortar: the gaps go a hand deep and there is nothing in them but the dark. */
+      drystone: {
+        unit: [0.4, 0.17], joint: 0.022, arris: 0.026, tilt: 0.5, shade: 0.34, recess: 0.7, deep: 0.07, sunk: 0.05, hole: 0.06,
+        wild: 0.8, round: 0.045, color: "#4f574c", core: null, thick: 0, gone: 0,
+      },
+      /** Squared, big and close. */
+      block: {
+        unit: [0.92, 0.44], joint: 0.014, arris: 0.02, tilt: 0.16, shade: 0.2, recess: 0.34, deep: 0.02, sunk: 0, hole: 0,
+        wild: 0.3, round: 0.012, color: "#3f444b", core: null, thick: 0, gone: 0,
+      },
+      /** Broken concrete, and the grid of bars a hand apart that stands out of it (`bars`, below). */
+      rebar: {
+        unit: [0.21, 0.13], joint: 0.006, arris: 0.02, tilt: 0.7, shade: 0.3, recess: 0.2, deep: 0.01, sunk: 0, hole: 0,
+        wild: 0.9, round: 0.05, color: "#4c4a42", core: null, thick: 0.045, gone: 0.1,
       },
     },
     /**
@@ -1911,6 +1931,13 @@ export const graphics = {
      * hang; `gone` the share of them that have slid off.
      */
     slate: { unit: [0.3, 0.2], joint: 0.006, lap: 0.02, ragged: 0.018, tilt: 0.14, shade: 0.34, recess: 0.45, gone: 0.009 },
+    /** The bars in concrete: metres apart, how thick, how far they stand out of what is left, and their rust. */
+    bars: { pitch: 0.17, thick: 0.014, proud: 0.024, color: "#6e4129" },
+    /**
+     * Where the ties went through the form: the painted tile's own places (`paintTiles`'
+     * `concrete`), metres across and deep.
+     */
+    ties: { wide: 0.042, deep: 0.03 },
     /** What mud brick is of the colour of the mud coat over it. */
     tone: [0.82, 0.79, 0.76],
     coat: {

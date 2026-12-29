@@ -2909,7 +2909,8 @@ src/
                         #   pixel with. Babylon-free; included by
                         #   src/render/. MAX_POINT_LIGHTS and MAX_PALETTE
       celWall.ts        # celWall: the relief on a wall, a beam or a roof — brick
-                        #   in courses, a coat broken off what it was laid on,
+                        #   and stone in courses, a coat broken off what it was
+                        #   laid on, concrete off its bars,
                         #   planks and splits, slate on slate, and how deep —
                         #   as a normal, a tone and a shade for celSurface() to light
       celVertex.ts      # The cel VERTEX stage's body, celVertex(): the world

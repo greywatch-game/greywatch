@@ -7298,7 +7298,7 @@ maps, on against off, interleaved); 54 to 140 ms of a map's build for the layout
 ~0.1 s once at boot for the tiles and the edges. It adds one texture, 15 of the 16 a
 stage may sample in the world's variant, and no draw. No phone has been measured.
 
-## The walls' relief: brick, a coat broken off it, timber and slate
+## The walls' relief: brick, stone, concrete, a coat broken off them, timber and slate
 
 A mark changes a wall's colour and the light goes on treating it as one sheet, which
 beside a street of cobbles that each catch the sun reads as card. So a wall of **brick**,
@@ -7306,8 +7306,9 @@ beside a street of cobbles that each catch the sun reads as card. So a wall of *
 brick leans a little out of true, its arris takes the light on one side and loses it on the
 other, and where a coat has gone there is a lip, the shade it throws, and what it was laid
 on behind. **Timber** has eased arrises, an adze's cuts, splits along its grain and gaps
-between its planks, and a roof of **slate** is laid slate over slate. It is on with the Painted
-detail setting and off with it.
+between its planks, and a roof of **slate** is laid slate over slate. **Stone** that is a flat
+wall is laid in courses of its own, and **concrete** has the holes its ties left and is broken
+down to its bars. It is on with the Painted detail setting and off with it.
 
 - **It bends the normal before the light's bands are cut**, exactly as the ground's relief
   does (`perturbNormal`), so what it draws is hard steps of the frame's own light. Every
@@ -7334,13 +7335,30 @@ detail setting and off with it.
 - **What is behind a coat is the BUILDING's, and its colour says which** (`BACKINGS` and
   `backingOf`, `world/surfaceKinds.ts`): mud brick under Sarab's mud and its limewashes, fired
   brick under the city's render and the manor's stucco, riven lath in a timber frame, split
-  bamboo and earth under shikkui, stone under the chapel's limewash. It rides the palette's
+  bamboo and earth under shikkui, rubble under the chapel's limewash. It rides the palette's
   `w` beside the kind (`BACKING_STEP`), so a colour used for two sorts of wall has one thing
   behind both, and **a new coat's colour owes a row there or it never breaks**.
 - **Every backing is a course of units** (`wallRelief.backs`): a lath is a unit 1.2 m long and
   4.6 cm high, and one that has gone is a sunk unit 9 cm deep. A new one is a row of numbers. Each
   states how `thick` the coat over it is and whether the coat's broken side is the coat's own
   colour (`core`): a limewash is a skin on brown mud, and lime plaster is lime right through.
+- **Bare stone is a backing with no coat over it**, so the same row lays a chapel's wall and
+  what shows where its limewash has gone. `wild` is what makes it stone: each joint strays
+  from its place by a hash of its own and a course of long stones follows one of short
+  (`masoned`), and `round` is what is gone from their corners. A field wall has no mortar, so its
+  gaps go 7 cm in and hold nothing but the dark; a gatehouse's blocks are big, close and near true.
+- **Stone is laid only where it is FLAT.** Half the stone in the kit is modelled, joints and
+  all, and courses drawn over those are a second wall on the first. So a stone's colour has a
+  row in `BACKINGS` or it has none: `DARK_STONE` has none, being the core behind a ruin's
+  modelled stones and every corner stone and lintel, which is why the gatehouse has a stone of
+  its own. Ashlar, granite, sandstone and boulders have none either. And nothing under 0.95 m
+  high is laid (`WALL_KINDS`): the trough is one stone, cut out.
+- **A corner stone beside a coursed wall owes its joints.** Stacked touching, a tavern's quoins
+  are one flat pier; they stand 14 mm apart, as the chapel's do.
+- **Concrete is its own coat.** Where it has gone there is broken stuff 4.5 cm in and a grid of
+  bars standing 2.4 cm out of that (`bars`), so a look meets the bar first and the sun lays its
+  shade on what is behind it. A tie's hole is where the painted tile drew one (`ties`), so
+  the places in `paintTiles`' `concrete` and in the shader move together.
 - **A board knows its own edges.** `paintLayout` lays each from one long edge in a stretch of
   `uv.y` of its own (`BOARD_STRIDE`), with its breadth in `uv2.y`, so the shader finds both and
   eases them: down a beam's length that is the line of light that says it is solid. A face too
@@ -7384,7 +7402,9 @@ relief or marks), a depot wall from 10 to 40 m 0.11% (0.26%), a row of mud house
 wide that the creep carries over a pixel, and a gap between laths at 12 m is one. **So boards and
 beams are read at a creep under half a pixel**, 2.5 mm: a boarded shed at 5 m 0.53%, against 0.24%
 with its painted grain alone, and a townhouse's framing 0.43% against 0.41%. A slate roof at the
-full creep is 0.29% (0.28%).
+full creep is 0.29% (0.28%). Stone and concrete at that small creep: a field wall at 8 m 0.19%
+(0.16%), a chapel among grass 1.43% (1.41%, the grass's), Coldharbour's towers from 50 m 0.20%
+(0.09%), a blast wall 0.03% (0.03%).
 
 **What it costs**, on the RTX box, the relief alone against the marks without it, one page,
 interleaved, lower quartiles: `gpu.frame` at 3840x2160 and render scale 1 rises 0.09 ms down
@@ -7393,7 +7413,8 @@ Coldharbour's brick doing so (7.9 ms). The depth is a third of the first two. Pl
 the frame costs the same: 0.12 ms for a limewashed house, 0.13 ms for render over brick, 0.16 ms
 for a timber frame's laths. Timber is the dearest: 0.46 ms with a boarded wall filling the
 frame (10 ms), 0.37 ms with a townhouse's framing and 0.12 ms down a street of it; a slate roof is
-0.14 ms. **Read the card's
+0.14 ms. With the frame full of it, dry stone is 0.19 ms, a smelter's blocks 0.25 ms, a blast wall's
+concrete 0.25 ms and a chapel's rubble 0.28 to 0.49 ms. **Read the card's
 clock beside it**: a run begun on an idle card read 15 ms for that same wall. Gathering the
 walls is 0.12 s of Sarab's build and less elsewhere. No phone has been measured, and a finger's
 machine has it off by default with the marks.
