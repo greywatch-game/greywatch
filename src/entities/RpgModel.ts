@@ -51,8 +51,19 @@ import type { PiecePart } from "./pieces";
 import type { Joint } from "./rigJoints";
 import type { ViewTree } from "./viewTree";
 
-/** Outside of the launch tube. Everything else on the weapon hangs off it. */
-const TUBE_BORE = 0.105;
+/**
+ * Outside of the launch tube, 50 mm of it round a 40 mm bore. Everything else on
+ * the weapon hangs off it.
+ */
+const TUBE_BORE = 0.07;
+
+/**
+ * The tube's two ends: an RPG-7's 950 mm of launcher between them, most of it
+ * behind the grips and so behind the shoulder. In the hip pose none of that is
+ * in frame, and a launcher cut short there is short on the kit screen.
+ */
+const TUBE_REAR = -0.55;
+const TUBE_FRONT = 0.78;
 
 /**
  * Where the loaded round turns about — the seam between the skirt and the head,
@@ -62,7 +73,7 @@ const TUBE_BORE = 0.105;
 const ROUND_PIVOT_Z = 0.95;
 
 /**
- * **The origin is at the VENTURI, not at the middle of the weapon**, and that
+ * **The origin is at the SHOULDER, not at the middle of the weapon**, and that
  * is the one thing about this model that is a framing decision rather than a
  * shape.
  *
@@ -70,13 +81,13 @@ const ROUND_PIVOT_Z = 0.95;
  * receiver is roughly where a rifle balances and the hip pose puts the origin
  * a comfortable distance from the eye. A launcher is fired off the SHOULDER,
  * so its balance point is behind the shooter's head — built the same way, the
- * bell ends up half a metre from the lens filling a third of the frame, and
- * the warhead, which is the whole silhouette, is off the right edge. Built
- * from the rear the tube recedes exactly as a rifle's barrel does.
+ * tube's back end is half a metre from the lens filling a third of the frame,
+ * and the warhead, which is the whole silhouette, is off the right edge. Built
+ * from the shoulder the tube recedes exactly as a rifle's barrel does.
  *
  * **The other half of that decision is `equipment.rpg.carry.hipZ`, and one
- * without the other is the bug it was**: the origin being the venturi only
- * pays if the carry then puts the venturi where a shoulder is, which is
+ * without the other is the bug it was**: the origin being the shoulder only
+ * pays if the carry then puts it where a shoulder is, with the tube behind it
  * BEHIND the lens. Left at the shared stand-off the weapon pivots half a
  * metre in front of the chest and every part of it is in frame at once — a
  * plank held level in two hands rather than a tube being shouldered.
@@ -136,9 +147,9 @@ const opticOuterAt = (dz: number): number => {
 };
 
 /** The middle of the trigger's face, where the firing finger's pad lies. */
-const TRIGGER = new Vector3(0, -0.074, 0.374);
+const TRIGGER = new Vector3(0, -0.0565, 0.374);
 /** The firing hand, which a reload turns the weapon about, and each arm's elbow, in weapon-local units. */
-const GRIP_HAND = new Vector3(0.015, -0.165, 0.3);
+const GRIP_HAND = new Vector3(0.015, -0.14, 0.3);
 const GRIP_ELBOW = new Vector3(0.26, -0.55, -0.05);
 const SUPPORT_ELBOW = new Vector3(-0.28, -0.516, 0.497);
 
@@ -156,12 +167,10 @@ const SUPPORT_ELBOW = new Vector3(-0.28, -0.516, 0.497);
  *
  * ~90 parts, merged to one mesh per colour like every other weapon here —
  * twice over, because the loaded ROUND is a joint of its own so the load
- * gesture can take it out of the tube and slide a fresh one back in. It
- * is 1.39 long against the rifle's 1.27 — the longest thing in the kit and
- * deliberately only just, because the hip pose frames a weapon from a fixed
- * point and everything past the rifle's length is a warhead off the edge of
- * the screen. What a launcher has to READ as is the tube, the venturi and the
- * fat head; all three have to be inside the frame at once for that.
+ * gesture can take it out of the tube and slide a fresh one back in. An
+ * RPG-7's size: 950 mm of launcher, 1.25 m of it loaded, the longest thing in
+ * the kit. The hip pose frames it from the grips forward, which is what keeps
+ * the sight and the fat head in the picture; the rest is over the shoulder.
  */
 export function buildRpg(
   mats: CelMaterialFactory,
@@ -174,49 +183,54 @@ export function buildRpg(
 
   // --- the tube: one run from the shoulder to the muzzle, in three diameters
   // so it reads as pressed steel rather than as a length of pipe ---
-  b.tube("tube", BODY, TUBE_BORE, TUBE_BORE, 0.66, 0, 0, 0.45);
+  b.tube("tube", BODY, TUBE_BORE, TUBE_BORE, TUBE_FRONT + 0.4, 0, 0, (TUBE_FRONT - 0.4) / 2);
   // The two swells the tube is stiffened at, front and rear of the shield.
   b.tube("swellRear", METAL, TUBE_BORE + 0.02, TUBE_BORE + 0.02, 0.05, 0, 0, 0.27);
   b.tube("swellFront", METAL, TUBE_BORE + 0.02, TUBE_BORE + 0.02, 0.05, 0, 0, 0.65);
-  // The chamber, where the tube widens to take the sustainer's gas.
-  b.tube("chamber", BODY, TUBE_BORE + 0.045, TUBE_BORE + 0.03, 0.16, 0, 0, 0.07);
+  // The sleeve that lies on the shoulder and keeps the tube's heat off the
+  // cheek: the thickest part of the weapon, tapering to the back, banded.
+  b.tube("sleeve", POLYMER, 0.108, 0.108, 0.27, 0, 0, 0.07);
+  b.tube("sleeveTail", POLYMER, 0.108, 0.082, 0.16, 0, 0, -0.145);
+  for (const [z, d] of [[0.2, 0.116], [-0.06, 0.116], [-0.225, 0.092]] as const) {
+    b.tube("sleeveBand", METAL, d, d, 0.014, 0, 0, z);
+  }
 
   // --- the venturi: a bell behind the shoulder, and the one thing on the
   // weapon that says which way the backblast goes ---
-  b.tube("venturiNeck", METAL, TUBE_BORE + 0.03, TUBE_BORE + 0.01, 0.06, 0, 0, -0.02);
-  b.tube("venturiBell", METAL, TUBE_BORE + 0.09, TUBE_BORE + 0.03, 0.1, 0, 0, -0.1);
-  b.shell("venturiLip", METAL, TUBE_BORE + 0.09, 0.012, 0.02, 0, -0.15);
+  b.tube("venturiNeck", METAL, TUBE_BORE + 0.012, TUBE_BORE + 0.018, 0.05, 0, 0, TUBE_REAR + 0.165);
+  b.tube("venturiBell", METAL, TUBE_BORE + 0.018, TUBE_BORE + 0.08, 0.14, 0, 0, TUBE_REAR + 0.07);
+  b.shell("venturiLip", METAL, TUBE_BORE + 0.08, 0.01, 0.018, 0, TUBE_REAR + 0.009);
 
   // --- the heat shield: slats around the tube where the support hand goes.
   // Eight slabs on a ring rather than one sleeve, so the shield reads as
   // something clamped ON the tube rather than as more tube ---
-  b.shell("shield", RUBBER, TUBE_BORE + 0.004, 0.026, 0.34, 0, 0.49, 8);
-  b.shell("shieldBandR", METAL, TUBE_BORE + 0.05, 0.01, 0.022, 0, 0.34, 8);
-  b.shell("shieldBandF", METAL, TUBE_BORE + 0.05, 0.01, 0.022, 0, 0.64, 8);
+  b.shell("shield", RUBBER, TUBE_BORE + 0.004, 0.018, 0.34, 0, 0.49, 8);
+  b.shell("shieldBandR", METAL, TUBE_BORE + 0.034, 0.009, 0.022, 0, 0.34, 8);
+  b.shell("shieldBandF", METAL, TUBE_BORE + 0.034, 0.009, 0.022, 0, 0.64, 8);
 
-  // --- the trigger group: a raked pistol grip under the chamber, a squared
+  // --- the trigger group: a raked pistol grip under the tube, a squared
   // guard, and the trigger inside it ---
-  const grip = b.pivot("gripPivot", 0, -0.075, 0.29, 0.3);
-  b.box("gripBody", POLYMER, 0.042, 0.2, 0.062, 0, -0.1, 0, grip);
-  b.box("gripCap", RUBBER, 0.046, 0.02, 0.066, 0, -0.198, 0, grip);
+  const grip = b.pivot("gripPivot", 0, -0.0575, 0.29, 0.3);
+  b.box("gripBody", POLYMER, 0.042, 0.17, 0.062, 0, -0.085, 0, grip);
+  b.box("gripCap", RUBBER, 0.046, 0.02, 0.066, 0, -0.17, 0, grip);
   for (let i = 0; i < 4; i++) {
-    b.box("gripRib", RUBBER, 0.048, 0.012, 0.02, 0, -0.055 - i * 0.032, 0.026, grip);
+    b.box("gripRib", RUBBER, 0.048, 0.012, 0.02, 0, -0.045 - i * 0.03, 0.026, grip);
   }
-  b.box("guardFront", METAL, 0.014, 0.05, 0.012, 0, -0.062, 0.43);
-  b.box("guardLoop", METAL, 0.014, 0.012, 0.11, 0, -0.09, 0.38);
-  b.box("guardRear", METAL, 0.014, 0.05, 0.012, 0, -0.062, 0.334);
-  b.box("trigger", METAL, 0.01, 0.036, 0.012, 0, -0.072, 0.368);
-  // The hammer housing the grip hangs off, bridging it to the chamber.
-  b.box("housing", BODY, 0.05, 0.06, 0.1, 0, -0.055, 0.29);
+  b.box("guardFront", METAL, 0.014, 0.05, 0.012, 0, -0.0445, 0.43);
+  b.box("guardLoop", METAL, 0.014, 0.012, 0.11, 0, -0.0725, 0.38);
+  b.box("guardRear", METAL, 0.014, 0.05, 0.012, 0, -0.0445, 0.334);
+  b.box("trigger", METAL, 0.01, 0.036, 0.012, 0, -0.0545, 0.368);
+  // The hammer housing the grip hangs off, bridging it to the tube.
+  b.box("housing", BODY, 0.05, 0.06, 0.1, 0, -0.0425, 0.29);
 
   // --- the forward grip: the second hand, under the shield ---
   // Toe FORWARD, against the firing grip's toe back — the support grip's sign,
   // and the one place in the kit a hand CLOSES round the raked part rather
   // than clamping the rail beside it, which its hold is raked by (`onForegrip`).
-  const fore = b.pivot("forePivot", 0, -0.075, 0.64, -0.16);
+  const fore = b.pivot("forePivot", 0, -0.055, 0.64, -0.16);
   b.box("foreBody", POLYMER, 0.038, 0.15, 0.05, 0, -0.075, 0, fore);
   b.box("foreCap", RUBBER, 0.042, 0.018, 0.054, 0, -0.148, 0, fore);
-  b.box("foreYoke", BODY, 0.044, 0.05, 0.06, 0, -0.02, 0.64);
+  b.box("foreYoke", BODY, 0.044, 0.05, 0.06, 0, -0.04, 0.64);
 
   // --- the sight mount: a bracket off the left of the tube. Both parts are
   // capped by the optic they carry rather than sized by hand, and the cap is
@@ -266,7 +280,7 @@ export function buildRpg(
   b.tube("headBand", METAL, 0.12, 0.12, 0.016, 0, 0, 0.95);
   b.merge("rpgRound", warhead);
   // **The round turns about the ROUND, and it takes a pivot point to say so.**
-  // The joint is at the weapon's own origin, which is the venturi — half a metre
+  // The joint is at the weapon's own origin, which is the shoulder — half a metre
   // BEHIND the rocket — so a tilt of the joint is a tilt of a half-metre lever
   // and the round swings through an arc rather than turning in a hand.
   // Measured before this line: the offer tilt alone moved the warhead's nose
@@ -294,10 +308,10 @@ export function buildRpg(
     // Nothing is ejected — see `Player.tryShot`, which does not tell its
     // picture `fired` for an AT item. The port is the venturi so that anything
     // that reads this landmark reads the end the gas actually leaves by.
-    ejectPort: new Vector3(0, 0, -0.15),
+    ejectPort: new Vector3(0, 0, TUBE_REAR),
     trigger: TRIGGER,
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.075, 0.29, 0.3, TRIGGER) },
-    support: { elbow: SUPPORT_ELBOW, hold: onForegrip(-0.075, 0.64, -0.16, 0.075) },
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.0575, 0.29, 0.3, TRIGGER) },
+    support: { elbow: SUPPORT_ELBOW, hold: onForegrip(-0.055, 0.64, -0.16, 0.075) },
     warhead,
     sights: { kind: "fixed", sight: "prism", assembly: sight },
     finish,

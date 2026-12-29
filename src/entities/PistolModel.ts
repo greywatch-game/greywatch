@@ -21,8 +21,9 @@
  * Local +z is the barrel axis and the BORE is at y = 0, the same frame the long
  * guns are built in, so the shared helpers (`tube`, `shell`) lay rings around
  * the barrel without an offset and the viewmodel poses it with the same
- * numbers. Units are the models' throughout: ~1.4 per metre, which puts this
- * weapon at 0.33 long against the rifle's 1.27.
+ * numbers. Units are the models' throughout: 1.4 per metre, and the lengths are
+ * measured off a side-on M45A1 at its own 8.5 inches: a slide of 0.259, 0.165
+ * from the trigger to the muzzle, and 0.19 from the slide's top to the heel.
  */
 import type { Hold } from "./hand";
 import { Vector3 } from "../math";
@@ -51,9 +52,12 @@ import type { ViewSegment, ViewTree } from "./viewTree";
  */
 const GRIP_RAKE = 0.31;
 
+/** Where the grip hangs from the frame. */
+const GRIP_Y = -0.04;
+
 /** The slide's flat top, and the frame's rails under it. */
 const SLIDE_TOP = 0.021;
-const SLIDE_BOTTOM = -0.02;
+const SLIDE_BOTTOM = -0.0145;
 
 /**
  * The line of sight: the top of the rear posts and of the front blade, which
@@ -64,16 +68,16 @@ const SLIDE_BOTTOM = -0.02;
  * is no cone to clear forward of the rear sight; the slide's own top deck runs
  * along below the line and is exactly what you are meant to see.
  */
-const SIGHT_Y = 0.047;
+const SIGHT_Y = 0.034;
 const REAR_SIGHT_Z = -0.116;
-const FRONT_SIGHT_Z = 0.118;
+const FRONT_SIGHT_Z = 0.0995;
 
 /** The middle of the trigger's face, where the firing finger's pad lies. */
-const TRIGGER = new Vector3(0, -0.062, -0.037);
+const TRIGGER = new Vector3(0, -0.0535, -0.037);
 /** The firing hand, which a reload turns the weapon about, and each arm's elbow, in weapon-local units. */
-const GRIP_HAND = new Vector3(0.002, -0.118, -0.127);
-const GRIP_ELBOW = new Vector3(0.237, -0.498, -0.504);
-const SUPPORT_ELBOW = new Vector3(-0.302, -0.478, -0.344);
+const GRIP_HAND = new Vector3(0.002, -0.102, -0.122);
+const GRIP_ELBOW = new Vector3(0.237, -0.482, -0.499);
+const SUPPORT_ELBOW = new Vector3(-0.302, -0.462, -0.339);
 /**
  * The support hand has no handguard here to hold. It wraps the firing hand
  * instead: closed on that hand's own fingers, round the same axis and outside
@@ -81,7 +85,7 @@ const SUPPORT_ELBOW = new Vector3(-0.302, -0.478, -0.344);
  * under the trigger guard, which is what keeps the two from being one lump.
  */
 const SUPPORT_HOLD: Hold = {
-  at: [0, -0.158, -0.072],
+  at: [0, -0.142, -0.069],
   along: [0, -0.98, 0.12],
   fingers: [0.2, 0.1, 0.97],
   radius: 0.045,
@@ -137,75 +141,75 @@ export function buildPistol(
   // slide uncovers, and a dark core proud of its crown — what the bore reads
   // against inside the bushing. Without something there the ring opens onto
   // the skybox and the muzzle looks like a hole in the model.
-  b.tube("barrel", METAL, 0.021, 0.021, 0.084, 0, 0, 0.1015);
-  b.tube("bore", RUBBER, 0.016, 0.016, 0.02, 0, 0, 0.1355);
+  b.tube("barrel", METAL, 0.021, 0.021, 0.074, 0, 0, 0.085);
+  b.tube("bore", RUBBER, 0.016, 0.016, 0.018, 0, 0, 0.115);
 
   // --- frame: rails under the slide, the railed dust cover, the beavertail ---
   // The frame stands a millimetre inside the slide's flanks, which is the seam
   // between the two a slide is read by.
   b.slab("frame", POLYMER, [
-    [0.076, SLIDE_BOTTOM],
+    [0.0625, SLIDE_BOTTOM],
     [-0.14, SLIDE_BOTTOM],
-    [-0.15, -0.021],
-    [-0.162, -0.022],
-    [-0.171, -0.024],
-    [-0.176, -0.029],
-    [-0.174, -0.035],
-    [-0.164, -0.04],
-    [-0.154, -0.05],
-    [-0.15, -0.064],
-    [-0.066, -0.058],
-    [-0.058, -0.04],
-    [0.076, -0.04],
+    [-0.15, -0.0155],
+    [-0.162, -0.0165],
+    [-0.171, -0.0185],
+    [-0.176, -0.0235],
+    [-0.174, -0.0295],
+    [-0.164, -0.0345],
+    [-0.154, -0.044],
+    [-0.15, -0.056],
+    [-0.066, -0.051],
+    [-0.058, -0.035],
+    [0.0625, -0.035],
   ], 0.03, 0.003);
-  b.picatinny("rail", 0, -0.04, 0.028, 3, { width: 0.024, height: 0.008, facing: "down" });
+  b.picatinny("rail", 0, -0.035, 0.0215, 3, { width: 0.024, height: 0.008, pitch: 0.017, facing: "down" });
   // A grip safety's hinge line under the beavertail, and the pin through it.
-  b.pin("tangPin", METAL, 0.006, 0.031, 0, -0.028, -0.146);
+  b.pin("tangPin", METAL, 0.006, 0.031, 0, -0.0225, -0.146);
 
   // --- trigger guard and the flat sliding trigger inside it ---
   b.slab("guard", POLYMER, [
-    [0.004, -0.04],
-    [0.004, -0.066],
-    [-0.006, -0.08],
-    [-0.02, -0.084],
-    [-0.074, -0.084],
-    [-0.074, -0.077],
-    [-0.022, -0.077],
-    [-0.008, -0.074],
-    [-0.003, -0.064],
-    [-0.003, -0.04],
+    [0.001, -0.035],
+    [0.001, -0.057],
+    [-0.008, -0.068],
+    [-0.021, -0.072],
+    [-0.074, -0.072],
+    [-0.074, -0.065],
+    [-0.023, -0.065],
+    [-0.01, -0.062],
+    [-0.006, -0.055],
+    [-0.006, -0.035],
   ], 0.012, 0.002);
   b.slab("trigger", METAL, [
-    [-0.036, -0.04],
-    [-0.044, -0.04],
-    [-0.046, -0.058],
-    [-0.045, -0.071],
-    [-0.039, -0.071],
-    [-0.037, -0.058],
+    [-0.036, -0.035],
+    [-0.044, -0.035],
+    [-0.046, -0.05],
+    [-0.045, -0.061],
+    [-0.039, -0.061],
+    [-0.037, -0.05],
   ], 0.01, 0.0015);
 
   // --- controls, small and dark, all where a right thumb finds them ---
   // Slide stop on the left, its thumb piece rising at the back.
   b.slab("slideStop", BODY, [
-    [-0.012, -0.024],
-    [-0.048, -0.022],
-    [-0.06, -0.017],
-    [-0.066, -0.021],
-    [-0.058, -0.033],
-    [-0.012, -0.031],
+    [-0.015, -0.0185],
+    [-0.048, -0.0165],
+    [-0.06, -0.0115],
+    [-0.066, -0.0155],
+    [-0.058, -0.0275],
+    [-0.015, -0.0255],
   ], 0.003, 0.0008, -0.0165);
-  b.pin("slideStopPin", METAL, 0.007, 0.032, 0, -0.027, -0.012);
+  b.pin("slideStopPin", METAL, 0.007, 0.032, 0, -0.0215, -0.015);
   // The thumb safety, ambidextrous, its paddle over the top of the grip panel.
   for (const side of [-1, 1] as const) {
     b.slab("safety", BODY, [
-      [-0.1, -0.021],
-      [-0.128, -0.021],
-      [-0.134, -0.026],
-      [-0.12, -0.032],
-      [-0.1, -0.028],
+      [-0.1, -0.0155],
+      [-0.128, -0.0155],
+      [-0.134, -0.0205],
+      [-0.12, -0.0265],
+      [-0.1, -0.0225],
     ], 0.003, 0.0008, side * 0.0165);
   }
-  b.pin("magRelease", POLYMER, 0.011, 0.008, -0.018, -0.062, -0.075);
+  b.pin("magRelease", POLYMER, 0.011, 0.008, -0.018, -0.056, -0.075);
 
   // --- the hammer: a ring hammer, leaned back off the frame ---
   // Negative `rotX` is what leans the hammer BACK: a point above the pivot
@@ -234,46 +238,46 @@ export function buildPistol(
   // The rake is the 1911's signature and the sign is load-bearing: positive
   // `rotX` sends everything BELOW the pivot backwards. Negative would stand it
   // out over the trigger guard, which is a Luger.
-  const gripPivot = b.pivot("gripPivot", 0, -0.046, -0.1, GRIP_RAKE);
+  const gripPivot = b.pivot("gripPivot", 0, GRIP_Y, -0.1, GRIP_RAKE);
   // `pin` hangs off the root rather than a pivot, so a pin on the grip is
   // placed through this: the grip's own (y, z) turned into the weapon's.
   const onGrip = (y: number, z: number): [number, number] => [
-    -0.046 + y * Math.cos(GRIP_RAKE) - z * Math.sin(GRIP_RAKE),
+    GRIP_Y + y * Math.cos(GRIP_RAKE) - z * Math.sin(GRIP_RAKE),
     -0.1 + y * Math.sin(GRIP_RAKE) + z * Math.cos(GRIP_RAKE),
   ];
   b.upright("grip", POLYMER, [
-    spanRing(-0.14, 0.03, 0.028, -0.042, 0.3),
-    spanRing(-0.13, 0.032, 0.031, -0.044, 0.3),
-    spanRing(-0.06, 0.032, 0.034, -0.044, 0.3),
+    spanRing(-0.111, 0.03, 0.028, -0.042, 0.3),
+    spanRing(-0.101, 0.032, 0.031, -0.044, 0.3),
+    spanRing(-0.05, 0.032, 0.034, -0.044, 0.3),
     spanRing(-0.01, 0.032, 0.036, -0.043, 0.3),
     spanRing(0.012, 0.03, 0.036, -0.043, 0.3),
   ], gripPivot);
   // Checkering down the front strap and the flat mainspring housing, as dark
   // grooves at their real pitch.
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 9; i++) {
     const y = -0.03 - i * 0.008;
     b.box("strapCheck", RUBBER, 0.02, 0.0026, 0.004, 0, y, 0.0345 + (y + 0.01) * 0.042, gripPivot);
   }
-  for (let i = 0; i < 11; i++) {
-    b.box("mainspringCheck", RUBBER, 0.02, 0.0026, 0.004, 0, -0.05 - i * 0.008, -0.0425, gripPivot);
+  for (let i = 0; i < 7; i++) {
+    b.box("mainspringCheck", RUBBER, 0.02, 0.0026, 0.004, 0, -0.045 - i * 0.008, -0.0425, gripPivot);
   }
   // The mainspring housing's pin, low across the heel.
-  b.pin("housingPin", METAL, 0.005, 0.0326, 0, ...onGrip(-0.128, -0.036));
+  b.pin("housingPin", METAL, 0.005, 0.0326, 0, ...onGrip(-0.1, -0.036));
   // Panels, proud of the frame on both sides, each with its two screws and a
   // few diagonal cuts across the G10 — the grip's only texture at this
   // distance, and the only thing a closed fist leaves in view.
   for (const side of [-1, 1] as const) {
     b.slab("gripPanel", RUBBER, [
       [0.026, -0.018],
-      [0.026, -0.124],
-      [0.02, -0.13],
-      [-0.03, -0.13],
-      [-0.036, -0.124],
+      [0.026, -0.095],
+      [0.02, -0.101],
+      [-0.03, -0.101],
+      [-0.036, -0.095],
       [-0.036, -0.03],
       [-0.03, -0.018],
     ], 0.006, 0.0015, side * 0.0175, gripPivot);
-    for (let i = 0; i < 5; i++) {
-      const y = -0.04 - i * 0.018;
+    for (let i = 0; i < 4; i++) {
+      const y = -0.037 - i * 0.016;
       b.slab("panelRidge", POLYMER, [
         [0.018, y],
         [0.022, y + 0.003],
@@ -281,7 +285,7 @@ export function buildPistol(
         [-0.03, y + 0.008],
       ], 0.0014, 0, side * 0.0208, gripPivot);
     }
-    for (const y of [-0.03, -0.116] as const) {
+    for (const y of [-0.028, -0.09] as const) {
       b.pin("gripScrew", METAL, 0.007, 0.0016, side * 0.0213, ...onGrip(y, -0.004));
     }
   }
@@ -298,15 +302,15 @@ export function buildPistol(
   // the recoil-spring plug, which ride in its nose.
   const slide = b.joint(`${prefix}_slide`, root);
   b.slab("slide", BODY, [
-    [0.143, -0.032],
-    [0.143, SLIDE_TOP - 0.004],
-    [0.139, SLIDE_TOP],
+    [0.1215, -0.027],
+    [0.1215, SLIDE_TOP - 0.004],
+    [0.118, SLIDE_TOP],
     [-0.134, SLIDE_TOP],
     [-0.138, SLIDE_TOP - 0.004],
     [-0.138, SLIDE_BOTTOM],
-    [0.072, SLIDE_BOTTOM],
-    [0.08, -0.025],
-    [0.09, -0.032],
+    [0.059, SLIDE_BOTTOM],
+    [0.066, -0.0195],
+    [0.075, -0.027],
   ], 0.032, 0.005);
   // Cocking serrations at both ends, cut as dark grooves at their real pitch
   // and raked forward the way M45A1's are.
@@ -314,37 +318,37 @@ export function buildPistol(
     for (let i = 0; i < n; i++) {
       const z = z0 + i * 0.0062;
       b.slab(name, RUBBER, [
-        [z, -0.014],
-        [z + 0.0026, -0.014],
+        [z, -0.0095],
+        [z + 0.0026, -0.0095],
         [z + 0.0046, SLIDE_TOP - 0.007],
         [z + 0.002, SLIDE_TOP - 0.007],
       ], 0.0326, 0);
     }
   };
   serrations("serrRear", -0.131, 8);
-  serrations("serrFront", 0.086, 5);
+  serrations("serrFront", 0.071, 5);
   // Ejection port, right side, with the barrel's hood showing in it. The hood
   // is drawn as an inlay on the slide rather than on the barrel: it travels
   // with the port it is seen through.
   b.slab("ejectPort", RUBBER, [
-    [-0.006, 0.0],
-    [0.054, 0.0],
-    [0.054, 0.016],
-    [-0.006, 0.016],
+    [-0.01, 0.0],
+    [0.043, 0.0],
+    [0.043, 0.016],
+    [-0.01, 0.016],
   ], 0.002, 0, 0.0158);
   b.slab("barrelHood", METAL, [
-    [-0.002, 0.004],
-    [0.048, 0.004],
-    [0.048, 0.012],
-    [-0.002, 0.012],
+    [-0.006, 0.004],
+    [0.037, 0.004],
+    [0.037, 0.012],
+    [-0.006, 0.012],
   ], 0.002, 0, 0.0162);
   // The markings flat on the left, as a few fine dark lines.
   for (const [y, len] of [[0.01, 0.07], [0.002, 0.05]] as const) {
-    b.box("stamp", RUBBER, 0.002, 0.0026, len, -0.0162, y, 0.0 + len / 2);
+    b.box("stamp", RUBBER, 0.002, 0.0026, len, -0.0162, y, -0.006 + len / 2);
   }
   // Muzzle end: the barrel bushing round the crown, the plug under it.
-  b.shell("bushing", METAL, 0.019, 0.006, 0.014, 0, 0.146, 12);
-  b.shell("plug", METAL, 0.008, 0.004, 0.01, -0.021, 0.146, 10);
+  b.shell("bushing", METAL, 0.019, 0.006, 0.014, 0, 0.1245, 12);
+  b.shell("plug", METAL, 0.008, 0.004, 0.01, -0.0175, 0.1245, 10);
   meshes.push(...b.merge("pistolSlide", slide));
 
   // --- the magazine, in a joint of its own so the reload can drop it ---
@@ -359,16 +363,16 @@ export function buildPistol(
   // the cavity would share its bottom plane with the grip and z-fight along it
   // the moment the floorplate below stopped covering the seam.
   b.upright("magBody", METAL, [
-    { y: -0.136, w: 0.022, d: 0.05, z: -0.004, k: 0.2 },
+    { y: -0.107, w: 0.022, d: 0.05, z: -0.004, k: 0.2 },
     { y: -0.02, w: 0.022, d: 0.05, z: -0.004, k: 0.2 },
   ], gripPivot);
   b.upright("magFloor", METAL, [
-    { y: -0.145, w: 0.03, d: 0.07, z: -0.006, k: 0.3 },
-    { y: -0.14, w: 0.03, d: 0.07, z: -0.006, k: 0.3 },
+    { y: -0.116, w: 0.03, d: 0.07, z: -0.006, k: 0.3 },
+    { y: -0.111, w: 0.03, d: 0.07, z: -0.006, k: 0.3 },
   ], gripPivot);
   b.upright("magPad", RUBBER, [
-    { y: -0.155, w: 0.028, d: 0.066, z: -0.007, k: 0.35 },
-    { y: -0.145, w: 0.03, d: 0.07, z: -0.006, k: 0.3 },
+    { y: -0.125, w: 0.028, d: 0.066, z: -0.007, k: 0.35 },
+    { y: -0.116, w: 0.03, d: 0.07, z: -0.006, k: 0.3 },
   ], gripPivot);
   meshes.push(...b.merge("pistolMag", magazine));
 
@@ -387,11 +391,11 @@ export function buildPistol(
 
   return {
     root,
-    muzzle: new Vector3(0, 0, 0.16),
+    muzzle: new Vector3(0, 0, 0.138),
     // Matches the `ejectPort` inlay above: the right side of the slide.
-    ejectPort: new Vector3(0.024, 0.01, 0.024),
+    ejectPort: new Vector3(0.024, 0.01, 0.0165),
     trigger: TRIGGER,
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.046, -0.1, GRIP_RAKE, TRIGGER, "forward") },
+    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(GRIP_Y, -0.1, GRIP_RAKE, TRIGGER, "forward") },
     support: { elbow: SUPPORT_ELBOW, hold: SUPPORT_HOLD },
     magazine,
     magDrop: magDropAxis(GRIP_RAKE),
@@ -434,13 +438,13 @@ function buildFixedIrons(
   b.slab("rearBase", METAL, [
     [-0.1215, SLIDE_TOP - 0.002],
     [-0.096, SLIDE_TOP - 0.002],
-    [-0.1, SLIDE_TOP + 0.004],
-    [-0.1215, SIGHT_Y - 0.01],
+    [-0.1, SLIDE_TOP + 0.002],
+    [-0.1215, SIGHT_Y - 0.008],
   ], 0.028, 0.0015);
   for (const side of [-1, 1] as const) {
     b.slab("rearPost", METAL, [
       [-0.1215, SLIDE_TOP],
-      [-0.1, SLIDE_TOP + 0.004],
+      [-0.1, SLIDE_TOP + 0.002],
       [-0.112, SIGHT_Y],
       [-0.1215, SIGHT_Y],
     ], 0.0078, 0.001, side * 0.0085);
@@ -449,8 +453,8 @@ function buildFixedIrons(
   b.slab("frontBase", METAL, [
     [FRONT_SIGHT_Z - 0.008, SLIDE_TOP - 0.002],
     [FRONT_SIGHT_Z + 0.008, SLIDE_TOP - 0.002],
-    [FRONT_SIGHT_Z + 0.006, SLIDE_TOP + 0.005],
-    [FRONT_SIGHT_Z - 0.006, SLIDE_TOP + 0.005],
+    [FRONT_SIGHT_Z + 0.006, SLIDE_TOP + 0.003],
+    [FRONT_SIGHT_Z - 0.006, SLIDE_TOP + 0.003],
   ], 0.014, 0.0015);
   b.slab("frontBlade", METAL, [
     [FRONT_SIGHT_Z - 0.0055, SLIDE_TOP],

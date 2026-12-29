@@ -234,22 +234,21 @@ export const equipment = {
        * **Pulled all the way IN, because a launcher is fired off the SHOULDER
        * and the shoulder is BEHIND the lens.**
        *
-       * The model is built from its venturi rather than its middle (see
-       * `RpgModel`), so the origin IS the shoulder — and this is the number
-       * that puts the origin where the shoulder is. At the shared stand-off
-       * the origin sits half a metre out in FRONT of the chest and the whole
-       * 1.39 of it runs forward from there: the bell ends up broadside in the
-       * middle of the frame with two forearms holding it level, which is a
-       * plank being carried rather than a tube being shouldered. No yaw fixes
-       * that, because what is wrong is the DEPTH.
+       * The model is built from its shoulder rather than its middle (see
+       * `RpgModel`), so this is the number that puts the origin where the
+       * shoulder is. At the shared stand-off the origin sits half a metre out
+       * in FRONT of the chest and the launcher runs forward from there: the
+       * tube ends up broadside in the middle of the frame with two forearms
+       * holding it level, which is a plank being carried rather than a tube
+       * being shouldered. No yaw fixes that, because what is wrong is the
+       * DEPTH.
        *
-       * Measured at 1280x720 against the landmarks in `RpgModel`: the bell's
-       * rear rim leaves the frame (px 1332) at 0.21 m from the eye, and the
-       * tube crosses the lower right — chamber (994, 680), optic (723, 523),
-       * warhead (659, 495), support hand (725, 634) and the trigger hand off
-       * the bottom edge, which is where a hand on a launcher's grip actually
-       * is. The muzzle is still 1.04 m out, past `rocket.launchAhead`, so a
-       * rocket still leaves from the muzzle rather than from that clamp.
+       * Here the shoulder sleeve leaves the frame at its bottom right corner
+       * and the tube crosses the lower right, the optic and the warhead over
+       * the support hand and the trigger hand off the bottom edge, which is
+       * where a hand on a launcher's grip actually is. The muzzle is still
+       * 0.93 m out, past `rocket.launchAhead`, so a rocket still leaves from
+       * the muzzle rather than from that clamp.
        */
       hipZ: -0.36,
       /** …and carried higher, because it rides a shoulder rather than a sling. */

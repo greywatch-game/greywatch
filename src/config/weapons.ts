@@ -283,10 +283,14 @@ export const weapons = {
      *  light weapon comes up faster whatever is bolted to it. */
     adsSpeedMult: 1,
     /**
-     * Shifts the hip pose along the camera axis (m, before `viewmodel
-     * .scale`). The authored pose in `viewmodel.hipPos` is framed for this
-     * weapon's length, so a shorter one has to sit closer or it reads as
-     * being held out at arm's length.
+     * Shifts the hip pose along the camera axis (m, in the camera's frame).
+     *
+     * **It puts the BUTT in the shoulder, and on a weapon with a stock it is
+     * nothing else**: `hipPos.z + hipZ + butt * viewmodel.scale` is 0.18 on
+     * every one of them, `butt` being the model's rearmost z. A long weapon is
+     * long in FRONT of the shoulder. Pushed out by its length instead, its butt
+     * comes up into the frame with daylight behind it, which is a rifle held
+     * out in two hands. The three things with no stock state their own.
      */
     hipZ: 0,
     /**
@@ -525,8 +529,8 @@ export const weapons = {
     /** Blooms through the burst and has the whole cycle to bleed it off. */
     bloomMult: 1.15,
     adsSpeedMult: 1.15,
-    /** Short overall — a bullpup's barrel is inside its stock. */
-    hipZ: -0.05,
+    /** The butt in the shoulder (`rifle.hipZ`): a bullpup is mostly butt. */
+    hipZ: 0.035,
     hipY: 0,
     hipYaw: 0,
     /** Mass sat back over the shoulder: steadier than its length suggests. */
@@ -626,7 +630,8 @@ export const weapons = {
     yawBias: 0.6,
     bloomMult: 1.3,
     adsSpeedMult: 1.3,
-    hipZ: -0.07,
+    /** The butt in the shoulder (`rifle.hipZ`). */
+    hipZ: 0.005,
     hipY: 0,
     hipYaw: 0,
     /** Light, short, and held high — the liveliest thing in the kit. */
@@ -776,9 +781,8 @@ export const weapons = {
     yawBias: 0,
     bloomMult: 1.5,
     adsSpeedMult: 0.7,
-    /** Longer than the rifle, so it sits further out or the muzzle fills the
-     *  frame — the SMG's offset, in the other direction. */
-    hipZ: 0.06,
+    /** The butt in the shoulder (`rifle.hipZ`). */
+    hipZ: 0.015,
     hipY: 0,
     hipYaw: 0,
     /**
@@ -958,9 +962,8 @@ export const weapons = {
     bloomMult: 2.2,
     /** The slowest into the shoulder, a hair under the LMG's. */
     adsSpeedMult: 0.5,
-    /** The longest weapon in the game — a heavy barrel behind a full-length
-     *  stock — so it sits further out than anything else here. */
-    hipZ: 0.11,
+    /** The butt in the shoulder (`rifle.hipZ`). */
+    hipZ: 0.03,
     hipY: 0,
     hipYaw: 0,
     /**
@@ -1116,9 +1119,8 @@ export const weapons = {
     bloomMult: 0.5,
     /** The slowest thing here into the shoulder. */
     adsSpeedMult: 0.55,
-    /** Long, and front-heavy with a box under the receiver: it sits further
-     *  out than the rifle or the muzzle fills the frame. */
-    hipZ: 0.05,
+    /** The butt in the shoulder (`rifle.hipZ`). */
+    hipZ: 0.04,
     hipY: 0,
     hipYaw: 0,
     /** Heavy, and carried low on a bipod's worth of nose weight. Steadier than

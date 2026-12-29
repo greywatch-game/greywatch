@@ -284,7 +284,7 @@ of the bore and pushed back down it.
 | the seat | `seat` | home. `seatKick` is the weapon taking it, and the index turn finishes unwinding |
 | the cock | `cock` | the hammer thumbed back. `cockKick`, and the launcher's answer to a bolt going forward — an RPG is cocked by hand, so this is the beat that says the weapon will fire |
 
-Five things are load-bearing:
+Six things are load-bearing:
 
 - **The SUSTAINER is what makes the load read, and it is invisible the rest of
   the time.** The round's motor tube is 0.33 of weapon length behind the
@@ -324,8 +324,8 @@ Five things are load-bearing:
   on **(585, 502)** against the launcher's own muzzle landmark at (579, 500).
   Nothing crosses the middle of the screen at any point.
 - **The slide reads as DEPTH rather than as travel, and that is the geometry
-  being honest.** A tube's mouth is its FAR end and the venturi is at the
-  shoulder, so a rocket going in is a rocket coming toward the eye: over the
+  being honest.** A tube's mouth is its FAR end and the rest of it runs back over
+  the shoulder, so a rocket going in is a rocket coming toward the eye: over the
   whole slide the nose moves 10 px, while the round's on-screen length goes
   from 117 px to 235 px and the motor's tail sweeps down-right past the tube
   mouth and is swallowed by it. That growth is the animation. It is also why
@@ -438,7 +438,7 @@ build the WORLD object their weapon puts into it — `RpgModel` the rocket,
 `MineModel` the laid plate — for the reason `GrenadeModel` is one file: what the
 thing looks like and what put it there are the same object seen twice.
 
-Four things are load-bearing:
+Six things are load-bearing:
 
 - **The launcher's optic is a HOLLOW TUBE, and every radius on it is solved
   rather than authored.** An optic is only ever looked THROUGH, so the one
@@ -464,26 +464,31 @@ Four things are load-bearing:
   270 of 313 clear, the rest being the chevron, the housing's own rim, and the
   tube and heat shield low and right — which is the launcher in its own sight
   picture and is the point of mounting the optic off the side.
-- **The launcher's origin is at the VENTURI, not at its middle.** Every gun in
+- **The launcher's origin is at the SHOULDER, not at its middle.** Every gun in
   the kit is built around its receiver, because that is roughly where a rifle
   balances and the hip pose puts the origin a comfortable distance from the eye.
-  A launcher is fired off the SHOULDER, so built the same way the bell ends up
+  A launcher is fired off the SHOULDER, so built the same way its back end is
   half a metre from the lens filling a third of the frame with the warhead off
-  the right edge.
+  the right edge. An RPG-7 is 950 mm of tube, 0.55 of its 1.33 units behind that
+  origin, and none of that is in frame at the hip or through the sight.
 - **The carry is that origin put where the SHOULDER is, and it is `hipZ` that
-  does it.** The origin being the venturi is only half the arrangement; the
-  other half is that the venturi belongs BEHIND the lens. Carried at the shared
+  does it.** The origin being the shoulder is only half the arrangement; the
+  other half is that the shoulder belongs beside the lens and the tube behind it
+  BEHIND the lens. Carried at the shared
   stand-off the weapon pivots half a metre in front of the chest, and what that
-  looks like is a plank held level in two hands with the bell broadside in the
+  looks like is a plank held level in two hands with the tube broadside in the
   middle of the frame — the thing everybody who has seen it describes as being
-  held out in front. -0.36 takes the bell's rear rim off the right edge (px
-  1332 at 1280x720) 0.21 m from the eye and leaves the tube crossing the lower
-  right: chamber (994, 680), optic (723, 523), warhead (659, 495), the support
-  hand at (725, 634) and the trigger hand off the bottom, which is where a hand
-  on a launcher's grip actually is. **The muzzle stays past
-  `rocket.launchAhead`** (1.04 m against 0.7), so pulling the weapon in did not
+  held out in front. -0.36 takes the shoulder sleeve off the bottom right corner
+  and leaves the tube crossing the lower right, the optic and the warhead over
+  the support hand and the trigger hand off the bottom, which is where a hand on
+  a launcher's grip actually is. **The muzzle stays past
+  `rocket.launchAhead`** (0.93 m against 0.7), so pulling the weapon in did not
   quietly move where a rocket is born from the muzzle to that clamp — a carry
   pulled much further in would.
+- **At a run it swings across the body LEVEL** (`viewmodel.sprintRotLauncher`).
+  Every other weapon tips nose-down as well, about a receiver in the middle of
+  it; about the shoulder the same tip takes the whole launcher out of the bottom
+  of the frame.
 - **`WeaponSetup.hipYaw`, and its sign.** With the bell behind the lens the yaw
   is no longer about getting the eye off the bore; it is about the tube being
   READABLE. Pointed straight down the line of sight a tube foreshortens into

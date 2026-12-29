@@ -48,7 +48,8 @@ export const viewmodel = {
    * arm's-length carry that read as posing with the weapon rather than
    * shouldering it. At 0.52 the butt is at the shoulder pocket and the
    * receiver fills the lower right, which is where a braced weapon sits; much
-   * nearer and the receiver crowds the frame at this FOV.
+   * nearer and the receiver crowds the frame at this FOV. Every other long
+   * gun's `weapons[id].hipZ` puts its own butt in that same place.
    */
   hipPos: { x: 0.17, y: -0.17, z: 0.52 },
   hipRot: { x: 0.03, y: -0.08, z: 0.06 },
@@ -68,6 +69,12 @@ export const viewmodel = {
    */
   sprintPos: { x: -0.01, y: -0.05, z: -0.03 },
   sprintRot: { x: 0.2, y: -0.4, z: 0.3 },
+  /**
+   * The launcher's, which has no nose-down in it. A weapon turns about its
+   * origin, and this one's is the shoulder with the whole tube ahead of it:
+   * tipped as a rifle is, all of it goes out of the bottom of the frame.
+   */
+  sprintRotLauncher: { x: -0.03, y: -0.3, z: 0.2 },
   /**
    * THE RELOAD: two hands changing a magazine on a weapon that has weight,
    * played by `entities/ReloadGesture.ts` and argued in `docs/weapons.md`.
@@ -1007,14 +1014,6 @@ export const viewmodel = {
      * putting the muzzle through the near plane.
      */
     frameNearest: 0.66,
-    /**
-     * The turntable spins about a point this far along the weapon's own
-     * muzzle offset, so a shorter weapon centres itself instead of swinging
-     * around a stock that is no longer there. Measured from the models'
-     * spans — the rifle runs -0.52..0.75 and the SMG -0.32..0.50, whose
-     * midpoints are 0.15 and 0.18 of their own muzzle landmark.
-     */
-    pivotFrac: 0.17,
     /**
      * Opening angles. A yaw just past a quarter turn brings the ejection-port
      * side toward the viewer with the muzzle across to the right, leaning a

@@ -329,7 +329,7 @@ export interface WeaponSetup {
   adsSpeedMult: number;
   /** Scales the aimed hold sway — how steady this weapon is in the hands. */
   swayMult: number;
-  /** Hip-pose shift along the camera axis, for a weapon of a different length. */
+  /** Hip-pose shift along the camera axis: what puts this weapon's butt in the shoulder. */
   hipZ: number;
   /** …and across it, for a weapon that hangs below its bore rather than above. */
   hipY: number;

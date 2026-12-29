@@ -80,7 +80,7 @@ const STOCK_TOP = Math.min(0.056, ironSightFloor(MOUNT, STOCK_FRONT_Z) - 0.006);
 const COMB = STOCK_TOP - 0.018;
 const TOE = -0.152;
 /** The butt's rear face. */
-const BUTT_Z = -0.575;
+const BUTT_Z = -0.595;
 
 /** The middle of the trigger's face, where the firing finger's pad lies. */
 const TRIGGER = new Vector3(0, -0.078, -0.099);
@@ -420,7 +420,7 @@ export function buildLmg(
   b.box("slingFront", METAL, 0.004, 0.014, 0.014, -0.039, -0.06, 0.2);
 
   // --- barrel: quick-change, under a heat shield, into a closed-bottom hider ---
-  b.tube("barrel", BODY, 0.03, 0.036, 0.66, 0, f, 0.45);
+  b.tube("barrel", BODY, 0.03, 0.036, 0.695, 0, f, 0.4675);
   // The heat shield over the barrel, on top of the handguard: a long flat
   // strip with its vent slots, well under the rail line.
   b.slab("heatShield", BODY, [
@@ -507,11 +507,11 @@ export function buildLmg(
   // --- muzzle: the Minimi's closed-bottom hider ---
   // Slotted round the top and sides, solid underneath so the gun does not kick
   // dust up off the ground it is lying on.
-  b.tube("mzCollar", BODY, 0.04, 0.038, 0.016, 0, f, 0.728);
-  b.tube("mzCore", RUBBER, 0.024, 0.024, 0.066, 0, f, 0.77);
-  b.shell("mzCage", BODY, 0.026, 0.008, 0.062, f, 0.771, 8, Math.PI / 8, 0.62);
-  b.box("mzFloor", BODY, 0.016, 0.009, 0.062, 0, f - 0.0165, 0.771);
-  b.shell("crown", BODY, 0.026, 0.009, 0.008, f, 0.799, 10);
+  b.tube("mzCollar", BODY, 0.04, 0.038, 0.016, 0, f, 0.763);
+  b.tube("mzCore", RUBBER, 0.024, 0.024, 0.066, 0, f, 0.805);
+  b.shell("mzCage", BODY, 0.026, 0.008, 0.062, f, 0.806, 8, Math.PI / 8, 0.62);
+  b.box("mzFloor", BODY, 0.016, 0.009, 0.062, 0, f - 0.0165, 0.806);
+  b.shell("crown", BODY, 0.026, 0.009, 0.008, f, 0.834, 10);
 
   // The shelf the box hangs off stays on the WEAPON: a reload that took it
   // away would leave nothing for the fresh box to hang from.
@@ -615,7 +615,7 @@ export function buildLmg(
 
   return {
     root,
-    muzzle: new Vector3(0, BORE_Y, 0.8),
+    muzzle: new Vector3(0, BORE_Y, 0.835),
     // The port on the right of the receiver. The links and the brass leave
     // there together as far as the eye is concerned: there is one brass pool
     // and it throws casings.

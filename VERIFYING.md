@@ -1644,8 +1644,8 @@ is one machine's:
   `sceneFrame.getTransformMatrix().constructor` — both `src/math`'s since
   X6.1f). The support hand
   (`local(supportArm, -0.01, -0.16, 0.64)`) is the self-check — it reads
-  **(725, 634)** at rest, which is the figure `docs/antitank.md` recorded when
-  the launcher's carry was first framed, so a harness that disagrees with it is
+  **(730, 689)** at rest, off `viewmodel.hipPos`, `hipRot` and the launcher's
+  carry, so a harness that disagrees with it is
   wrong before anything else it says is worth reading.
 
   **Photograph the CROP, not the frame.** The weapon lives in the lower middle

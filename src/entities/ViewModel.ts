@@ -729,8 +729,8 @@ export class ViewModel {
 
   /**
    * The carried weapon's turntable pivot, in the weapon's own frame: a point
-   * along its axis derived from its own muzzle landmark (see
-   * `inspect.pivotFrac`), so the SMG spins about the middle of the SMG.
+   * along its axis half way between its two ends, so the SMG spins about the
+   * middle of the SMG.
    * Written by `applyFit` with everything else the fit decides.
    */
   private readonly pivot = new Vector3();
@@ -1177,8 +1177,8 @@ export class ViewModel {
     }
     this.wrote(this.muzzle).position.copyFrom(parts.muzzle);
     this.wrote(this.ejectPort).position.copyFrom(parts.ejectPort);
-    // A shorter weapon sits closer, or it reads as being held at arm's length;
-    // one that hangs below its own bore is carried higher, or it falls off the
+    // `hipZ` puts the weapon's butt in the shoulder, however long it is; one
+    // that hangs below its own bore is carried higher, or it falls off the
     // bottom of the frame. Both offsets are the weapon's, and both are applied
     // to the HIP pose alone — the aimed one is derived and has no say in it.
     this.hipPos.set(
@@ -1197,10 +1197,12 @@ export class ViewModel {
       v.hipRot.z,
     );
 
-    // Where the turntable spins: along this weapon's own axis, so a swap on
-    // the kit screen re-centres the model instead of hanging the SMG off the
-    // point the rifle's receiver used to sit at.
-    this.pivot.set(0, 0, parts.muzzle.z * v.inspect.pivotFrac);
+    // Where the turntable spins: half way from this weapon's butt to its
+    // muzzle, so a swap on the kit screen re-centres the model, a bullpup's
+    // behind its own trigger as much as a rifle's in front of it.
+    let butt = 0;
+    for (const { mesh } of parts.finish) butt = Math.min(butt, segmentBounds(mesh).minimum.z);
+    this.pivot.set(0, 0, (butt + parts.muzzle.z) / 2);
 
     const s = v.scale * this.sight.zoomComp;
     const centre = worn.assembly.sightCenter.position;
@@ -1523,7 +1525,8 @@ export class ViewModel {
     const sprintW = p.sprintBlend;
     if (sprintW > 0.001) {
       addScaled(this.off, v.sprintPos, sprintW);
-      addScaled(this.rot, v.sprintRot, sprintW);
+      const shouldered = this.rigs[this.weaponFit.id].warhead !== null;
+      addScaled(this.rot, shouldered ? v.sprintRotLauncher : v.sprintRot, sprintW);
     }
     // The reload: the weapon worked in two hands, as `ReloadGesture` decided —
     // a curve through the style's poses with every impact ringing on top. The

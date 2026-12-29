@@ -106,14 +106,40 @@ fitted and moved is ["The hand"](#the-hand).
   into the world and should be occluded like anything else.
 - **Scale and stand-off are a framing decision, not realism.** A 54° vertical FOV
   against a real eye's ~130° means a rifle framed where a rifle actually sits fills
-  the screen; `viewmodel.scale` shrinks it and `hipPos.z` pushes it out. That pose is
-  authored for the rifle's length, so a shorter weapon adds its own `hipZ` or an SMG
-  reads as being held at arm's length.
+  the screen; `viewmodel.scale` shrinks it and `hipPos.z` pushes it out.
+  - **`hipZ` puts the BUTT in the shoulder, and on a weapon with a stock it says
+    nothing else.** `hipPos.z + hipZ + butt × scale` is 0.18 m on all six long
+    guns, `butt` being the model's rearmost z, so a long weapon is long in FRONT
+    of the shoulder. It was a LENGTH correction — 0.06 on the DMR, 0.11 on the
+    bolt gun, "longer, so it sits further out" — and that is backwards: at 0.227
+    and 0.262 m the whole butt came up over the bottom edge with daylight behind
+    it, plainest on a 2.4:1 monitor, and both read as a rifle held out from the
+    body. **The number is owed again by anything that moves a butt**, and the
+    check is one photograph at the hip: no butt pad in the frame.
+  - **The models are built at 1.4 units a metre and held to the real weapon's
+    length**, butt to trigger and trigger to muzzle measured apart, because an
+    overall length can be right with the trigger in the wrong place. Off side-on
+    photographs and the makers' figures, model against real in millimetres:
+
+    | | overall | real |
+    | --- | --- | --- |
+    | rifle, SCAR-H, 16" | 993 | 969 |
+    | carbine, FAMAS F1 | 760 | 757 |
+    | SMG, MPX, 8" | 649 | 654 |
+    | DMR, G28 | 1092 | 1082 |
+    | bolt gun, AXMC, .308, 24" | 1149 | 1168 |
+    | LMG, M249 | 1034 | 1035 |
+    | pistol, M45A1 | 220 | 216 |
+    | launcher, RPG-7, unloaded | 950 | 950 |
+
+    Four were not: the SMG was a fifth too long, nearly all of it ahead of the
+    trigger; the launcher was 671 mm of tube at one and a half times the
+    thickness; the pistol's grip and sights were too tall; and the FAMAS had its
+    grip 11 cm too far back, which made a carbine with a short stock of it.
   - **`hipZ` also decides WHERE THE WEAPON PIVOTS, which for the launcher is the
     whole of how it is carried.** The offset is applied to a model's own origin,
-    so for six guns it is a length correction and for the one weapon built from
-    its back end it is the difference between a tube resting on a shoulder and a
-    plank held out in two hands. See [`antitank.md`](antitank.md); the number is
+    so for the one weapon built from its shoulder it is the difference between a
+    tube resting on one and a plank held out in two hands. See [`antitank.md`](antitank.md); the number is
     -0.36, and what bounds it is `rocket.launchAhead`, which the muzzle must
     stay past.
   - **`hipYaw` is the third of those knobs and it is about SHAPE rather than
@@ -2302,7 +2328,8 @@ which belongs to the weapon, goes with the weapon.
 - **The hip stand-off is 0.52, not 0.66** (`viewmodel.hipPos`). At 0.66 the rifle's
   butt was a third of a metre in front of the face and the weapon read as held OUT
   rather than held; at 0.52 the butt is at the shoulder and the receiver fills the
-  lower right. Nearer, it crowds the frame at a 54° vertical FOV.
+  lower right. Nearer, it crowds the frame at a 54° vertical FOV. Every other long
+  gun's `hipZ` puts its own butt in that same place.
 - **`eyeRelief` has to RISE with magnification or the near plane eats the
   eyepiece, and that is the least obvious rule in this file.** The stand-off is
   `eyeRelief * zoomComp` and `zoomComp` is `adsMagReference / magnification`, so
@@ -2392,7 +2419,7 @@ weapon in this kit, and it reads at any distance because what shows through it
 is the WORLD rather than a darker shade of gun.
 
 The rail therefore runs only the handle's length, and the irons stand on it
-(-0.14 and 0.33) rather than inside the handle where the FAMAS keeps its own —
+(-0.14 and 0.25) rather than inside the handle where the FAMAS keeps its own —
 the rail is the one place `optics.ts` can put them. Behind the sight the stock
 top is 0.05 under the rail, so neither the aperture's cone nor any optic's has
 anything to find there. The rest of the silhouette is the FAMAS's own below the
@@ -2426,11 +2453,11 @@ centimetres where it meets the receiver, which the eye reads as a mistake rather
 than as the width change the model claims.
 
 **Two more of its numbers were moved by a photograph rather than by arithmetic,
-and both are recorded in `CarbineModel.ts` beside the parts they moved.** The firing
-grip went forward 0.024 and the magazine well back 0.033, because at the authored
-positions the two met flush at the bottom and the kit stage showed a magazine
-growing out of the front of the grip — the daylight between them is the layout's
-only evidence, and it has to be spent from both ends. And the butt pad went from
+and both are recorded in `CarbineModel.ts` beside the parts they moved.** The
+magazine well stands 0.27 behind the trigger, where a side-on G2 has it: nearer,
+the grip and the magazine met flush at the bottom and the kit stage showed a
+magazine growing out of the front of the grip — the daylight between them is the
+layout's only evidence. And the butt pad went from
 0.126 deep to 0.150, because everything in front of it is 0.146 and a weapon whose
 whole mass is behind the trigger may not taper to a sliver at the shoulder.
 
