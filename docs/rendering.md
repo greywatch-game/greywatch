@@ -557,6 +557,38 @@ It only reaches where the volume is wider than the shadow window, which is the
 small maps (110-140 m windows against 192 m); on the big ones the window is the
 wider of the two and it does nothing.
 
+### With bounce light off, a closed room is still dark
+
+**`off` carries no light and still says what a point can SEE**
+(`CONFIG.gi.rooms`, `giExtra.z`). It was the volume taken out whole, and what
+that put back was the map's flat ambient in every closed room and every lantern
+through its wall — sight into the rooms the other rungs keep dark, which is the
+reason `Shadows` has no `off`. So `off` runs `low`'s grid with the trace
+stopping at whether a ray hit (`radiance`'s early return, no steady or fast
+lights chosen), and the shader keeps its flat pair and dims it by the share of
+the sky the probes see (`giRoomShare`; the probes' validity rides the aux blue,
+dividing out the buried ones as `giIrradiance` does). A lamp's channel is
+fetched only by a pixel in that lamp's reach (`giLampVis`), so a pixel no lamp
+reaches pays two fetches for the whole term.
+
+**It is asked of every surface that reads the volume, bodies included, and that
+is why it is not the baked vertex AO.** The AO is the world's alone and a body
+reads 1, so a room darkened by it stands its enemy up lit against a black wall.
+
+Medians of a frame (0-255) with shadows `low`:
+
+| spot | `low` | `off`, as it was | `off` |
+| --- | --- | --- | --- |
+| a dark cottage, Hollowmere | 19 | 58 | 21 |
+| the tavern, Hollowmere | 54 | 83 | 50 |
+| a passage, Sarab | 15 | 31 | 22 |
+| the square, Hollowmere | 69 | 68 | 67 |
+
+GPU, the RTX box, 3840x2160, clocks up: `off` is +0.17 ms (the square) and
++0.27 (the tavern) over the volume taken out, where `low` is +1.33 and +1.69.
+About 0.1 of it is the passes and does not shrink with the resolution. **No
+phone has read it** (`FINDINGS.md` 44).
+
 ### Its GPU half, ours
 
 Since `BABYLON_EXIT.md` X5.1b the passes, the buffers and the textures are our
@@ -2233,7 +2265,19 @@ in two cascades (`near` is the rung's size for the finer one, absent on
 `?shadows=` overrides it for a session on `?gi=`'s terms. The rungs are two tables,
 `CONFIG.graphics.shadowTiers` (the moon's three) and
 `CONFIG.graphics.localShadows.tiers` (the lamps'), and they must name the same
-rungs because `ShadowQuality` is derived from the first and indexes the second.
+rungs because `ShadowRung` is derived from the first and indexes the second.
+
+**`off` is a rung and never a SETTING** (`ShadowQuality` is every rung but it).
+A map with no shadows has no dark corner in it, so a player offered `off` is
+offered sight of whoever stands in one: measured as the median of a frame
+(0-255), a dark Hollowmere cottage went 22 to 50 and Greyfen's forest floor 47
+to 69 with the maps off, where `low` read 19 and 45 — as dark as `high`, and only
+coarser. So a stored `off` reads back as `low` (the `retired` half of its codec;
+a desktop's default is `high`, which is the wrong answer to a player who was
+buying frames), and **`?shadows=off` is refused in a SERVER's round**
+(`UrlOverrides.shadows`), staying what prices the others in the page's own match
+and the benchmark. Whose round it is moves the answer, so `Game.applyShadows` is
+asked at every build as well as on a change of setting.
 A fresh install on a coarse pointer gets `low`, on `defaultGiQuality`'s test.
 
 **A map that is OFF is a bound 1x1 LIT texture, never an absent one**

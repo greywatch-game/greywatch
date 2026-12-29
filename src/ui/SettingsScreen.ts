@@ -451,9 +451,9 @@ const PAGES: readonly Page[] = [
       {
         key: "gi",
         label: "Bounce light",
-        hint: "Light off walls and ground, sky shade in alleys, and lamps that stop at walls.",
+        hint: "Light carried off walls and ground, and sky shade in alleys. Off is flatter; closed rooms stay dark either way.",
         // Off the config's tier table with `off` in front, for the shafts'
-        // reason. `off` is the flat ambient the cel shader always had.
+        // reason. `off` is the flat ambient, still kept out of closed rooms.
         options: [
           { value: "off", label: "Off" } as const,
           ...(Object.keys(CONFIG.gi.tiers) as (keyof typeof CONFIG.gi.tiers)[]).map(
@@ -468,8 +468,7 @@ const PAGES: readonly Page[] = [
         key: "shadows",
         label: "Shadows",
         hint: "The moon's shadows, the bodies' shadows, and the lamps that cast them.",
-        // Off the config's tier table, which already names `off` as a rung —
-        // what off means is stated per map there rather than here.
+        // No `off`, on purpose: see `ShadowQuality`.
         options: SHADOW_QUALITIES.map((k) => ({
           value: k,
           label: k.charAt(0).toUpperCase() + k.slice(1),

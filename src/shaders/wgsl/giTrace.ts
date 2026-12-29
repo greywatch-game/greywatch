@@ -615,6 +615,10 @@ fn radiance(o: vec3f, d: vec3f, pick: u32) -> vec4f {
   if (t < 0.0) {
     return vec4f(envRadiance(d), select(0.0, 1.0, d.y > 0.0));
   }
+  // Bounce light off: what the ray hit does not matter, only that it hit.
+  if (P[SC + 11u].y < 0.5) {
+    return vec4f(0.0);
+  }
   let n = hitN;
   let alb = hitAlb;
   let p = o + d * t + n * 0.03;
@@ -863,7 +867,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let at = vec3u(u32(tex.x), u32(tex.y), u32(tex.z));
   textureStore(outIrr, at, vec4f(c0 * valid, floorY));
   textureStore(outDir, at, vec4f(c1 * valid, valid));
-  textureStore(outAux, at, vec4f(select(s0.w, 1.0, stale), select(s1.w, 1.0, stale), 0.0, 1.0));
+  textureStore(outAux, at, vec4f(select(s0.w, 1.0, stale), select(s1.w, 1.0, stale), valid, 1.0));
 }
 `;
 }

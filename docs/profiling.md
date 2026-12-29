@@ -1315,7 +1315,8 @@ details:
 
 - **The values are the ones IN FORCE, not the ones stored.** `?gi=`,
   `?shadows=` and `?volumetrics=` override the setting for a session, and
-  `graphics.forced` names the keys the URL decided — a capture taken to compare
+  `graphics.forced` names the keys the URL decided (`?shadows=off` decides
+  nothing in a server's round, and is not named there) — a capture taken to compare
   rungs that reported the stored one would be wrong about the one thing it was
   for. `Game.pushProfileGraphics` reads each value after `applySettings` has
   put it in force.

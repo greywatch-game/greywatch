@@ -76,7 +76,7 @@
 import { Matrix, Quaternion, Vector3, type Vector3Like } from "../math";
 import { CONFIG } from "../config";
 import { ProxyBoxes, type ShadowBody, type ShadowHull } from "../core/proxyBoxes";
-import type { ShadowQuality } from "../core/settings";
+import type { ShadowRung } from "../core/settings";
 import type { AtlasWork, LampAtlas } from "../render/LampAtlas";
 import { MAX_TILES } from "../render/lampDepth";
 import {
@@ -159,7 +159,7 @@ export class LocalShadows {
    * starting value.
    */
   private standing = false;
-  private tier: (typeof CONFIG.graphics.localShadows.tiers)[ShadowQuality] =
+  private tier: (typeof CONFIG.graphics.localShadows.tiers)[ShadowRung] =
     CONFIG.graphics.localShadows.tiers.off;
   private tilesPerRow = 0;
   private tileCount = 0;
@@ -213,7 +213,7 @@ export class LocalShadows {
 
   constructor(
     private readonly mats: CelMaterialFactory,
-    quality: ShadowQuality,
+    quality: ShadowRung,
     /** Our renderer's atlas: who draws it whenever the handover holds every caster. */
     private readonly lamps: LampAtlas,
   ) {
@@ -248,7 +248,7 @@ export class LocalShadows {
    * Stands the atlas up at a rung's size, or takes it down, while ours holds
    * it (`remake`). A rung of the same size leaves it alone.
    */
-  setQuality(quality: ShadowQuality): void {
+  setQuality(quality: ShadowRung): void {
     const tier = CONFIG.graphics.localShadows.tiers[quality];
     const same = tier.atlas === this.tier.atlas && tier.tile === this.tier.tile && this.standing;
     this.tier = tier;
@@ -502,7 +502,7 @@ export class LocalShadows {
   private choose(
     active: readonly PointLightData[],
     eye: Vector3Like,
-    tier: (typeof CONFIG.graphics.localShadows.tiers)[ShadowQuality],
+    tier: (typeof CONFIG.graphics.localShadows.tiers)[ShadowRung],
   ): Entry[] {
     const c = CONFIG.graphics.localShadows;
     const ranked = this.ranked;

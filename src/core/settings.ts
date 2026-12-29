@@ -43,20 +43,28 @@ export type VolumetricQuality =
 
 /**
  * How much bounce light, as `off` plus one of `CONFIG.gi.tiers` — derived from
- * that table for `VolumetricQuality`'s reason. `off` takes the irradiance
- * volume out entirely (`systems/GiVolume.ts`) and puts back the flat ambient
- * and sky fill the cel shader always had.
+ * that table for `VolumetricQuality`'s reason. `off` lights a surface with the
+ * map's flat ambient and sky fill, and still not through a wall: a closed room
+ * is as dark as it is on `low`, and a lamp stops where it did
+ * (`CONFIG.gi.rooms`), or `off` would be `ShadowQuality`'s missing rung again.
  */
 export type GiQuality = "off" | keyof typeof CONFIG.gi.tiers;
 
 /**
- * How much shadow, as one of `CONFIG.graphics.shadowTiers` — the moon's maps
- * and the point lights' atlas together (`CONFIG.graphics.localShadows.tiers`
- * has a row per rung too, and the two tables must name the same rungs).
- * `off` is a rung of its own here rather than an extra option, because the
- * tables state what off MEANS per map.
+ * A row of `CONFIG.graphics.shadowTiers` — the moon's maps and the point
+ * lights' atlas together (`CONFIG.graphics.localShadows.tiers` has a row per
+ * rung too, and the two tables must name the same rungs). What the shadow
+ * systems are handed, and it includes `off`, which only `?shadows=` can ask for.
  */
-export type ShadowQuality = keyof typeof CONFIG.graphics.shadowTiers;
+export type ShadowRung = keyof typeof CONFIG.graphics.shadowTiers;
+
+/**
+ * How much shadow a PLAYER may choose: every rung but `off`. A map lit with no
+ * shadows has no dark corner in it, so offering `off` would sell sight of
+ * whoever is standing in one — the cheap rung is `low`, which is as dark as
+ * `high` and only coarser.
+ */
+export type ShadowQuality = Exclude<ShadowRung, "off">;
 
 /**
  * How thick the grass grows near the eye and how far it reaches, as one of
@@ -608,10 +616,16 @@ function oneOf<T extends number>(allowed: readonly T[]): Codec<T> {
  * that one stringifies a number to compare and this one has nothing to do.
  * Both reject an unrecognised value rather than storing it, which is how a
  * setting written by a build with a different ladder degrades to its default.
+ *
+ * `retired` maps a value no longer offered to the one that stands in for it,
+ * for where the default would be the wrong answer to what the player chose.
  */
-function oneOfString<T extends string>(allowed: readonly T[]): Codec<T> {
+function oneOfString<T extends string>(
+  allowed: readonly T[],
+  retired: Readonly<Record<string, T>> = {},
+): Codec<T> {
   return {
-    read: (raw) => allowed.find((v) => v === raw) ?? null,
+    read: (raw) => allowed.find((v) => v === raw) ?? retired[raw] ?? null,
     write: (value) => value,
   };
 }
@@ -628,10 +642,13 @@ const GI_QUALITIES = [
   ...(Object.keys(CONFIG.gi.tiers) as (keyof typeof CONFIG.gi.tiers)[]),
 ] as const;
 
-/** The shadow rungs, in the order the screen draws them. */
-export const SHADOW_QUALITIES = Object.keys(
-  CONFIG.graphics.shadowTiers,
-) as ShadowQuality[];
+/** Every shadow rung there is, `off` with them — what `?shadows=` may name. */
+export const SHADOW_RUNGS = Object.keys(CONFIG.graphics.shadowTiers) as ShadowRung[];
+
+/** The shadow rungs a player may choose, in the order the screen draws them. */
+export const SHADOW_QUALITIES = SHADOW_RUNGS.filter(
+  (k): k is ShadowQuality => k !== "off",
+);
 
 /** The grass rungs, in the order the screen draws them. */
 export const GRASS_QUALITIES = Object.keys(CONFIG.grass.tiers) as GrassQuality[];
@@ -658,7 +675,9 @@ const CODECS: { [K in keyof Settings]: Codec<Settings[K]> } = {
   fpsCap: oneOf(CONFIG.graphics.frameCaps),
   volumetrics: oneOfString(VOLUMETRIC_QUALITIES),
   gi: oneOfString(GI_QUALITIES),
-  shadows: oneOfString(SHADOW_QUALITIES),
+  // A stored `off` was a player buying frames, and a desktop's default is the
+  // DEAREST rung: it reads as the cheapest one offered instead.
+  shadows: oneOfString(SHADOW_QUALITIES, { off: "low" }),
   grass: oneOfString(GRASS_QUALITIES),
   foliage: oneOfString(FOLIAGE_QUALITIES),
   glow: oneOfString(GLOW_QUALITIES),

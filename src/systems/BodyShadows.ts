@@ -101,7 +101,7 @@ import {
   type ShadowLight,
   ShadowWindow,
 } from "../core/shadowWindow";
-import type { ShadowQuality } from "../core/settings";
+import type { ShadowRung } from "../core/settings";
 import type { BodyShadowMap } from "../render/BodyShadowMap";
 import type { OwnTexture } from "../render/HostBindGroup";
 import { RAGDOLL_BONES } from "../entities/soldierBones";
@@ -180,7 +180,7 @@ export class BodyShadows {
 
   constructor(
     private readonly mats: CelMaterialFactory,
-    quality: ShadowQuality,
+    quality: ShadowRung,
     /** Our renderer's map: what every proxy packed here is drawn into. */
     private readonly map: BodyShadowMap,
   ) {
@@ -201,7 +201,7 @@ export class BodyShadows {
    * first frame — and the window is invalidated because its texel snap is in
    * texels of the size and side that just changed.
    */
-  setQuality(quality: ShadowQuality): void {
+  setQuality(quality: ShadowRung): void {
     const c = CONFIG.graphics.bodyShadows;
     const tier = CONFIG.graphics.shadowTiers[quality];
     if (tier.bodies === this.mapSize && tier.bodyWindow === this.window) return;

@@ -1404,10 +1404,6 @@ for (let mi = 0; mi < maps.length; mi++) {
   });
   for (const c of calls) {
     if (c.call !== "setMap" && c.call !== "setQuality") continue;
-    if (c.arg === "off") {
-      report.firstDispatch.push({ what: `setQuality(off) at frame ${c.frame} in ${c.state}`, frames: null, state: "none: nothing dispatches at off" });
-      continue;
-    }
     const r = records.find((x) => x[0] >= c.frame && x[2]);
     report.firstDispatch.push({ what: `${c.call}${c.arg ? `(${c.arg})` : ""} at frame ${c.frame} in ${c.state}`, frames: r ? r[0] - c.frame : null, state: r ? r[1] : null });
   }
