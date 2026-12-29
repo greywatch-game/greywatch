@@ -835,9 +835,10 @@ export const graphics = {
    * How full a tree's CROWN is, per rung of `Settings.foliage` — today the
    * hedgerow ash's (`buildAshTree`) and the Japanese maple's (`buildMaple`),
    * both crowns of clumps drawn in patches of leaf, and the jungle palm's
-   * (`buildJungleTree`), a crown of feather fronds. `detail` is the share of a
-   * clump's full leaf it is laid with, and of a frond's full count of leaflets
-   * a side.
+   * (`buildJungleTree`), a crown of feather fronds, and the bamboo's
+   * (`buildBamboo`), plumes of hanging sprays. `detail` is the share of a
+   * clump's or a branch's full leaf it is laid with, and of a frond's full count
+   * of leaflets a side.
    *
    * **It is the one graphics setting decided at BUILD time.** A cluster is
    * geometry merged into the block it stands in, so a rung is a different
@@ -871,6 +872,10 @@ export const graphics = {
    * a desktop GPU at six vantages in and over the forest, `low` drew 4-7%
    * more frames than `high` at every one of them (two runs each, agreeing to
    * half a percent) and built the round ~3.2 s sooner.
+   *
+   * The bamboo's is ~20 k vertices a stand at `high`, ~18 k at `medium` and ~12 k at
+   * `low`: more than any tree, because half a dozen stands are all the maps sow.
+   * A layout that wants a GROVE of it owes this a second look.
    */
   foliage: {
     tiers: {

@@ -1,15 +1,15 @@
 /**
- * props/maple.ts — The temple valley's three: buildMaple, buildLeafLitter and
- * buildBamboo. Part of the scatter set: follows the contract in `./index.ts`.
+ * props/maple.ts — The temple valley's red: buildMaple and buildLeafLitter.
+ * Part of the scatter set: follows the contract in `./index.ts`.
  */
 import { GeometryBuffer } from "../../geometry/buffer";
-import { createBox, createCylinder } from "../../geometry/primitives";
+import { createBox } from "../../geometry/primitives";
 import { Matrix } from "../../math";
 import { CONFIG } from "../../config";
 import type { CelMaterialFactory } from "../../shaders/CelShader";
 import { Part } from "../parts";
 import { mulberry32 } from "../rng";
-import { boughRig, frondBend, marksSway, rigPhase } from "../sway";
+import { boughRig, frondBend, rigPhase } from "../sway";
 import {
   type BoughEnd,
   type Clump,
@@ -35,11 +35,9 @@ import {
   v3unit,
 } from "./geometry";
 
-// The temple valley's three, and every one is set against the MAPLE rather
-// than against the other trees in this set: Kurenai is a valley where the
-// red is the point, so the bark is dark enough to draw every crown on a
-// stroke, the bamboo is the one cool green for a hundred metres, and what lies
-// on the ground is the crown's own colour gone a shade browner.
+// Kurenai is a valley where the red is the point: the bark is dark enough to
+// draw every crown on a stroke, and what lies on the ground is the crown's own
+// colour gone a shade browner.
 const MAPLE_BARK = "#3b2d26";
 /**
  * Four crowns, each a SHADE and a LIT tone: crimson, scarlet, flame and a
@@ -56,10 +54,6 @@ const MAPLE_CROWNS: readonly [string, string][] = [
 ];
 /** What the maples have dropped — the crowns' tones, browned and dulled. */
 const FALLEN = ["#8e2a1b", "#b33c20", "#c9602a", "#6f2a1d"];
-const BAMBOO_CULM = "#71803e";
-const BAMBOO_OLD = "#8f8b4c";
-const BAMBOO_LEAF = "#4b682b";
-const BAMBOO_LEAF_LIT = "#789441";
 
 /**
  * Takes from the shared scatter stream exactly what the crown of slabs this
@@ -541,62 +535,4 @@ export function buildLeafLitter(
     m.position.set(Math.cos(a) * r, (rng() - 0.5) * 0.008, Math.sin(a) * r);
   }
   return root;
-}
-
-/**
- * A clump of bamboo: eight to eleven culms nine metres high, leaning out from
- * the clump a little, with the leaf carried in tufts over the top half — the
- * one cool green in a red valley, and the thing a hillside path is walked
- * between.
- *
- * NON-BLOCKING, the bramble's rule and for the fern's reason: a culm is ten
- * centimetres thick and a clump is mostly air at head height, so a box round
- * one would stop rounds through a metre of daylight. The tufts start at half
- * the height, far clear of the hit sphere.
- */
-export function buildBamboo(
-  mats: CelMaterialFactory,
-  rng: () => number,
-): Part {
-  let root: Part | null = null;
-  const culms = 8 + Math.floor(rng() * 4);
-  for (let i = 0; i < culms; i++) {
-    const h = 7.5 + rng() * 3;
-    const a = rng() * Math.PI * 2;
-    const r = i === 0 ? 0 : 0.2 + rng() * 0.7;
-    const culm = new Part(
-      `bamboo${i}`,
-      createCylinder({ height: h, diameterTop: 0.07, diameterBottom: 0.12 + rng() * 0.05, tessellation: 5 }),
-    );
-    culm.material = mats.get(rng() < 0.3 ? BAMBOO_OLD : BAMBOO_CULM);
-    const lean = 0.03 + r * 0.06;
-    if (!root) {
-      root = culm;
-      culm.position.y = h / 2;
-    } else {
-      culm.parent = root;
-      // Relative to the root culm's centre.
-      culm.position.set(Math.cos(a) * r, h / 2 - root.position.y, Math.sin(a) * r);
-    }
-    culm.rotation.z = -Math.cos(a) * lean;
-    culm.rotation.x = Math.sin(a) * lean;
-    const tufts = 3;
-    for (let k = 0; k < tufts; k++) {
-      const tuft = new Part(
-        `bamboo-leaf${i}-${k}`,
-        createBox({ width: 1.5 + rng() * 0.6, height: 0.4, depth: 0.8 + rng() * 0.4 }),
-      );
-      tuft.parent = culm;
-      const f = 0.55 + (k / tufts) * 0.42;
-      tuft.position.set(0, h * f - h / 2, 0);
-      tuft.rotation.y = rng() * Math.PI * 2;
-      tuft.rotation.z = (rng() - 0.5) * 0.5;
-      tuft.material = mats.getTranslucent(
-        k === tufts - 1 ? BAMBOO_LEAF_LIT : BAMBOO_LEAF,
-        CONFIG.graphics.translucency.canopy,
-      );
-      marksSway(tuft, "canopy");
-    }
-  }
-  return root!;
 }

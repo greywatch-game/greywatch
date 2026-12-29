@@ -27,6 +27,7 @@
  */
 import type { ScatterSpec } from "../layout";
 import { ASH_SHARED_DRAWS } from "./ash";
+import { bambooSharedDraws } from "./bamboo";
 import { BOULDER_SHARED_DRAWS } from "./boulder";
 import { mapleSharedDraws } from "./maple";
 import { PINE_SHARED_DRAWS } from "./pine";
@@ -110,11 +111,7 @@ export const SHARED_DRAWS: Record<ScatterSpec["prop"], Replay> = {
     spend(rng, 5);
     spend(rng, (24 + Math.floor(rng() * 14) - 1) * 8);
   },
-  // The culm count, then sixteen a culm (height, bearing, diameter, colour
-  // and three tufts' four) and the bearing off the root culm for every culm
-  // after the first.
   bamboo: (rng) => {
-    const culms = 8 + Math.floor(rng() * 4);
-    spend(rng, culms * 16 + (culms - 1));
+    bambooSharedDraws(rng);
   },
 };

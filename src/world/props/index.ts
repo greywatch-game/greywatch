@@ -30,11 +30,11 @@
  * This file is the set's contract and its barrel: `MapBuilder` imports the
  * builders, their replays and `RIM_WOOD` from here. Each prop is a file of its own beside it
  * — `deadTree`, `pine`, `ash`, `jungleTree` (with the liana veil), `palm`,
- * `fern`, `fireDrum`, `boulder` and `cask` — with the few-dozen-line ones
+ * `fern`, `bamboo`, `fireDrum`, `boulder` and `cask` — with the few-dozen-line ones
  * together in `small.ts`, the city's dressing in `junk.ts` and the temple
- * valley's three in `maple.ts`. What more than one of them is built from is
+ * valley's maple and its fallen leaf in `maple.ts`. What more than one of them is built from is
  * `geometry.ts` (the shapes), `crown.ts` (the broadleaf crown the ash and the
- * maple share) and `palette.ts` (the shared colours). A prop never imports
+ * maple share, and the bamboo borrows from) and `palette.ts` (the shared colours). A prop never imports
  * another prop.
  *
  * Scatter props for Hollowmere — the loose dressing that fills space between
@@ -82,5 +82,6 @@ export {
   buildLitter,
 } from "./junk";
 export { buildPalm } from "./palm";
-export { buildMaple, buildLeafLitter, buildBamboo, mapleCrownOf } from "./maple";
+export { buildMaple, buildLeafLitter, mapleCrownOf } from "./maple";
+export { buildBamboo } from "./bamboo";
 export { SHARED_DRAWS } from "./sharedDraws";

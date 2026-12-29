@@ -1134,7 +1134,12 @@ bough meets the next at the fork, where the bend is 0. That is what lets the
 WOOD move — the boughs bend from the fork, which a ramp could never draw.
 **Kurenai's Japanese maple is the same crown** (`props/crown.ts`: flatter clumps
 and another leaf) on the same layer and the same numbers: a second tree on
-`bough` is a builder writing the rig, never a third layer.
+`bough` is a builder writing the rig, never a third layer. **The bamboo is a third
+(`props/bamboo.ts`), and it bends from the GROUND**: a tree's bole carries a collider
+and may not move, a stand of bamboo is non-blocking and has none, so each vertex is
+written `frondBend` of its distance from its own culm's FOOT and the whole culm sways
+with its leaf, each on a beat of its own. **So nothing may ever give a stand a
+collider**, which would stop rounds where the culm is not.
 
 **The ash's leaf RUSTLES rather than flutters, and the difference is the one
 thing a bough packs that a frond does not** (`boughRig`). The frond's flutter
@@ -1226,7 +1231,8 @@ needs the eye looking into the key light *and* the facet turned away from it —
 can only be judged from under the thing, moonward.
 
 **A crown drawn as PATCHES of leaf is lit by its clump, not by its facets**
-(`getLeaf`, `CEL_LEAF`; the hedgerow ash's and the Japanese maple's). A facet a leaf is a light sliver and a
+(`getLeaf`, `CEL_LEAF`; the hedgerow ash's, the Japanese maple's and the bamboo's, whose
+mass is a plume about its culm). A facet a leaf is a light sliver and a
 dark one, four hundred times over, and what the eye gets is crumpled paper; what a
 painter draws is a mass with a light top and a dark belly whose EDGES are leaves. So
 every vertex of a patch carries the one normal its clump has there, the shading reads
@@ -2053,7 +2059,8 @@ hollows marked **`shadowOnly`**: `BlockHandover.takeShade` hands it to
 no view does. **It stands INSIDE the leaf, points and all**: a point's own back face
 is nearer the sun than the clump is, so one reaching out past the leaf shades the lit
 side. The thickness map holds nothing of either tree, so the light comes through its leaf
-wherever no other clump stands in the way.
+wherever no other clump stands in the way. The bamboo's leaf is the same, over a closed
+lozenge a branch (`pod`); its culms cast for themselves.
 
 **`depth` is 1.5 m and not 0.63, and the difference is the map, not the trees.**
 At 1024 texels over a 200 m window a pixel is ~20 cm, and a cone's steep side
@@ -4594,7 +4601,7 @@ light's matrix over.
   which deleted it: no build reached it (the one surface Babylon kept then was
   the glazing, which casts nothing, and a fire that casts is refused). What is
   marked `shadowOnly` is held for them alone, in the SHADE group: an ash's
-  and a maple's clumps, whose leaf casts nothing. The casters are handed to `WorldShadows`
+  and a maple's clumps and a bamboo's branches, whose leaf casts nothing. The casters are handed to `WorldShadows`
   (`setCasters`) at every install; a caster it cannot hold — not block
   merged, not at identity, `updatable` — is REFUSED (since X3.7b: until then
   it left the whole map's shadows to the generators). The map editor's build's

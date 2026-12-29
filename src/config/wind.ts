@@ -120,7 +120,8 @@ const foliageLayers = {
    * up, so a ramp hands them all the same travel and the crown slides as one
    * piece. Each bough bends from the FORK, which does not move, and the
    * clumps it carries ride it on its own beat. What moves is
-   * `CONFIG.wind.bough`'s.
+   * `CONFIG.wind.bough`'s. The bamboo's (`buildBamboo`) is the same motion from
+   * the GROUND: it has no collider, so each culm bends whole from its own foot.
    */
   bough: { rig: 2 },
 } as const;
