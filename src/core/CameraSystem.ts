@@ -137,9 +137,11 @@ export class CameraSystem {
    * Public because the viewmodel bobs on the SAME phase — two integrators fed
    * the same drive would drift apart and the weapon would swim against the
    * view. ViewModel reads it one frame late (Player updates before the
-   * camera does), which is 16 ms of a 0.8 s cycle.
+   * camera does), which is 16 ms of a 0.6 s cycle.
    */
   bobPhase = 0;
+  /** How much of a stride the frame's ground was, radians: spent by `update`. */
+  private bobTurn = 0;
   /** Smoothed 0..1 movement drive for the bob, pushed by Player each frame. */
   private bobAmount = 0;
   private bobTarget = 0;
@@ -661,6 +663,7 @@ export class CameraSystem {
     this.reloadPitch = 0;
     this.reloadRoll = 0;
     this.bobPhase = 0;
+    this.bobTurn = 0;
     this.bobAmount = 0;
     this.bobTarget = 0;
     this.landDip = 0;
@@ -691,12 +694,14 @@ export class CameraSystem {
   }
 
   /**
-   * This frame's bob drive: 0 standing, 1 at full ground speed. Pushed by
+   * This frame's bob drive: 0 standing, 1 at full ground speed, and how far
+   * round the stride the body went (radians, a turn being two steps). Pushed by
    * Player (which owns the movement) before the camera updates; airborne is
    * simply zero, because feet that aren't on the ground aren't striding.
    */
-  setBobDrive(speed01: number, grounded: boolean): void {
+  setBobDrive(speed01: number, grounded: boolean, turn: number): void {
     this.bobTarget = grounded ? Math.max(0, Math.min(1, speed01)) : 0;
+    this.bobTurn = turn;
   }
 
   /**
@@ -1205,10 +1210,11 @@ export class CameraSystem {
       this.cycleYaw = 0;
     }
 
-    // --- head bob: phase advances with travel, amplitude eases with intent ---
+    // --- head bob: phase advances with travel, amplitude eases with pace ---
     this.bobAmount +=
       (this.bobTarget - this.bobAmount) * Math.min(1, dt * c.bobSmooth);
-    this.bobPhase = (this.bobPhase + dt * c.bobRate * this.bobAmount) % (Math.PI * 2);
+    this.bobPhase = (this.bobPhase + this.bobTurn) % (Math.PI * 2);
+    this.bobTurn = 0;
     const bobW = this.bobAmount * (1 - (1 - c.bobAdsMult) * t);
 
     // --- position: the eye, plus the two cosmetic offsets ---

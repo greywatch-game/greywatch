@@ -75,15 +75,24 @@ export const camera = {
   pitchMax: 1.45,
   /**
    * Head bob. The phase advances with travel, not with time, so it stops
-   * dead when you do; vertical runs at twice the lateral rate because a
-   * stride dips the head once per FOOT and sways it once per PAIR.
-   * Deliberately small — this is a shooter, and bob that reads as motion
-   * on a walk reads as nausea over a round. It moves the rendered camera
-   * only: aimPitch/aimYaw never see it, so bullets don't bob.
+   * dead when you do, over `strideScale` of the length a real stride has at
+   * that speed (`Player.strideTurn`). Vertical runs at twice the lateral rate because a stride dips the head once
+   * per FOOT and sways it once per PAIR. Deliberately small — this is a
+   * shooter, and bob that reads as motion on a walk reads as nausea over a
+   * round. It moves the rendered camera only: aimPitch/aimYaw never see it, so
+   * bullets don't bob.
    */
-  bobRate: 8.0,
   bobVertical: 0.026,
   bobLateral: 0.018,
+  /**
+   * How long the player's own stride is, of a measured one: **the number that
+   * sets how fast your feet go**, in the bob and in the sound, and higher is
+   * slower. At 1 it is what the soldiers on screen walk by, 3.1 steps a second
+   * at a jog, and from inside a head that is tiny stepping: the eye has no legs
+   * to see reaching, only the beat, and a quick beat is a light body. At this it
+   * is 2.3 at a jog, 2.7 at a sprint and 2 in a crouch.
+   */
+  strideScale: 1.35,
   /**
    * ADS look sensitivity, as a multiplier on the hip-fire rates BEFORE the
    * fitted optic's magnification is divided out (see `sights`). Aiming
@@ -98,10 +107,9 @@ export const camera = {
   /** Bob multiplier while aimed — braced, so nearly still. */
   bobAdsMult: 0.2,
   /**
-   * Bob multiplier while crouched. The bob drive is movement *intent*, not
-   * speed, so without this a crouch-shuffle at half pace bobs the head as
-   * hard as a jog — the stride reads at the wrong tempo for the distance
-   * actually being covered.
+   * Bob multiplier while crouched. The drive is a share of the stance's own
+   * pace, so without this a crouch-shuffle at half a jog's bobs the head as
+   * hard as one.
    */
   bobCrouchMult: 0.45,
   /** How fast the bob amplitude follows the movement input (per second). */
@@ -260,9 +268,8 @@ export const camera = {
      */
     rate: 0.23,
     /**
-     * Aiming on the move: the drive is movement INTENT, like the bob's, so
-     * a crouch-shuffle does not count as a jog. Aiming while walking is
-     * meant to cost something.
+     * Aiming on the move, off the bob's own drive: a body still coasting to a
+     * stop is still moving. Aiming while walking is meant to cost something.
      */
     moveMult: 1.9,
     /** Crouched, with the elbows somewhere: the steadiest a player gets. */

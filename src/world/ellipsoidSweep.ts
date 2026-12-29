@@ -92,6 +92,15 @@ export const COLLISIONS_EPSILON = 0.001;
 /** `AbstractMesh.collisionRetryCount`'s default, which nothing here changes. */
 const COLLISION_RETRIES = 3;
 
+/**
+ * The most contacts one sweep can meet, and how much of a contact's normal has
+ * to lie along the ground before it is a wall to somebody walking (the rest are
+ * the floor and the undersides of things). Ours and not Babylon's: nothing the
+ * sweep works out reads either.
+ */
+export const MAX_CONTACTS = COLLISION_RETRIES;
+const CONTACT_FLAT = 0.2;
+
 /** Twelve triangles a box, three corners a triangle, three numbers a corner. */
 const TRIS_PER_BOX = 12;
 /** Per triangle: corners A, B, C (9), the plane's normal (3) and its `d` (1). */
@@ -208,6 +217,18 @@ export class EllipsoidSweep {
   /** Their scaled-space bounding boxes, `AABB_STRIDE` each. */
   private aabb = new Float64Array(AABB_STRIDE * 32);
   private boxes = 0;
+
+  /**
+   * What the last `run` came up against, in the order it met them: the way INTO
+   * each along the ground, a unit vector, world space. A by-product for a body
+   * with a velocity to lose (`entities/Momentum.ts`), which cannot tell a wall's
+   * direction from where the sweep ended: a slide of a few millimetres is
+   * dropped whole (`closeDistance`), and then what is missing points the way the
+   * body was going rather than into the wall.
+   */
+  contacts = 0;
+  readonly contactX = new Float64Array(MAX_CONTACTS);
+  readonly contactZ = new Float64Array(MAX_CONTACTS);
 
   // `Collider`'s per-pass state, as numbers. All of it in SCALED space.
   private bx = 0;
@@ -350,6 +371,15 @@ export class EllipsoidSweep {
     this.boxes++;
   }
 
+  /** Keeps a contact's way in, if it is steep enough to have one along the ground. */
+  private note(nx: number, ny: number, nz: number): void {
+    const flat = Math.hypot(nx, nz);
+    if (flat < CONTACT_FLAT * Math.hypot(nx, ny, nz) || flat === 0) return;
+    this.contactX[this.contacts] = -nx / flat;
+    this.contactZ[this.contacts] = -nz / flat;
+    this.contacts++;
+  }
+
   private grow(): void {
     const tri = new Float64Array(this.tri.length * 2);
     tri.set(this.tri);
@@ -389,6 +419,7 @@ export class EllipsoidSweep {
     const ry = this.ry;
     const rz = this.rz;
     const closeDistance = COLLISIONS_EPSILON * 10.0;
+    this.contacts = 0;
     // `divideToRef`, not a multiply by the reciprocal: that is how Babylon
     // took both into scaled space, and it rounds differently.
     let bx = px / rx;
@@ -444,6 +475,7 @@ export class EllipsoidSweep {
           ny *= inv;
           nz *= inv;
         }
+        this.note(nx / rx, ny / ry, nz / rz);
         // `closeDistance` is the collider's `_epsilon` too: the coordinator
         // initialises it with that.
         const ddx = nx * closeDistance;

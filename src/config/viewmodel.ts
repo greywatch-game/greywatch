@@ -933,7 +933,7 @@ export const viewmodel = {
    *  the rotations. They happen to want the same number. */
   swayMax: 0.09,
   swaySmooth: 8,
-  /** Weapon bob, on the camera's own bob phase (see camera.bobRate). */
+  /** Weapon bob, on the camera's own bob phase (`Player.strideTurn`). */
   bobLateral: 0.022,
   bobVertical: 0.014,
   bobRoll: 0.05,

@@ -1,6 +1,6 @@
 /**
  * config/player.ts — the player's own body, movement and vitals.
- * Owns: speeds, the crouch, the ground probe, health and regen.
+ * Owns: speeds, momentum, the crouch, the ground probe, health and regen.
  * Gotcha: `eyeHeight` is also the point bots test LOS against, and the crouch
  * must move `Player.center` the same half metre or crouching makes you
  * EASIER to kill. See the first-person section in CLAUDE.md.
@@ -13,15 +13,65 @@ export const player = {
    * 8 m/s read as a full sprint and made the village feel small.
    */
   moveSpeed: 4.6,
-  /** Movement speed multiplier while aiming down sights. */
+  /**
+   * How a body gets to those speeds and comes off them (`entities/Momentum.ts`),
+   * and the whole of what makes it weigh something: the paces themselves are a
+   * real soldier's. Rates are m/s², speeds m/s. **These are the first numbers
+   * to reach for if the player feels sluggish (raise) or weightless (lower).**
+   */
+  momentum: {
+    /** Gathering pace up to a jog: 0 to 4.6 m/s in a fifth of a second. */
+    accel: 22,
+    /**
+     * …and past it. A sprint is BUILT, a third of a second on top of the jog
+     * under it, so breaking cover at a run is a thing to have started already.
+     */
+    sprintAccel: 7.5,
+    /**
+     * Shedding it: a jog stops in 0.38 m and a sprint in 0.85. Also how fast a
+     * body turning a corner loses the way it was going. Above `accel`, since
+     * stopping is the half that has to be trusted at the edge of cover.
+     */
+    brake: 28,
+    /**
+     * In the air there is nothing to push against: a lean gathers this much, up
+     * to `airSpeed` that way, and never brakes. Enough to come down on the far
+     * side of a rail, not enough to turn round over it.
+     */
+    airAccel: 5,
+    airSpeed: 2.2,
+    /**
+     * What a jump leaves with, at least, the way the stick is held. **What
+     * carries a body standing against a rail (1.1 m) or a parapet (1.0) over
+     * it**, which is the only way across either: lower it and they are walls.
+     */
+    leapSpeed: 2.6,
+    /** What a wall leaves of the pace into it — see `Momentum`'s header. */
+    lean: 1,
+  },
+  /**
+   * Going sideways and going backward, as shares of going forward. The
+   * directions between are the ellipse through them, so nothing steps.
+   */
+  strafeMult: 0.85,
+  backMult: 0.7,
+  /** Movement speed multiplier while aiming down sights, eased in with the sight. */
   adsMoveMult: 0.55,
   /**
    * Sprint multiplier: 6.9 m/s, an honest loaded sprint. Crossing the
    * 240 m map takes ~35 s at it (vs ~52 s jogging), so this stays
    * traversal necessity rather than a feature. Firing is blocked while
-   * sprinting.
+   * sprinting, and until the weapon is back up out of the carry.
    */
   sprintMult: 1.5,
+  /**
+   * The carry a sprint puts the weapon in, in seconds: how long it takes to go
+   * across the body, and how long to come back up. **Nothing fires until it is
+   * up** (`Player.tryShot`), so `raise` is what running costs a gunfight. It is
+   * the rifle's, divided by the weapon's own `adsSpeedMult`: the pistol is up in
+   * 0.14 s and the machine gun in 0.4.
+   */
+  sprintCarry: { lower: 0.3, raise: 0.22 },
   jumpVelocity: 8.5,
   gravity: 22.0,
   height: 1.8,
