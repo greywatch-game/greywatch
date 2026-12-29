@@ -1,6 +1,6 @@
 /**
  * props/crown.ts — A broadleaf crown of CLUMPS drawn in patches of leaf with
- * nothing solid in them: what the ash and the maple share. The clump and what
+ * nothing solid in them: what the ash and the maple share, and the parts of it the bamboo borrows. The clump and what
  * stands at a bough's end (`Billow`, `Clump`, `BoughEnd`), how a tree lays its
  * own (`CrownSpec`), the leaf (`leafClump`), what casts for it (`clumpShade`),
  * and the wood's rig and the parts (`rigVerts`, `crownPart`). `buildAshTree`
@@ -147,9 +147,10 @@ export interface CrownSpec {
 /**
  * Under this `detail` a leaf has one shoulder to its point and every clump casts
  * off twenty faces: a fifth fewer vertices, for a screen whose leaf is a few
- * pixels and whose map has to fit in a phone.
+ * pixels and whose map has to fit in a phone. `buildBamboo` cuts its culms and
+ * sprays plainer under it too.
  */
-const PLAIN = 0.7;
+export const PLAIN = 0.7;
 
 /** What stands at a bough's end: the mass of leaf it carries, its last kink but one, and its tip. */
 export interface BoughEnd extends Billow {

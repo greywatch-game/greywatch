@@ -2234,7 +2234,8 @@ src/
       crown.ts          #   The crown the ash and the maple share: clumps of
                         #   leaf with nothing solid in them (`CrownSpec`,
                         #   `leafClump`), what casts for one (`clumpShade`),
-                        #   `crownPart` and `rigVerts`
+                        #   `crownPart` and `rigVerts`, which the bamboo
+                        #   borrows
       deadTree.ts       #   buildDeadTree — the stag-headed snag
       pine.ts           #   buildPine — the spruce-habit conifer
       ash.ts            #   buildAshTree — the hedgerow ash, where its
@@ -2243,9 +2244,10 @@ src/
                         #   frond palm and the curtain it hangs from its crown
       fern.ts           #   buildFernClump — the shuttlecock fern
       palm.ts           #   buildPalm — the date palm
-      maple.ts          #   buildMaple, buildLeafLitter, buildBamboo — the
-                        #   temple valley's three, the only props built from
-                        #   upload-free PARTS, because a map sows thousands
+      maple.ts          #   buildMaple and buildLeafLitter — the temple
+                        #   valley's maple and what it drops
+      bamboo.ts         #   buildBamboo — a stand of jointed culms swaying
+                        #   from the ground, with their shoots and stumps
       fireDrum.ts       #   buildFireDrum — the open burn barrel
       boulder.ts        #   buildBoulder — the glacial erratic and `rockData`
       cask.ts           #   buildBarrel and `caskData`, the coopered cask the

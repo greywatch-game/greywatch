@@ -181,7 +181,7 @@ export { BLOCK_SIZE } from "./blocks";
  * `buildJungleTree` reads `sub`, and a `Record` of the builders as written
  * would be a UNION of their signatures — which a three-argument call cannot
  * satisfy, because most members declare two. The fourth is the same story
- * for `buildAshTree`, `buildMaple` and `buildJungleTree`, the readers of
+ * for `buildAshTree`, `buildMaple`, `buildJungleTree` and `buildBamboo`, the readers of
  * `foliage`. Widening the whole table instead is free: a builder that ignores
  * the stream is assignable to a type that offers it, and a builder that wants
  * one now has a place to say so.
@@ -379,8 +379,9 @@ export const PROP_BODIES: Record<ScatterSpec["prop"], PropBody> = {
   // rooted: leaves are something that LANDS, and a stone path under the
   // maples with the leaves on it is the reference frame's whole foreground.
   leafLitter: { w: 1.7, d: 1.7, h: 0.04, visualTop: 0.05 },
-  // Never blocking: a clump is ten-centimetre culms and air (see
-  // `buildBamboo`). Filled honestly for the fern's reason.
+  // Never blocking: a stand is ten-centimetre culms and air, and its culms
+  // SWAY, which nothing with a box may (see `buildBamboo`). Filled honestly for
+  // the fern's reason.
   bamboo: { w: 1.6, d: 1.6, h: 8, visualTop: 10.5, rooted: true },
   // Trunk plus its buttress core: the bole, its flare and flutes stay inside
   // the box's 0.5 m half-width from 0.4 m up, and what of the buttresses is

@@ -319,7 +319,7 @@ export interface BuildOptions {
    * builder as its fifth argument. Absent is 1, the full crown. It moves no
    * prop and no collider: what it thins is drawn from streams the shared
    * scatter stream never sees (`buildAshTree`, `buildMaple`,
-   * `buildJungleTree`).
+   * `buildJungleTree`, `buildBamboo`).
    */
   foliage?: number;
   /**
