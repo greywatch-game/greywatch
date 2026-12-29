@@ -19,7 +19,8 @@
  * `Game`'s.
  * Invariants: read ONCE, at construction, and never re-read — an override is
  * for a SESSION, which is what lets a measurement run in a fresh profile with
- * no `localStorage` to write a setting into. A value that names no rung is
+ * no `localStorage` to write a setting into. `?shadows=off` alone does not
+ * reach a SERVER's round, where it is sight nobody else has. A value that names no rung is
  * ignored rather than trusted, exactly as `prefs.ts` treats an id from the
  * store.
  * Never: write a setting, touch a system, or decide anything a player could
@@ -31,8 +32,9 @@ import { isVolumetricRung, type VolumetricRung } from "../shaders/Volumetrics";
 import { parseSeed } from "../systems/RoundRandom";
 import {
   type GiQuality,
-  SHADOW_QUALITIES,
+  SHADOW_RUNGS,
   type ShadowQuality,
+  type ShadowRung,
   type VolumetricQuality,
 } from "./settings";
 
@@ -66,9 +68,11 @@ export class UrlOverrides {
   private readonly giForced: GiQuality | null;
   /**
    * `?shadows=off|low|medium|high`, on the same terms — a capture that
-   * compares rungs is taken in a fresh profile with nothing stored.
+   * compares rungs is taken in a fresh profile with nothing stored. `off` is
+   * the one rung no setting offers, and it is refused in a server's round
+   * (`shadows`).
    */
-  private readonly shadowsForced: ShadowQuality | null;
+  private readonly shadowsForced: ShadowRung | null;
   /**
    * `?volumetrics=<rung>` — the same relationship `?profile` has with
    * `Settings.profiler`, and for the same reason.
@@ -120,17 +124,18 @@ export class UrlOverrides {
    * Which of the above the URL set, by the name a capture files it under —
    * `graphics.forced`, so a report off a device nobody here owns says which of
    * its numbers were somebody's experiment rather than the player's choice.
+   * Read through `forced`, which knows the one a server's round refuses.
    */
-  readonly forced: readonly string[];
+  private readonly forcedKeys: readonly string[];
 
   constructor() {
     const gi = urlParam("gi");
     this.giForced = gi === "off" || gi === "low" || gi === "high" ? gi : null;
     const shadows = urlParam("shadows");
-    this.shadowsForced = (SHADOW_QUALITIES as readonly string[]).includes(
+    this.shadowsForced = (SHADOW_RUNGS as readonly string[]).includes(
       shadows ?? "",
     )
-      ? (shadows as ShadowQuality)
+      ? (shadows as ShadowRung)
       : null;
     const volumetrics = urlParam("volumetrics");
     this.volumetricsForced =
@@ -147,7 +152,14 @@ export class UrlOverrides {
     if (!this.minimap) forced.push("minimap");
     if (this.cullMode !== "full") forced.push(this.cullMode === "none" ? "nocull" : "nofrustum");
     if (this.cullCheck) forced.push("cullcheck");
-    this.forced = forced;
+    this.forcedKeys = forced;
+  }
+
+  /** What the URL has in force, by name — `remote` being a server's round. */
+  forced(remote: boolean): readonly string[] {
+    return this.refusesShadows(remote)
+      ? this.forcedKeys.filter((k) => k !== "shadows")
+      : this.forcedKeys;
   }
 
   /** The irradiance tier in force: the URL's for a session, else the setting. */
@@ -155,9 +167,21 @@ export class UrlOverrides {
     return this.giForced ?? setting;
   }
 
-  /** The shadow rung in force: the URL's for a session, else the setting. */
-  shadows(setting: ShadowQuality): ShadowQuality {
-    return this.shadowsForced ?? setting;
+  /**
+   * The shadow rung in force: the URL's for a session, else the setting —
+   * `remote` being a server's round, where the URL may not turn them off.
+   */
+  shadows(setting: ShadowQuality, remote: boolean): ShadowRung {
+    return this.refusesShadows(remote) ? setting : (this.shadowsForced ?? setting);
+  }
+
+  /**
+   * `?shadows=off` in a SERVER's round: ignored, because it lights every dark
+   * corner other people are standing in. It is a measurement, and the page's
+   * own match and the benchmark are where one is taken.
+   */
+  private refusesShadows(remote: boolean): boolean {
+    return remote && this.shadowsForced === "off";
   }
 
   /**

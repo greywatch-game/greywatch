@@ -804,7 +804,9 @@ export const graphics = {
   },
   /**
    * The shadow QUALITY ladder — the `Shadows` setting, `?shadows=` overriding
-   * it for a session. One row per rung, and every map in the game is sized off
+   * it for a session. **`off` is `?shadows=`'s alone, never a player's**: it
+   * is there to price the others against, and with no shadows a dark map has
+   * no dark corners (`ShadowQuality` in `core/settings.ts`). One row per rung, and every map in the game is sized off
    * the row rather than off the constants above whenever the two disagree:
    * `shadows.mapSize`, `foliageMapSize` and `bodyShadows.mapSize`/`window` are
    * the HIGH rung's numbers and stay where they are because their arguments
@@ -815,8 +817,8 @@ export const graphics = {
    * program that declares a shadow map must still have one BOUND
    * (the frame's `FRAME_TEXTURES`), and a depth pass with nothing to draw is still a
    * pass. What each map's absence costs the picture:
-   * - `sun` 0: the moon casts nothing inside the window. Past it the volume's
-   *   own sun test still answers (`giFarShadow`) when bounce light is on.
+   * - `sun` 0: the moon casts nothing anywhere, the volume's own sun test past
+   *   the window with it (`ShadowSystem.offMatrix`).
    * - `foliage` 0: the translucency term loses its THICKNESS measurement and
    *   a crown transmits across its whole shaded side instead of at its rim.
    *   The term keeps the world map's half, so a canopy behind a wall is still

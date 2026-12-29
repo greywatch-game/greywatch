@@ -2233,7 +2233,19 @@ in two cascades (`near` is the rung's size for the finer one, absent on
 `?shadows=` overrides it for a session on `?gi=`'s terms. The rungs are two tables,
 `CONFIG.graphics.shadowTiers` (the moon's three) and
 `CONFIG.graphics.localShadows.tiers` (the lamps'), and they must name the same
-rungs because `ShadowQuality` is derived from the first and indexes the second.
+rungs because `ShadowRung` is derived from the first and indexes the second.
+
+**`off` is a rung and never a SETTING** (`ShadowQuality` is every rung but it).
+A map with no shadows has no dark corner in it, so a player offered `off` is
+offered sight of whoever stands in one: measured as the median of a frame
+(0-255), a dark Hollowmere cottage went 22 to 50 and Greyfen's forest floor 47
+to 69 with the maps off, where `low` read 19 and 45 — as dark as `high`, and only
+coarser. So a stored `off` reads back as `low` (the `retired` half of its codec;
+a desktop's default is `high`, which is the wrong answer to a player who was
+buying frames), and **`?shadows=off` is refused in a SERVER's round**
+(`UrlOverrides.shadows`), staying what prices the others in the page's own match
+and the benchmark. Whose round it is moves the answer, so `Game.applyShadows` is
+asked at every build as well as on a change of setting.
 A fresh install on a coarse pointer gets `low`, on `defaultGiQuality`'s test.
 
 **A map that is OFF is a bound 1x1 LIT texture, never an absent one**

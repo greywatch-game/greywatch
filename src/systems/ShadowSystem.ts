@@ -98,7 +98,7 @@ import {
   type ShadowLight,
   ShadowWindow,
 } from "../core/shadowWindow";
-import type { ShadowQuality } from "../core/settings";
+import type { ShadowRung } from "../core/settings";
 import type { Combatant } from "../entities/Combatant";
 import { WORLD_SHADOW_MAPS, type WorldShadowMap, type WorldShadows } from "../render/WorldShadows";
 import type { CelMaterialFactory } from "../shaders/CelShader";
@@ -296,7 +296,7 @@ export class ShadowSystem {
 
   constructor(
     private readonly mats: CelMaterialFactory,
-    quality: ShadowQuality,
+    quality: ShadowRung,
     /** Our renderer's maps: who draws the world's shadows whenever the handover holds every caster. */
     private readonly world: WorldShadows,
     /** Our renderer's maker of the textures the game paints: the blobs' gradient. */
@@ -351,7 +351,7 @@ export class ShadowSystem {
    * texture, owed a draw. Its window is invalidated with it, because the
    * texel snap is in texels of a size that just changed.
    */
-  setQuality(quality: ShadowQuality): void {
+  setQuality(quality: ShadowRung): void {
     const tier = CONFIG.graphics.shadowTiers[quality];
     this.hold = tier.hold;
     const sizes: Record<WorldShadowMap, number> = {

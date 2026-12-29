@@ -340,7 +340,7 @@ import {
   type FoliageQuality,
   readSettings,
   renderScaleThatFits,
-  type ShadowQuality,
+  type ShadowRung,
   writeSettings,
   type Settings,
   type VolumetricQuality,
@@ -1647,8 +1647,8 @@ export class Game {
   /** The display settings. Which states their screen may cover is the table's. */
   private settings: Settings = readSettings();
   /** The shadow rung in force: the URL's for a session, else the setting. */
-  private get shadowQuality(): ShadowQuality {
-    return this.overrides.shadows(this.settings.shadows);
+  private get shadowQuality(): ShadowRung {
+    return this.overrides.shadows(this.settings.shadows, this.remoteRound);
   }
   /**
    * The round's session — null only where there is no round (the menu, a
@@ -3819,11 +3819,7 @@ export class Game {
     // A no-op unless the tier moved; a change stands up a new texture set and
     // republishes it to the frame (`GiVolume.setQuality`).
     this.gi.setQuality(this.overrides.gi(this.settings.gi));
-    // Each a no-op unless its own map's rung moved; a change rebuilds that
-    // generator at the new size and re-binds it to every consumer.
-    this.shadows.setQuality(this.shadowQuality);
-    this.bodyShadows.setQuality(this.shadowQuality);
-    this.localShadows.setQuality(this.shadowQuality);
+    this.applyShadows();
     // A no-op unless the rung moved; a change rebuilds the patch meshes and
     // keeps the map's mask.
     this.grass.setQuality(this.settings.grass);
@@ -3865,6 +3861,19 @@ export class Game {
   }
 
   /**
+   * The rung in force, at the three systems it sizes: each a no-op unless its
+   * own maps' rung moved, a change re-making them at the new size. Asked on a
+   * change of setting and at every round's build, because WHOSE round it is
+   * decides whether the URL may turn them off (`UrlOverrides.shadows`).
+   */
+  private applyShadows(): void {
+    const rung = this.shadowQuality;
+    this.shadows.setQuality(rung);
+    this.bodyShadows.setQuality(rung);
+    this.localShadows.setQuality(rung);
+  }
+
+  /**
    * Tells the profiler what the frames are being drawn with, so a capture off
    * a device nobody here owns states its own settings rather than leaving them
    * to be guessed from the backing store. The values IN FORCE — the URL's rung
@@ -3886,7 +3895,7 @@ export class Game {
       paperGrain: this.settings.paperGrain,
       fxaa: this.settings.fxaa,
       minimap: this.overrides.minimap,
-      forced: this.overrides.forced,
+      forced: this.overrides.forced(this.remoteRound),
     });
   }
 
@@ -6494,6 +6503,7 @@ export class Game {
     // would either hang in front of the fog wall or vanish inside it.
     this.celInk.applyEnvironment();
     this.applySky();
+    this.applyShadows();
     const map = this.installMap();
 
     // Every rig goes back to the pool restored; a corpse cannot outlive the

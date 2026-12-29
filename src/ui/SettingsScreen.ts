@@ -468,8 +468,7 @@ const PAGES: readonly Page[] = [
         key: "shadows",
         label: "Shadows",
         hint: "The moon's shadows, the bodies' shadows, and the lamps that cast them.",
-        // Off the config's tier table, which already names `off` as a rung —
-        // what off means is stated per map there rather than here.
+        // No `off`, on purpose: see `ShadowQuality`.
         options: SHADOW_QUALITIES.map((k) => ({
           value: k,
           label: k.charAt(0).toUpperCase() + k.slice(1),
