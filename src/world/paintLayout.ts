@@ -53,6 +53,7 @@ const WIDEST_BOARD = 0.42;
 
 const TIMBER = SURFACE_KINDS.indexOf("timber");
 const SLATE = SURFACE_KINDS.indexOf("slate");
+const STONE = SURFACE_KINDS.indexOf("stone");
 
 /**
  * Metres of `uv.x` a wall has to itself: its left end is at a multiple of this. A whole
@@ -89,6 +90,9 @@ const WALL_KINDS: ReadonlyMap<number, readonly [number, number]> = new Map([
   [SURFACE_KINDS.indexOf("concrete"), [0.6, 0.8]],
 ]);
 
+/** What is smaller than this, metres along and up, among the faces built alike is one modelled stone, a ruin's: no courses are laid on it. */
+const ONE_STONE = [0.75, 0.3] as const;
+
 /** An upright flat face of a wall kind: the vertices it holds, and where it lies in its plane. */
 interface WallFace {
   readonly uv: Float32Array;
@@ -96,6 +100,7 @@ interface WallFace {
   readonly lo: number;
   readonly hi: number;
   readonly kind: number;
+  readonly backing: number;
   readonly s0: number;
   readonly s1: number;
   readonly r0: number;
@@ -107,6 +112,8 @@ interface WallFace {
   readonly off: number;
   /** A face of the same wall that stands for it, or null while it stands for itself. */
   of: WallFace | null;
+  /** The same, among the faces of that wall that are built of the same thing. */
+  alike: WallFace | null;
 }
 
 /** A cheap hash of three integers to [0, 1). */
@@ -119,11 +126,19 @@ export function hash(a: number, b: number, c: number): number {
 
 /**
  * Lays the paint on every part drawn with the palette, by the kind of each
- * vertex's slot (`kindOf`, by the 1-based slot), filing every wall in `book`; and, of parts
+ * vertex's slot (`kindOf`, by the 1-based slot), filing every wall in `book`. The parts are the CEL
+ * material's alone: an emissive's slot is one of another table, and would be read as a wall's. `backingOf`
+ * is what is behind each slot's colour. Files too, of parts
  * that stand in the world and not in a scatter variant's own space (`placed`), every ledge.
  * Returns how many vertices took a coordinate.
  */
-export function layPaint(parts: Iterable<Part>, kindOf: ArrayLike<number>, book: WallBook, placed: boolean): number {
+export function layPaint(
+  parts: Iterable<Part>,
+  kindOf: ArrayLike<number>,
+  backingOf: ArrayLike<number>,
+  book: WallBook,
+  placed: boolean,
+): number {
   let laid = 0;
   const walls = new Map<number, WallFace[]>();
   for (const part of parts) {
@@ -147,7 +162,8 @@ export function layPaint(parts: Iterable<Part>, kindOf: ArrayLike<number>, book:
         if (b > hi) hi = b;
         if (c > hi) hi = c;
       }
-      const kind = kindOf[Math.round(uvs2[lo * 2])] ?? 0;
+      const slot = Math.round(uvs2[lo * 2]);
+      const kind = kindOf[slot] ?? 0;
       if (kind === 0) continue;
       laid += hi - lo + 1;
       const plane = layRun(P, I, uv, uvs2, first, t, lo, hi, kind, placed ? book : null);
@@ -163,7 +179,8 @@ export function layPaint(parts: Iterable<Part>, kindOf: ArrayLike<number>, book:
         r1 = Math.max(r1, uv[v * 2 + 1]);
       }
       const face: WallFace = {
-        uv, uv2: uvs2, lo, hi, kind, s0, s1, r0, r1, nx: FACING[0], ny: FACING[1], nz: FACING[2], off: FACING[3], of: null,
+        uv, uv2: uvs2, lo, hi, kind, backing: backingOf[slot] ?? 0, s0, s1, r0, r1,
+        nx: FACING[0], ny: FACING[1], nz: FACING[2], off: FACING[3], of: null, alike: null,
       };
       const there = walls.get(plane);
       if (there) there.push(face);
@@ -175,18 +192,40 @@ export function layPaint(parts: Iterable<Part>, kindOf: ArrayLike<number>, book:
   return laid;
 }
 
-/** The wall a face belongs to, by the face that stands for it. */
-function wallOf(face: WallFace): WallFace {
+/** The wall a face belongs to, or what of it is built alike, by the face that stands for it. */
+function wallOf(face: WallFace, by: "of" | "alike" = "of"): WallFace {
   let at = face;
-  while (at.of) {
-    if (at.of.of) at.of = at.of.of;
-    at = at.of;
+  for (let next = at[by]; next; next = at[by]) {
+    if (next[by]) at[by] = next[by];
+    at = at[by]!;
   }
   return at;
 }
 
-/** Metres two faces of one wall may stand apart: a merge's rounding, and no real gap. */
-const TOUCHING = 0.012;
+/** How far every wall reaches, along it and up: `[s0, s1, r0, r1]`, by the face that stands for it. */
+function spansOf(faces: readonly WallFace[], by: "of" | "alike"): Map<WallFace, [number, number, number, number]> {
+  const span = new Map<WallFace, [number, number, number, number]>();
+  for (const face of faces) {
+    const wall = wallOf(face, by);
+    const all = span.get(wall);
+    if (!all) {
+      span.set(wall, [face.s0, face.s1, face.r0, face.r1]);
+      continue;
+    }
+    all[0] = Math.min(all[0], face.s0);
+    all[1] = Math.max(all[1], face.s1);
+    all[2] = Math.min(all[2], face.r0);
+    all[3] = Math.max(all[3], face.r1);
+  }
+  return span;
+}
+
+/**
+ * Metres two faces of one wall may stand apart: a merge's rounding, and no real gap. Well under
+ * the 12 mm a ruin's dressed stones stand apart (`kit/buildings/rubble.ts`), or a stack of them is a
+ * wall and is laid in courses over its own joints.
+ */
+const TOUCHING = 0.004;
 
 /**
  * The faces of one plane gathered into walls, each laid from its own left end, with
@@ -201,22 +240,14 @@ function layWalls(faces: WallFace[], book: WallBook, placed: boolean): void {
       if (o.r0 > face.r1 + TOUCHING || o.r1 < face.r0 - TOUCHING) continue;
       const [a, b] = [wallOf(o), wallOf(face)];
       if (a !== b) a.of = b;
+      if (o.backing !== face.backing) continue;
+      const [c, d] = [wallOf(o, "alike"), wallOf(face, "alike")];
+      if (c !== d) c.alike = d;
     }
     open.push(face);
   }
-  const span = new Map<WallFace, [number, number, number, number]>();
-  for (const face of faces) {
-    const wall = wallOf(face);
-    const all = span.get(wall);
-    if (!all) {
-      span.set(wall, [face.s0, face.s1, face.r0, face.r1]);
-      continue;
-    }
-    all[0] = Math.min(all[0], face.s0);
-    all[1] = Math.max(all[1], face.s1);
-    all[2] = Math.min(all[2], face.r0);
-    all[3] = Math.max(all[3], face.r1);
-  }
+  const span = spansOf(faces, "of");
+  const alike = spansOf(faces, "alike");
   const numbers = new Map<WallFace, number>();
   const cuts = new Map<WallFace, WallFace[]>();
   for (const face of faces) {
@@ -224,6 +255,10 @@ function layWalls(faces: WallFace[], book: WallBook, placed: boolean): void {
     const [s0, s1, r0, r1] = span.get(wall)!;
     const least = WALL_KINDS.get(face.kind)!;
     if (s1 - s0 < least[0] || r1 - r0 < least[1]) continue;
+    // A stone set flush with a core of another colour is of that wall, and is one stone however
+    // big the wall is.
+    const own = alike.get(wallOf(face, "alike"))!;
+    if (face.kind === STONE && face.backing > 0 && own[1] - own[0] < ONE_STONE[0] && own[3] - own[2] < ONE_STONE[1]) continue;
     const stretch = Math.floor(hash(Math.round(s0 * 4), Math.round(r0 * 4), Math.round((s1 + r1) * 4)) * STRETCHES);
     const shift = s1 - s0 > LONGEST_WALL ? 0 : stretch * WALL_STRIDE - s0;
     let number = numbers.get(wall);
@@ -323,7 +358,9 @@ function layRun(
   let sx: number;
   let sy: number;
   let sz: number;
-  if (Math.abs(ny) > 0.9) {
+  // A roof is coursed up its slope however shallow it is, short of a deck.
+  const slated = kind === SLATE && ny < 0.05 && ny > -LEVEL;
+  if (Math.abs(ny) > 0.9 && !slated) {
     sx = 1;
     sy = 0;
     sz = 0;
@@ -368,7 +405,6 @@ function layRun(
   let r0 = 0;
   /** What `uv2.y` says of it: a board's breadth, or a slated slope's. */
   let broad = 0;
-  const slated = kind === SLATE && ny < 0.05 && ny > -LEVEL;
   if (board || slated) {
     let minS = Infinity;
     let maxS = -Infinity;

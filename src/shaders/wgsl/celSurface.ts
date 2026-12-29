@@ -657,7 +657,10 @@ fn celSurface() -> vec4f {
     let word = u32(uniforms.celPalette[u32(fragmentInputs.vPalette + 0.5) - 1u].w + 0.5);
     wall = wallRelief(nFacet, word % ${BACKING_STEP}u, word / ${BACKING_STEP}u);
     n = wall.n;
-    shadow *= wall.lit;
+    // All of it is carved INTO the sheet, so a wall turned from the key has its own mass between
+    // the two: no joint and no broken edge of it is lit, whichever way that one looks. The map
+    // cannot say so, a face turned away being its own recorded surface (shadowVisibility).
+    shadow *= wall.lit * step(0.0, ndlGeo);
   }
   #endif
   #endif

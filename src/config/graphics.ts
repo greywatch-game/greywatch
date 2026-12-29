@@ -1918,6 +1918,11 @@ export const graphics = {
         unit: [0.21, 0.13], joint: 0.006, arris: 0.02, tilt: 0.7, shade: 0.3, recess: 0.2, deep: 0.01, sunk: 0, hole: 0,
         wild: 0.9, round: 0.05, color: "#4c4a42", core: null, thick: 0.045, gone: 0.1,
       },
+      /** Concrete block, in the course `kit/desert/shellBlock.ts` and `fuelStation.ts` lay their own scars in; where a face has gone it is hollow. */
+      breeze: {
+        unit: [0.4, 0.2], joint: 0.02, arris: 0.008, tilt: 0.14, shade: 0.16, recess: 0.3, deep: 0.014, sunk: 0.05, hole: 0.06,
+        color: "#57564f", core: null, thick: 0.026, gone: 0.17,
+      },
     },
     /**
      * Timber. A beam or a post: how wide its eased arris is, metres; `hewn` the length and

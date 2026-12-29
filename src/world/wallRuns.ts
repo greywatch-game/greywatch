@@ -19,10 +19,10 @@ const W = CONFIG.graphics.wallRelief.water;
 const S = CONFIG.graphics.wallRelief.soot;
 
 /** Bits of a record's last word: which cell is its first, how many across, how many up. */
-const ACROSS_BITS = 6;
-const UP_BITS = 8;
+export const ACROSS_BITS = 6;
+export const UP_BITS = 8;
 /** Bits of a cell's word: how many runs are in it, under which is the first. */
-const COUNT_BITS = 8;
+export const COUNT_BITS = 8;
 
 /** Metres a side of the squares the walls are looked up by, over the ground. */
 const NEAR = 4;
@@ -102,18 +102,36 @@ interface Post {
 /** The square a place is in, over the ground. */
 const square = (x: number, z: number): number => Math.floor(x / NEAR) * 65536 + Math.floor(z / NEAR);
 
-/** Files `what` under every square on the way from one place to another, by a step no square is narrower than. */
+/** Files `what` under every square the way from one place to another goes through. */
 function file<T>(into: Map<number, T[]>, what: T, x0: number, z0: number, x1: number, z1: number): void {
-  const steps = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / (NEAR / 2)) + 1;
-  let last = NaN;
-  for (let i = 0; i <= steps; i++) {
-    const at = square(x0 + ((x1 - x0) * i) / steps, z0 + ((z1 - z0) * i) / steps);
-    if (at === last) continue;
-    last = at;
+  // Cut where it crosses from one square to the next, and each piece asked at its middle.
+  const cuts = [0, 1];
+  for (const [from, to] of [[x0, x1], [z0, z1]]) {
+    const last = Math.max(from, to);
+    for (let line = Math.ceil(Math.min(from, to) / NEAR) * NEAR; line < last; line += NEAR) cuts.push((line - from) / (to - from));
+  }
+  cuts.sort((p, q) => p - q);
+  for (let i = 1; i < cuts.length; i++) {
+    if (i > 1 && cuts[i] === cuts[i - 1]) continue;
+    const t = (cuts[i] + cuts[i - 1]) / 2;
+    const at = square(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t);
     const there = into.get(at);
     if (there) there.push(what);
     else into.set(at, [what]);
   }
+}
+
+/**
+ * What is filed within `reach` of a place, some of it twice where it is filed in two squares. What
+ * stands proud of a wall stands in FRONT of it, so its own square may not be one of the wall's.
+ */
+function around<T>(from: ReadonlyMap<number, readonly T[]>, x: number, z: number, reach: number): readonly T[] {
+  const [x0, x1] = [Math.floor((x - reach) / NEAR), Math.floor((x + reach) / NEAR)];
+  const [z0, z1] = [Math.floor((z - reach) / NEAR), Math.floor((z + reach) / NEAR)];
+  if (x0 === x1 && z0 === z1) return from.get(square(x, z)) ?? [];
+  const all: T[] = [];
+  for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) all.push(...(from.get(square(i * NEAR, j * NEAR)) ?? []));
+  return all;
 }
 
 export class WallBook {
@@ -187,10 +205,8 @@ export class WallBook {
 
   /** Whether the end of a ledge at `(x, y, z)`, standing `out` of a wall facing `(nx, nz)`, butts against something. */
   private butted(x: number, y: number, z: number, nx: number, nz: number, off: number, out: number): boolean {
-    const posts = this.posts.get(square(x, z));
-    if (!posts) return false;
     const s = x * nz - z * nx;
-    return posts.some(
+    return around(this.posts, x, z, W.proud[1]).some(
       (p) =>
         p.nx * nx + p.nz * nz > 0.995 &&
         y - 0.02 > p.r0 &&
@@ -213,10 +229,8 @@ export class WallBook {
     // The broadest first, so that of a sill of three mouldings it is the one that stands past
     // the others that sheds.
     this.ledges.sort((a, b) => b.long - a.long);
-    for (const ledge of this.ledges) {
-      const walls = near.get(square(ledge.x, ledge.z));
-      if (walls) this.sheds(ledge, walls, dry);
-    }
+    // One that goes through its wall has its middle as far behind it as it is long.
+    for (const ledge of this.ledges) this.sheds(ledge, around(near, ledge.x, ledge.z, Math.max(W.proud[1], ledge.long)), dry);
     for (const fire of this.fires) this.smokes(fire, near);
     return this.pack();
   }
@@ -227,10 +241,7 @@ export class WallBook {
    */
   private smokes(fire: Fire, near: ReadonlyMap<number, readonly Wall[]>): void {
     const { x, y, z } = fire;
-    const walls = new Set<Wall>();
-    for (const dx of [-S.reach, S.reach]) {
-      for (const dz of [-S.reach, S.reach]) for (const wall of near.get(square(x + dx, z + dz)) ?? []) walls.add(wall);
-    }
+    const walls = new Set(around(near, x, z, S.reach));
     const sooted: { wall: Wall; s: number; from: number }[] = [];
     for (const wall of walls) {
       const [nx, nz, off] = wall.face!;

@@ -56,7 +56,7 @@ const LISTS: Partial<Record<PaintedKind, readonly string[]>> = {
   // Render, limewash, stucco and shikkui; Sarab's five house washes.
   plaster: [
     "#6b6459", "#6e6a5e", "#77705f", "#7f8474", "#b3aa97", "#a39478",
-    "#b6a68f", "#a59c8c", "#9a8f7d", "#c2b8a6", "#b6a98f",
+    "#b6a68f", "#a59c8c", "#9a8f7d", "#c2b8a6", "#b6a98f", "#b6a990",
   ],
   // Beams, planks, weatherboard, cedar and hinoki, stained and tarred.
   timber: [
@@ -73,7 +73,7 @@ const LISTS: Partial<Record<PaintedKind, readonly string[]>> = {
   mud: ["#8d7757", "#6d5b41", "#7b6a51"],
   // Earth that is one thing right through: a kura's wall, a rammed garden wall, laterite.
   clay: ["#8f7552", "#5e4a37"],
-  metal: ["#4a4f54", "#2f3338", "#262a33", "#3f4b52", "#6d4130", "#5d4a3c", "#3f6055", "#6f5b3a", "#33413b"],
+  metal: ["#4a4f54", "#2f3338", "#262a33", "#3f4b52", "#6d4130", "#5d4a3c", "#3f6055", "#6f5b3a", "#33413b", "#b6a98e"],
   thatch: ["#5c5340", "#74673f", "#6a5a3f", "#4d412d", "#7f7862"],
   // A roof laid flat, slate on slate (`wgsl/celWall.ts`).
   slate: ["#33383a"],
@@ -93,7 +93,7 @@ const KIND_OF: ReadonlyMap<string, number> = new Map(
  * `CONFIG.graphics.wallRelief.backs`): what shows where its coat has gone, and on a wall of
  * bare STONE the whole face of it. `none` is every colour that is neither.
  */
-export const BACKINGS = ["none", "mudBrick", "brick", "lath", "bamboo", "rubble", "drystone", "block", "rebar"] as const;
+export const BACKINGS = ["none", "mudBrick", "brick", "lath", "bamboo", "rubble", "drystone", "block", "rebar", "breeze"] as const;
 
 /** What a palette slot's word is made of: the kind, and this many times the backing. */
 export const BACKING_STEP = 64;
@@ -122,6 +122,8 @@ const BEHIND: Record<Backing, readonly string[]> = {
   block: ["#3e4440", "#3f444b"],
   // Poured concrete, and the bars it was poured round.
   rebar: ["#57564f"],
+  // Cement render over concrete block: Sarab's flats and its fuel stations.
+  breeze: ["#b6a990"],
 };
 
 const BACKING_OF: ReadonlyMap<string, number> = new Map(

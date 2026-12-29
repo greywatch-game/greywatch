@@ -963,7 +963,7 @@ export class MapBuilder {
       (part) => {
         const { positions, normals } = part.geometry;
         part.geometry.colors = shadeVertices(ctx, positions, normals!, identity, swayLayerOf(part));
-        layPaint([part], this.paletteKinds, this.wallBook, false);
+        layPaint([part], this.paletteKinds, this.paletteBackings, this.wallBook, false);
       },
       blockSize,
     );
@@ -1264,9 +1264,13 @@ export class MapBuilder {
     // `uv` nothing but a rigged leaf reads.
     // It files every wall as it goes, and where water runs down each is the last
     // thing known of them, since it asks what stands over it.
-    record("paint", () => layPaint(surfaces.map((surface) => surface.part), this.paletteKinds, this.wallBook, true));
+    const painted = surfaces.map((surface) => surface.part).filter((part) => takesShading(part.material));
+    record("paint", () => layPaint(painted, this.paletteKinds, this.paletteBackings, this.wallBook, true));
     record("wallRuns", () => this.mats.setWallRuns(this.wallBook.words(shelterOf(shading))));
     if (import.meta.env.DEV) console.info(`[walls] ${JSON.stringify(this.wallBook.size)}`);
+    // Let go once it is packed: its walls hold the faces they were gathered from, and those the
+    // whole surfaces' own `uv` and `uv2`, which `worldRecords` releases below.
+    this.wallBook = new WallBook();
 
     // **The one place the world becomes records** (`worldRecords`): every
     // surface handed to our renderer (`onSurface`) in the order Babylon made

@@ -591,7 +591,8 @@ fn flashLight(n: vec3f, facet: vec3f, posW: vec3f) -> vec3f {
   if (max(uniforms.flashColor.r, max(uniforms.flashColor.g, uniforms.flashColor.b)) <= 0.0) {
     return vec3f(0.0);
   }
-  let ndl = clamp(dot(n, -uniforms.flashDir), 0.0, 1.0);
+  // A facet turned from it has none, whichever way the relief on it looks: see celSurface's key.
+  let ndl = clamp(dot(n, -uniforms.flashDir), 0.0, 1.0) * step(0.0, dot(facet, -uniforms.flashDir));
   return uniforms.flashColor * band(ndl, 4.0) * flashVisibility(facet, posW);
 }
 

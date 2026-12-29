@@ -1,6 +1,6 @@
 /**
  * kit/desert/shared.ts — What every building in the desert-town set is
- * measured and dressed by: the ten-colour palette; the wall, the plinth, the
+ * measured and dressed by: the palette; the wall, the plinth, the
  * slab, the storey, the stair lane and its landing, the parapet and `GRADE`;
  * the lane's helpers (`levels`, `laneGeom`, `assertClimbable`,
  * `laneFlight`); `clothHash` and the `drape` it varies; the two parapets and
@@ -22,6 +22,13 @@ export const MUDBRICK = "#8d7757";
 export const MUDBRICK_DARK = "#6d5b41";
 /** Limewash over brick: the mosque, and the odd house on a corner. */
 export const WHITEWASH = "#b6a98f";
+/**
+ * `WHITEWASH` to the eye, and a hair off it because a colour says what a wall is BUILT of
+ * (`world/surfaceKinds.ts`): cement render over concrete block, which is what shows where it breaks.
+ */
+export const BLOCK_RENDER = "#b6a990";
+/** The same white as PAINT, on steel, a board or a banner's hem, with nothing behind it to show. */
+export const WHITE_PAINT = "#b6a98e";
 /** A roof: mud over palm beams, greyer and flatter than the wall under it. */
 export const ROOF_MUD = "#7b6a51";
 /**

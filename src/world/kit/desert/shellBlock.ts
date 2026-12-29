@@ -33,7 +33,8 @@ import {
   type V3,
 } from "../core";
 import {
-  WHITEWASH,
+  BLOCK_RENDER,
+  WHITE_PAINT,
   ROOF_MUD,
   PALM_BEAM,
   SANDBAG,
@@ -232,7 +233,7 @@ export function buildShellBlock(
 
   // --- the drawing ---------------------------------------------------------------
   const rnd = mulberry32(streetSeed(w, d, floors * STOREY_RC, ctx));
-  const skin = rnd() < 0.6 ? WHITEWASH : CONCRETE;
+  const skin = rnd() < 0.6 ? BLOCK_RENDER : CONCRETE;
   const k: Shell = {
     w,
     d,
@@ -246,7 +247,7 @@ export function buildShellBlock(
     spurZ: -plateD * 0.27 + (plateD * 0.46) / 2,
     roofY,
     skin,
-    frame: skin === WHITEWASH ? CONCRETE : DARK_CONCRETE,
+    frame: skin === BLOCK_RENDER ? CONCRETE : DARK_CONCRETE,
     grid: rhythm(w, 0),
     topDir: floors % 2 === 1 ? dir0 : ((-dir0) as 1 | -1),
     plans: [],
@@ -527,8 +528,8 @@ function shop(lay: Lay, k: Shell, s: Side, a: number, c: number): void {
   const bh = 0.62;
   const front = 0.07;
   if (rnd() < 0.8) {
-    const board = [AWNING, ENAMEL, WHITEWASH, PALM_BEAM][Math.floor(rnd() * 4)];
-    const ink = board === WHITEWASH ? AWNING : WHITEWASH;
+    const board = [AWNING, ENAMEL, WHITE_PAINT, PALM_BEAM][Math.floor(rnd() * 4)];
+    const ink = board === WHITE_PAINT ? AWNING : WHITE_PAINT;
     lay.sb.onFace(s, plane, u, by + bh / 2, c - a - 0.1, bh, 0.06, 0.03, board, 0, 0, back);
     lay.sb.onFace(s, plane, u, by + 0.03, c - a - 0.06, 0.06, 0.07, 0.035, IRON, 0, 0, back);
     const tl = Math.min(c - a - 0.6, 2.8);
@@ -596,7 +597,7 @@ function entrance(lay: Lay, k: Shell, s: Side): void {
   // The number plate, the meter and its conduit.
   const side = rnd() < 0.5 ? -1 : 1;
   lay.sb.onFace(s, plane, side * (hw + 0.5), PLINTH + 2.05, 0.3, 0.2, 0.02, 0.06, ENAMEL, 0, 0, back);
-  for (const du of [-0.05, 0.05]) lay.sb.onFace(s, plane, side * (hw + 0.5) + du, PLINTH + 2.05, 0.03, 0.12, 0.01, 0.075, WHITEWASH, 0, 0, back);
+  for (const du of [-0.05, 0.05]) lay.sb.onFace(s, plane, side * (hw + 0.5) + du, PLINTH + 2.05, 0.03, 0.12, 0.01, 0.075, WHITE_PAINT, 0, 0, back);
   const mu = -side * (hw + 0.55);
   lay.sb.onFace(s, plane, mu, PLINTH + 1.6, 0.34, 0.46, 0.16, 0.08, ALLOY, 0, 0, back);
   lay.sb.onFace(s, plane, mu + 0.08, (PLINTH + 1.83 + PLINTH + STOREY_RC + SLAB) / 2, 0.05, STOREY_RC + SLAB - 1.83, 0.05, 0.025, IRON, 0, 0, back);
@@ -764,7 +765,7 @@ function windowIn(lay: Lay, k: Shell, s: Side, centre: number, u0: number, u1: n
 function acUnit(lay: Lay, k: Shell, s: Side, face: number, u: number, y: number): void {
   const back = hideBack(s);
   const cy = y + 0.5;
-  lay.sb.onFace(s, face, u, cy, 0.8, 0.5, 0.3, 0.15, WHITEWASH, 0, 0, back);
+  lay.sb.onFace(s, face, u, cy, 0.8, 0.5, 0.3, 0.15, WHITE_PAINT, 0, 0, back);
   eye(lay.m(IRON), fp(s, face, u + 0.13, cy, 0.3), fdir(s, 0, 0, 1), 0.18, 0.18, 0.015, 6, true, false);
   for (let i = 0; i < 4; i++) lay.sb.onFace(s, face, u - 0.27, cy - 0.15 + i * 0.1, 0.16, 0.025, 0.01, 0.305, IRON, 0, 0, back);
   for (const e of [-1, 1]) lay.sb.onFace(s, face, u + e * 0.3, cy - 0.27, 0.04, 0.04, 0.34, 0.17, IRON, 0, 0, back);
@@ -948,7 +949,7 @@ function room(lay: Lay, k: Shell, f: number, x0: number, x1: number, z0: number,
   const t = rnd();
   if (t < 0.18) {
     lay.sb.box(1.9, 0.14, 0.9, px, y + lift + 0.07, pz, SANDBAG, { y: yaw }, HIDE_DOWN);
-    lay.sb.box(0.55, 0.1, 0.35, px + Math.sin(yaw) * 0.6, y + lift + 0.19, pz + Math.cos(yaw) * 0.6, WHITEWASH, { y: yaw + 1.57 }, HIDE_DOWN);
+    lay.sb.box(0.55, 0.1, 0.35, px + Math.sin(yaw) * 0.6, y + lift + 0.19, pz + Math.cos(yaw) * 0.6, WHITE_PAINT, { y: yaw + 1.57 }, HIDE_DOWN);
   } else if (t < 0.32) {
     lay.sb.box(1.7, 0.012, 1.15, px, y + lift + 0.012, pz, AWNING, { y: yaw }, HIDE_DOWN);
   } else if (t < 0.44) {
@@ -963,7 +964,7 @@ function room(lay: Lay, k: Shell, f: number, x0: number, x1: number, z0: number,
   } else if (t < 0.62) {
     // Clothes, emptied out.
     for (let i = 0; i < 5; i++) {
-      const cc = [SANDBAG, AWNING, ENAMEL, WHITEWASH][i % 4];
+      const cc = [SANDBAG, AWNING, ENAMEL, WHITE_PAINT][i % 4];
       lay.sb.box(0.35 + rnd() * 0.25, 0.04, 0.25 + rnd() * 0.2, px + (rnd() - 0.5) * 0.9, y + lift + 0.02 + i * 0.012, pz + (rnd() - 0.5) * 0.9, cc, { y: rnd() * TAU }, HIDE_DOWN);
     }
   } else if (t < 0.7) {
@@ -1028,7 +1029,7 @@ function ceilings(lay: Lay, k: Shell): void {
         else if (r < 0.75) {
           const drop = 0.3 + rnd() * 0.25;
           lay.sb.box(0.012, drop, 0.012, cx, soffit - drop / 2, cz, IRON);
-          lay.sb.box(0.07, 0.1, 0.07, cx, soffit - drop - 0.05, cz, WHITEWASH);
+          lay.sb.box(0.07, 0.1, 0.07, cx, soffit - drop - 0.05, cz, WHITE_PAINT);
         }
       }
     }
@@ -1049,7 +1050,7 @@ function fan(lay: Lay, x: number, soffit: number, z: number, rnd: () => number):
   const a0 = rnd() * TAU;
   for (let i = 0; i < 3; i++) {
     const a = a0 + (i * TAU) / 3;
-    lay.sb.box(0.52, 0.012, 0.12, x + Math.cos(a) * 0.34, soffit - 0.44, z - Math.sin(a) * 0.34, WHITEWASH, { y: a, z: i === 1 ? -0.18 : 0 });
+    lay.sb.box(0.52, 0.012, 0.12, x + Math.cos(a) * 0.34, soffit - 0.44, z - Math.sin(a) * 0.34, WHITE_PAINT, { y: a, z: i === 1 ? -0.18 : 0 });
   }
 }
 

@@ -43,6 +43,8 @@ import {
 
 /** `Build.glow`'s option for a lit room drawn over a `backed` pane. */
 const OVER_GLASS = { overGlass: true } as const;
+/** A drawn blind: `RENDER` to the eye, and a hair off it, or it breaks to brick as a wall does (`world/surfaceKinds.ts`). */
+const BLIND = "#6e6a5f";
 
 /**
  * A stable 0..1 from a builder's own parameters, so a row of these is not a row
@@ -1558,7 +1560,7 @@ function drawBrickStock(o: {
         const on = lit && towerRoll(bu, ym, c + r * 7, 3) < 0.16;
         const drop = on ? 0.35 : rnd() < 0.3 ? 0.2 + rnd() * 0.4 : 0;
         // 2.5 cm off the glass, which is what survives the sheet's own bias.
-        if (drop > 0) lay(s, plane, bu, y1 - (oh * drop) / 2, ow - 0.08, oh * drop, 0.01, 0.065, RENDER);
+        if (drop > 0) lay(s, plane, bu, y1 - (oh * drop) / 2, ow - 0.08, oh * drop, 0.01, 0.065, BLIND);
         if (on) {
           lensG.onFace(s, plane, bu, y0 + (oh * (1 - drop)) / 2, ow - 0.2, oh * (1 - drop) - 0.15, 0.01, 0.045, ROOM_GLOW);
         }

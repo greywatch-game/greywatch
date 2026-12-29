@@ -7349,7 +7349,9 @@ down to its bars. It is on with the Painted detail setting and off with it.
 - **It bends the normal before the light's bands are cut**, exactly as the ground's relief
   does (`perturbNormal`), so what it draws is hard steps of the frame's own light. Every
   shadow lookup keeps the geometry's facet: the relief is a fiction, and a lookup pushed
-  along it leaks light at its edges.
+  along it leaks light at its edges. **And a wall turned from the key has none of it** on any joint or
+  broken edge: all of it is carved into the sheet, whose own mass is between the two, and the shadow
+  map cannot say so of a wall that is one solid box (`shadowVisibility`). Lightning the same.
 - **It has DEPTH, and the eye's ray is what finds it.** A slope turns the light and hides
   nothing, so a patch of bare brick was a sticker on a sheet. The sheet is the TOP, as it is
   for the ground (`reliefParallax`), and all of it is carved in, so nothing stands proud of
@@ -7371,9 +7373,11 @@ down to its bars. It is on with the Painted detail setting and off with it.
 - **What is behind a coat is the BUILDING's, and its colour says which** (`BACKINGS` and
   `backingOf`, `world/surfaceKinds.ts`): mud brick under Sarab's mud and its limewashes, fired
   brick under the city's render and the manor's stucco, riven lath in a timber frame, split
-  bamboo and earth under shikkui, rubble under the chapel's limewash. It rides the palette's
+  bamboo and earth under shikkui, rubble under the chapel's limewash, concrete block under the cement
+  render of Sarab's flats and fuel stations. It rides the palette's
   `w` beside the kind (`BACKING_STEP`), so a colour used for two sorts of wall has one thing
-  behind both, and **a new coat's colour owes a row there or it never breaks**.
+  behind both, and **a new coat's colour owes a row there or it never breaks**. So what is only PAINTED
+  a coat's colour owes a colour of its own, a hair off: a sign, a banner's hem, a window's blind.
 - **Every backing is a course of units** (`wallRelief.backs`): a lath is a unit 1.2 m long and
   4.6 cm high, and one that has gone is a sunk unit 9 cm deep. A new one is a row of numbers. Each
   states how `thick` the coat over it is and whether the coat's broken side is the coat's own
@@ -7405,7 +7409,7 @@ down to its bars. It is on with the Painted detail setting and off with it.
   modelled, and courses drawn on the sheet under them would be a second roof. A slate's face
   runs back as it goes up to where the next one's foot stands over it, so a look from below
   meets that foot and the sun over the ridge puts a shade under it. A slope is coursed from its
-  own eave, and what is within ten degrees of level is a deck and has none.
+  own eave and up its own fall, however shallow, and what is within ten degrees of level is a deck and has none.
 - **A triangle here is wound AGAINST the way it faces**: `paintLayout`'s normal looks inward, so
   what faces the sky has `ny` under 0. Read the other way the slates are all on the soffits.
 - **A coat goes where a coat goes**: at a wall's two ends, along its foot, and on some
@@ -7413,7 +7417,7 @@ down to its bars. It is on with the Painted detail setting and off with it.
   `gone` and what `coat` adds to it; at a quarter with the rest on top a street is a bombed one.
 - **`world/paintLayout.ts` says where a wall ENDS.** A builder cuts a wall up round its
   windows and the merge keeps nothing of it, so the faces of one plane that touch are
-  gathered back into one wall, laid from its own left end in a stretch of `uv.x` to itself
+  gathered back into one wall (within 4 mm: a ruin's dressed stones stand 12 apart and are no wall, and one set flush with the core behind it is still one stone), laid from its own left end in a stretch of `uv.x` to itself
   (`WALL_STRIDE`), with its NUMBER in `uv2.y` on every vertex. The stretch is a whole number
   of tiles, so the painted bricks and the laid ones are the same bricks. 0 is no wall: a
   round thing, a level face, a scrap under `WALL_KINDS`' least, and every surface that is

@@ -25,6 +25,7 @@
 import { CONFIG } from "../../config";
 import { PAINT_PLANKED } from "../../world/paintLayout";
 import { BACKINGS, SURFACE_KINDS, type Backing } from "../../world/surfaceKinds";
+import { ACROSS_BITS, COUNT_BITS, UP_BITS } from "../../world/wallRuns";
 
 const R = CONFIG.graphics.wallRelief;
 const T = R.timber;
@@ -124,15 +125,15 @@ struct Wet {
 // end and its foot.
 fn wetted(row: vec4u, x: vec2f, foot: f32) -> Wet {
   var out = Wet(0.0, vec2f(0.0), 0.0, 0.0);
-  let across = (row.w >> 8u) & 63u;
-  let up = row.w & 255u;
+  let across = (row.w >> ${UP_BITS}u) & ${2 ** ACROSS_BITS - 1}u;
+  let up = row.w & ${2 ** UP_BITS - 1}u;
   if (across == 0u) {
     return out;
   }
   let c = vec2u(clamp(floor(x / ${v2(WET.cell)}), vec2f(0.0), vec2f(f32(across), f32(up)) - 1.0));
-  let at = wallRuns[0].x + (row.w >> 14u) + c.y * across + c.x;
+  let at = wallRuns[0].x + (row.w >> ${ACROSS_BITS + UP_BITS}u) + c.y * across + c.x;
   let word = wallRuns[at >> 2u][at & 3u];
-  let first = word >> 8u;
+  let first = word >> ${COUNT_BITS}u;
   // A stain is a faint wash with a few darker streaks down it, no two one breadth.
   let ragged = chipped(x * vec2f(9.0, 2.6), 23.0).x - 0.5;
   let lanes = x.x * ${f(1 / WET.lane)} + (chipped(x * vec2f(5.0, 0.8), 24.0).x - 0.5) * 2.4;
@@ -141,7 +142,7 @@ fn wetted(row: vec4u, x: vec2f, foot: f32) -> Wet {
   let seed = f32(row.x & 255u);
   let own = vec3f(variationHash(vec3f(lane, seed, 21.0)), variationHash(vec3f(lane, seed, 22.0)), variationHash(vec3f(lane, seed, 25.0)));
   let told = 1.0 - smoothstep(0.3, 0.9, foot * ${f(1 / WET.lane)});
-  for (var i = first; i < first + (word & 255u); i++) {
+  for (var i = first; i < first + (word & ${2 ** COUNT_BITS - 1}u); i++) {
     // Where it starts, how far down it goes; and how hard, with which way is PAST the end of
     // what it runs off: -1 or 1, and 0 for an eave, which has none. 2 is no water.
     let run = bitcast<vec4f>(wallRuns[i]);
