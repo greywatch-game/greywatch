@@ -980,6 +980,10 @@ src/
                         #   body is fields (mid, ellipsoid) the sweep moves as
                         #   a SweepBody; draws nothing and imports no Babylon,
                         #   telling its PlayerPicture what happened
+    Momentum.ts         # What the player's body is doing over the ground, as a
+                        #   velocity: walk (gather, brake, turn), drift (in the
+                        #   air), leap, and met — what each wall the sweep
+                        #   touched takes. Exact at any dt; moves nothing itself
     PlayerView.ts       # The player's PICTURE: the ViewModel on the camera,
                         #   the muzzle flash star (segments of the weapon's
                         #   tree, X4.3c) and the brass pool (pieces of the
@@ -1975,7 +1979,8 @@ src/
                         #   gather RayWorld.bodyNear, run ellipsoidSweep, CHECK
                         #   the list against the path the centre took
                         #   (re-gather, then the whole map), and keep Babylon's
-                        #   1 mm write-back. No geometry, no index, no mesh;
+                        #   1 mm write-back. Answers with what the sweep found
+                        #   and the walls it met (SweepFound), for Momentum. No geometry, no index, no mesh;
                         #   hulls and broken glass arrive through RayWorld
     surfaceKinds.ts     # What a paint colour is a colour OF (plaster, timber,
                         #   stone…), which says which painted marks lie on it, and what a

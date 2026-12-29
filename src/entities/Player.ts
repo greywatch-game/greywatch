@@ -34,6 +34,12 @@
  * There is no collider MESH: the sweep is `CollisionField`'s and takes a
  * `SweepBody` record (`sweepBody`, over `mid` and `ellipsoid`), the probe and
  * the push-out read the same two fields.
+ * The body has MOMENTUM (`Momentum.ts`): the stick asks for a velocity and the
+ * body gathers and sheds pace toward it, so whatever PUTS the body somewhere
+ * (`placeAt`) stops it, and whatever only corrects it (`nudgeTo`) does not.
+ * Everything that asks how fast it is going — the bob, the footfalls, the hold
+ * sway, the recoil's stance — reads the ground it COVERED and never the stick,
+ * or a body leaning on a wall jogs on the spot.
  * Crouch moves `eyePos` AND `center` on one blend — the eye is the camera, the
  * LOS target and the bots' aim point at once, so lowering it without lowering
  * the hit sphere makes crouching a liability rather than cover.
@@ -95,6 +101,7 @@ import {
   type AimKick,
 } from "../core/recoilVector";
 import type { CameraSystem } from "../core/CameraSystem";
+import { hermite } from "../core/math";
 import type { InputManager } from "../core/InputManager";
 import {
   equipmentSetup,
@@ -102,6 +109,8 @@ import {
   type EquipmentId,
 } from "./equipment";
 import type { FinishId } from "./finishes";
+import { Momentum } from "./Momentum";
+import { backing, legsTurn, strideLength } from "./soldierGait";
 import type { SightId } from "./sights";
 import {
   DEFAULT_THROWABLE,
@@ -267,6 +276,20 @@ function crossedFootfall(prev: number, next: number): boolean {
 }
 
 /**
+ * The share of its full pace a body goes at, asked to go `x` to its right and
+ * `y` ahead: the ellipse through `strafeMult` and `backMult`, so a diagonal is
+ * between the two it is made of and no direction steps to the next.
+ */
+function directionPace(x: number, y: number): number {
+  const len = Math.hypot(x, y);
+  if (len < 1e-6) return 1;
+  const p = CONFIG.player;
+  const side = x / len / p.strafeMult;
+  const ahead = y / len / (y < 0 ? p.backMult : 1);
+  return 1 / Math.hypot(side, ahead);
+}
+
+/**
  * What happened to the player this frame that something outside it has to
  * react to. Returned from `update` and reused between frames — Game reads it
  * immediately and keeps nothing.
@@ -352,6 +375,12 @@ export class Player implements Combatant {
   private moveBlend = 0;
   private airBlend = 0;
   private reloadBlend = 0;
+  /**
+   * How far into the sprint's carry the weapon is, 0 up and 1 across the body:
+   * a clock, on `CONFIG.player.sprintCarry`, and what `tryShot` waits on.
+   */
+  private carry = 0;
+  /** That, eased, for the pose and the footfalls. */
   private sprintBlend = 0;
   /** Smoothed camera yaw/pitch rates (rad/s): the weapon trails both. */
   private turnRate = 0;
@@ -527,7 +556,16 @@ export class Player implements Combatant {
    * which drop it on anything that takes the weapon away.
    */
   private burstLeft = 0;
+  /**
+   * A pull made while the weapon was coming up out of the sprint's carry, owed
+   * its round when it gets there. Without it a semi-automatic's click in that
+   * fifth of a second is a trigger already spent: nothing fires, and nothing
+   * says why.
+   */
+  private pullOwed = false;
   private velY = 0;
+  /** What the body is doing over the ground: see the header. */
+  private readonly momentum = new Momentum();
   /** Seconds until the arm is ready to throw another grenade. */
   private throwCooldown = 0;
   /**
@@ -1365,7 +1403,9 @@ export class Player implements Combatant {
     // `tryShot` being called at all, so the guards that would abandon it never
     // run and the remainder would leave out of the next life's first frame.
     this.burstLeft = 0;
+    this.pullOwed = false;
     this.velY = 0;
+    this.momentum.stop();
     this.spreadBloom = 0;
     this.stringShots = 0;
     this.sinceShot = CONFIG.recoil.stringResetTime;
@@ -1382,6 +1422,7 @@ export class Player implements Combatant {
     this.moveBlend = 0;
     this.airBlend = 0;
     this.reloadBlend = 0;
+    this.carry = 0;
     this.sprintBlend = 0;
     this.turnRate = 0;
     this.pitchRate = 0;
@@ -1420,6 +1461,7 @@ export class Player implements Combatant {
     this.mid.copyFromFloats(spawn.x, spawn.y, spawn.z);
     this.mid.y = spawn.y + this.groundY;
     this.velY = 0;
+    this.momentum.stop();
     this.grounded = true;
     // The spawn IS a standable surface, so it is the right answer until the
     // first probe runs — without this the blob shadow spends the frame the
@@ -1434,9 +1476,9 @@ export class Player implements Combatant {
    * This is the small end of a networked correction, and the difference from
    * `placeAt` is the point: a spawn is a body arriving on solid ground, so it
    * lands stopped and grounded, while a correction is the authority disagreeing
-   * with a body that is still living its life. Zeroing `velY` here would eat a
-   * jump or a fall, and every accepted step near a wall would strip the arc off
-   * a player who is merely brushing it.
+   * with a body that is still living its life. Zeroing `velY` or the momentum
+   * here would eat a jump, a fall or a run, and every accepted step near a wall
+   * would strip the arc off a player who is merely brushing it.
    *
    * `feet`, like everything else that crosses the wire — see `position`.
    */
@@ -1677,31 +1719,54 @@ export class Player implements Combatant {
     this.crouchBlend = easeStance(this.crouchBlend, this.crouching, dt);
 
     // --- horizontal movement (camera-relative), with collision sliding ---
-    const speed =
+    // The pace the stance allows, going straight ahead at a jog. The sight's
+    // share is eased in with the sight, so raising one brakes the body rather
+    // than halving its speed between two frames.
+    const pace =
       p.moveSpeed *
-      (cam.adsBlend > 0.4 ? p.adsMoveMult : 1) *
-      (this.sprinting ? p.sprintMult : 1) *
+      (1 - (1 - p.adsMoveMult) * cam.adsBlend) *
       (1 - (1 - p.crouchMoveMult) * this.crouchBlend);
-    // Built in scratch: this used to be six `Vector3`s a frame — two basis
-    // vectors, two scales, an add and the final scale — on the one path that
-    // runs on every frame of every round.
+    // Built in scratch, on the one path that runs on every frame of a round.
     const move = cam.flatForwardToRef(this.moveScratch).scaleInPlace(input.moveY);
     move.addInPlace(cam.flatRightToRef(this.basisScratch).scaleInPlace(input.moveX));
-    const moveInput = Math.min(1, move.length());
     if (move.lengthSquared() > 1) move.normalize();
-    if (move.lengthSquared() > 0.0001) {
+    else if (move.lengthSquared() <= 0.0001) move.setAll(0);
+    // The way the stick is held, for the jump below: `move` becomes the step.
+    const leanX = move.x;
+    const leanZ = move.z;
+    const body = this.momentum;
+    if (this.grounded) {
+      const speed =
+        pace *
+        (this.sprinting ? p.sprintMult : 1) *
+        directionPace(input.moveX, input.moveY);
+      body.walk(dt, leanX * speed, leanZ * speed);
+    } else {
+      body.drift(dt, leanX, leanZ);
+    }
+    // The ground made this frame, m — what every reader of "how fast is this
+    // body going" below is asking about.
+    let covered = 0;
+    if (body.due) {
       // The sweep, over the boxes near the body (`world/CollisionField.ts`).
       // Its candidate list is CHECKED against the path the body actually took
       // rather than trusted, and the case that check exists for is not
       // theoretical here: a hull respawning on its hardstanding arrives around
       // whoever is standing on it, and the body is ejected rather than swept.
-      moveBody(this.collidables, this.sweepBody, move.scaleInPlace(speed * dt));
+      const found = moveBody(
+        this.collidables,
+        this.sweepBody,
+        move.set(body.stepX, 0, body.stepZ),
+      );
+      if (found.kept) covered = Math.hypot(found.x, found.z);
+      body.met(found, this.grounded);
     }
 
     // --- jump & gravity, against whatever surface is actually underfoot ---
     if (input.jumpPressed && this.grounded) {
       this.velY = p.jumpVelocity;
       this.grounded = false;
+      body.leap(leanX, leanZ);
       ev.jumped = true;
     }
     this.velY -= p.gravity * dt;
@@ -1825,7 +1890,7 @@ export class Player implements Combatant {
 
     this.syncCombatant();
     this.picture.stepped(dt, this.position.y);
-    this.animate(dt, moveInput, cam);
+    this.animate(dt, covered, pace, cam);
     return ev;
   }
 
@@ -1838,16 +1903,31 @@ export class Player implements Combatant {
    * again here: two integrators on the same drive would drift apart and the
    * weapon would swim against the view. Player runs before the camera in
    * Game's frame order, so the phase read is one frame old — 16 ms of an
-   * ~0.8 s cycle, against a visible desync if the weapon kept its own.
+   * ~0.6 s cycle, against a visible desync if the weapon kept its own.
+   *
+   * `covered` is the ground the body made this frame, m, and `pace` the jog its
+   * stance allows, m/s.
    */
-  private animate(dt: number, moveInput: number, cam: CameraSystem): void {
+  private animate(dt: number, covered: number, pace: number, cam: CameraSystem): void {
     // Smoothed blend weights so poses ease in/out instead of snapping.
     const ease = (current: number, target: number, rate: number) =>
       current + (target - current) * Math.min(1, dt * rate);
-    this.moveBlend = ease(this.moveBlend, moveInput, 10);
+    // Whole at the slowest direction's pace, so backing away is as much moving
+    // as going forward is. It is a share of the STANCE's pace: aiming and
+    // crouching have dampings of their own on everything this drives.
+    const moving =
+      dt > 0 ? Math.min(1, covered / dt / (pace * CONFIG.player.backMult)) : 0;
+    this.moveBlend = ease(this.moveBlend, moving, 10);
     this.airBlend = ease(this.airBlend, this.grounded ? 0 : 1, 9);
     this.reloadBlend = ease(this.reloadBlend, this.reloading ? 1 : 0, 12);
-    this.sprintBlend = ease(this.sprintBlend, this.sprinting ? 1 : 0, 6);
+    // A clock rather than an ease, because a round waits on the end of it: an
+    // exponential has no end, and one cut off at "near enough" is a sight still
+    // off its axis when the round goes down it. The raise is the weapon's.
+    const carry = CONFIG.player.sprintCarry;
+    this.carry = this.sprinting
+      ? Math.min(1, this.carry + dt / carry.lower)
+      : Math.max(0, this.carry - (dt / carry.raise) * this.weapon.adsSpeedMult);
+    this.sprintBlend = hermite(this.carry);
     // Camera yaw/pitch rates, wrapped and smoothed: the weapon trails both.
     let dYaw = cam.yaw - this.prevYaw;
     this.prevYaw = cam.yaw;
@@ -1872,13 +1952,14 @@ export class Player implements Combatant {
     this.kick.step(dt, this.kickShapeAt(cam.adsBlend));
 
     // The camera bobs on the same drive the weapon does; it owns the phase.
-    // The drive is movement *intent*, not speed, so the crouch damping has to
-    // be applied here — a half-speed shuffle covering ground at a full jog's
-    // stride tempo is the tell.
+    // The amplitude is a share of the stance's pace, so the crouch's damping has
+    // to be applied here; the phase is the ground covered over the measured
+    // stride at this speed (`strideTurn`).
     cam.setBobDrive(
       this.moveBlend *
         (1 - (1 - CONFIG.camera.bobCrouchMult) * this.crouchBlend),
       this.grounded,
+      this.grounded ? this.strideTurn(covered, cam.yaw) : 0,
     );
 
     // How steady the stance is, for the camera's hold sway. Off the same two
@@ -1915,12 +1996,8 @@ export class Player implements Combatant {
     // The phase read here is a frame behind (the camera has not run yet), the
     // same 16 ms the viewmodel's bob is behind, and for the same reason.
     //
-    // Amplitude, cadence and loudness all come off one drive: the bob stalls
-    // when the player stops, so the steps stop with it, and the crouch damping
-    // above slows the cadence while `crouchMult` below takes the level down.
-    // Sprinting does NOT speed this up — the drive is movement *intent*, which
-    // is already 1 at a walk — so a sprint reads as heavier boots at the same
-    // pace rather than a faster gait.
+    // The phase is ground covered, so the steps stop when the body does and
+    // come faster at a sprint than at a jog; `crouchMult` takes the level down.
     const f = CONFIG.audio.footstep;
     if (this.grounded && this.moveBlend > 0.15) {
       if (crossedFootfall(this.prevBobPhase, cam.bobPhase)) {
@@ -1966,6 +2043,27 @@ export class Player implements Combatant {
   }
 
   /**
+   * How far round its stride `covered` metres take the body, radians: two steps
+   * to a turn, at `camera.strideScale` of the length a real one has at this
+   * speed and in this direction (`strideLength`, which every soldier on screen
+   * walks by too).
+   *
+   * The crouch's shorter stride is left out: it is for a body whose legs are
+   * seen, and from inside it is a scuttle and not somebody keeping low.
+   */
+  private strideTurn(covered: number, yaw: number): number {
+    if (covered <= 0) return 0;
+    const speed = this.momentum.speed;
+    const { x, z } = this.momentum;
+    const s = Math.sin(yaw);
+    const c = Math.cos(yaw);
+    const heading = Math.atan2(x * c - z * s, x * s + z * c);
+    const legs = legsTurn(speed, heading, backing(heading, false));
+    const long = CONFIG.camera.strideScale;
+    return (Math.PI * 2 * covered) / strideLength(speed, heading - legs, 0, long);
+  }
+
+  /**
    * How far the weapon is out of frame for the swap: 0 in the hands, 1 fully
    * away, peaking where the two change places.
    *
@@ -2007,13 +2105,19 @@ export class Player implements Combatant {
   tryShot(trigger: boolean): boolean {
     const wasHeld = this.triggerHeld;
     this.triggerHeld = trigger;
+    // A pull made while the weapon is on its way up is owed until it is there,
+    // and asked once: whatever else refuses it on that frame has refused it.
+    const up = this.carry <= 0;
+    if (!up && !this.sprinting && trigger && !wasHeld) this.pullOwed = true;
+    const owedPull = up && this.pullOwed;
+    if (up || this.sprinting) this.pullOwed = false;
     // What a pull is allowed to ask for: a fresh round (or burst) needs the
     // trigger down, and needs it to have come up first on a weapon that says
     // so. A burst owed rounds asks on its own behalf.
     const mode = this.fireMode;
     if (this.burstLeft <= 0) {
-      if (!trigger) return false;
-      if (mode.semiAuto && wasHeld) return false;
+      if (!trigger && !owedPull) return false;
+      if (mode.semiAuto && wasHeld && !owedPull) return false;
     }
     // The cooldown is the weapon's clock and is NOT a refusal: mid-burst it is
     // the gap between the rounds, so it must be tested before anything that
@@ -2023,6 +2127,7 @@ export class Player implements Combatant {
       !this.alive ||
       this.reloading ||
       this.sprinting ||
+      !up ||
       this.swapping ||
       this.ammo <= 0
     ) {

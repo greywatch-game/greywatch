@@ -737,9 +737,8 @@ export const audio = {
     walkVol: 0.5,
     sprintVol: 1,
     /**
-     * Crouching is already slower and lower (the bob drive is damped by
-     * `camera.bobCrouchMult`), so this only has to finish the job. It does
-     * NOT make you quieter to the enemy: bots hear gunshots, never feet.
+     * Crouching is already slower and lower, so this only has to finish the
+     * job. It does NOT make you quieter to the enemy: bots hear gunshots, never feet.
      */
     crouchMult: 0.3,
     /**

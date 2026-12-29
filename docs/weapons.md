@@ -255,11 +255,14 @@ fitted and moved is ["The hand"](#the-hand).
 - **Footsteps are a third reader of that phase, never a step timer.** The camera's
   vertical bob is `sin(bobPhase * 2)`, so its two dips per stride (3π/4 and 7π/4,
   where the head is lowest and a foot takes the weight) are where the sound goes.
-  Cadence comes free: the bob stalls when the player stops or leaves the ground and
-  `camera.bobCrouchMult` halves it in a crouch. It also means **sprinting does not
-  step faster** — the drive is movement *intent*, 1 at a walk — so a sprint is louder
-  boots at a walk's cadence (2.55 steps/s either way, a 2.0 m stride walking against
-  2.6 m sprinting). Speeding the gait up means speeding the camera's bob up with it.
+  Cadence comes free: the phase is the ground the body COVERED over
+  `camera.strideScale` of a measured stride at that speed (`Player.strideTurn`, off
+  the soldiers' own `strideLength`), so the steps stop when the body does and
+  quicken with it — 2.3 a second at a jog, 2.7 at a sprint. **The scale is there
+  because the true stride is wrong from inside.** At 1 it is 3.1 and 3.7, which is
+  right on a soldier being watched and was played as "tiny stepping": the eye has
+  no legs to see reaching, only the beat, and a quick beat is a light body. The
+  crouch's own shorter stride is left out for the same reason.
   `Player.update` returns `PlayerEvents` (`jumped`/`footstep`/`landed`) rather than
   playing anything: `Sfx` is Game's, the same split as bots emitting `onStep` and letting `Sfx.botStep` decide
   audibility from the listener position.
@@ -345,6 +348,52 @@ is the trade it is asking you to make.
 `Player.setBodyHidden` hides the viewmodel; the map viewer's lid hides it by a
 flag of its own (`Player.setLidHidden`), since it flies the same camera the
 weapon is parented to.
+
+## The body has momentum, and the mouse does not
+
+`entities/Momentum.ts` holds what a body on foot is doing over the ground as a
+velocity, and `CONFIG.player.momentum` every rate of it. Before it the stick WAS
+the step: a standing body was at 6.9 m/s on the next frame, stopped dead on
+another, and could turn round in the middle of a jump. The paces were already a
+loaded soldier's, so none of them moved; what changed is everything between them.
+
+| | at 60, 144 and 240 Hz alike |
+| --- | --- |
+| standing to a jog / to a sprint | 0.21 s / 0.50 s |
+| let go at a jog / at a sprint | stops in 0.38 m / 0.85 m |
+| jog forward to a full backpedal | 0.31 s, 0.38 m further on |
+| sideways / backward | 0.85 / 0.7 of forward |
+
+- **The weight is in the feet and the gun, NEVER in the look.** Nothing here
+  smooths, lags or scales the mouse: a view that trails the hand reads as a bad
+  connection rather than as mass.
+- **A velocity needs to know which way a wall is, and where the sweep ended does
+  not say.** The ported collider drops a slide shorter than ten of its epsilons in
+  scaled space (4.5 mm here), so what is missing from a step points the way the
+  body was GOING. Inferred from that, a wall met at 45 degrees took the pace along
+  it too: 3.25 m/s at 60 and 240 Hz and **1.47 at 144**. So the sweep notes its
+  contacts (`EllipsoidSweep.contacts`, a by-product its arithmetic never reads),
+  each takes only the pace into it, and the dropped slide is owed to the next
+  frame — which also ended a wall-stick the old code had on any fast display (80
+  degrees into a wall at 240 Hz went from 0 to 0.76 m/s, against 0.80 at 60).
+  **A reading at one frame rate is not a reading**: check 60, 144 and 240.
+- **In the air there is nothing to push against.** A jump keeps the pace it left
+  with, a lean gathers a little (`airAccel`, up to `airSpeed`), and a wall HOLDS
+  the body rather than stopping it. `leapSpeed` is what a jump from standing
+  leaves with, and it is what carries a body over a 1.1 m rail or a 1.0 m parapet:
+  there is no vault, so lowering it or the jump makes walls of them.
+- **Everything that asks how fast the body is going reads the ground it covered**
+  (`moveBlend`): the bob, the footfalls, the hold sway and the recoil's stance. A
+  body still coasting to a stop is still moving, and one leaning on a wall is not.
+- **Nothing fires until the weapon is up out of the sprint's carry.** `Player.carry`
+  is a clock (`CONFIG.player.sprintCarry`), its raise divided by the weapon's
+  `adsSpeedMult`: 0.14 s for the pistol, 0.22 the rifle, 0.40 the machine gun and
+  0.44 the sniper. It is a clock because a round waits on its END, where the pose is
+  exactly the carry it started from: an exponential cut off at near enough is a
+  sight off its axis when the round goes down it. **A pull made on the way up is
+  owed its round** (`pullOwed`), or a semi-automatic's click in that window is a
+  trigger already spent and nothing fires.
+- **Bots have none of this**: they still reach their pace on the frame they ask.
 
 ## The reload is two hands changing a magazine on a weapon that has weight
 

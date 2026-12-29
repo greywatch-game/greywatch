@@ -101,6 +101,22 @@ export interface SweepBody {
 }
 
 /**
+ * What a sweep came to: the displacement it found, whether that was far enough
+ * to be written to the body (`COLLISIONS_EPSILON`), and the walls it met — the
+ * way into each along the ground (`EllipsoidSweep.contacts`). Refilled by the
+ * next sweep, so it is read at once and never kept.
+ */
+export interface SweepFound {
+  x: number;
+  y: number;
+  z: number;
+  kept: boolean;
+  walls: number;
+  wallX: Float64Array;
+  wallZ: Float64Array;
+}
+
+/**
  * Slack on the first gather, metres. The radius and the step are everything a
  * sweep reaches unless it is ejected, so this is margin against rounding and
  * against the epsilon push-offs a slide adds — a metre because it costs a box
@@ -141,6 +157,15 @@ export class CollisionField {
   private readonly sweep = new EllipsoidSweep();
   private readonly near: WorldBox[] = [];
   private readonly result: SweepResult = { x: 0, y: 0, z: 0, path: 0 };
+  private readonly found: SweepFound = {
+    x: 0,
+    y: 0,
+    z: 0,
+    kept: false,
+    walls: 0,
+    wallX: this.sweep.contactX,
+    wallZ: this.sweep.contactZ,
+  };
   private readonly margin: number;
   private readonly stepShare: number;
   private readonly regathers: number;
@@ -162,8 +187,10 @@ export class CollisionField {
    * The body's position is written only when the sweep moved it by more than
    * `COLLISIONS_EPSILON`, and then by exactly the displacement the sweep found,
    * added to where it stood — Babylon's callback, whose arithmetic this keeps.
+   * Answers with that displacement either way, for a body with a velocity to
+   * lose to whatever it met (`Momentum.met`).
    */
-  move(body: SweepBody, step: Vector3Like, self: RayHull | null = null): void {
+  move(body: SweepBody, step: Vector3Like, self: RayHull | null = null): SweepFound {
     const p = body.position;
     const e = body.ellipsoid;
     const off = body.ellipsoidOffset;
@@ -174,9 +201,14 @@ export class CollisionField {
     const dx = r.x - cx;
     const dy = r.y - cy;
     const dz = r.z - cz;
-    if (Math.sqrt(dx * dx + dy * dy + dz * dz) > COLLISIONS_EPSILON) {
-      p.set(p.x + dx, p.y + dy, p.z + dz);
-    }
+    const found = this.found;
+    found.x = dx;
+    found.y = dy;
+    found.z = dz;
+    found.walls = this.sweep.contacts;
+    found.kept = Math.sqrt(dx * dx + dy * dy + dz * dz) > COLLISIONS_EPSILON;
+    if (found.kept) p.set(p.x + dx, p.y + dy, p.z + dz);
+    return found;
   }
 
   /**
@@ -215,6 +247,17 @@ export class CollisionField {
   }
 }
 
+/** `moveBody`'s answer where there is no field to hold one. */
+const UNOBSTRUCTED: SweepFound = {
+  x: 0,
+  y: 0,
+  z: 0,
+  kept: false,
+  walls: 0,
+  wallX: new Float64Array(0),
+  wallZ: new Float64Array(0),
+};
+
 /**
  * `field.move(body, step, self)`, or — with no field, which is no world at
  * all (`Player.clearGround`, for the menu) — the step taken unobstructed
@@ -226,13 +269,17 @@ export function moveBody(
   body: SweepBody,
   step: Vector3Like,
   self: RayHull | null = null,
-): void {
-  if (field) {
-    field.move(body, step, self);
-    return;
-  }
-  if (Math.sqrt(step.x * step.x + step.y * step.y + step.z * step.z) > COLLISIONS_EPSILON) {
+): SweepFound {
+  if (field) return field.move(body, step, self);
+  const found = UNOBSTRUCTED;
+  found.x = step.x;
+  found.y = step.y;
+  found.z = step.z;
+  found.kept =
+    Math.sqrt(step.x * step.x + step.y * step.y + step.z * step.z) > COLLISIONS_EPSILON;
+  if (found.kept) {
     const p = body.position;
     p.set(p.x + step.x, p.y + step.y, p.z + step.z);
   }
+  return found;
 }

@@ -371,6 +371,14 @@ defines and bots test LOS against — and there is **no player body mesh at all*
 Crouch is that one point moving, and `Player.center` must come down the same half
 metre or crouching makes you *easier* to kill.
 
+**The body has MOMENTUM** (`entities/Momentum.ts`): the stick asks for a velocity
+and the body gathers and sheds pace toward it, the same at any frame rate. So
+whatever PUTS a player somewhere goes through `placeAt`, which stops it, and a
+reader of "is it moving" asks the ground it COVERED, never the stick. **The look
+never lags**, and **nothing fires until the weapon is up out of the sprint's
+carry**. There is no vault: `momentum.leapSpeed` and the jump are what carry a
+body over a rail, and a map's parapets rely on both.
+
 **A new weapon is a table entry, a model builder and a row in `ViewModel`'s
 `WEAPON_BUILDERS`; a new optic is a table entry and a builder in `optics.ts`.**
 Both are `Record`s over the derived id union, so neither compiles half-added, and
@@ -439,7 +447,7 @@ measured against it, and each is held to a real sight's millimetres
 plane is `viewmodel.adsNearest`, never the relief.
 
 → **[`docs/weapons.md`](docs/weapons.md)** — the report's five layers, the crouch
-latch, the hand (its skeleton, its fits, its fingers and its forearm), the gloss ladder, the viewmodel's rendering group and pose stack, the
+latch, the momentum, the hand (its skeleton, its fits, its fingers and its forearm), the gloss ladder, the viewmodel's rendering group and pose stack, the
 reload (its beats, dry against tactical, the two magazines, the action each
 weapon closes, why impacts ring in seconds and the wrist turns), the kick
 spring, the recoil pattern's envelope and sweep, the bolt cycle's two
