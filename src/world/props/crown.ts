@@ -1,11 +1,12 @@
 /**
- * props/crown.ts — A broadleaf crown of BILLOWS: what the ash and the maple
- * share (the `Billow`, `rigVerts` and `crownPart`), and the skin of leaf the
- * maple's are laid with — a leaf's stalk and faces and `skinBillows` (the hearts
- * and the leaves over them). The ash's crown is clumps of leaf with nothing
- * solid in them, and its own (`buildAshTree`). Part of the scatter set: follows
- * the contract in `./index.ts`.
- * Invariants: every leaf is drawn from the billow's own stream, never from the
+ * props/crown.ts — A broadleaf crown of CLUMPS drawn in patches of leaf with
+ * nothing solid in them: what the ash and the maple share. The clump and what
+ * stands at a bough's end (`Billow`, `Clump`, `BoughEnd`), how a tree lays its
+ * own (`CrownSpec`), the leaf (`leafClump`), what casts for it (`clumpShade`),
+ * and the wood's rig and the parts (`rigVerts`, `crownPart`). `buildAshTree`
+ * argues the construction. Part of the scatter set: follows the contract in
+ * `./index.ts`.
+ * Invariants: every leaf is drawn from its clump's own stream, never from the
  * shared scatter stream. Never imports a prop.
  */
 import type { MaterialKey } from "../../shaders/MaterialKey";
@@ -18,7 +19,6 @@ import {
   geodesic,
   type Sheet,
   sheetData,
-  sheetFace,
   sheetVert,
   tri,
   type V3,
@@ -28,7 +28,7 @@ import {
 } from "./geometry";
 
 /**
- * One billow of a broadleaf crown — see `buildAshTree` and `buildMaple`. `c`
+ * One mass of a broadleaf crown — see `buildAshTree` and `buildMaple`. `c`
  * is its centre in the trunk's frame, `r` its half-width and `h` its
  * half-height (a clump of leaf is a dome on a flatter belly, never a ball),
  * and `phase` the bough's beat it moves on (`world/sway.ts`).
@@ -42,7 +42,7 @@ export interface Billow {
 
 /**
  * Writes a bough rig over every vertex of `data` — `rig` asked of where the
- * vertex is — for a part the bough carries whole: wood, a heart.
+ * vertex is — for a part the bough carries whole: its wood.
  */
 export function rigVerts(data: GeometryBuffer, rig: (p: V3) => readonly [number, number]): GeometryBuffer {
   const pos = data.positions!;
@@ -92,209 +92,242 @@ export function crownPart(
 }
 
 /**
- * The STALK of one leaf laid on a billow, and the frame its rim is drawn in
- * (`mapleLeaf`): a closed, cupped lens hung down the billow's slope like a fish
- * scale.
- *
- * `m` is the leaf's own face (the billow's `out` tipped down the slope by
- * `lift`), `fwd` down the slope in that face and `side` across it; `cup` is
- * how far the stalk stands proud of the rim (a share of `L` between `cupLo`
- * and `cupLo + cupSpan`), and `top`/`under` are the stalk's two vertices,
- * already laid. `tilt` is where a point sits across the axis the leaf TIPS
- * on as it rustles (`boughRig`), `reach` being the distance that is 1.
+ * Lays one PATCH of a tree's leaf (`leafClump`): the ash's spray, the maple's
+ * hand. Rooted at `p`, facing `m` and reaching along `d`, `L` from its root to
+ * its furthest point; `face` is the normal its one tone is lit by, `plain` the
+ * phone's cut (`PLAIN`), and `rig` takes how far across the patch a vertex is,
+ * inside the 1 `boughRig` holds. One open sheet, drawn from both sides
+ * (`CelMaterialFactory.getLeaf`).
  */
-export function leafStalk(
+export type LeafPatch = (
   into: Sheet,
   p: V3,
-  out: V3,
+  m: V3,
+  d: V3,
+  face: V3,
   L: number,
-  lift: number,
-  cupLo: number,
-  cupSpan: number,
-  reach: number,
+  plain: boolean,
   rnd: () => number,
-  rig: (q: V3, edge: number) => [number, number],
-): { m: V3; fwd: V3; side: V3; cup: number; base: V3; top: number; under: number; tilt: (q: V3) => number } {
-  // Down the slope: the downward vertical laid into the surface. Near the
-  // crest there is no slope to follow, and any heading will do.
-  let d = v3add([0, -1, 0], out, out[1]);
-  if (Math.hypot(d[0], d[1], d[2]) < 0.3) d = v3cross(out, v3unit([rnd() - 0.5, 0, rnd() - 0.5]));
-  d = v3unit(d);
-  // The leaf's own face: tipped from the billow's by `lift`, so its lower
-  // rim stands off the surface.
-  const m = v3unit(v3add(v3add([0, 0, 0], out, Math.cos(lift)), d, -Math.sin(lift)));
-  const fwd = v3unit(v3add(d, m, -(d[0] * m[0] + d[1] * m[1] + d[2] * m[2])));
-  const side = v3cross(m, fwd);
-  // The stalk, proud of the rim by the cup, and a little inside the surface,
-  // so the leaf grows out of the billow rather than being stuck on it.
-  const cup = L * (cupLo + rnd() * cupSpan);
-  const base = v3add(v3add(p, out, -0.04), m, cup);
-  // The axis the leaf TIPS across: level and in its own face, so a leaf lying
-  // on a billow's crown flips about a line through its stalk and one standing
-  // on its flank turns in its face — either way whole, every vertex tipped by
-  // how far along this it is from the stalk (`boughRig`). Near the crest,
-  // where the face is level, any bearing will do.
-  let tip: V3 = v3cross([0, 1, 0], m);
-  if (Math.hypot(tip[0], tip[1], tip[2]) < 0.25) tip = side;
-  tip = v3unit(tip);
-  const tilt = (q: V3): number =>
-    ((q[0] - base[0]) * tip[0] + (q[1] - base[1]) * tip[1] + (q[2] - base[2]) * tip[2]) / reach;
-  const top = sheetVert(into, base, m, rig(base, 0));
-  const ub = v3add(base, m, -Math.min(0.06, cup * 0.6));
-  const under = sheetVert(into, ub, v3add([0, 0, 0], m, -1), rig(ub, tilt(ub)));
-  return { m, fwd, side, cup, base, top, under, tilt };
+  rig: (q: V3, tilt: number) => [number, number],
+) => void;
+
+/** How a tree's clumps are laid. Shares are of a clump's half-width unless said otherwise. */
+export interface CrownSpec {
+  /** A clump's height over its middle, and the depth of its belly. */
+  dome: number;
+  belly: number;
+  /** Patches of leaf a square metre of clump carries at full detail. */
+  density: number;
+  /** How far out a patch lies, and how much further one may: a share of the clump's own shape. */
+  skin: number;
+  loose: number;
+  /** A patch's reach from its twig to its longest leaf's point, metres. */
+  reach: number;
+  /** How high a patch must be on its clump to stand up out of it rather than hang: a direction's height. */
+  crest: number;
+  /** How far round from straight out of its clump a patch may point, radians, both ways together. */
+  splay: number;
+  /**
+   * How high the middle and the shoulder of the LINING stand inside the dome
+   * (`clumpLining`), or null for a crown the sky is seen through.
+   */
+  lining: { readonly hub: number; readonly shoulder: number } | null;
+  /**
+   * What casts for a clump (`clumpShade`): how far out its points stand and its
+   * hollows lie. Inside every leaf, because the sun's maps record BACK faces,
+   * and a point's own back is nearer the sun than the clump is: one standing out
+   * past the leaf puts the lit side of the clump in its shade. Clumps over
+   * `fine`, a half-width in metres, are cut into points; the rest cast off a
+   * plain twenty faces, and their shadow is an oval.
+   */
+  shade: { readonly point: number; readonly hollow: number; readonly fine: number };
+  patch: LeafPatch;
 }
 
-/** A leaf's two faces: a fan from each stalk vertex to every edge of its rim. */
-export function leafFaces(into: Sheet, top: number, under: number, rim: readonly number[]): void {
-  for (let k = 0; k < rim.length; k++) {
-    const a = rim[k];
-    const b = rim[(k + 1) % rim.length];
-    sheetFace(into, top, a, b);
-    sheetFace(into, under, b, a);
+/**
+ * Under this `detail` a leaf has one shoulder to its point and every clump casts
+ * off twenty faces: a fifth fewer vertices, for a screen whose leaf is a few
+ * pixels and whose map has to fit in a phone.
+ */
+const PLAIN = 0.7;
+
+/** What stands at a bough's end: the mass of leaf it carries, its last kink but one, and its tip. */
+export interface BoughEnd extends Billow {
+  stem: V3;
+  tip: V3;
+}
+
+/** One clump of a crown's leaf, and where the twig that carries it leaves the bough. */
+export interface Clump extends Billow {
+  from: V3;
+}
+
+/** The point of clump `k` in direction `u`, `s` of the way out to its surface. */
+function onClump(spec: CrownSpec, k: Billow, u: Readonly<V3>, s: number): V3 {
+  const up = u[1] < 0 ? k.r * spec.belly : k.h;
+  return [k.c[0] + u[0] * k.r * s, k.c[1] + u[1] * up * s, k.c[2] + u[2] * k.r * s];
+}
+
+/**
+ * What CASTS for a clump (`shadowOnly`): a closed ball of points and hollows
+ * inside its leaf, so its shadow is a clump's with a leaf's edge.
+ */
+export function clumpShade(spec: CrownSpec, k: Billow, detail: number): GeometryBuffer {
+  const { pts, faces } = geodesic(k.r > spec.shade.fine && detail >= PLAIN ? 1 : 0);
+  const p: number[] = [];
+  const n: number[] = [];
+  pts.forEach((u, i) => {
+    // The icosahedron's own twelve corners are its points.
+    p.push(...onClump(spec, k, u as unknown as V3, i < 12 ? spec.shade.point : spec.shade.hollow));
+    n.push(u[0], u[1], u[2]);
+  });
+  const indices: number[] = [];
+  for (const [a, b, c] of faces) tri(indices, p, a, b, c, n.slice(a * 3, a * 3 + 3));
+  return new GeometryBuffer({ positions: p, normals: n, indices, uvs: new Array<number>(pts.length * 2).fill(0) });
+}
+
+/**
+ * Lays the leaf of clump `ci` into `lit` and `shade` — see `buildAshTree`,
+ * which argues the construction. Everything is drawn from the clump's own
+ * stream, and each patch from one of its own off that, so no patch re-cuts
+ * the next.
+ */
+export function leafClump(
+  spec: CrownSpec,
+  clumps: readonly Billow[],
+  ci: number,
+  seed: number,
+  detail: number,
+  rigAt: (p: V3, phase: number, tilt?: number, leaf?: number) => [number, number],
+  lit: Sheet,
+  shade: Sheet,
+): void {
+  const k = clumps[ci];
+  const rnd = mulberry32((seed ^ 0x2d9e61c7) + ci * 7919);
+  // Four knuckles, so no two clumps are the one dome.
+  const knuckles = Array.from({ length: 4 }, () => ({
+    d: v3unit([rnd() - 0.5, rnd() * 0.6 - 0.1, rnd() - 0.5]),
+    k: 0.1 + rnd() * 0.16,
+  }));
+  const swell = (u: V3): number => {
+    let f = 0.93;
+    for (const { d, k: amp } of knuckles) f += amp * Math.max(0, u[0] * d[0] + u[1] * d[1] + u[2] * d[2]) ** 4;
+    return f;
+  };
+  // Is `p` deep in clump `o`, where no leaf can be seen past its own.
+  const inside = (o: Billow, p: V3): boolean => {
+    const dx = (p[0] - o.c[0]) / o.r;
+    const dy = (p[1] - o.c[1]) / (p[1] < o.c[1] ? o.r * spec.belly : o.h);
+    const dz = (p[2] - o.c[2]) / o.r;
+    return dx * dx + dy * dy + dz * dz < 0.6;
+  };
+  // How much of the light the clump is in: the crown's top storey most, its
+  // skirt least.
+  const heights = clumps.map((o) => o.c[1]);
+  const baseY = Math.min(...heights);
+  const storey = (k.c[1] - baseY) / (Math.max(...heights) - baseY || 1);
+
+  const turn = rnd() * Math.PI * 2;
+  if (spec.lining) clumpLining(spec.lining, shade, k, turn, rnd, (q) => rigAt(q, k.phase));
+  // Sown on a Fibonacci spiral from the crest down, so the patches cover the
+  // clump evenly: as many as its area wants at full detail and a share of that
+  // below it, each grown to cover the gaps, and smaller on a smaller clump.
+  const area = (4 * Math.PI * (k.r * k.r + k.r * k.h + k.r * k.r * spec.belly)) / 3;
+  const full = Math.round(area * spec.density) + 3;
+  const n = Math.max(7, Math.round(full * detail));
+  const size =
+    spec.reach * Math.min(CONFIG.graphics.foliage.maxGrow, Math.sqrt(full / n)) * Math.min(1, 0.72 + 0.3 * k.r);
+  for (let j = 0; j < n; j++) {
+    const y = 1 - (2 * (j + 0.5)) / n;
+    const ring = Math.sqrt(Math.max(0, 1 - y * y));
+    const th = j * 2.39996 + turn + (rnd() - 0.5) * 0.6;
+    const u = v3unit([Math.cos(th) * ring, y + (rnd() - 0.5) * 0.16, Math.sin(th) * ring]);
+    const own = mulberry32(Math.floor(rnd() * 4294967296));
+    const belly = u[1] < 0;
+    const crest = u[1] > spec.crest;
+    const bulge = swell(u);
+    // Laid closest on top, where one standing off is seen edge on with the sky
+    // under it.
+    const p = onClump(spec, k, u, (spec.skin + (u[1] > 0.3 ? own() * 0.3 - 0.2 : own()) * spec.loose) * bulge);
+    if (clumps.some((o, oi) => oi !== ci && inside(o, p))) continue;
+    const L = size * (0.82 + own() * 0.36) * (u[1] < -0.35 ? 1.12 : 1);
+    // Which way it reaches: out from the clump's middle, and STANDING on the
+    // crest, HANGING off the shoulder, or running out nearly level under the
+    // belly. Never level on top: a patch lying there is a line from the ground.
+    const bearing = Math.atan2(u[2], u[0]) + (own() - 0.5) * spec.splay;
+    const e = (crest ? 0.95 : belly ? -0.85 - 0.6 * u[1] : -0.85 + 0.35 * u[1]) + (own() - 0.5) * 0.35;
+    const d: V3 = [Math.cos(bearing) * Math.cos(e), Math.sin(e), Math.sin(bearing) * Math.cos(e)];
+    const out = v3unit([u[0] / k.r, u[1] / (belly ? k.r * spec.belly * 1.6 : k.h), u[2] / k.r]);
+    // The way it faces: as near the clump's own way out as a sheet reaching
+    // along `d` can, and any way at all where that is along it.
+    let m = v3add(out, d, -(out[0] * d[0] + out[1] * d[1] + out[2] * d[2]));
+    if (Math.hypot(m[0], m[1], m[2]) < 0.2) m = v3cross(d, [-Math.sin(bearing), 0, Math.cos(bearing)]);
+    // The normal its one tone is lit by, which is the CLUMP's: its way out
+    // there, a little of the whole crown's, and a little the patch's own, or
+    // two neighbours in one band are one shape. The belly's is turned toward
+    // the sides, or all of it is one black.
+    const stray = belly ? 0.6 : 0.36;
+    const face = v3unit([
+      out[0] * 0.8 + p[0] * 0.07 + (own() - 0.5) * 0.36,
+      out[1] * (belly ? 0.55 : 0.8) + 0.1 + (own() - 0.5) * stray,
+      out[2] * 0.8 + p[2] * 0.07 + (own() - 0.5) * 0.36,
+    ]);
+    const light = out[1] * 0.7 + storey * 0.4 + (bulge - 1) * 1.2 + (own() - 0.5) * 0.36;
+    // The patch's own phase, hashed from where it is rather than drawn.
+    const leaf = rigPhase(p[0] * 3.7 + p[2] * 1.3, p[1] + ci);
+    spec.patch(
+      light > 0.5 ? lit : shade,
+      // Rooted back from where it was sown, so it lies over it, and one that
+      // stands up has its foot in the clump.
+      v3add(p, d, -L * (crest ? 0.62 : 0.45)),
+      v3unit(m),
+      d,
+      face,
+      L,
+      detail < PLAIN,
+      own,
+      (q, tilt) => rigAt(q, k.phase, tilt, leaf),
+    );
   }
 }
 
 /**
- * How a crown of billows is skinned in leaf (`skinBillows`) — the numbers that
- * are a TREE's rather than the method's. Every size is a share of the billow
- * but `density`.
+ * A clump's LINING: an umbrella of leaf inside it, following its dome. It
+ * is what a gap between two patches shows rather than the sky on the far side —
+ * and what stands behind the patches along the clump's own skyline, which are
+ * seen edge on and would be leaves afloat over it.
  */
-export interface BillowSkin {
-  /** How far out the dark HEART reaches. */
-  heart: number;
-  /**
-   * Where the leaves' stalks sit — OUTSIDE the heart by most of a leaf's
-   * reach, so a leaf never buries its point in it.
-   */
-  skin: number;
-  /** Leaves a square metre of billow carries at full detail. */
-  density: number;
-  /** How deep the belly is, as a share of the dome over it. */
-  belly: number;
-  /** Salted into each billow's own stream, so two trees' streams differ. */
-  salt: number;
-  /** One leaf's reach, stalk to point, drawn from the billow's stream. */
-  size: (rnd: () => number) => number;
-  /** How far a leaf is tipped down the slope, radians, from the same. */
-  lift: (rnd: () => number) => number;
-  /** Lays one leaf — `mapleLeaf`. */
-  leaf: (
-    into: Sheet,
-    p: V3,
-    out: V3,
-    L: number,
-    lift: number,
-    rnd: () => number,
-    rig: (q: V3, edge: number) => [number, number],
-  ) => void;
+function clumpLining(
+  { hub: middle, shoulder: high }: NonNullable<CrownSpec["lining"]>,
+  into: Sheet,
+  k: Billow,
+  turn: number,
+  rnd: () => number,
+  rig: (q: V3) => [number, number],
+): void {
+  // One tone, as a patch is, by the side of the crown the clump is on: shaded
+  // round, it is a ball in there.
+  const face: V3 = [k.c[0] * 0.5, -0.6, k.c[2] * 0.5];
+  const at = (a: number, s: number, y: number): number => {
+    const q: V3 = [k.c[0] + Math.cos(a) * k.r * s, k.c[1] + y * k.r, k.c[2] + Math.sin(a) * k.r * s];
+    return sheetVert(into, q, face, rig(q));
+  };
+  const POINTS = 6;
+  const w = Math.PI / POINTS;
+  const hub = at(0, 0, middle);
+  // Its shoulder, and the notch in its rim, at each side of every point.
+  const shoulder = Array.from({ length: POINTS }, (_, i) => at(turn + i * 2 * w, 0.5, high));
+  const notch = Array.from({ length: POINTS }, (_, i) => at(turn + i * 2 * w, 0.62, -0.02));
+  for (let i = 0; i < POINTS; i++) {
+    const next = (i + 1) % POINTS;
+    const a = turn + (i * 2 + 1) * w;
+    const point = [at(a - w * 0.55, 0.7, 0), at(a, 0.74 + rnd() * 0.08, -0.08), at(a + w * 0.55, 0.7, 0)];
+    fan(into, hub, [shoulder[i], shoulder[next]]);
+    fan(into, shoulder[i], [notch[i], ...point, notch[next], shoulder[next]]);
+  }
 }
 
-/**
- * A crown's HEARTS and the LEAVES laid over them, for every billow in
- * `clumps` (`buildMaple`). Each billow is a dark geodesic heart under a skin of leaves laid
- * like fish scales; the leaves go into `lit` or `shade` by where on the dome
- * they sit and how high the billow is in the crown, and the hearts come back
- * rigged, one per billow.
- *
- * Every leaf is drawn from a stream of the BILLOW's own, seeded off `seed`, so
- * `detail` (the foliage setting) lays fewer of them, each grown to cover its
- * missing neighbours, without moving a bough. `rigAt` is the tree's bough rig
- * at a point; `rigged` writes it over a whole part.
- */
-export function skinBillows(
-  clumps: readonly Billow[],
-  seed: number,
-  detail: number,
-  skin: BillowSkin,
-  rigAt: (p: V3, phase: number, tilt?: number, leaf?: number) => [number, number],
-  rigged: (data: GeometryBuffer, phase: number) => GeometryBuffer,
-  lit: Sheet,
-  shade: Sheet,
-): GeometryBuffer[] {
-  const hearts: GeometryBuffer[] = [];
-  const crestY = Math.max(...clumps.map((k) => k.c[1]));
-  const baseY = Math.min(...clumps.map((k) => k.c[1]));
-  const sphere = geodesic(1);
-  const { heart: HEART, skin: SKIN, density: DENSITY, belly: BELLY } = skin;
-  // Is `p` under billow `o`'s skin, near enough — where no leaf can be seen
-  // past that billow's own.
-  const inside = (o: Billow, p: V3): boolean => {
-    const dx = (p[0] - o.c[0]) / (o.r * SKIN);
-    const dy = (p[1] - o.c[1]) / (o.h * SKIN * (p[1] < o.c[1] ? BELLY : 1));
-    const dz = (p[2] - o.c[2]) / (o.r * SKIN);
-    return dx * dx + dy * dy + dz * dz < 0.85;
-  };
-  clumps.forEach((k, ci) => {
-    const [cx, cy, cz] = k.c;
-    // The billow's own stream: everything below is drawn from it and nothing
-    // else is, so a coarser `detail` re-lays the leaves and moves nothing.
-    const leafRng = mulberry32((seed ^ skin.salt) + ci * 7919);
-    // The surface a billow's shape is, at direction `u`: the dome over a
-    // flatter belly, each billow lumpy in its own way — three slow bumps.
-    const lumps = Array.from({ length: 3 }, () => ({
-      d: v3unit([leafRng() - 0.5, leafRng() * 0.8 - 0.2, leafRng() - 0.5]),
-      k: 0.1 + leafRng() * 0.12,
-    }));
-    const shape = (u: V3, s: number): V3 => {
-      let f = 1;
-      for (const { d, k: amp } of lumps) f += amp * Math.max(0, u[0] * d[0] + u[1] * d[1] + u[2] * d[2]) ** 2;
-      const belly = u[1] < 0 ? BELLY : 1;
-      return [cx + u[0] * k.r * f * s, cy + u[1] * k.h * f * s * belly, cz + u[2] * k.r * f * s];
-    };
-    // The heart: the geodesic carried out to most of the billow, its
-    // vertices SHARED — the cel shader shades the facet, so a shared vertex
-    // costs nothing in looks and 4/5 of the vertices.
-    const hp: number[] = [];
-    const hn: number[] = [];
-    for (const u of sphere.pts) {
-      const p = shape(u as unknown as V3, HEART);
-      hp.push(p[0], p[1], p[2]);
-      hn.push(u[0], u[1], u[2]);
-    }
-    const hi: number[] = [];
-    for (const [a, b, c] of sphere.faces) tri(hi, hp, a, b, c, hn.slice(a * 3, a * 3 + 3));
-    // An empty UV set, which `rigged` fills: a buffer carries the attribute
-    // from the start, as Babylon's did, so a merge sees one set throughout.
-    hearts.push(rigged(new GeometryBuffer({ positions: hp, normals: hn, indices: hi, uvs: [] }), k.phase));
-
-    // The leaves, sown over the billow on a Fibonacci spiral so they cover it
-    // evenly, as many as its area wants at full detail and a share of that
-    // below it, each grown to cover the gaps.
-    const area = 4 * Math.PI * ((k.r * k.r + 2 * k.r * k.h) / 3);
-    const full = Math.round(area * DENSITY);
-    const n = Math.max(6, Math.round(full * detail));
-    const grow = Math.min(CONFIG.graphics.foliage.maxGrow, Math.sqrt(full / n));
-    const turn = leafRng() * Math.PI * 2;
-    // How much of the light a billow is in: the crown's top storey most, its
-    // skirt least.
-    const storey = crestY > baseY ? (cy - baseY) / (crestY - baseY) : 1;
-    for (let j = 0; j < n; j++) {
-      const y = 1 - (2 * (j + 0.5)) / n;
-      const ring = Math.sqrt(Math.max(0, 1 - y * y));
-      const th = j * 2.39996 + turn + (leafRng() - 0.5) * 0.5;
-      const u = v3unit([Math.cos(th) * ring, y + (leafRng() - 0.5) * 0.12, Math.sin(th) * ring]);
-      const L = skin.size(leafRng) * grow;
-      const lift = skin.lift(leafRng);
-      const tone = leafRng() - 0.5;
-      const p = shape(u, SKIN);
-      // Under another billow's skin, where nothing can see it.
-      if (clumps.some((o, oi) => oi !== ci && inside(o, p))) continue;
-      // Outward off the billow's surface: the ellipsoid's gradient, the belly
-      // being the flatter half.
-      const hb = u[1] < 0 ? k.h * BELLY : k.h;
-      const out = v3unit([(p[0] - cx) / (k.r * k.r), (p[1] - cy) / (hb * hb), (p[2] - cz) / (k.r * k.r)]);
-      // Laid flatter toward the crest, where a tipped rim stands up against
-      // the sky as a plate rather than lying over the leaf below it.
-      const crest = Math.max(0, out[1]) ** 2;
-      const sunny = out[1] + storey * 0.6 + 0.05 + tone * 0.6 > 0;
-      // The leaf's own phase, hashed from where it is rather than drawn, so
-      // it re-cuts nothing after it.
-      const leaf = rigPhase(p[0] * 3.7 + p[2] * 1.3, p[1] + ci);
-      skin.leaf(sunny ? lit : shade, p, out, L, lift * (1 - 0.7 * crest), leafRng, (q, tilt) =>
-        rigAt(q, k.phase, tilt, leaf),
-      );
-    }
-  });
-  return hearts;
+/** A fan from `hub` along `rim`: an open sheet, whose winding nothing reads (`CelRecipe.twoSided`). */
+export function fan(into: Sheet, hub: number, rim: readonly number[]): void {
+  for (let i = 0; i + 1 < rim.length; i++) into.indices.push(hub, rim[i], rim[i + 1]);
 }

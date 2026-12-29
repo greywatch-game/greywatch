@@ -10,26 +10,28 @@ import { Part } from "../parts";
 import { mulberry32 } from "../rng";
 import { boughRig, frondBend, rigPhase } from "../sway";
 import {
-  type Billow,
+  type BoughEnd,
   type Cast,
+  type Clump,
+  type CrownSpec,
+  clumpShade,
   crownPart,
+  fan,
+  leafClump,
   rigVerts,
 } from "./crown";
 import {
   type Flat,
-  geodesic,
   loftData,
   newSheet,
   prismData,
   type Ring,
   type Sheet,
   sheetVert,
-  tri,
   type V3,
   v3add,
   v3cross,
   v3dist,
-  v3unit,
 } from "./geometry";
 import { VINE } from "./palette";
 
@@ -415,7 +417,7 @@ export function buildAshTree(
     const mid: V3 = [from[0] * 0.45 + end[0] * 0.55, from[1] * 0.55 + end[1] * 0.45, from[2] * 0.45 + end[2] * 0.55];
     member([from, mid, end], 0.055, 0.02, 4, phase);
   }
-  clumps.forEach((_, i) => leafClump(clumps, i, seed, detail, rigAt, lit, shade));
+  clumps.forEach((_, i) => leafClump(ASH_CROWN, clumps, i, seed, detail, rigAt, lit, shade));
 
   const part = (name: string, data: GeometryBuffer[] | Sheet, material: typeof bark, sways: boolean, cast: Cast = "casts"): void =>
     crownPart(trunk, name, data, material, sways, cast);
@@ -428,7 +430,7 @@ export function buildAshTree(
   part("ash-leaf-lit", lit, leafLit, true, "none");
   part("ash-leaf", shade, leaf, true, "none");
   part("ash-boughs", wood, bark, true);
-  part("ash-shade", clumps.map((k) => clumpShade(k, detail)), bark, false, "only");
+  part("ash-shade", clumps.map((k) => clumpShade(ASH_CROWN, k, detail)), bark, false, "only");
 
   // IVY on some of the boles — the hedgerow's own climber, and the one detail
   // on this tree at the height a player actually looks. A dark stem winding up
@@ -488,48 +490,20 @@ export function buildAshTree(
   return trunk;
 }
 
-/** How an ash's crown is laid. Shares are of a clump's half-width unless said otherwise. */
-const ASH_CROWN = {
-  /** A clump's height over its middle, and the depth of its belly: a dome on a nearly flat floor. */
+/** How an ash's crown is laid (`CrownSpec`): domes on a nearly flat floor. */
+const ASH_CROWN: CrownSpec = {
   dome: 0.74,
   belly: 0.32,
-  /** Patches of leaf a square metre of clump carries at full detail. */
   density: 2.1,
-  /** How far out a patch lies, and how much further one may: a share of the clump's own shape. */
   skin: 0.78,
   loose: 0.2,
-  /** A patch's reach from its twig to its longest leaf's point, metres. */
   reach: 0.56,
-  /** How high a patch must be on its clump to stand up out of it rather than hang: a direction's height. */
   crest: 0.74,
-  /**
-   * What casts for a clump: how far out its points stand and its hollows lie.
-   * Inside every leaf, because the sun's maps record BACK faces, and a point's
-   * own back is nearer the sun than the clump is: one standing out past the
-   * leaf puts the lit side of the clump in its shade.
-   */
-  shadePoint: 0.8,
-  shadeHollow: 0.58,
-  /** Clumps over this half-width, metres, cast off eighty faces, the rest off twenty. */
-  shadeFine: 0.85,
-  /**
-   * Under this `detail` a leaf has one shoulder and every clump casts off
-   * twenty faces: a fifth fewer vertices, for a screen whose leaf is a few
-   * pixels and whose map has to fit in a phone.
-   */
-  plain: 0.7,
-} as const;
-
-/** What stands at a bough's end: the mass of leaf it carries, its last kink but one, and its tip. */
-interface BoughEnd extends Billow {
-  stem: V3;
-  tip: V3;
-}
-
-/** One clump of an ash's leaf, and where the twig that carries it leaves the bough. */
-interface Clump extends Billow {
-  from: V3;
-}
+  splay: 0.8,
+  lining: { hub: 0.6, shoulder: 0.45 },
+  shade: { point: 0.8, hollow: 0.58, fine: 0.85 },
+  patch: leafPatch,
+};
 
 /**
  * The CLUMPS of an ash's crown — see `buildAshTree`. Each bough's end keeps
@@ -566,163 +540,6 @@ function clumped(ends: readonly BoughEnd[], seed: number, lowest: number): Clump
   return out;
 }
 
-/** The point of clump `k` in direction `u`, `s` of the way out to its surface. */
-function onClump(k: Billow, u: Readonly<V3>, s: number): V3 {
-  const up = u[1] < 0 ? k.r * ASH_CROWN.belly : k.h;
-  return [k.c[0] + u[0] * k.r * s, k.c[1] + u[1] * up * s, k.c[2] + u[2] * k.r * s];
-}
-
-/**
- * What CASTS for a clump (`shadowOnly`): a closed ball of points and hollows
- * inside its leaf, so its shadow is a clump's with a leaf's edge.
- */
-function clumpShade(k: Billow, detail: number): GeometryBuffer {
-  const { pts, faces } = geodesic(k.r > ASH_CROWN.shadeFine && detail >= ASH_CROWN.plain ? 1 : 0);
-  const p: number[] = [];
-  const n: number[] = [];
-  pts.forEach((u, i) => {
-    // The icosahedron's own twelve corners are its points.
-    p.push(...onClump(k, u as unknown as V3, i < 12 ? ASH_CROWN.shadePoint : ASH_CROWN.shadeHollow));
-    n.push(u[0], u[1], u[2]);
-  });
-  const indices: number[] = [];
-  for (const [a, b, c] of faces) tri(indices, p, a, b, c, n.slice(a * 3, a * 3 + 3));
-  return new GeometryBuffer({ positions: p, normals: n, indices, uvs: new Array<number>(pts.length * 2).fill(0) });
-}
-
-/**
- * Lays the leaf of clump `ci` into `lit` and `shade` — see `buildAshTree`,
- * which argues the construction. Everything is drawn from the clump's own
- * stream, and each patch from one of its own off that, so no patch re-cuts
- * the next.
- */
-function leafClump(
-  clumps: readonly Billow[],
-  ci: number,
-  seed: number,
-  detail: number,
-  rigAt: (p: V3, phase: number, tilt?: number, leaf?: number) => [number, number],
-  lit: Sheet,
-  shade: Sheet,
-): void {
-  const k = clumps[ci];
-  const rnd = mulberry32((seed ^ 0x2d9e61c7) + ci * 7919);
-  // Four knuckles, so no two clumps are the one dome.
-  const knuckles = Array.from({ length: 4 }, () => ({
-    d: v3unit([rnd() - 0.5, rnd() * 0.6 - 0.1, rnd() - 0.5]),
-    k: 0.1 + rnd() * 0.16,
-  }));
-  const swell = (u: V3): number => {
-    let f = 0.93;
-    for (const { d, k: amp } of knuckles) f += amp * Math.max(0, u[0] * d[0] + u[1] * d[1] + u[2] * d[2]) ** 4;
-    return f;
-  };
-  // Is `p` deep in clump `o`, where no leaf can be seen past its own.
-  const inside = (o: Billow, p: V3): boolean => {
-    const dx = (p[0] - o.c[0]) / o.r;
-    const dy = (p[1] - o.c[1]) / (p[1] < o.c[1] ? o.r * ASH_CROWN.belly : o.h);
-    const dz = (p[2] - o.c[2]) / o.r;
-    return dx * dx + dy * dy + dz * dz < 0.6;
-  };
-  // How much of the light the clump is in: the crown's top storey most, its
-  // skirt least.
-  const heights = clumps.map((o) => o.c[1]);
-  const baseY = Math.min(...heights);
-  const storey = (k.c[1] - baseY) / (Math.max(...heights) - baseY || 1);
-
-  const turn = rnd() * Math.PI * 2;
-  clumpLining(shade, k, turn, rnd, (q) => rigAt(q, k.phase));
-  // Sown on a Fibonacci spiral from the crest down, so the patches cover the
-  // clump evenly: as many as its area wants at full detail and a share of that
-  // below it, each grown to cover the gaps, and smaller on a smaller clump.
-  const area = (4 * Math.PI * (k.r * k.r + k.r * k.h + k.r * k.r * ASH_CROWN.belly)) / 3;
-  const full = Math.round(area * ASH_CROWN.density) + 3;
-  const n = Math.max(7, Math.round(full * detail));
-  const size =
-    ASH_CROWN.reach * Math.min(CONFIG.graphics.foliage.maxGrow, Math.sqrt(full / n)) * Math.min(1, 0.72 + 0.3 * k.r);
-  for (let j = 0; j < n; j++) {
-    const y = 1 - (2 * (j + 0.5)) / n;
-    const ring = Math.sqrt(Math.max(0, 1 - y * y));
-    const th = j * 2.39996 + turn + (rnd() - 0.5) * 0.6;
-    const u = v3unit([Math.cos(th) * ring, y + (rnd() - 0.5) * 0.16, Math.sin(th) * ring]);
-    const own = mulberry32(Math.floor(rnd() * 4294967296));
-    const belly = u[1] < 0;
-    const crest = u[1] > ASH_CROWN.crest;
-    const bulge = swell(u);
-    // Laid closest on top, where one standing off is seen edge on with the sky
-    // under it.
-    const p = onClump(k, u, (ASH_CROWN.skin + (u[1] > 0.3 ? own() * 0.3 - 0.2 : own()) * ASH_CROWN.loose) * bulge);
-    if (clumps.some((o, oi) => oi !== ci && inside(o, p))) continue;
-    const L = size * (0.82 + own() * 0.36) * (u[1] < -0.35 ? 1.12 : 1);
-    // Which way it reaches: out from the clump's middle, and STANDING on the
-    // crest, HANGING off the shoulder, or running out nearly level under the
-    // belly. Never level on top: a patch lying there is a line from the ground.
-    const bearing = Math.atan2(u[2], u[0]) + (own() - 0.5) * 0.8;
-    const e = (crest ? 0.95 : belly ? -0.85 - 0.6 * u[1] : -0.85 + 0.35 * u[1]) + (own() - 0.5) * 0.35;
-    const d: V3 = [Math.cos(bearing) * Math.cos(e), Math.sin(e), Math.sin(bearing) * Math.cos(e)];
-    const out = v3unit([u[0] / k.r, u[1] / (belly ? k.r * ASH_CROWN.belly * 1.6 : k.h), u[2] / k.r]);
-    // The way it faces: as near the clump's own way out as a sheet reaching
-    // along `d` can, and any way at all where that is along it.
-    let m = v3add(out, d, -(out[0] * d[0] + out[1] * d[1] + out[2] * d[2]));
-    if (Math.hypot(m[0], m[1], m[2]) < 0.2) m = v3cross(d, [-Math.sin(bearing), 0, Math.cos(bearing)]);
-    // The normal its one tone is lit by, which is the CLUMP's: its way out
-    // there, a little of the whole crown's, and a little the patch's own, or
-    // two neighbours in one band are one shape. The belly's is turned toward
-    // the sides, or all of it is one black.
-    const stray = belly ? 0.6 : 0.36;
-    const face = v3unit([
-      out[0] * 0.8 + p[0] * 0.07 + (own() - 0.5) * 0.36,
-      out[1] * (belly ? 0.55 : 0.8) + 0.1 + (own() - 0.5) * stray,
-      out[2] * 0.8 + p[2] * 0.07 + (own() - 0.5) * 0.36,
-    ]);
-    const light = out[1] * 0.7 + storey * 0.4 + (bulge - 1) * 1.2 + (own() - 0.5) * 0.36;
-    // The patch's own phase, hashed from where it is rather than drawn.
-    const leaf = rigPhase(p[0] * 3.7 + p[2] * 1.3, p[1] + ci);
-    leafPatch(
-      light > 0.5 ? lit : shade,
-      // Rooted back from where it was sown, so it lies over it, and one that
-      // stands up has its foot in the clump.
-      v3add(p, d, -L * (crest ? 0.62 : 0.45)),
-      v3unit(m),
-      d,
-      face,
-      L,
-      detail < ASH_CROWN.plain,
-      own,
-      (q, tilt) => rigAt(q, k.phase, tilt, leaf),
-    );
-  }
-}
-
-/**
- * A clump's LINING: an umbrella of leaf inside it, following its dome. It
- * is what a gap between two patches shows rather than the sky on the far side —
- * and what stands behind the patches along the clump's own skyline, which are
- * seen edge on and would be leaves afloat over it.
- */
-function clumpLining(into: Sheet, k: Billow, turn: number, rnd: () => number, rig: (q: V3) => [number, number]): void {
-  // One tone, as a patch is, by the side of the crown the clump is on: shaded
-  // round, it is a ball in there.
-  const face: V3 = [k.c[0] * 0.5, -0.6, k.c[2] * 0.5];
-  const at = (a: number, s: number, y: number): number => {
-    const q: V3 = [k.c[0] + Math.cos(a) * k.r * s, k.c[1] + y * k.r, k.c[2] + Math.sin(a) * k.r * s];
-    return sheetVert(into, q, face, rig(q));
-  };
-  const POINTS = 6;
-  const w = Math.PI / POINTS;
-  const hub = at(0, 0, 0.6);
-  // Its shoulder, and the notch in its rim, at each side of every point.
-  const shoulder = Array.from({ length: POINTS }, (_, i) => at(turn + i * 2 * w, 0.5, 0.45));
-  const notch = Array.from({ length: POINTS }, (_, i) => at(turn + i * 2 * w, 0.62, -0.02));
-  for (let i = 0; i < POINTS; i++) {
-    const next = (i + 1) % POINTS;
-    const a = turn + (i * 2 + 1) * w;
-    const point = [at(a - w * 0.55, 0.7, 0), at(a, 0.74 + rnd() * 0.08, -0.08), at(a + w * 0.55, 0.7, 0)];
-    fan(into, hub, [shoulder[i], shoulder[next]]);
-    fan(into, shoulder[i], [notch[i], ...point, notch[next], shoulder[next]]);
-  }
-}
-
 /**
  * One PATCH of an ash's leaf (`buildAshTree`): the end of a twig rooted at
  * `p`, facing `m` and reaching along `d`, `L` from its root to its longest
@@ -734,7 +551,7 @@ function clumpLining(into: Sheet, k: Billow, turn: number, rnd: () => number, ri
  *
  * It is one tone — `face` is every vertex's normal — and one open sheet, drawn
  * from both sides (`CelMaterialFactory.getLeaf`). A `plain` one's leaves have the
- * one shoulder (`ASH_CROWN.plain`). `rig` takes how far across the patch a
+ * one shoulder. `rig` takes how far across the patch a
  * vertex is, its widest leaf's point inside the 1 `boughRig` holds, so it turns
  * whole on its twig.
  */
@@ -772,9 +589,4 @@ function leafPatch(
   }
   rim.push(at(0.42, -0.02));
   fan(into, root, rim);
-}
-
-/** A fan from `hub` along `rim`: an open sheet, whose winding nothing reads (`CelRecipe.twoSided`). */
-function fan(into: Sheet, hub: number, rim: readonly number[]): void {
-  for (let i = 0; i + 1 < rim.length; i++) into.indices.push(hub, rim[i], rim[i + 1]);
 }

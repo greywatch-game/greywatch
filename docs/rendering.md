@@ -1123,17 +1123,17 @@ run spread — and 484.2/486.4 against 434.6/434.8 from a high oblique, faster
 both times for a reason not chased down.
 
 **The hedgerow ash is the second rigged layer, `bough`, and it rigs a whole
-crown rather than a ring of fronds.** Its billows are five to nine metres up,
+crown rather than a ring of fronds.** Its clumps are five to nine metres up,
 so the ramp slid the crown as one piece for exactly the palm's reason; the
-builder writes every vertex above the FORK — leaf, the billow's dark heart and
-the wood alike — `frondBend` of its distance from the fork over the crown's
-span, and the beat of the bough it grows on. Bend is a function of POSITION and
+builder writes every vertex above the FORK — leaf and wood alike — `frondBend`
+of its distance from the fork over the crown's span, and the beat of the bough
+it grows on. Bend is a function of POSITION and
 nothing else, so a bough and the leaf it buries itself in compute one
 displacement where they meet; the beats differ only between boughs, and every
 bough meets the next at the fork, where the bend is 0. That is what lets the
 WOOD move — the boughs bend from the fork, which a ramp could never draw.
-**Kurenai's Japanese maple is a crown of another make**
-(`skinBillows`: leaf laid over dark hearts) and rides the same layer and the same numbers: a second tree on
+**Kurenai's Japanese maple is the same crown** (`props/crown.ts`: flatter clumps
+and another leaf) on the same layer and the same numbers: a second tree on
 `bough` is a builder writing the rig, never a third layer.
 
 **The ash's leaf RUSTLES rather than flutters, and the difference is the one
@@ -1141,14 +1141,13 @@ thing a bough packs that a frond does not** (`boughRig`). The frond's flutter
 is a ripple whose phase runs through WORLD space, and on the ash's first cut it
 was spent on every leaf point: across one cluster each point was on its own
 phase, so the cluster warped, and over a whole crown that read as HEAT HAZE.
-A bough vertex carries the phase of its own leaf CLUSTER (an ash's patch, a
-maple's leaf) and a SIGNED tilt — where it sits across the cluster along a level
+A bough vertex carries the phase of its own leaf CLUSTER (a patch: an ash's
+spray, a maple's hand) and a SIGNED tilt — where it sits across the cluster along a level
 axis through the stalk — and the shader tips it by that tilt times ONE number per cluster: linear across the
 cluster, which is a rigid turn at the angles a leaf turns through. The number
 is three incommensurate partials at the cluster's own rate (±25%), under a slow
 swell of its own and the passing gust, so the crown is busy in patches and
-harder as a gust arrives; a maple's facets come off the displaced position, so a
-turning leaf catches the light, and an ash's patch keeps the tone it was given. To fit it, the bend is
+harder as a gust arrives; a patch keeps the tone it was given as it turns. To fit it, the bend is
 stored to 1/1023 in u's whole part with the leaf's phase in its fraction.
 **The rustle fades out between 30 and 70 m from the eye** (`rustleFade`, the
 vertex stage's one read of `camPos`), which the frond's flutter does not:
@@ -1227,7 +1226,7 @@ needs the eye looking into the key light *and* the facet turned away from it —
 can only be judged from under the thing, moonward.
 
 **A crown drawn as PATCHES of leaf is lit by its clump, not by its facets**
-(`getLeaf`, `CEL_LEAF`; the hedgerow ash's). A facet a leaf is a light sliver and a
+(`getLeaf`, `CEL_LEAF`; the hedgerow ash's and the Japanese maple's). A facet a leaf is a light sliver and a
 dark one, four hundred times over, and what the eye gets is crumpled paper; what a
 painter draws is a mass with a light top and a dark belly whose EDGES are leaves. So
 every vertex of a patch carries the one normal its clump has there, the shading reads
@@ -2042,8 +2041,8 @@ light, AND the world's map says nothing else is nearer than that same allowance
 wall between the tree and the moon, metres nearer, still does not. A sheet (an
 awning) states no depth and keeps the surfaces' own shadow term.
 
-**An ash's LEAF is in none of these maps, and a shape in no picture casts for it**
-(`crownPart`'s `cast`, `clumpShade` in `props/ash.ts`). Its patches lie a few
+**An ash's or a maple's LEAF is in none of these maps, and a shape in no picture casts
+for it** (`crownPart`'s `cast`, `clumpShade`, both in `props/crown.ts`). Its patches lie a few
 centimetres off one another, which is the world map's bias, so a patch that cast
 would record itself a hair in front of the one behind it: the lit side of the crown
 breaks into specks, and into stripes a texel wide where two cross at a shallow
@@ -2053,7 +2052,7 @@ hollows marked **`shadowOnly`**: `BlockHandover.takeShade` hands it to
 `WorldBlocks`' SHADE group, positions and nothing else, which `WorldDepth` draws and
 no view does. **It stands INSIDE the leaf, points and all**: a point's own back face
 is nearer the sun than the clump is, so one reaching out past the leaf shades the lit
-side. The thickness map holds nothing of an ash, so the light comes through its leaf
+side. The thickness map holds nothing of either tree, so the light comes through its leaf
 wherever no other clump stands in the way.
 
 **`depth` is 1.5 m and not 0.63, and the difference is the map, not the trees.**
@@ -4595,7 +4594,7 @@ light's matrix over.
   which deleted it: no build reached it (the one surface Babylon kept then was
   the glazing, which casts nothing, and a fire that casts is refused). What is
   marked `shadowOnly` is held for them alone, in the SHADE group: an ash's
-  clumps, whose leaf casts nothing. The casters are handed to `WorldShadows`
+  and a maple's clumps, whose leaf casts nothing. The casters are handed to `WorldShadows`
   (`setCasters`) at every install; a caster it cannot hold — not block
   merged, not at identity, `updatable` — is REFUSED (since X3.7b: until then
   it left the whole map's shadows to the generators). The map editor's build's
