@@ -158,6 +158,10 @@ export class LightingSystem {
    * Fires a short-lived light (muzzle flash, shockwave, impact). It casts
    * nothing unless `shadow` says so — a blast says `blast`, which the rungs
    * that shadow a transient at all honour.
+   *
+   * **A light with no place is refused**: every probe of the irradiance volume
+   * sums it (`giComposeSource`), so one NaN takes the bounce out of the whole
+   * map for as long as the pulse lives.
    */
   pulse(
     position: Vector3,
@@ -167,6 +171,10 @@ export class LightingSystem {
     life: number,
     shadow: ShadowIntent = "none",
   ): void {
+    if (!Number.isFinite(position.x + position.y + position.z)) {
+      if (import.meta.env.DEV) console.error("lighting: a pulse with no place was refused", new Error().stack);
+      return;
+    }
     this.transient.push({
       position: position.clone(),
       color: Color3.FromHexString(colorHex),

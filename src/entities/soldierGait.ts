@@ -16,6 +16,9 @@
  *   footfall `SoldierMotion.step` reports.
  * - Both a `Bot` and a `NetSoldier` walk by this, so it reads no rig and no
  *   camera.
+ * - **It answers with a pose at ANY speed**, and it is asked at speeds nobody
+ *   runs at: a body that gets into a hull or out of one goes metres in a
+ *   snapshot, and one riding in it goes at the hull's pace.
  * Never: allocates per call, or holds state beyond its scratch.
  */
 import { clamp } from "../core/math";
@@ -87,6 +90,12 @@ const LOW = { stride: 0.35, ahead: 0.14, roll: 0.3 } as const;
 const LATE = 0.07;
 /** Hip to ankle, m, as the hips' height for a sidestep wants it (`soldierPose.ts`'s, which reads this file). */
 const LEG = 0.81;
+/**
+ * The furthest out from under the hips a boot is, m, as their height is worked
+ * out: past any stride a body runs, and short of the whole leg. Beyond the leg
+ * there is no height that reaches, and a NaN here is a soldier nobody can see.
+ */
+const REACH_MOST = 0.6;
 
 /**
  * How far the LEGS turn toward the way a body goes when that is not the way it
@@ -232,7 +241,7 @@ export function strideAt(speed: number, heading: number, phase: number, crouch: 
   const t = back > fwd ? down - (r - Math.floor(r)) : r;
   // A sidestep hardly rises, and its hips are down to where both legs reach out
   // to its ends.
-  const wide = (ground * down) / 2 + 0.05;
+  const wide = Math.min(REACH_MOST, (ground * down) / 2 + 0.05);
   const low = Math.sqrt(LEG * LEG - wide * wide) - LEG - 0.01;
   const rise = (fwd + BACK_RISE * back) / Math.max(fore, 1e-6);
   const flat = low * share - (BACK_LOW * Math.min(1, speed) * back * (1 - share)) / Math.max(fore, 1e-6);
