@@ -224,14 +224,13 @@ fitted and moved is ["The hand"](#the-hand).
     clamp stops the weapon dead partway through the kick and reads as a clunk.
     The bound is derived from the fitted sight's own `eyeRelief * zoomComp`, the
     same rule `adsPos` follows, so nothing is authored per combination — and
-    only the prism, the scope and the 6x ever reach it. Measured over all ten
-    magnified combinations with a burst stacked on the spring, the worst aimed
-    sight distance is **6.2 cm** (the DMR on the prism) against a near plane at
-    5.0, where before the bound that same case sat at **3.8 cm** — 1.2 cm the
-    wrong side of it. **Move `minZ` and `adsClearance` has to follow.** The 6x
-    is the tightest of the three at rest — 5.87 cm of stand-off, measured — and
-    is where the rule below about `eyeRelief` rising with magnification is
-    actually being paid; re-measure this set when a magnified optic is added.
+    only the green dot, the prism and the two scopes ever reach it. Measured over
+    the prism, the scope and the 6x with a burst stacked on the spring, the worst
+    aimed sight distance is **6.2 cm** (the DMR on the prism) against a near
+    plane at 5.0, where before the bound that same case sat at **3.8 cm** — 1.2
+    cm the wrong side of it. **Move `minZ` and `adsClearance` has to follow, and
+    `viewmodel.adsNearest` with it**: the two scopes stand at that figure, 7.8 cm,
+    which leaves them a centimetre of travel.
     **Those figures are a floor rather than the current reading**: `kickBack`
     0.072 → 0.036 and `stackPeak` 2 → `stackCap` 1.6 took the travel this is
     derived against to 40% of what it was, and since what the bound spends is
@@ -1194,7 +1193,8 @@ Everything about an optic falls out of `magnification`: the aimed FOV is
 `2*atan(tan(fovHip/2) / mag)`, the ADS look multipliers are
 `camera.adsLookMouse|Stick / mag` (so the aim crosses the *screen* at the
 same rate through any optic — a 3.5x scope on hip-fire rates is unusable), and the
-viewmodel's zoom compensation is `adsMagReference / mag`. The holo is 1.6, exactly
+viewmodel's zoom compensation is `adsMagReference / mag`, stopped where the sight
+would come nearer the eye than `viewmodel.adsNearest`. The holo is 1.6, exactly
 the 0.62 rad the camera used before optics were a choice.
 
 **The player's own look-speed setting multiplies the CONFIG rates and nothing
@@ -2291,33 +2291,63 @@ which belongs to the weapon, goes with the weapon.
   closer — `adsPos` and `weapon.scaling` take the same factor — which changes no ray
   direction, so the sight stays on the axis and only the apparent size is held still.
   Without it a 3.5x optic magnifies the receiver across the whole screen.
-- **The additive pose offsets take that factor too** (`ViewModel.off`). Sway, bob,
-  airborne give and kick are metres in the *camera's* frame, and a compensated weapon
-  is drawn closer, where the same metre is a much bigger angle; left unscaled, a flick
-  of sway that nudges the holo swings the scope's bore off the axis. Rotations are
-  exempt — the weapon turns about its own root, so the displacement already scales.
+- **What the layers add takes factors of its own** (`SightSetup.offsetComp`,
+  `turnComp`; `ViewModel.applyPose`). Sway, bob, airborne give and kick are authored
+  for a sight held 0.24 m off (`viewmodel.adsPoseReference`, the irons' and near
+  enough the holo's), and at one held nearer the same movement is a bigger angle.
+  Left alone, a flick of sway that nudges the holo swings the scope's bore off the
+  axis, and a held string swings the 6x's picture 1.8 times as far as it should. The
+  SHIFTS come down by the sight's stand-off over that reference and the TURNS by its
+  eye relief: a turn is about the weapon's own root, so what it moves the sight by has
+  the weapon's scale in it already.
 - **The scope is a real hollow tube, so its own weapon can get into the picture.**
   A view cone spreads with distance and runs onto the barrel; the tube's height above
-  the rail, its length and the scope's omission of the folded front iron are all set
-  by that constraint, not by looks. How much of the frame is clear is set by the far
-  rim's angular size, which is why a long eye relief turns the picture into a keyhole.
+  the rail and the scope's omission of the folded front iron are set by that
+  constraint, not by looks. How much of the frame is clear is set by the far rim's
+  angular size, which is why a long eye relief needs a fat tube.
 - **An optic's size and its eye relief are ONE number.** Everything the eye gets
   from a sight is angular, so halving an optic *and* the distance the eye is held at
   leaves the picture identical to the pixel while the thing on the weapon is half the
   size. `optics.ts` measures every dimension against `eyeDistance(id)` =
   `CONFIG.sights[id].eyeRelief / viewmodel.scale`; changing one alone re-sizes the
-  picture instead of the sight. Two floors bound it: the camera's near plane (`minZ`
-  0.05 against a stand-off of `eyeRelief * zoomComp` — the scope's 0.17 buys ~0.02 m
-  of margin) and the cone's clearance over the rail, which is what the rises are.
+  picture instead of the sight. **So `eyeRelief` is the number that says how BIG an
+  optic is**, and each is set to bring its optic to the size of a real one of its
+  kind, at the kit's 1.4 units a metre. In millimetres, measured off the triangles
+  on the longest rails, turrets left out of the width:
+
+  | sight | across | long | axis over the rail | held to |
+  | --- | --- | --- | --- | --- |
+  | reflex | 30 | 40 | 37 | an RMR, 46 x 28 |
+  | irons | 31 | — | 26 | a folding aperture, wide for its picture |
+  | holo | 36 | 32 | 43 | a small tube dot |
+  | green dot | 40 | 69 | 46 | the prism, one size down |
+  | prism | 47 | 71 | 49 | a Primary Arms SLx 2.5x |
+  | scope | 47 | 139 | 50 | a Trijicon ACOG 3.5x35, 53 x 203 with its adjusters |
+  | long scope | 57 | 289 | 44 | a 6x42, 318 long |
+
+  **The order across is the order of the magnifications, and it is a rule**: a sight
+  fatter than the next one up is what reads as wrong first. The one thing that
+  bounds the number from below is the cone's clearance over the rail, which is what
+  the rises are — shrink an optic without its cone and it is a small sight on a tall
+  post.
+- **The near plane is not the eye relief's business.** The aimed stand-off is
+  `eyeRelief * zoomComp`, and `zoomComp` stops shrinking the weapon where that would
+  come under `viewmodel.adsNearest` (0.078, against `minZ`'s 0.05). It is free to,
+  because the shrink is a scale about the eye and shows in no picture wherever it
+  stops. With no such stop a sight's relief had to RISE with its magnification or
+  the eyepiece was clipped open, and since the relief is the size, the two scopes
+  came out 1.6 and 1.7 times the real thing — 81 and 91 mm across — for a
+  reason that had nothing to do with either.
 - **The holo, the reflex and the irons are drawn at one eye distance and SCALED to
   another** (`optics.ts`' `DRAWN_AT` and the three `_K` factors), because their
   reliefs were a rifle's length — 0.38, 0.28 and 0.33 — and it showed twice: each
   optic came out two to three times the real thing against the weapon it stood on
   (a 5.6 cm holo window, a 3.8 cm aperture ring), and the weapon was aimed at arm's
-  length, the eye behind the rifle's own butt. They are 0.24, 0.18 and 0.24 now and
-  every length in the three builders follows. **The RISES do not scale**: the cone
+  length, the eye behind the rifle's own butt. They are 0.205, 0.124 and 0.24 now and
+  every length in the three builders follows, but for the reflex's deck and mount,
+  which are the size of an RMR's. **The RISES do not scale**: the cone
   they clear runs to the far end of a rail that did not get shorter, so the holo's
-  and the reflex's are SOLVED from their cones (`WIN_RISE`, `REFLEX_RISE`) and a
+  and the reflex's are SOLVED from their cones (`winRiseOf`, `reflexRiseOf`) and a
   smaller sight stands on a taller saddle, as a real one stands on a riser. The
   irons' rise is a real aperture's height and stays. **The irons stop at 0.24 and
   not nearer because of the rifle**: at 0.2 its eye sits OVER the moulded cheek
@@ -2330,34 +2360,30 @@ which belongs to the weapon, goes with the weapon.
   rather than held; at 0.52 the butt is at the shoulder and the receiver fills the
   lower right. Nearer, it crowds the frame at a 54° vertical FOV. Every other long
   gun's `hipZ` puts its own butt in that same place.
-- **`eyeRelief` has to RISE with magnification or the near plane eats the
-  eyepiece, and that is the least obvious rule in this file.** The stand-off is
-  `eyeRelief * zoomComp` and `zoomComp` is `adsMagReference / magnification`, so
-  the two move against each other: the 3.5x's 0.17 buys 7.8 cm, and the same
-  0.17 at 6x would buy **4.5 cm** — inside `minZ`, which clips the ocular open
-  and turns the tube into a hole in the air. The 6x states 0.22 for that reason
-  alone and measures 5.87 cm. A longer relief is also what makes it the biggest
-  optic in the kit, since every dimension is measured against `eyeDistance` —
-  which is the honest way round for the one that should look like it weighs
-  something.
-- **Past about 4x the RAIL stops being what bounds the cone, and the solve
-  inverts.** `PRISM_CONE` is derived from its rise because the rail is the
-  binding constraint at 2.5x; run the same solve at 6x and it comes out at
-  0.0967, which is 1.13 of the screen's own half-height — a sight picture with
-  no rim in it at all, which is not a scope, it is the absence of one. A higher
-  magnification is a narrower aimed FOV, so the same angular cone fills more of
-  the frame. `LONG_CONE` is therefore authored against the FRAME (0.072, which is
-  0.84 of the half-height, against the 3.5x's 0.674 and the prism's 0.377) and
-  its rise is set by the objective bell's own radius instead, with the rail's
-  inequality satisfied comfortably as a consequence. **A bigger, heavier optic
-  showing MORE of the frame is the intended reading**: the tunnel is the 3.5x's
-  character, not a tax every scope owes.
+- **At 6x the cone is authored against the FRAME.** `PRISM_CONE` is derived from
+  its rise because the rail is the binding constraint at 2.5x; run the same solve at
+  6x and the picture comes out past the screen's own half-height — no rim in it at
+  all, which is not a scope, it is the absence of one. A higher magnification is a
+  narrower aimed FOV, so the same angular cone fills more of the frame. `LONG_CONE`
+  is therefore 0.07, which is 0.82 of the half-height, against the 3.5x's 0.62 and
+  the prism's 0.38, and its rise follows from it. **A bigger, heavier optic showing
+  MORE of the frame is the intended reading**: the tunnel is the 3.5x's character,
+  not a tax every scope owes. Both scopes' rises are the higher of the cone over the
+  rail and the BELL off it, which is what decides on the SMG's and the carbine's
+  short rails.
 - **A straight tube is the worst shape to spend the cone on** — a cylinder wide
   enough not to clip at the objective is far wider than the cone needs at the
-  eyepiece, which is how the scope became a drainpipe. It is built as
-  `SCOPE_SECTIONS` steps, each only as wide as the cone is at *its* far rim. Anything
-  clamped to or standing on the tube is sized by `outerAt`, which reports the
-  section's radius rather than the cone's.
+  eyepiece, which is how the scope became a drainpipe. Both scopes are built in the
+  steps `SCOPE_STEPS` and `LONG_STEPS` list, each only as wide as the cone is at *its*
+  far rim, and the steps are the real sight's own diameters (an eyepiece, a body, a
+  bell) rather than an even staircase, which reads as a cone. Anything clamped to or
+  standing on the tube is sized by `outerAt`, which reports the section's radius
+  rather than the cone's. **The bore is LINED** (`OPTIC_LINING`): its walls run along
+  the line of sight, and the housing's painted brush marks on them are smears round
+  the picture.
+- **A reticle's mark is a SUBTENSE and is written as one** — radians at the eye times
+  how far off it hangs (`DOT2_RET_AT`, `SCOPE_RET_AT`, `LONG_RET_AT`) — so an optic
+  can change size and its reticle still covers the same of the world.
 
 **The optics are built against the weapon, not for it.** `optics.ts` takes an
 `OpticMount` — the rail's height, where along it the sight sits, and its two back-up

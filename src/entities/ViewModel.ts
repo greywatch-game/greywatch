@@ -1751,9 +1751,8 @@ export class ViewModel {
     // The travel is toward the EYE, and an aimed weapon is already only a few
     // centimetres from it — so on a magnified optic the kick can drive the
     // sight through the near plane, which reads as the scope going inside
-    // your head. Worst case is the DMR with the scope: 0.065 x 1.605 x 0.457
-    // is 4.8 cm of travel into a 7.8 cm stand-off, putting the eyepiece at
-    // 3.0 cm against a 5 cm `minZ`. The rifle grazes it at 4.8 cm.
+    // your head: the 3.5x and the 6x stand at `viewmodel.adsNearest`, 7.8 cm,
+    // against a `minZ` of 5.
     //
     // The bound is DERIVED from the fitted sight rather than authored, the
     // same rule `adsPos` itself follows, so every optic on every weapon gets
@@ -1772,7 +1771,7 @@ export class ViewModel {
     const sightDist = this.sight.eyeRelief * this.sight.zoomComp;
     const room = Math.max(0, sightDist - r.kick.adsClearance);
     const authored =
-      r.kickBack * p.kickWeight * this.sight.zoomComp * r.kick.stackCap;
+      r.kickBack * p.kickWeight * this.sight.offsetComp * r.kick.stackCap;
     const fit = authored > 1e-6 ? Math.min(1, room / authored) : 1;
     this.off.z -= r.kickBack * k * (1 + (fit - 1) * t);
     // The rise that goes with the tip. It is off-axis rather than exempt
@@ -1814,12 +1813,18 @@ export class ViewModel {
    * The compensation rides the same blend as the pose, so the weapon shrinks
    * into the aim exactly as the FOV closes around it and its apparent size
    * never jumps. At t = 0 this is 1 and the hip pose is untouched; with a
-   * sight at or under the reference magnification it is 1 throughout and both
-   * lines below are a multiply by one.
+   * sight at or under the reference magnification it is 1 throughout.
+   *
+   * The layers over the carry take factors of their own (`offsetComp`,
+   * `turnComp`): what they have to hold still is an angle at the sight, and
+   * that is how near the eye it stands rather than the weapon's scale.
    */
   private applyPose(t: number): void {
     const k = 1 + (this.sight.zoomComp - 1) * t;
-    this.pos.addInPlace(this.off.scaleInPlace(k));
+    this.pos.addInPlace(this.off.scaleInPlace(1 + (this.sight.offsetComp - 1) * t));
+    // `carryRot` is the pose under the layers; what is over it is theirs.
+    const turn = 1 + (this.sight.turnComp - 1) * t;
+    this.rot.subtractInPlace(this.carryRot).scaleInPlace(turn).addInPlace(this.carryRot);
     this.wrote(this.weapon).position.copyFrom(this.pos);
     this.weapon.rotation.copyFrom(this.rot);
     this.weapon.scaling.setAll(CONFIG.viewmodel.scale * k);

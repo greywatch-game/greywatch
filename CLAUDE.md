@@ -433,9 +433,10 @@ aim away with them (`aimBreak`); **the bolt cycle is the one that KEEPS THE
 SIGHT PICTURE, and it is where a gesture over an aimed weapon must go**, since
 an aimed weapon that MOVES is a reticle that lies.
 
-**An optic's `eyeRelief` has to RISE with its magnification**, or the aimed
-stand-off falls inside `CameraSystem`'s near plane and clips the eyepiece open,
-silently.
+**An optic's `eyeRelief` is how BIG it is**, every dimension in `optics.ts` being
+measured against it, and each is held to a real sight's millimetres
+(`docs/weapons.md`'s table). What keeps the eyepiece off `CameraSystem`'s near
+plane is `viewmodel.adsNearest`, never the relief.
 
 → **[`docs/weapons.md`](docs/weapons.md)** — the report's five layers, the crouch
 latch, the hand (its skeleton, its fits, its fingers and its forearm), the gloss ladder, the viewmodel's rendering group and pose stack, the

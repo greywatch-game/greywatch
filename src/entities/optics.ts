@@ -90,13 +90,13 @@ export interface OpticMount {
   /**
    * How far past `mountZ` this weapon's top deck stands at rail height — the
    * far end of its rail, or whatever is as high beyond it — when that is short
-   * of `RAIL_REACH`. Every sight whose rise is SOLVED against the rail is
-   * carried on it (`reachOf`) — the holo, the reflex, the green dot and the
-   * prism — so a short rail buys lower sights instead of ones solved against a
-   * rail the weapon does not have. The picture through each is unchanged: its
-   * cone is fixed against `RAIL_REACH`, and only the height it stands at moves.
-   * The folded front leaf counts — it stands on the rail. Absent is `RAIL_REACH`, so a weapon saying nothing is
-   * unaffected; stating one LONGER than the rail runs is always safe.
+   * of `RAIL_REACH`. Every sight but the irons is carried on it (`reachOf`), so a
+   * short rail buys lower sights instead of ones solved against a rail the
+   * weapon does not have. The picture through each is unchanged: its cone is
+   * fixed against `RAIL_REACH`, and only the height it stands at moves. The
+   * folded front leaf counts — it stands on the rail. Absent is `RAIL_REACH`,
+   * so a weapon saying nothing is unaffected; stating one LONGER than the rail
+   * runs is always safe.
    */
   reach?: number;
 }
@@ -109,10 +109,9 @@ export interface OpticMount {
  * bore's half-angle at the eye is `radius / eyeDistance`, and NOTHING else
  * about the sight picture is a length. Halve an optic and halve the distance
  * the eye is held at, and the picture through it is identical to the pixel
- * while the thing bolted to the weapon is half the size. That is the whole
- * reason these are as small as they are: the sights used to be sized against
- * an eye held a rifle's length back, which made every one of them wider than
- * the receiver it stood on.
+ * while the thing bolted to the weapon is half the size. **So this distance is
+ * what sets an optic's real size**, at the kit's 1.4 units a metre, and
+ * `docs/weapons.md` has the table of what each is held to.
  *
  * `CONFIG.sights[id].eyeRelief` is in the CAMERA's frame and the weapon is
  * drawn at `viewmodel.scale`, so the conversion is that scale — see
@@ -134,20 +133,12 @@ export const eyeDistance = (id: SightId): number =>
  * weapon here brings its comb DOWN under it (`ironSightFloor`) rather than
  * carrying its irons up.
  *
- * These are therefore not free to be "realistic", and they are what is left of
- * the old bulk: the optics themselves came down by a third to a half, the
- * mounts under them by rather less. The holo's and the reflex's are not in
- * this list at all any more: both are SOLVED from their cones, after
- * `RAIL_REACH` (`winRiseOf`, `reflexRiseOf`).
+ * Every one but the irons' is SOLVED from its sight's cone against the weapon's
+ * own rail (`winRiseOf`, `reflexRiseOf`, `dot2RiseOf`, `prismRiseOf`,
+ * `scopeRiseOf`, `longRiseOf`), and on the longest rails they come out between
+ * 37 and 50 mm — a real mount's height.
  */
 const IRON_RISE = 0.036;
-/**
- * The 3.5x's, and lower than it was (0.1) because the tube got SHORTER: the
- * ocular moved forward, so the eye did too, and the same cone reaches rail
- * height further out. `cone * (eyeDistance + RAIL_REACH - ocular)` is 0.0905
- * now, which leaves 3.5 mm of daylight under the picture.
- */
-const SCOPE_RISE = 0.094;
 /**
  * The prism's, and a quarter lower than it was (0.096), which is a choice
  * about the PICTURE and not only the mount: this rise is what pays for
@@ -156,15 +147,6 @@ const SCOPE_RISE = 0.094;
  * run to the rail's far end is mostly `RAIL_REACH`, not the eye.
  */
 const PRISM_RISE = 0.069;
-/**
- * The 6x's, and it is the ONE rise here the rail does not decide — see
- * `LONG_CONE`. What sets it is the objective bell's own outer radius: the
- * biggest tube in the kit has to stand high enough for the fattest part of it
- * to clear the receiver, and at 0.0566 of radius that is the number this is
- * solving. The cone clears the rail with 0.023 to spare as a side effect.
- */
-const LONG_RISE = 0.098;
-
 /**
  * The far end of the longest rail any weapon here offers, as a depth past the
  * optic's own mount — the DMR's and the sniper's, both of which run to z = 0.57
@@ -186,11 +168,9 @@ const LONG_RISE = 0.098;
  * and the margin left over is how much daylight there is under the picture.
  * Break it and the far ribs of the rail sit in the bottom of the sight.
  *
- * **It is an inequality and not an equation, and past about 4x it stops
- * binding.** A higher magnification is a narrower aimed FOV, so the same
- * angular cone fills more of the screen — and the 6x's cone is chosen against
- * the FRAME instead, with this satisfied comfortably as a consequence. See
- * `LONG_CONE`, which is the one number here solved the other way round.
+ * **It is an inequality and not an equation, and on a short rail it stops
+ * binding**: what the rise answers to there is the BELL, which has to stand
+ * clear of the rail under it. The two scopes take whichever is higher.
  */
 const RAIL_REACH = 0.55;
 
@@ -213,8 +193,7 @@ const reachOf = (mount: OpticMount): number => mount.reach ?? RAIL_REACH;
  * runs to the far end of a rail that did not get any shorter.
  *
  * The magnified sights are sized off `eyeDistance` directly and need none of
- * this; their eye reliefs were already short, and the near plane is what
- * stops them going shorter.
+ * this.
  */
 const DRAWN_AT = { holo: 0.613, reflex: 0.452, iron: 0.532 } as const;
 const HOLO_K = eyeDistance("holo") / DRAWN_AT.holo;
@@ -283,54 +262,58 @@ const reflexRiseOf = (mount: OpticMount): number =>
   REFLEX_CONE * (eyeDistance("reflex") + reachOf(mount)) + REFLEX_FLOOR_GAP;
 const REFLEX_WIN_H = 2 * REFLEX_CONE * eyeDistance("reflex");
 const REFLEX_FRAME = Math.max(0.004, 0.006 * REFLEX_K);
+/**
+ * The sight's own body: a low DECK the window stands at the front of, 40 mm
+ * long with the emitter on it behind the glass, which is a pistol dot's shape
+ * and the whole of what tells it from a pane on a post. `REFLEX_DECK_BACK` is
+ * how far it runs behind the window; it is under the window's lower edge all
+ * the way, and the line of sight to that edge rises toward the eye.
+ */
+const REFLEX_DECK_BACK = 0.045;
+const REFLEX_DECK_FRONT = 0.011;
+const REFLEX_DECK_H = 0.011;
 
 /**
  * The 3.5x scope. A telescope here is a real tube the eye looks down — there
  * is no lens and no post-process, so how much of the frame is clear glass is
  * decided by the rim's angular size, and the bore has to be wide enough to be
  * worth looking through: `SCOPE_CONE` is the tangent of the half-angle that
- * buys, and at these numbers the picture is a circle about two thirds of the
- * screen high.
+ * buys, and at these numbers the picture is a circle six tenths of the screen
+ * high.
  *
- * That single number is what sizes the body, because a straight tube is the
- * WORST shape to spend it on: a cylinder wide enough not to clip the cone at
- * the objective is far wider than the cone needs at the eyepiece, which is
- * exactly the drainpipe this used to be. The tube is built as `SCOPE_SECTIONS`
- * steps instead, each only as wide as the cone is at ITS far rim — so the body
- * flares from eyepiece to objective the way a real scope's does, and the
- * silhouette is a scope rather than a can.
+ * A straight tube is the WORST shape to spend that on: a cylinder wide enough
+ * not to clip the cone at the objective is far wider than the cone needs at
+ * the eyepiece. So the tube is built in the steps `SCOPE_STEPS` lists, each
+ * only as wide as the cone is at ITS far rim, and the steps are an ACOG's own
+ * three diameters — a slim eyepiece, a body and a bell — rather than an even
+ * staircase, which reads as a cone.
+ *
+ * **The size is a TA11's**: 43 mm across the bell, 47 over the hood, 14 cm
+ * long. The cone and the rise are one decision (`RAIL_REACH`), and this cone is
+ * what brings the sight to 50 mm over the longest rail.
  */
-const SCOPE_CONE = 0.099;
-const SCOPE_WALL = 0.007;
-const SCOPE_SECTIONS = 4;
+const SCOPE_CONE = 0.09;
+const SCOPE_WALL = 0.004;
+const SCOPE_HOOD_WALL = 0.0035;
 /**
- * Facets round the 3.5x's and the 6x's tubes, against `FACETS`' 14. Each step
- * of a stepped tube stands `cone * seg` proud of the next, and at four or five
- * steps over the body that is a few millimetres — so the staircase reads as a TAPER,
- * and a taper drawn in fourteen flats reads as a pencil. Eighteen is the count
- * at which the silhouette stops being a polygon at hip distance; it costs
- * vertices in a mesh that is merged anyway, not draw calls.
+ * Facets round the 3.5x's and the 6x's tubes, against `FACETS`' 14: at the
+ * girth of these two a taper drawn in fourteen flats reads as a pencil.
+ * Eighteen is the count at which the silhouette stops being a polygon at hip
+ * distance; it costs vertices in a mesh that is merged anyway, not draw calls.
  */
 const TUBE_SIDES = 18;
 /**
- * Ocular and objective, relative to `mountZ`. The tube's height and length are
- * set by ONE constraint, and it is not appearance: the view cone runs onto the
- * weapon's own rail and barrel where it spreads far enough, putting a lit
- * muzzle device inside the bottom of the sight picture. `SCOPE_RISE` is high
- * enough to keep the cone's lower edge clear of the rail, the gas block and
- * the flash hider all the way out, and the scope's omission of the folded
- * front iron is the same constraint again. Lower the rings and the weapon
- * appears in its own scope.
- *
- * LENGTH is what makes this compact, and it costs the picture nothing: every
- * bore here is `SCOPE_CONE` times the distance from the eye, so a shorter tube
- * at the same cone is a NARROWER objective and the same circle on the screen.
- * It is 0.16 long, an ACOG's proportions, against the 0.25 it was — the far
- * rim's bore is 0.086 rather than 0.104 — and the ocular moved forward to
- * buy most of it, which is also what let `SCOPE_RISE` come down.
+ * The ocular rim, and the far rim of each step of the tube, relative to
+ * `mountZ`. LENGTH costs the picture nothing: every bore is `SCOPE_CONE` times
+ * the distance from the eye, so what a longer tube costs is a wider bell.
  */
-const SCOPE_OCULAR_DZ = -0.09;
-const SCOPE_OBJECTIVE_DZ = 0.07;
+const SCOPE_OCULAR_DZ = -0.08;
+const SCOPE_STEPS = [-0.048, -0.012, 0.03, 0.08] as const;
+const SCOPE_OBJECTIVE_DZ = SCOPE_STEPS[3];
+/** The daylight left between a scope's lower ray and the far end of the rail. */
+const SCOPE_FLOOR_GAP = 0.0025;
+/** The least a scope's bell stands off the rail it is over. */
+const BELL_CLEAR = 0.008;
 
 /**
  * The clear bore a scope section ending `dz` from the sight centre must carry,
@@ -339,6 +322,23 @@ const SCOPE_OBJECTIVE_DZ = 0.07;
 const scopeBore = (dz: number): number =>
   2 * SCOPE_CONE * (eyeDistance("scope") + dz - SCOPE_OCULAR_DZ);
 
+/** The 3.5x's rise on this weapon: its cone over the rail, or its hood off it. */
+const scopeRiseOf = (mount: OpticMount): number =>
+  Math.max(
+    SCOPE_CONE * (eyeDistance("scope") + reachOf(mount) - SCOPE_OCULAR_DZ) + SCOPE_FLOOR_GAP,
+    scopeBore(SCOPE_OBJECTIVE_DZ) / 2 + SCOPE_WALL + SCOPE_HOOD_WALL + BELL_CLEAR,
+  );
+
+/**
+ * The outer radius a stepped tube carries at `dz`: its section's FAR rim's,
+ * which the whole section has, so anything clamped to or standing on the tube
+ * is sized against this and never against the cone where it happens to sit.
+ */
+const steppedOuter =
+  (steps: readonly number[], bore: (dz: number) => number, wall: number) =>
+  (dz: number): number =>
+    bore(steps.find((far) => dz <= far) ?? steps[steps.length - 1]) / 2 + wall;
+
 /**
  * The 2.5x prism. Built the same way as the scope — a stepped tube that
  * circumscribes the view cone — and everything different about it comes out of
@@ -346,19 +346,17 @@ const scopeBore = (dz: number): number =>
  * share of the screen needs a wider cone, and a wider cone needs either a
  * taller mount or a shorter body.
  *
- * It buys the second. The tube is a third of the scope's length and the eye is
- * held nearly as close, which is what keeps the objective under the scope's own
- * bell despite the wider cone — a prism is a glass block with a short air path
- * either side of it, and this is that shape rather than a shrunken telescope.
+ * It buys the second: a prism is a glass block with a short air path either side
+ * of it, and this is that shape rather than a shrunken telescope.
  *
  * `PRISM_CONE` is then not a choice at all — it is whatever `PRISM_RISE` will
  * pay for against `RAIL_REACH`, solved rather than written the way the reflex's
  * window is. It works out at 0.0775: in screen terms a circle 0.38 of the
  * frame high, still wider than the green dot's three tenths and well inside
- * the scope's two thirds. **It is a NARROWER cone of actual world than the
- * scope's (4.4 deg against 5.7)**, which is the wrong way round for the optic
- * that magnifies less, and was paid on purpose: at 0.104 it was the right way
- * round and stood the sight a quarter higher on every long rail.
+ * the scope's six. **It is a NARROWER cone of actual world than the scope's
+ * (4.4 deg against 5.1)**, which is the wrong way round for the optic that
+ * magnifies less, and is paid on purpose: at 0.104 it stands a quarter higher
+ * on every long rail.
  */
 /**
  * The wall is what the shooter actually LOOKS at, and it is not the same lever
@@ -411,17 +409,15 @@ const prismBore = (dz: number): number =>
 
 /**
  * The 2x green dot. The prism's solve one size down — a stepped tube around a
- * cone that `DOT2_RISE` pays for against `RAIL_REACH` — and shorter again,
- * because at 2x there is little glass to carry and a short body is what keeps
- * it reading as a dot sight rather than a small scope.
+ * cone that `DOT2_RISE` pays for against `RAIL_REACH`.
  *
- * The cone comes out at about 0.083, which at 2x is a circle about three
- * tenths of the screen high: wider than the holo's window, smaller than the
- * prism's picture, the order the magnifications are in. It was 0.096 once, and
- * that bought a picture a little over a third of the screen at the price of a
- * tube and a riser big enough to read as a scope standing on a post — this is
- * the number to move if the sight is ever to come down again, because the rise
- * and the tube's girth both scale with it.
+ * **It is the SMALLER of the two**, 40 mm across at the shade against the
+ * prism's 47: a 2x carries less glass than a 2.5x, and a dot sight fatter than
+ * a prism reads as a scope standing on a post. The cone comes out at about
+ * 0.078, which at 2x is a circle three tenths of the screen high: wider than
+ * the holo's window, smaller than the prism's picture, the order the
+ * magnifications are in. The rise and the tube's girth both scale with it, so
+ * it is the number to move if the sight is ever to change size again.
  *
  * `DOT2_RISE` is the rise on the LONGEST rail, and it is what fixes the cone —
  * the picture — for every weapon. What a weapon actually carries it at is
@@ -435,8 +431,8 @@ const prismBore = (dz: number): number =>
  * step is only as proud of the cone as its own length, so the eyepiece end is
  * the slim end of a taper rather than a can the width of the objective.
  */
-const DOT2_RISE = 0.078;
-const DOT2_WALL = 0.005;
+const DOT2_RISE = 0.064;
+const DOT2_WALL = 0.0035;
 const DOT2_SECTIONS = 3;
 const DOT2_OCULAR_DZ = -0.04;
 const DOT2_OBJECTIVE_DZ = 0.04;
@@ -448,25 +444,28 @@ const DOT2_CONE =
 const dot2RiseOf = (mount: OpticMount): number =>
   DOT2_CONE * (eyeDistance("greenDot") + reachOf(mount) - DOT2_OCULAR_DZ) +
   DOT2_FLOOR_GAP;
+/** Where the green dot's reticle hangs, relative to `mountZ`, and how far that is from the eye. */
+const DOT2_RET_DZ = DOT2_OBJECTIVE_DZ - 0.02;
+const DOT2_RET_AT = eyeDistance("greenDot") + DOT2_RET_DZ - DOT2_OCULAR_DZ;
 /**
- * The dot, and the one colour on any reticle here that is not `RETICLE`. Small
- * for the reason the 6x's is small — a dot is a subtense, and this one hangs
- * 0.38 weapon units from the eye, so it is 4.2 mrad (a torso at 120 m, ~9 px
- * on a 1080-line display) against the holo dot's 5.2 and the reflex's 6.2 —
- * and green so its picture is told apart from the red of every other sight.
+ * The dot, and the one colour on any reticle here that is not `RETICLE`. **A
+ * mark is a SUBTENSE and is written as one** — radians at the eye times how far
+ * from it the mark hangs — so a reticle covers the same of the world whatever
+ * size its optic is. This is 4.2 mrad, a torso at 120 m and ~9 px on a
+ * 1080-line display, against the holo dot's 5.2 and the reflex's 6.2, and green
+ * so its picture is told apart from the red of every other sight.
  */
-const DOT2_DOT = 0.0016;
+const DOT2_DOT = 0.0042 * DOT2_RET_AT;
 const DOT2_COLOUR = "#3dff6e";
 /**
- * The black posts around the dot (`postReticle`). `DOT2_LINE` is their weight,
- * priced as a subtense exactly as `LONG_RET_ARM` is: 0.0005 at 0.38 from the
- * eye is 1.3 mrad, about 3 px on a 1080-line display — a hairline that still
- * survives the frame. `DOT2_GAP` is where each post stops short of the axis, as
+ * The black posts around the dot (`postReticle`). `DOT2_LINE` is their weight:
+ * 1.3 mrad, about 3 px on a 1080-line display — a hairline that still survives
+ * the frame. `DOT2_GAP` is where each post stops short of the axis, as
  * a share of the picture's radius; it leaves an open ring about fourteen
  * dot-widths across around the dot. `DOT2_HASHES` are where the ticks cross
  * each post, as shares of the same radius.
  */
-const DOT2_LINE = 0.0005;
+const DOT2_LINE = 0.0013 * DOT2_RET_AT;
 const DOT2_GAP = 0.3;
 const DOT2_HASHES = [0.45, 0.6, 0.75] as const;
 
@@ -476,82 +475,71 @@ const dot2Bore = (dz: number): number =>
 
 /**
  * The 6x long scope. Built exactly as the 3.5x is — a stepped tube
- * circumscribing the view cone, in two rings — and the one thing that is
- * genuinely different about it is which constraint the cone answers to.
+ * circumscribing the view cone, in two rings — with a 6x42's proportions: an
+ * eyepiece, a 34 mm main tube, a turret saddle a little stouter than it, and a
+ * flare to a bell 57 mm across and 29 cm from the rubber.
  *
- * **At 6x the picture is bounded by the SCREEN and not by the rail, which
- * inverts the rule the other two tube optics are solved under.** `PRISM_CONE`
- * is derived rather than chosen because the prism's rise is what its cone can
- * afford; run the same solve here and it comes out at 0.0967, which is 1.13 of
- * the screen's own half-height at this magnification — a sight picture with no
- * rim in it at all, which is not a scope, it is the absence of one. A higher
+ * **At 6x the picture is bounded by the SCREEN and not by the rail.** A higher
  * magnification is a NARROWER aimed FOV (`sights.ts` derives it), so the same
- * angular cone fills more of the frame, and past about 4x the rail stops being
- * the thing in the way. So this number is authored against the frame and the
- * rise is what follows, rather than the other way round.
+ * angular cone fills more of the frame, and a cone solved from a rise the way
+ * `PRISM_CONE` is would come out past the screen's own half-height: a sight
+ * picture with no rim in it at all, which is not a scope, it is the absence of
+ * one. So this number is authored against the frame and the rise follows.
  *
- * 0.072 is 0.84 of the screen's half-height at 6x, against the 3.5x scope's
- * 0.674 and the prism's 0.377 — the reading being that a bigger, heavier optic
+ * 0.07 is 0.82 of the screen's half-height at 6x, against the 3.5x scope's
+ * 0.62 and the prism's 0.38 — the reading being that a bigger, heavier optic
  * shows you MORE of the frame, not less, and that the tunnel is the 3.5x's
- * character rather than a tax every scope owes. The daylight left under it
- * against `RAIL_REACH` is 0.023, which is the most of any optic here.
+ * character rather than a tax every scope owes.
  */
-const LONG_CONE = 0.072;
+const LONG_CONE = 0.07;
+const LONG_WALL = 0.0035;
+/** How far the bell's own sleeve stands proud of the last section. */
+const LONG_BELL_WALL = 0.0015;
 /**
- * Thicker than the scope's 0.007, and it is the one wall in this file that is
- * about weight rather than about the picture. Every dimension here is measured
- * against `eyeDistance`, which for this optic is the longest in the table
- * (0.355 weapon units against the scope's 0.274) — so a wall carried over at
- * the scope's thickness would come out proportionally THINNER on the largest
- * sight in the kit, which reads as a bigger tube made of foil.
- */
-const LONG_WALL = 0.008;
-const LONG_SECTIONS = 5;
-/**
- * Ocular and objective, relative to `mountZ` — 0.32 of body, the longest thing
- * bolted to any weapon here and 28% longer than the 3.5x's.
- *
- * The rear end is bounded by the same thing the scope's is: on the rifle this
- * puts the ocular at z = -0.12 and the objective at 0.20, which stops just
- * short of that weapon's charging handle at 0.22. It clears every handle in
- * the kit by height anyway — they all sit at or under y = 0.058 and the tube's
- * underside is 0.04 above a rail that is itself higher than that — but the
- * length is authored to the tighter of the two constraints, because a handle
- * moved up on some future weapon would otherwise put a knob inside the bell.
+ * The ocular rim and the far rim of each step, relative to `mountZ`: the
+ * eyepiece, the main tube, the saddle the turrets stand on, the flare, and the
+ * bell. It clears every charging handle in the kit by height: they all
+ * sit under the rail it is mounted on.
  */
 const LONG_OCULAR_DZ = -0.14;
-const LONG_OBJECTIVE_DZ = 0.18;
+const LONG_STEPS = [-0.075, -0.012, 0.036, 0.07, 0.095, 0.12, 0.145, 0.21] as const;
+const LONG_OBJECTIVE_DZ = LONG_STEPS[7];
 
 /** `scopeBore`'s twin again: the clear bore a 6x section ending at `dz` carries. */
 const longBore = (dz: number): number =>
   2 * LONG_CONE * (eyeDistance("longScope") + dz - LONG_OCULAR_DZ);
 
+/** The 6x's rise on this weapon: its cone over the rail, or its bell off it. */
+const longRiseOf = (mount: OpticMount): number =>
+  Math.max(
+    LONG_CONE * (eyeDistance("longScope") + reachOf(mount) - LONG_OCULAR_DZ) + SCOPE_FLOOR_GAP,
+    longBore(LONG_OBJECTIVE_DZ) / 2 + LONG_WALL + LONG_BELL_WALL + BELL_CLEAR,
+  );
+
 /**
- * The 6x reticle's line weight and the floating dot's diameter.
+ * The 6x reticle's line weight and the floating dot's diameter, as subtenses
+ * (`DOT2_DOT`) at `LONG_RET_AT` from the eye.
  *
- * **A reticle's thickness is a SUBTENSE and has to be priced as one**, which
- * is the whole of why these are constants with an argument rather than two
- * literals in the builder. A bar is drawn 0.6 weapon units from the eye inside
- * a cone that is 0.84 of the screen's half-height, and the aimed half-angle at
- * 6x is `atan(tan(fovHip / 2) / 6)` = 0.0855 rad — so a length here converts
- * straight into how much of the WORLD it hides, and it was never converted.
- * The arms were 0.0012 and the dot 0.0022, which is 2.0 and 3.7 mrad: the dot
- * alone COVERED a half-metre torso at 137 m and the crosshair did at 251 m,
- * which is inside the band the one weapon wearing this optic exists for. A
- * shooter cannot hold on what the mark is standing on top of, and at 6x that
- * is not a fine reticle drawn slightly heavy — it is the target.
- *
- * 0.83 and 1.50 mrad is a torso at 600 m and at 334 m, and the dot stays 1.8x
- * the line so it still reads as a floating dot rather than as a junction.
+ * **A length here converts straight into how much of the WORLD it hides.** At
+ * 2.0 mrad of line and 3.7 of dot, the dot alone covers a half-metre torso at
+ * 137 m and the crosshair does at 251, which is inside the band the one weapon
+ * wearing this optic exists for: a shooter cannot hold on what the mark is
+ * standing on top of, and at 6x that is not a fine reticle drawn slightly heavy
+ * — it is the target. 0.83 and 1.50 mrad is a torso at 600 m and at 334 m, and
+ * the dot stays 1.8x the line so it still reads as a floating dot rather than
+ * as a junction.
  *
  * The floor under them is the SCREEN and not the arithmetic: 5 px and 9 px on
  * a 1080-line display, and this mesh is emissive, so the glow layer carries
  * what is left of the weight the geometry has given up. Thinner than this is a
  * reticle that shimmers on a bright map rather than one that is finer. (The
- * 3.5x's black posts are finer still at 1.3 mrad, and can be: a dark line on
+ * 3.5x's black posts are finer still on screen, and can be: a dark line on
  * a lit picture needs no glow to hold it up.)
  */
-const LONG_RET_ARM = 0.0005;
+const LONG_RET_DZ = LONG_OBJECTIVE_DZ - 0.075;
+const LONG_RET_AT = eyeDistance("longScope") + LONG_RET_DZ - LONG_OCULAR_DZ;
+const LONG_RET_ARM = 0.00083 * LONG_RET_AT;
+const LONG_RET_DOT = 0.0015 * LONG_RET_AT;
 
 /**
  * THE MAGNIFIED OPTICS' BLACK, and the one accent that is not a fitting. Every
@@ -571,27 +559,32 @@ const LONG_RET_ARM = 0.0005;
  */
 const OPTIC_BLACK = "#121417";
 const OPTIC_SILVER = "#6c7075";
+/**
+ * The inside of the two scopes' tubes: matte, near enough black, and of NO
+ * surface kind, so no brush marks are painted on it. The bore's walls run along
+ * the line of sight all round the picture, where a pale stroke is a smear on
+ * the eyepiece.
+ */
+const OPTIC_LINING = "#0c0d0f";
+const LINING_WALL = 0.001;
 
 /** What `postReticle` draws in: an unlit black, the one dark reticle colour. */
 const POSTS = "#000000";
 
 /**
  * The 3.5x's posts. The same three as the green dot's, meeting at a small
- * gap — 0.07 of the picture's radius, 7 mrad either side of the axis, a
- * torso's width at 70 m — with a very small BLACK dot in it. The gap alone
- * left the aim point implied, which the eye finds but has to look for; the dot
- * states it and, at 1.9 mrad, still covers less than a torso at 250 m. The
- * line is the green dot's subtense, 1.3 mrad: the reticle sits 0.40 from the
- * eye here against the green dot's 0.38, so the weights are nearly the same
- * length. Both came down with the tube — the reticle sat 0.46 from the eye in
- * the long one, and a mark hung nearer the eye at the same length is a HEAVIER
- * mark, which is the subtense argument `LONG_RET_ARM` makes.
+ * gap — 0.07 of the picture's radius, 6 mrad either side of the axis, a
+ * torso's width at 80 m — with a very small BLACK dot in it. The gap alone
+ * leaves the aim point implied, which the eye finds but has to look for; the
+ * dot states it and, at 1.9 mrad, still covers less than a torso at 250 m. The
+ * line is the green dot's 1.3 mrad.
  */
-const SCOPE_RET_LINE = 0.00052;
+const SCOPE_RET_DZ = SCOPE_OBJECTIVE_DZ - 0.035;
+const SCOPE_RET_AT = eyeDistance("scope") + SCOPE_RET_DZ - SCOPE_OCULAR_DZ;
+const SCOPE_RET_LINE = 0.0013 * SCOPE_RET_AT;
 const SCOPE_RET_GAP = 0.07;
 const SCOPE_RET_HASHES = [0.3, 0.45, 0.6] as const;
-const SCOPE_RET_DOT = 0.00078;
-const LONG_RET_DOT = 0.0009;
+const SCOPE_RET_DOT = 0.0019 * SCOPE_RET_AT;
 
 /**
  * The height a weapon's own geometry must stay UNDER at depth `z`, if it is not
@@ -635,13 +628,14 @@ export function buildOptics(
   const b = build;
   const black = b.paint("black", OPTIC_BLACK);
   const silver = b.paint("silver", OPTIC_SILVER, true);
+  const lining = b.paint("lining", OPTIC_LINING, false, "none");
   const ironY = mount.railTop + IRON_RISE;
   const winY = mount.railTop + winRiseOf(mount);
-  const scopeY = mount.railTop + SCOPE_RISE;
+  const scopeY = mount.railTop + scopeRiseOf(mount);
   const reflexY = mount.railTop + reflexRiseOf(mount);
   const prismY = mount.railTop + prismRiseOf(mount);
   const dot2Y = mount.railTop + dot2RiseOf(mount);
-  const longY = mount.railTop + LONG_RISE;
+  const longY = mount.railTop + longRiseOf(mount);
   const winZ = mount.mountZ;
 
   /**
@@ -656,11 +650,36 @@ export function buildOptics(
     b.box("rsBase", METAL, 0.034, 0.016, 0.032, 0, r + 0.002, mount.ironRearZ + 0.042);
     b.box("rsLeaf", METAL, 0.028, 0.01, 0.062, 0, r + 0.008, mount.ironRearZ);
     // The front pair is the last thing the scope's view cone runs onto — see
-    // SCOPE_OCULAR_DZ. A weapon wearing a scope this size is set up around it
+    // `RAIL_REACH`. A weapon wearing a scope this size is set up around it
     // rather than over a set of irons, so it simply does not carry them.
     if (!front) return;
     b.box("fsBase", METAL, 0.032, 0.016, 0.028, 0, r + 0.002, mount.ironFrontZ - 0.044);
     b.box("fsLeaf", METAL, 0.026, 0.008, 0.062, 0, r + 0.007, mount.ironFrontZ);
+  };
+
+  /**
+   * A scope's tube: one section to a step, each with the bore the view cone
+   * needs at its own FAR rim, `wall` thick, lined. A section is limited by that
+   * rim and by nothing else — its near end is always wider than the cone needs
+   * there — so the staircase circumscribes the cone and the sight picture is
+   * the last section's.
+   */
+  const steppedTube = (
+    name: string,
+    ocularDz: number,
+    steps: readonly number[],
+    boreAt: (dz: number) => number,
+    wall: number,
+    y: number,
+  ): void => {
+    let near = ocularDz;
+    for (const far of steps) {
+      const bore = boreAt(far);
+      const z = winZ + (near + far) / 2;
+      b.shell(`${name}Lining`, lining, bore, LINING_WALL, far - near, y, z, TUBE_SIDES);
+      b.shell(name, black, bore + LINING_WALL * 2, wall - LINING_WALL, far - near, y, z, TUBE_SIDES);
+      near = far;
+    }
   };
 
   /**
@@ -760,24 +779,37 @@ export function buildOptics(
     const halfH = REFLEX_WIN_H / 2;
     const f = REFLEX_FRAME;
     const k = REFLEX_K;
-    // The body is whatever is LEFT between the rail and the window's lower
-    // rim, exactly as the holo's saddle is: the rise is the constrained
-    // number, so anything with a height of its own here fights it.
+    // The riser is whatever is LEFT between the rail and the deck, exactly as
+    // the holo's saddle is: the rise is the constrained number, so anything
+    // with a height of its own here fights it. On a short rail nothing is
+    // left, and the deck sits on its foot.
     const footY = mount.railTop + 0.004;
     const bodyFrom = mount.railTop + 0.008;
     const bodyTo = reflexY - halfH;
-    b.box("reflexFoot", METAL, 0.046 * k, 0.01, 0.064 * k, 0, footY, winZ);
-    b.box(
-      "reflexBody",
+    const deckW = REFLEX_WIN_W + f * 2;
+    const deckFrom = Math.max(bodyFrom, bodyTo - REFLEX_DECK_H);
+    const deckMid = winZ + (REFLEX_DECK_FRONT - REFLEX_DECK_BACK) / 2;
+    b.box("reflexFoot", METAL, 0.032, 0.01, 0.046, 0, footY, deckMid);
+    if (deckFrom - bodyFrom > 0.001) {
+      b.box("reflexRiser", POLYMER, 0.026, deckFrom - bodyFrom + 0.001, 0.042, 0, (bodyFrom + deckFrom) / 2, deckMid);
+    }
+    // The deck's back edge is ramped down and its top falls a millimetre from
+    // the window, so from the eye it is a surface seen edge on under the glass.
+    b.slab(
+      "reflexDeck",
       POLYMER,
-      REFLEX_WIN_W + f * 2,
-      bodyTo - bodyFrom,
-      0.052 * k,
-      0,
-      (bodyFrom + bodyTo) / 2,
-      winZ,
+      [
+        [winZ - REFLEX_DECK_BACK, deckFrom],
+        [winZ + REFLEX_DECK_FRONT, deckFrom],
+        [winZ + REFLEX_DECK_FRONT, bodyTo],
+        [winZ - 0.006, bodyTo],
+        [winZ - REFLEX_DECK_BACK + 0.006, bodyTo - 0.0015],
+        [winZ - REFLEX_DECK_BACK, bodyTo - 0.005],
+      ],
+      deckW,
+      0.001,
     );
-    b.box("reflexLever", METAL, 0.012 * k, 0.02 * k, 0.034 * k, 0.03 * k, footY + 0.007 * k, winZ - 0.012 * k);
+    b.box("reflexLever", METAL, 0.005, 0.009, 0.018, 0.018, footY + 0.003, deckMid);
     // The frame: two posts and a lid, each sized OUTWARD from the window so a
     // heavier frame can never eat the picture. The bottom bar is the body's
     // own top face, which is why there are three parts here and not four.
@@ -806,12 +838,11 @@ export function buildOptics(
     // The emitter, in the rear lip of the window — the one part of this sight
     // deliberately standing INTO the picture, because that is where the thing
     // projecting the dot has to be. It costs almost nothing: it sits at the
-    // very bottom and well behind the glass, and the cone rises going back
-    // toward the eye, so what it actually eats is a couple of millimetres.
-    b.box("reflexEmitter", METAL, 0.018 * k, 0.009 * k, 0.014 * k, 0, bodyTo, winZ - 0.021 * k);
+    // very bottom and well behind the glass.
+    b.box("reflexEmitter", METAL, 0.009, 0.004, 0.007, 0, bodyTo, winZ - 0.012);
     b.pin("reflexElev", METAL, 0.011 * k, 0.008 * k, 0, reflexY + halfH + f + 0.004 * k, winZ, "y");
     b.pin("reflexWind", METAL, 0.011 * k, 0.008 * k, halfW + f + 0.004 * k, reflexY, winZ, "x");
-    b.pin("reflexBattery", METAL, 0.016 * k, 0.009 * k, -(halfW + f + 0.004 * k), bodyTo - 0.008 * k, winZ, "x");
+    b.pin("reflexBattery", METAL, 0.016 * k, 0.009 * k, -(halfW + f + 0.004 * k), bodyTo - 0.006, winZ - 0.012, "x");
     b.merge("reflex", node);
 
     // The dot IS the sight — there is nothing else to align, which is the one
@@ -893,9 +924,11 @@ export function buildOptics(
     // The housing: a shell of `FACETS` slabs about the sight axis, with a
     // heavier rim at each end. The bore is the sight picture — the rims are
     // sized OUTWARD from it so a wider rim never eats into what you can see.
-    b.shell("sightTube", POLYMER, BORE, WALL, 0.042 * k, winY, winZ);
-    b.shell("sightRimF", POLYMER, BORE + 0.003 * k, 0.009 * k, 0.011 * k, winY, winZ + 0.024 * k);
-    b.shell("sightRimR", POLYMER, BORE + 0.003 * k, 0.009 * k, 0.011 * k, winY, winZ - 0.024 * k);
+    // Its length is the saddle's, so it reads as a tube on a mount rather than
+    // a ring on a post.
+    b.shell("sightTube", POLYMER, BORE, WALL, 0.066 * k, winY, winZ);
+    b.shell("sightRimF", POLYMER, BORE + 0.003 * k, 0.009 * k, 0.011 * k, winY, winZ + 0.036 * k);
+    b.shell("sightRimR", POLYMER, BORE + 0.003 * k, 0.009 * k, 0.011 * k, winY, winZ - 0.036 * k);
     b.pin("elevTurret", METAL, 0.022 * k, 0.013 * k, 0, winY + rOut + 0.006 * k, winZ, "y");
     b.pin("elevCap", METAL, 0.016 * k, 0.006 * k, 0, winY + rOut + 0.016 * k, winZ, "y");
     b.pin("windTurret", METAL, 0.022 * k, 0.013 * k, rOut + 0.006 * k, winY, winZ, "x");
@@ -1041,10 +1074,10 @@ export function buildOptics(
     // with a steel lip on its mouth — standing off the objective's OUTER
     // radius, where the cone is still a few millimetres short of it at the
     // shade's far end, so the picture is the last section's as it always was.
-    b.shell("dot2Ocular", RUBBER, rOcular * 2, 0.004, 0.01, dot2Y, ocularZ + 0.001);
-    b.shell("dot2EyeTrim", METAL, rOcular * 2, 0.003, 0.003, dot2Y, ocularZ + 0.0075);
-    b.shell("dot2Shade", black, rObjective * 2, 0.0035, 0.014, dot2Y, objectiveZ + 0.006);
-    b.shell("dot2ShadeLip", METAL, rObjective * 2, 0.004, 0.003, dot2Y, objectiveZ + 0.0145);
+    b.shell("dot2Ocular", RUBBER, rOcular * 2, 0.003, 0.01, dot2Y, ocularZ + 0.001);
+    b.shell("dot2EyeTrim", METAL, rOcular * 2, 0.002, 0.003, dot2Y, ocularZ + 0.0075);
+    b.shell("dot2Shade", black, rObjective * 2, 0.0025, 0.012, dot2Y, objectiveZ + 0.005);
+    b.shell("dot2ShadeLip", METAL, rObjective * 2, 0.003, 0.0025, dot2Y, objectiveZ + 0.012);
 
     // The riser: a flat clamp foot on the rail, and one black slab from it up
     // to the tube whose top FOLLOWS the taper — the scope base's argument, so
@@ -1089,7 +1122,7 @@ export function buildOptics(
         [winZ + topFrontDz, yFront],
         [winZ + topRearDz, yRear],
       ],
-      0.028,
+      0.024,
       0.002,
     );
     // The clamp: a throw lever on the right, a thumb nut on the left and the
@@ -1104,9 +1137,9 @@ export function buildOptics(
     // collar the caps stand on.
     for (const dz of [-0.03, 0.02] as const) {
       const rRing = outerAt(dz);
-      b.shell("dot2Ring", black, rRing * 2, 0.004, 0.007, dot2Y, winZ + dz);
+      b.shell("dot2Ring", black, rRing * 2, 0.0025, 0.007, dot2Y, winZ + dz);
       for (const side of [-1, 1] as const) {
-        b.pin("dot2RingBolt", METAL, 0.005, 0.003, side * (rRing + 0.0055), dot2Y, winZ + dz);
+        b.pin("dot2RingBolt", METAL, 0.0045, 0.002, side * (rRing + 0.0035), dot2Y, winZ + dz);
       }
     }
     // A collar round the middle section, and the caps on it: black bodies with
@@ -1115,15 +1148,15 @@ export function buildOptics(
     //
     // **The caps' height is set by the EYEPIECE, not by the collar**: aimed,
     // the eye is `eyeDistance` behind the ocular and sees past the rubber's
-    // rim, and anything on the tube subtending more than that rim (0.119 rad
-    // at its flats) stands out round the picture. So each stack is 3 mm proud
-    // of the collar and tops out at 0.118 — body and cap from the tube's own
-    // radius — where 6 mm had put three knobs outside the ring at 12, 3 and 9.
+    // rim, and anything on the tube subtending more than that rim (0.120 rad
+    // at its flats) stands out round the picture as a knob. So each stack is
+    // under 3 mm proud of the collar and tops out at 0.118 — body and cap from
+    // the tube's own radius.
     const turretZ = winZ;
     const rCollar = outerAt(0);
-    b.shell("dot2Collar", black, rCollar * 2, 0.003, 0.02, dot2Y, turretZ);
-    const body = 0.0045;
-    const cap = 0.0015;
+    b.shell("dot2Collar", black, rCollar * 2, 0.0022, 0.02, dot2Y, turretZ);
+    const body = 0.0036;
+    const cap = 0.0014;
     b.pin("dot2Elev", black, 0.016, body, 0, dot2Y + rCollar + body / 2, turretZ, "y");
     b.pin("dot2ElevCap", METAL, 0.011, cap, 0, dot2Y + rCollar + body + cap / 2, turretZ, "y");
     b.pin("dot2Wind", black, 0.016, body, rCollar + body / 2, dot2Y, turretZ, "x");
@@ -1134,13 +1167,13 @@ export function buildOptics(
 
     // Three black posts with fine hashes, stopping well short of the axis: the
     // open centre is what keeps the dot the aim point.
-    const retZ = objectiveZ - 0.02;
-    const clearR = DOT2_CONE * (eyeDistance("greenDot") + retZ - ocularZ);
+    const retZ = winZ + DOT2_RET_DZ;
+    const clearR = DOT2_CONE * DOT2_RET_AT;
     postReticle(node, "dot2Posts", dot2Y, retZ, clearR, {
       gap: DOT2_GAP,
       line: DOT2_LINE,
       hashes: DOT2_HASHES,
-      margin: 0.002,
+      margin: 0.0015,
     });
 
     // The dot — green, on the axis, alone in the middle of the gap.
@@ -1432,10 +1465,9 @@ export function buildOptics(
    * reticle hung near the objective end.
    *
    * There is no glass and no post-process here — the eye genuinely looks down
-   * a hollow tube, and what it can see through it is set by the far rim. That
-   * is why the bore is half again the holo's: at 3.5x a narrow tube is a
-   * keyhole. The reticle's arms are cut to just inside that far rim, so they
-   * run out to the edge of the visible circle and stop.
+   * a hollow tube, and what it can see through it is set by the far rim. The
+   * reticle's arms are cut to just inside the cone, so they run out to the edge
+   * of the visible circle and stop.
    *
    * The slanted front is the silhouette: the prism is a square housing, the 6x a long
    * tube with a sunshade, and this a short body whose hood reaches furthest
@@ -1447,35 +1479,8 @@ export function buildOptics(
     foldedIrons(false);
     const ocularZ = winZ + SCOPE_OCULAR_DZ;
     const objectiveZ = winZ + SCOPE_OBJECTIVE_DZ;
-    const seg = (SCOPE_OBJECTIVE_DZ - SCOPE_OCULAR_DZ) / SCOPE_SECTIONS;
-    // The body, as steps that each just clear the cone at their own far rim.
-    // A section is limited by that rim and by nothing else — its near end is
-    // always wider than the cone needs there — so the staircase circumscribes
-    // the cone and the sight picture is the last section's.
-    // A section's outer radius is its FAR rim's — which is the radius the
-    // whole section carries, so anything clamped to or standing on the tube at
-    // `dz` has to be sized against the section `dz` falls in, not against the
-    // cone where it happens to sit.
-    const outerAt = (dz: number): number => {
-      const i = Math.min(
-        SCOPE_SECTIONS,
-        Math.max(1, Math.ceil((dz - SCOPE_OCULAR_DZ) / seg)),
-      );
-      return scopeBore(SCOPE_OCULAR_DZ + i * seg) / 2 + SCOPE_WALL;
-    };
-    for (let i = 0; i < SCOPE_SECTIONS; i++) {
-      const far = SCOPE_OCULAR_DZ + seg * (i + 1);
-      b.shell(
-        "scopeTube",
-        black,
-        scopeBore(far),
-        SCOPE_WALL,
-        seg,
-        scopeY,
-        winZ + far - seg / 2,
-        TUBE_SIDES,
-      );
-    }
+    const outerAt = steppedOuter(SCOPE_STEPS, scopeBore, SCOPE_WALL);
+    steppedTube("scopeTube", SCOPE_OCULAR_DZ, SCOPE_STEPS, scopeBore, SCOPE_WALL, scopeY);
     const rOcular = outerAt(SCOPE_OCULAR_DZ);
     const rObjective = outerAt(SCOPE_OBJECTIVE_DZ);
     // The eyepiece: a rubber lip, a short sleeve and a fine steel line where
@@ -1483,18 +1488,18 @@ export function buildOptics(
     // narrow the picture. They butt end to end rather than overlapping, and
     // nothing reaches further back than the lip — that end is what the near
     // plane is arguing with.
-    b.shell("scopeEyeLip", RUBBER, rOcular * 2, 0.008, 0.004, scopeY, ocularZ - 0.01, TUBE_SIDES);
-    b.shell("scopeOcular", POLYMER, rOcular * 2, 0.006, 0.016, scopeY, ocularZ, TUBE_SIDES);
-    b.shell("scopeEyeTrim", METAL, rOcular * 2, 0.004, 0.004, scopeY, ocularZ + 0.01, TUBE_SIDES);
-    b.shell("scopeBellTrim", METAL, rObjective * 2, 0.003, 0.004, scopeY, objectiveZ - 0.003, TUBE_SIDES);
+    b.shell("scopeEyeLip", RUBBER, rOcular * 2, 0.0045, 0.004, scopeY, ocularZ - 0.007, TUBE_SIDES);
+    b.shell("scopeOcular", POLYMER, rOcular * 2, 0.0035, 0.013, scopeY, ocularZ + 0.0015, TUBE_SIDES);
+    b.shell("scopeEyeTrim", METAL, rOcular * 2, 0.0025, 0.003, scopeY, ocularZ + 0.0095, TUBE_SIDES);
+    b.shell("scopeBellTrim", METAL, rObjective * 2, 0.002, 0.003, scopeY, objectiveZ - 0.0025, TUBE_SIDES);
     // The slant-cut hood: the objective section's wall carried forward, each
     // facet as long as its height on the ring asks — `hoodTop` over the crown,
     // `hoodFoot` under it, and a cosine between — so its mouth is one raked
     // plane stepped in eighteen. It stands off the objective's OUTER radius,
-    // and at its longest the cone has only reached 3.8 mm short of that.
-    const hoodTop = 0.032;
-    const hoodFoot = 0.006;
-    const hoodWall = 0.005;
+    // and at its longest the cone is still inside that.
+    const hoodTop = 0.026;
+    const hoodFoot = 0.005;
+    const hoodWall = SCOPE_HOOD_WALL;
     const hoodMid = rObjective + hoodWall / 2;
     const hoodFacet = 2 * (rObjective + hoodWall) * Math.tan(Math.PI / TUBE_SIDES);
     for (let i = 0; i < TUBE_SIDES; i++) {
@@ -1517,10 +1522,10 @@ export function buildOptics(
     // the hood. Its underside is a straight line from one section's top to the
     // next section's — the base's argument below, upside down: both ends stand
     // a wall outside the cone and both are straight in z, so all of it does.
-    const ribRear = 0.018;
+    const ribRear = 0.012;
     const ribFront = SCOPE_OBJECTIVE_DZ - 0.004;
     const ribUnder = (dz: number): number => scopeY + outerAt(dz) - 0.0005;
-    const ribH = 0.007;
+    const ribH = 0.005;
     b.slab(
       "scopeRib",
       black,
@@ -1530,8 +1535,8 @@ export function buildOptics(
         [winZ + ribFront - 0.006, ribUnder(ribFront) + ribH],
         [winZ + ribRear + 0.004, ribUnder(ribRear) + ribH],
       ],
-      0.012,
-      0.002,
+      0.009,
+      0.0015,
     );
     // The base: one flat-bottomed slab whose top is a straight line from the
     // underside of one section to the underside of another, so it FOLLOWS the
@@ -1561,12 +1566,12 @@ export function buildOptics(
     }
     // Low caps on the crown and the right flank — a combat optic is zeroed and
     // left, and an ACOG's adjusters sit under caps rather than in turrets.
-    const turretZ = winZ + 0.005;
-    const rTurret = outerAt(0.005);
-    b.pin("scopeElev", black, 0.018, 0.008, 0, scopeY + rTurret + 0.004, turretZ, "y");
-    b.pin("scopeElevCap", METAL, 0.013, 0.003, 0, scopeY + rTurret + 0.0095, turretZ, "y");
-    b.pin("scopeWind", black, 0.018, 0.008, rTurret + 0.004, scopeY, turretZ, "x");
-    b.pin("scopeWindCap", METAL, 0.013, 0.003, rTurret + 0.0095, scopeY, turretZ, "x");
+    const turretZ = winZ;
+    const rTurret = outerAt(0);
+    b.pin("scopeElev", black, 0.018, 0.005, 0, scopeY + rTurret + 0.0025, turretZ, "y");
+    b.pin("scopeElevCap", METAL, 0.013, 0.002, 0, scopeY + rTurret + 0.006, turretZ, "y");
+    b.pin("scopeWind", black, 0.018, 0.005, rTurret + 0.0025, scopeY, turretZ, "x");
+    b.pin("scopeWindCap", METAL, 0.013, 0.002, rTurret + 0.006, scopeY, turretZ, "x");
     b.merge("scope", node);
 
     // The reticle: three fine black posts with hashes, and a very small black
@@ -1574,13 +1579,13 @@ export function buildOptics(
     // posts run to just inside the CONE at the reticle's own depth, not to the
     // tube wall beside it: the visible circle is the cone's, and a wall this
     // far up the flare is well outside it.
-    const retZ = objectiveZ - 0.035;
-    const clearR = SCOPE_CONE * (eyeDistance("scope") + retZ - ocularZ);
+    const retZ = winZ + SCOPE_RET_DZ;
+    const clearR = SCOPE_CONE * SCOPE_RET_AT;
     postReticle(node, "scopeReticle", scopeY, retZ, clearR, {
       gap: SCOPE_RET_GAP,
       line: SCOPE_RET_LINE,
       hashes: SCOPE_RET_HASHES,
-      margin: 0.004,
+      margin: 0.0025,
       dot: SCOPE_RET_DOT,
     });
 
@@ -1608,64 +1613,32 @@ export function buildOptics(
     foldedIrons(false);
     const ocularZ = winZ + LONG_OCULAR_DZ;
     const objectiveZ = winZ + LONG_OBJECTIVE_DZ;
-    const seg = (LONG_OBJECTIVE_DZ - LONG_OCULAR_DZ) / LONG_SECTIONS;
-    /** The radius a section carries — its FAR rim's. See `outerAt` in the scope. */
-    const outerAt = (dz: number): number => {
-      const i = Math.min(
-        LONG_SECTIONS,
-        Math.max(1, Math.ceil((dz - LONG_OCULAR_DZ) / seg)),
-      );
-      return longBore(LONG_OCULAR_DZ + i * seg) / 2 + LONG_WALL;
-    };
-    for (let i = 0; i < LONG_SECTIONS; i++) {
-      const far = LONG_OCULAR_DZ + seg * (i + 1);
-      b.shell(
-        "longTube",
-        black,
-        longBore(far),
-        LONG_WALL,
-        seg,
-        longY,
-        winZ + far - seg / 2,
-        TUBE_SIDES,
-      );
-    }
+    const outerAt = steppedOuter(LONG_STEPS, longBore, LONG_WALL);
+    steppedTube("longTube", LONG_OCULAR_DZ, LONG_STEPS, longBore, LONG_WALL, longY);
     const rOcular = outerAt(LONG_OCULAR_DZ);
     const rObjective = outerAt(LONG_OBJECTIVE_DZ);
     // Rubber cup, eyepiece sleeve and the magnification ring, butted end to
-    // end. The cup is the prism's part for the opposite reason: there it
-    // stands for an eye box a shooter has to find, and here for the longest
-    // relief in the table — a cup is what says the weapon is meant to be fired
-    // from behind the glass rather than pressed against it. It reaches no
-    // further back than it always did, which is the near plane's business.
-    b.shell("longCup", RUBBER, rOcular * 2, 0.005, 0.01, longY, ocularZ - 0.017, TUBE_SIDES);
-    b.shell("longOcular", black, rOcular * 2, 0.008, 0.03, longY, ocularZ + 0.003, TUBE_SIDES);
-    b.shell("longPower", METAL, rOcular * 2, 0.005, 0.012, longY, ocularZ + 0.028, TUBE_SIDES);
-    // The bell, with a silver band behind it — the accent that reads first.
-    b.shell("longBell", black, rObjective * 2, 0.007, 0.026, longY, objectiveZ + 0.013, TUBE_SIDES);
-    b.shell("longBand", silver, rObjective * 2, 0.003, 0.005, longY, objectiveZ - 0.0035, TUBE_SIDES);
-    // The sunshade: a plain thin tube standing off the BELL's outer radius and
-    // reaching forward past it. It is the one part of this sight that is not
-    // about what the shooter sees through it — it is about what the sun does to
-    // the glass — and it is the cue that reads at a glance as an optic set up
-    // for one shot at long range.
-    b.shell(
-      "longShade",
-      black,
-      rObjective * 2 + 0.004,
-      0.004,
-      0.05,
-      longY,
-      objectiveZ + 0.052,
-      TUBE_SIDES,
-    );
+    // end. The sleeve is what makes the eyepiece the stouter end of the main
+    // tube, as a telescopic sight's is; nothing reaches further back than the
+    // cup, which is the near plane's business.
+    b.shell("longCup", RUBBER, rOcular * 2, 0.004, 0.008, longY, ocularZ - 0.01, TUBE_SIDES);
+    b.shell("longOcular", black, rOcular * 2, 0.0055, 0.034, longY, ocularZ + 0.011, TUBE_SIDES);
+    b.shell("longPower", METAL, rOcular * 2, 0.0045, 0.011, longY, ocularZ + 0.0335, TUBE_SIDES);
+    b.shell("longNeck", black, rOcular * 2, 0.003, 0.026, longY, ocularZ + 0.052, TUBE_SIDES);
+    // The bell's lip, with a silver band behind it — the accent that reads first.
+    b.shell("longBell", black, rObjective * 2, LONG_BELL_WALL, 0.02, longY, objectiveZ - 0.006, TUBE_SIDES);
+    b.shell("longBand", silver, rObjective * 2, 0.002, 0.004, longY, objectiveZ - 0.018, TUBE_SIDES);
+    // The sunshade: a plain thin tube reaching forward past the bell. It is the
+    // one part of this sight that is not about what the shooter sees through
+    // it — it is about what the sun does to the glass — and it is the cue that
+    // reads at a glance as an optic set up for one shot at long range.
+    b.shell("longShade", black, rObjective * 2 - 0.001, 0.0025, 0.036, longY, objectiveZ + 0.022, TUBE_SIDES);
     // Two separate rings, each on a tapered tower: the tube has to stand clear
-    // of the receiver at its fattest, not at its thinnest, so these are the
-    // tallest mounts in the kit — and a tower that narrows toward its ring is
-    // what keeps that height from reading as a block.
-    const ringWall = 0.006;
+    // of the receiver at its fattest, not at its thinnest, and a tower that
+    // narrows toward its ring is what keeps that height from reading as a block.
+    const ringWall = 0.004;
     const baseBottom = mount.railTop - 0.003;
-    for (const dz of [-0.05, 0.075] as const) {
+    for (const dz of [-0.045, 0.058] as const) {
       const z = winZ + dz;
       const rRing = outerAt(dz);
       const baseTop = longY - rRing - ringWall + 0.0005;
@@ -1673,16 +1646,16 @@ export function buildOptics(
         "longRingBase",
         METAL,
         [
-          [z - 0.017, baseBottom],
-          [z + 0.017, baseBottom],
-          [z + 0.009, baseTop],
-          [z - 0.009, baseTop],
+          [z - 0.014, baseBottom],
+          [z + 0.014, baseBottom],
+          [z + 0.0075, baseTop],
+          [z - 0.0075, baseTop],
         ],
-        0.03,
-        0.003,
+        0.028,
+        0.002,
       );
       b.pin("longRingBolt", METAL, 0.007, 0.036, 0, mount.railTop + 0.006, z);
-      b.shell("longRing", METAL, rRing * 2, ringWall, 0.018, longY, z, TUBE_SIDES);
+      b.shell("longRing", METAL, rRing * 2, ringWall, 0.015, longY, z, TUBE_SIDES);
     }
     // Exposed target turrets — tall, slim and silver-capped, which is the one
     // place this differs from the scope in KIND rather than in size. A capped
@@ -1691,22 +1664,20 @@ export function buildOptics(
     // this was drawn for is fired at.
     const turretZ = winZ + 0.012;
     const rTurret = outerAt(0.012);
-    b.pin("longElev", black, 0.026, 0.02, 0, longY + rTurret + 0.01, turretZ, "y");
-    b.pin("longElevCap", silver, 0.022, 0.006, 0, longY + rTurret + 0.023, turretZ, "y");
-    b.pin("longWind", black, 0.026, 0.02, rTurret + 0.01, longY, turretZ, "x");
-    b.pin("longWindCap", silver, 0.022, 0.006, rTurret + 0.023, longY, turretZ, "x");
-    b.pin("longFocus", black, 0.032, 0.012, -(rTurret + 0.006), longY, turretZ, "x");
-    b.pin("longFocusCap", silver, 0.014, 0.004, -(rTurret + 0.014), longY, turretZ, "x");
+    b.pin("longElev", black, 0.026, 0.015, 0, longY + rTurret + 0.0075, turretZ, "y");
+    b.pin("longElevCap", silver, 0.022, 0.004, 0, longY + rTurret + 0.017, turretZ, "y");
+    b.pin("longWind", black, 0.026, 0.015, rTurret + 0.0075, longY, turretZ, "x");
+    b.pin("longWindCap", silver, 0.022, 0.004, rTurret + 0.017, longY, turretZ, "x");
+    b.pin("longFocus", black, 0.028, 0.009, -(rTurret + 0.0045), longY, turretZ, "x");
+    b.pin("longFocusCap", silver, 0.014, 0.003, -(rTurret + 0.0105), longY, turretZ, "x");
     // A throw lever on the magnification ring — the one control on this sight a
     // shooter reaches for with the weapon still shouldered. Sized OUTWARD from
     // the ring's own outer radius, exactly as the turrets and the sunshade
-    // are, and for the reason those say so out loud: authored at a fixed x it
-    // once hung THROUGH the tube wall and into the sight picture — a block of
-    // metal jutting in from the right, on the one optic whose whole job is an
-    // uncluttered field. Its inner face is now a millimetre outside the ring.
-    const leverZ = ocularZ + 0.028;
-    const rLever = outerAt(LONG_OCULAR_DZ + 0.028) + 0.005;
-    b.box("longLever", silver, 0.01, 0.022, 0.01, rLever + 0.006, longY + 0.006, leverZ);
+    // are: authored at a fixed x it can hang THROUGH the tube wall and into the
+    // sight picture, a block of metal jutting in from the right.
+    const leverZ = ocularZ + 0.0335;
+    const rLever = rOcular + 0.0045;
+    b.box("longLever", silver, 0.007, 0.012, 0.008, rLever + 0.0035, longY + 0.004, leverZ);
     b.merge("longScope", node);
 
     // The reticle: a fine full crosshair, a floating centre dot, and two
@@ -1718,10 +1689,10 @@ export function buildOptics(
     // does through the irons, so there is room around it for the marks to mean
     // something — which is a claim about the reticle's WEIGHT and not only
     // about its shape, and `LONG_RET_ARM` is where that is priced.
-    const retZ = objectiveZ - 0.075;
-    const clearR = LONG_CONE * (eyeDistance("longScope") + retZ - ocularZ);
-    const armIn = 0.005;
-    const armOut = clearR - 0.004;
+    const retZ = winZ + LONG_RET_DZ;
+    const clearR = LONG_CONE * LONG_RET_AT;
+    const armIn = clearR * 0.12;
+    const armOut = clearR * 0.91;
     const armLen = armOut - armIn;
     const armMid = (armIn + armOut) / 2;
     const bars: Part[] = [];
@@ -1757,8 +1728,7 @@ export function buildOptics(
     b.lit(segmentOf(`${prefix}_longReticle`, mergeParts(bars)), node);
 
     // The ocular rim, as on the scope: a sight's eye relief is measured to the
-    // glass the eye goes behind, and here it is the number the camera's near
-    // plane is arguing with — see `CONFIG.sights.longScope.eyeRelief`.
+    // glass the eye goes behind.
     return new Vector3(0, longY, ocularZ);
   };
 

@@ -46,27 +46,18 @@ export const sights = {
      *
      * This is half of a PAIR — `optics.ts` measures every dimension of the
      * sight against it, so the two only mean anything together. What the
-     * eye sees through a sight is an angle: shorten this and shrink the
-     * optic by the same factor, and the sight picture is identical while
-     * the thing on the weapon is smaller. That is exactly what was done to
-     * the original three, which had been sized for an eye held so far back
-     * that the optics came out wider than the receiver they stood on.
-     * Changing one of the two alone re-sizes the picture instead.
+     * eye sees through a sight is an angle: shorten this and the optic comes
+     * down by the same factor, the sight picture is identical, and the thing
+     * on the weapon is smaller. **So this is the number that sets how BIG an
+     * optic is**, and each is the one that brings its optic to the size of
+     * the real thing at the kit's 1.4 units a metre (`docs/weapons.md` has
+     * the table). It is not the near plane's number:
+     * `viewmodel.adsNearest` holds the eyepiece clear of that whatever this
+     * says.
      *
-     * **It was done a second time to this sight, the irons and the holo**,
-     * whose reliefs were a rifle's length (0.28, 0.33 and 0.38): the optics
-     * came out two to three times the size of the real thing against the
-     * weapon, and the weapon was aimed at arm's length. `optics.ts` scales
-     * those three off these numbers (`DRAWN_AT`), so moving one of them now
-     * moves the sight with it and leaves the picture alone. The irons stop at
-     * 0.24 for a reason of their own: nearer, the rifle's eye sits OVER its
-     * moulded cheek riser, and the riser's top is a lit shelf under the ring.
-     *
-     * The shortest here, and that is what makes this a mini dot rather than
-     * a small holo: the whole assembly is measured against it, so an eye
-     * held closer buys the same window on a smaller sight.
+     * An RMR's: a 24 x 19 mm window on a body 30 mm wide.
      */
-    eyeRelief: 0.18,
+    eyeRelief: 0.124,
     adsSpeedMult: 1.15,
   },
   /**
@@ -78,7 +69,11 @@ export const sights = {
   iron: {
     name: "Iron",
     magnification: 1.35,
-    /** See `reflex.eyeRelief` — the pairing every dimension is measured against. */
+    /**
+     * See `reflex.eyeRelief`. The irons stop here for a reason of their own:
+     * nearer, the rifle's eye sits OVER its moulded cheek riser, and the
+     * riser's top is a lit shelf under the ring.
+     */
     eyeRelief: 0.24,
     /** Multiplier on `camera.adsBlendSpeed` — how fast it comes up. */
     adsSpeedMult: 1.2,
@@ -87,7 +82,8 @@ export const sights = {
   holo: {
     name: "Holo",
     magnification: 1.6,
-    eyeRelief: 0.24,
+    /** A tube dot's: a 28 mm window in a housing 36 mm across. */
+    eyeRelief: 0.205,
     adsSpeedMult: 1,
   },
   /**
@@ -101,11 +97,11 @@ export const sights = {
     name: "Green Dot",
     magnification: 2,
     /**
-     * Short, for the prism's reason: the whole body is measured against it, so
-     * this is what keeps a 2x optic to a stub on the rail. The near plane is
-     * nowhere close — `zoomComp` at 2x is 0.8, so the stand-off is 0.16 m.
+     * Under the prism's, because a 2x carries less glass than a 2.5x and has
+     * to be the smaller of the two on the rail: 40 mm across at the shade,
+     * against the prism's 47.
      */
-    eyeRelief: 0.2,
+    eyeRelief: 0.124,
     adsSpeedMult: 0.94,
   },
   /**
@@ -121,10 +117,8 @@ export const sights = {
      * Short, and shorter than the picture alone would ask for. A prism is
      * built around a glass block rather than a long air path, and it is the
      * eye relief that pays for that: it is what keeps a 2.5x optic to a body
-     * the length of the receiver's ejection port rather than a second scope.
-     * It came in from 0.18, and it is under the scope's, which the near plane
-     * allows only because the magnification is lower: `zoomComp` at 2.5x is
-     * 0.64, so the stand-off is 10.2 cm against the scope's 7.8.
+     * the length of the receiver's ejection port rather than a second scope —
+     * 47 mm across and 71 long, a Primary Arms SLx's.
      */
     eyeRelief: 0.16,
     adsSpeedMult: 0.88,
@@ -139,19 +133,15 @@ export const sights = {
     name: "Scope",
     magnification: 3.5,
     /**
-     * Short, and that is what makes it a scope rather than a pipe. The eye
-     * looks down a real hollow tube here, so how much of the frame is clear
-     * is set by the far rim's angular size — pull the eye back and the rim
-     * shrinks until the sight picture is a keyhole, or the tube has to grow
-     * to hold it, which is what made this one a drainpipe. Close in, the
-     * near rim passes off the top and bottom of the screen and what is left
-     * is a magnified circle in a dark surround.
+     * Short, and that is what makes it an ACOG rather than a drainpipe. The eye
+     * looks down a real hollow tube here, so the front rim has to be as wide
+     * as the view cone is where it stands: an eye held further back needs a
+     * fatter tube for the same picture. Here the bell is 43 mm across.
      *
-     * The floor under it is the camera's near plane (`CameraSystem` sets
-     * 0.05): this is scaled by `zoomComp` before it becomes a stand-off, so
-     * the eyepiece sits about 0.07 m out and any less would clip it open.
+     * The shortest there is: `viewmodel.adsNearest` exactly, and the aimed
+     * weapon is only ever drawn smaller than it is, never larger.
      */
-    eyeRelief: 0.17,
+    eyeRelief: 0.078,
     adsSpeedMult: 0.75,
   },
   /**
@@ -167,28 +157,14 @@ export const sights = {
    * which is why `swayMult` on the weapon this was built for is the lowest in
    * the game. Bring it up in a room and you are looking at a wall.
    *
-   * **Its `eyeRelief` is the longest in the table and that is a constraint
-   * rather than a style.** The aimed stand-off is `eyeRelief * zoomComp` and
-   * `zoomComp` falls as the magnification rises (`viewmodel.adsMagReference` /
-   * 6 = 0.267 here, against the 3.5x's 0.457), so the same 0.17 the scope uses
-   * would put the eyepiece 0.045 m from the camera — INSIDE `CameraSystem`'s
-   * 0.05 near plane, which clips the ocular open and turns the tube into a
-   * hole. At 0.22 the eyepiece sits at 0.0587 m — measured, not derived — with
-   * the geometry behind the sight centre clearing the plane by a comfortable
-   * margin. Anything that raises the magnification without raising this breaks
-   * the picture silently.
-   *
-   * The long relief is also what makes the OPTIC the biggest thing in the kit:
-   * every dimension in `optics.ts` is measured against `eyeDistance`, so an eye
-   * held further back buys the same angular picture on a larger sight. That is
-   * the honest way round — this is the one optic that should look like it
-   * weighs something.
+   * It is the biggest thing bolted to any weapon here and it is still only a
+   * 6x42's size: 57 mm across the bell, 34 at the tube, 29 cm long.
    */
   longScope: {
     name: "Long Scope",
     magnification: 6,
-    /** See the entry above: this is the near plane's number, not a taste. */
-    eyeRelief: 0.22,
+    /** See `reflex.eyeRelief`. */
+    eyeRelief: 0.093,
     /** The slowest optic here by a distance, and the pair with the sniper's own
      *  0.5 is the slowest thing in the game into the shoulder. */
     adsSpeedMult: 0.62,

@@ -111,7 +111,7 @@ const SECTIONS: ReadonlyArray<readonly [FinishGroup, string]> = [
   ["brass", BRASS],
 ];
 
-/** What each group is made of, whatever a finish paints it. An optic's own colours are all housings. */
+/** What each group is made of, whatever a finish paints it. An optic's own colours say it themselves (`paint`). */
 const GROUP_SURFACE: Record<FinishGroup, SurfaceKind> = {
   body: "gunmetal",
   polymer: "polymer",
@@ -503,7 +503,7 @@ export class WeaponBuild {
    * Colours outside `SECTIONS`, by hex, with the group name `merge` gives
    * them and whether they take the fittings' gloss — see `paint`.
    */
-  private readonly paints = new Map<string, { name: string; glossy: boolean }>();
+  private readonly paints = new Map<string, { name: string; glossy: boolean; surface: SurfaceKind }>();
 
   constructor(
     private readonly mats: CelMaterialFactory,
@@ -555,9 +555,12 @@ export class WeaponBuild {
    * keeps that true by construction rather than by where `takeFinish` is
    * called. A colour already in `SECTIONS` is ignored here, so it can never be
    * merged twice.
+   *
+   * `surface` is what it is made of, for the marks painted on it up close
+   * (`world/surfaceKinds.ts`): a housing's gunmetal unless it says otherwise.
    */
-  paint(name: string, color: string, glossy = false): string {
-    if (!SECTIONS.some(([, c]) => c === color)) this.paints.set(color, { name, glossy });
+  paint(name: string, color: string, glossy = false, surface: SurfaceKind = "gunmetal"): string {
+    if (!SECTIONS.some(([, c]) => c === color)) this.paints.set(color, { name, glossy, surface });
     return color;
   }
 
@@ -834,7 +837,7 @@ export class WeaponBuild {
         merged.material = parts[0].material;
       }
       merged.name = meshName;
-      merged.surface = GROUP_SURFACE[name as FinishGroup] ?? "gunmetal";
+      merged.surface = this.paints.get(color)?.surface ?? GROUP_SURFACE[name as FinishGroup];
       this.view.hang(merged, parent);
       if (finished) this.finish.push({ mesh: merged, group: name as FinishGroup });
       out.push(merged);

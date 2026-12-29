@@ -41,6 +41,23 @@ export const viewmodel = {
    */
   adsMagReference: 1.6,
   /**
+   * The nearest an aimed sight may stand to the eye (m), whatever its
+   * magnification and its `eyeRelief` come to: `entities/sights.ts` stops the
+   * shrink above here. **The near plane's number** (`CameraSystem`'s `minZ`,
+   * 0.05, and the 2 cm of rubber and kick between them), and stating it here
+   * is what lets `sights[id].eyeRelief` be the size of the optic and nothing
+   * else — the shrink is about the eye, so where it stops shows in no picture.
+   */
+  adsNearest: 0.078,
+  /**
+   * The eye relief the additive pose (sway, bob, the kick) is authored for (m).
+   * At a sight held nearer than this the same movement is a bigger angle, a
+   * shift and a tilt alike, so both come down by the ratio
+   * (`SightSetup.offsetComp` and `turnComp`): a flick or a round swings a
+   * scope's bore off the axis no further than it swings a dot's window.
+   */
+  adsPoseReference: 0.24,
+  /**
    * Hip-fire pose: sight ~30% right and ~22% down, muzzle turned inboard.
    *
    * The stand-off is what says whether the weapon is HELD or held OUT. At

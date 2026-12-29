@@ -44,9 +44,18 @@ export interface SightSetup {
   /**
    * Uniform scale applied to the whole viewmodel while aimed, cancelling the
    * part of the magnification past `viewmodel.adsMagReference`. 1 for anything
-   * at or below the reference. See that field for why this is safe.
+   * at or below the reference, and never so small that the sight comes nearer
+   * the eye than `viewmodel.adsNearest`. See those two for why this is safe.
    */
   zoomComp: number;
+  /**
+   * What the additive pose is scaled by while aimed, never more than 1: its
+   * SHIFTS by the sight's stand-off over the relief they are authored for
+   * (`viewmodel.adsPoseReference`), and its TURNS by the relief itself, since
+   * what a turn moves the sight by has the weapon's scale in it already.
+   */
+  offsetComp: number;
+  turnComp: number;
 }
 
 /**
@@ -57,7 +66,9 @@ export interface SightSetup {
 export function sightSetup(id: SightId): SightSetup {
   const s = CONFIG.sights[id];
   const c = CONFIG.camera;
+  const v = CONFIG.viewmodel;
   const mag = s.magnification;
+  const zoomComp = Math.min(1, Math.max(v.adsMagReference / mag, v.adsNearest / s.eyeRelief));
   return {
     id,
     name: s.name,
@@ -70,6 +81,8 @@ export function sightSetup(id: SightId): SightSetup {
     stickMult: c.adsLookStick / mag,
     blendSpeed: c.adsBlendSpeed * s.adsSpeedMult,
     eyeRelief: s.eyeRelief,
-    zoomComp: Math.min(1, CONFIG.viewmodel.adsMagReference / mag),
+    zoomComp,
+    offsetComp: Math.min(1, (s.eyeRelief * zoomComp) / v.adsPoseReference),
+    turnComp: Math.min(1, s.eyeRelief / v.adsPoseReference),
   };
 }

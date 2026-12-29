@@ -1557,9 +1557,14 @@ is one machine's:
   RETIRED and cannot be run as written**: it picks the viewmodel's MESHES
   through `scene.pickWithRay`, and since `BABYLON_EXIT.md` X4.3d no viewmodel
   part is a mesh (a SEGMENT of one kit, `render/ViewDraw.ts`) and since X6.1h
-  there is no scene to pick through. No replacement is written: one owes a ray
-  test against the weapon kit's own triangles, which nothing in the tree
-  offers. It is kept as the record of what the method found and of the traps a
+  there is no scene to pick through. No replacement is in the tree: one owes a
+  ray test against the weapon kit's own triangles. **Neither a browser nor a round is needed for one**: build each weapon in
+  Node as `npm run hands` does (`scripts/lib/handJobs.mjs`: `ssrLoadModule`, a
+  stub factory, `ViewTree.seal`), put every segment that is not under another
+  sight's joint through `tree.world`, and test the rays against those triangles.
+  All forty-two rail combinations take twenty seconds, and widening the cone by
+  a third is the control: the rail has to come into it. The method below is
+  kept as the record of what it found and of the traps a
   successor still owes — the other five sights excluded, a disc dense enough
   for a wedge, the names read rather than the count. `optics.ts`'s
   `ironSightFloor` keeps geometry out of the aperture; what proves it is a grid
