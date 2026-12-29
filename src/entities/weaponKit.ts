@@ -40,8 +40,9 @@
  *   faceted slab rings (`shell`) for exactly that reason.
  * - A colour absent from `SECTIONS` is silently never merged: anything handed
  *   to `collect` has to appear there, or have been named by `paint` first.
- *   `paint` is for OPTICS — a colour an optic wears that no weapon does — and
- *   a painted group is never a finish part, so no finish can reach it.
+ *   `paint` is for what is no weapon's colour — an optic's housing, the DMR's
+ *   black magazine and bipod — and a painted group is never a finish part, so no finish
+ *   can reach it.
  * - A colour group is also the unit a FINISH repaints, so `merge` records
  *   which group each merged mesh came from and `takeFinish` hands the list
  *   back at the seam between the weapon and its optics. What `collect`
@@ -79,10 +80,9 @@ export const POLYMER = "#1d232c"; // lower receiver, grip, magazine, handguard, 
 export const METAL = "#454e5e"; // rails, sights, charging handle, small fittings
 export const RUBBER = "#15181d"; // the contact surfaces: butt pad, grip cap, foregrip
 /**
- * Cartridge brass — the LMG's exposed belt and the rounds seen through the
- * DMR's magazine window, and nothing else in the kit. Every other weapon keeps
- * its ammunition out of sight, so this group is empty there and `merge` simply
- * skips it.
+ * Cartridge brass — the LMG's exposed belt, and nothing else in the kit. Every
+ * other weapon keeps its ammunition out of the open, so this group is empty there
+ * and `merge` simply skips it.
  *
  * A colour of its own rather than METAL, because it is the one part of a weapon
  * that is not part of the weapon: brass has to read as loose rounds hanging off
@@ -546,9 +546,10 @@ export class WeaponBuild {
 
   /**
    * Names a colour outside `SECTIONS` so `merge` will merge it, and returns the
-   * colour so a builder can hold it as a constant. What it is FOR is the
-   * optics: each sight wears a housing colour of its own so the kit's glass
-   * is not five tubes in the rifle's black, and those colours are no weapon's.
+   * colour so a builder can hold it as a constant. What it is FOR is what no
+   * finish may repaint: the optics, each in a housing colour of its own so the
+   * kit's glass is not five tubes in the rifle's black, and the DMR's black
+   * magazine and bipod.
    *
    * A painted group is merged into one mesh per colour like any other, but it
    * is NOT a `FinishPart` — an optic is never repainted by a finish, and this

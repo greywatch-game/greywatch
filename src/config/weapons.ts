@@ -795,7 +795,7 @@ export const weapons = {
     bloomMult: 1.5,
     adsSpeedMult: 0.7,
     /** The butt in the shoulder (`rifle.hipZ`). */
-    hipZ: 0.015,
+    hipZ: 0.039,
     hipY: 0,
     hipYaw: 0,
     /**
