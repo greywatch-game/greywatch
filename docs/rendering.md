@@ -7311,6 +7311,20 @@ on with the Painted detail setting and off with it.
   does (`perturbNormal`), so what it draws is hard steps of the frame's own light. Every
   shadow lookup keeps the geometry's facet: the relief is a fiction, and a lookup pushed
   along it leaks light at its edges.
+- **It has DEPTH, and the eye's ray is what finds it.** A slope turns the light and hides
+  nothing, so a patch of bare brick was a sticker on a sheet. The sheet is the TOP, as it is
+  for the ground (`reliefParallax`), and all of it is carved in, so nothing stands proud of
+  the mesh that the depth buffer and the ink know. Where the coat has gone the look goes on
+  in until it meets the coat's broken side or the brick `coat.thick` behind, marched and then
+  halved in on, since the edge is a noise. A joint is a slot with straight walls and a brick
+  whose face has gone is a box, so where a look meets either is worked out and costs no march.
+  The shade each throws is the same question asked toward the light. What the depth moves
+  is put away with the size of a pixel and not with the distance, there being no mip chain
+  to have flattened it first. The **Ground relief** setting stops the look
+  (`reliefMarch`) and leaves the slopes and the shades.
+- **The broken side is measured off ONE slope** (`coatOver`), never the slope at the pixel:
+  that is another number in every triangle, so a depth made of it is torn along each line of
+  the lattice, and a look through the tear draws a patch of dots.
 - **What breaks has straight edges.** The coat's outline is a contour of `chipped`, a noise
   on a lattice of triangles with a plane over each, so its contours are straight lines and
   its slope is exact and one a triangle. A smooth noise's contours are round, and a wall of
@@ -7338,16 +7352,18 @@ on with the Painted detail setting and off with it.
   built of (`kit/city/car.ts`' `coachwork`).
 
 **Does it crawl?** The camera crept 11 mm a frame over nine frames, 1080p, counting pixels
-that went up and back by more than 12 of 255: a brick gable at 25 m 0.24% (0.18% without
-relief or marks), a depot wall from 10 to 40 m 0.17% (0.13%), a row of mud houses 1.84%
-(0.71%), and the cobbles in that same shot 2.0 to 2.2%.
+that went up and back by more than 12 of 255: a brick gable at 25 m 0.24% (0.20% without
+relief or marks), a depot wall from 10 to 40 m 0.11% (0.26%), a row of mud houses 1.69%
+(0.67%), a broken patch of mud 3 m off 2.48% (0.06%), and the cobbles in the row's shot 2.0
+to 2.2%.
 
 **What it costs**, on the RTX box, the relief alone against the marks without it, one page,
-interleaved, lower quartiles: `gpu.frame` at 3840x2160 and render scale 1 rises 0.05 ms down
-a street of Sarab and 0.17 ms with a mud wall filling the frame (5.3 ms), and 0.10 ms with
-Coldharbour's brick doing so (7.8 ms). Gathering the walls is 0.1 s of Sarab's build
-and less elsewhere. No phone has been measured, and a finger's machine has it off by
-default with the marks.
+interleaved, lower quartiles: `gpu.frame` at 3840x2160 and render scale 1 rises 0.09 ms down
+a street of Sarab and 0.25 ms with a mud wall filling the frame (5.3 ms), and 0.13 ms with
+Coldharbour's brick doing so (7.9 ms). The depth is a third of the first two. **Read the card's
+clock beside it**: a run begun on an idle card read 15 ms for that same wall. Gathering the
+walls is 0.1 s of Sarab's build and less elsewhere. No phone has been measured, and a finger's
+machine has it off by default with the marks.
 
 ## The rim of a road
 

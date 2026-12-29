@@ -485,7 +485,7 @@ const PAGES: readonly Page[] = [
       {
         key: "groundRelief",
         label: "Ground relief",
-        hint: "The depth and shadows of the stones underfoot. Off is flatter up close, and cheaper on a phone.",
+        hint: "The depth and shadows of the stones underfoot, and the depth of brick and broken plaster. Off is flatter up close, and cheaper on a phone.",
         options: OFF_ON,
       },
       {

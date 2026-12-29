@@ -205,7 +205,8 @@ export type Settings = {
   /**
    * Ground relief — the depth and self-shadow the textured ground is marched
    * for near the eye (`CONFIG.graphics.relief`). Off keeps the bumped slope
-   * and the cavity and drops the two marches, so nearby stones look flatter.
+   * and the cavity and drops the two marches, so nearby stones look flatter, and
+   * with them the depth of brick and mud walls (`CONFIG.graphics.wallRelief`).
    * Derived per MACHINE on a fresh install: see `defaultGroundRelief`.
    */
   groundRelief: boolean;

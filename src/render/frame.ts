@@ -124,7 +124,7 @@ export const FRAME_FIELDS = [
   { name: "wearGrain", type: "vec3f" },
   // The Ground relief setting: 1 marches the depth and the self-shadow, 0 skips
   // both and leaves the slope and the cavity — see setGroundRelief. Read by
-  // the bumped ground alone, declared for every variant (the header).
+  // the bumped ground and by brick and mud walls, declared for every variant (the header).
   { name: "reliefMarch", type: "f32" },
   // The paintwork: x how much of it there is (0 is the setting off), y and z the
   // metres it fades over.

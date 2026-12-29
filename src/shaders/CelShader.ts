@@ -1896,7 +1896,7 @@ export class CelMaterialFactory {
     });
   }
 
-  /** 1 with the Ground relief setting on, 0 off — the frame's, so every bumped ground reads it. */
+  /** 1 with the Ground relief setting on, 0 off — the frame's, so every bumped ground and every wall with relief reads it. */
   private reliefMarch = 1;
 
   /** 1 with the Painted detail setting on, 0 off: the frame's (`paintParams`), so everything that wears marks reads it. */
@@ -1912,7 +1912,8 @@ export class CelMaterialFactory {
    * `reliefParallax` and `reliefLit` take their early return on every pixel —
    * a uniform branch, no variant compiled — and the ground keeps its bumped
    * slope and its cavity: flatter up close, the same from the far side of the
-   * fade, where the marches had already gone to nothing.
+   * fade, where the marches had already gone to nothing. A brick or mud wall's depth
+   * goes with it (`wgsl/celWall.ts`), and its slopes and shades stay.
    */
   setGroundRelief(on: boolean): void {
     const march = on ? 1 : 0;

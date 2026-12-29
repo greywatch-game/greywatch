@@ -633,7 +633,7 @@ everything else `uv` is the PAINTWORK's.**
 owes a row in that table or stays flat, and two materials sharing a hex share
 its marks. What is carried says its own kind (`KIT_SURFACES`,
 `ViewSegment.surface`), and **the accent never has marks**. **Brick and mud
-have RELIEF** (`wgsl/celWall.ts`): `paintLayout` writes each wall's breadth into
+have RELIEF, and depth** (`wgsl/celWall.ts`), carved INTO the sheet and never proud of it: `paintLayout` writes each wall's breadth into
 `uv2.y` after the merge, 0 being "no wall", so that half of `uv2` is spoken for.
 
 **The frame's ALPHA CHANNEL is TRANSLUCENT COVERAGE, and every shader in the

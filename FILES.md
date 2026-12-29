@@ -2908,8 +2908,8 @@ src/
                         #   pixel with. Babylon-free; included by
                         #   src/render/. MAX_POINT_LIGHTS and MAX_PALETTE
       celWall.ts        # celWall: the relief on a wall — brick laid in courses, a
-                        #   mud coat broken off the brick under it — as a normal,
-                        #   a tone and a shade for celSurface() to light
+                        #   mud coat broken off the brick under it, and how deep —
+                        #   as a normal, a tone and a shade for celSurface() to light
       celVertex.ts      # The cel VERTEX stage's body, celVertex(): the world
                         #   transform, the wind's ramp and rigged layers, the
                         #   varyings. Babylon-free; included by
