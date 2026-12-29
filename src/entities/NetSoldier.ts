@@ -39,6 +39,7 @@ import {
   type SoldierRig,
 } from "./SoldierModel";
 import { FootPlant, type BodyGround } from "./footPlant";
+import { buildOf } from "./soldierBuild";
 import { SoldierMotion } from "./SoldierMotion";
 import { stanceCentre, stanceEye } from "./stance";
 
@@ -152,9 +153,10 @@ export class NetSoldier implements Combatant, RagdollSubject {
   private readonly samples: Sample[] = [];
   /**
    * Gait, kick, reload and how far the rifle is up — the same object `Bot`
-   * drives, driven the same way. See `SoldierMotion`.
+   * drives, driven the same way. See `SoldierMotion`. Built by the slot, which
+   * is all that is known of a body that says nothing about who is in it.
    */
-  private readonly motion = new SoldierMotion();
+  private readonly motion: SoldierMotion;
   /** Its boots on the ground: the picture's alone (`footPlant.ts`). */
   private readonly plant = new FootPlant();
   /** The `renderTime` of the last posed frame, or null before the first. */
@@ -169,6 +171,7 @@ export class NetSoldier implements Combatant, RagdollSubject {
     this.slot = slot;
     this.team = team;
     this.rig = buildSoldier(team);
+    this.motion = new SoldierMotion(buildOf(slot));
     this.setEnabled(false);
   }
 

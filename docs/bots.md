@@ -796,3 +796,28 @@ circle at a jog, 0 turning on the spot. In a round on Harrowmead's hills 2,829 r
 a held boot were 0.1 cm off the ground at the median and 3.9 at the worst. Forty-eight
 bodies cost 0.15 ms a frame, posed and planted. What still slides is a CROUCHED
 sidestep (`FINDINGS.md` 79).
+
+## Weight, and one soldier from the next
+
+**A body is thrown the way it is pushed** (`SoldierMotion.push`): forward into a start,
+back against a stop, into a turn, all three being one thing, how far its velocity is from
+its velocity of a moment ago. Bodies here go from nothing to a jog in a frame, so a lean
+read off the acceleration would be a spike a frame long; two eases of the velocity, one
+fast and one slow, give a lean that is there in a tenth of a second and gone in one,
+and the same at 30 frames a second and 144. At a jog a start is 10 degrees.
+
+- **It leans about its CHEST and never about its feet.** The boots and the hips go out
+  from under it (`TRAIL`, `SWING`) and the helmet stays, because the head is shot at where
+  `stanceEye` says it is. Leaned over its feet, a body in a steady turn carried its helmet
+  16 cm from there against 10. A change to either owes that measurement.
+- **A shouldered rifle holds the look through all of it**: the lean, the nod and a rolled
+  chest's tip are taken back out of `gunX`. Between rounds the bore is within 2.5 degrees.
+- **What hangs off the hips is late.** The chest nods and a rifle that is not shouldered
+  hangs back by how far the hips have come since a moment before (`StridePose.late`).
+- It is in the POSE, so a bot's muzzle is replayed with it, bit for bit the rig's.
+
+**No two are in step** (`soldierBuild.ts`): the length of a step, the bend of the back,
+how wide the boots go, how far the shoulders turn, how low the rifle hangs, how hard the
+body throws itself about, and where in a stride a life begins. **A build is the SLOT's**, so
+it says nothing of whether a bot or a person is in it, **and it is a picture**: a `Bot` is
+`PLAIN`, and no build changes how fast, tall or wide a body is.

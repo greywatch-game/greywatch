@@ -387,7 +387,8 @@ Two consequences to preserve:
   kick and reload it off the same events (`fire`, `reload`). If they differed, a
   bot and a person moving side by side at the same speed would swing their legs
   at different rates — which is precisely the tell that would give away which
-  bodies are AI. A client kicks a body as its tracers are DRAWN
+  bodies are AI. (What does differ is a BUILD, which is the slot's whoever is in it:
+  `docs/bots.md`, "Weight, and one soldier from the next".) A client kicks a body as its tracers are DRAWN
   (`Game.drawNetShots`, on the tracers' own spacing) and starts its reload off
   the `reload` event — a named weapon's `reloadTime`, or a default-skill bot's
   for a slot that names none.

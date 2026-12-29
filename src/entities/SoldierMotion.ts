@@ -17,6 +17,7 @@
  * Never: allocates per frame, or reads anything but what it is handed.
  */
 import { REST_POSE, type SoldierPose } from "./soldierPose";
+import { PLAIN, type SoldierBuild } from "./soldierBuild";
 import { strideLength } from "./soldierGait";
 
 /**
@@ -30,6 +31,18 @@ const READY_DOWN_RATE = 1.6;
 const CARRY_RATE = 7;
 /** How fast a body gets into a stride and out of one: a boot in the air when it stops comes down over a quarter of a second. */
 const GAIT_RATE = 11;
+/**
+ * What a change of pace or direction does to a body, which is thrown the way it
+ * is being PUSHED: forward into a start, back against a stop, into a turn. It is
+ * how far the velocity of now is from the velocity of a moment ago, each eased,
+ * at these two rates. Bodies here start and stop in a frame, so a lean read off
+ * the acceleration itself would be a spike a frame long.
+ */
+const PUSH_FAST = 12;
+const PUSH_SLOW = 4;
+/** Radians of lean for each m/s of that, and the most of it there is. */
+const LEAN = 0.16;
+const LEAN_MOST = 0.24;
 /** How fast a round's kick is taken back out of the body. */
 const KICK_RATE = 13;
 /**
@@ -63,6 +76,11 @@ export class SoldierMotion {
   private vx = 0;
   private vz = 0;
   private heading = 0;
+  /** The velocity over the ground eased fast and slow, world axes, m/s: `PUSH_FAST`. */
+  private fastX = 0;
+  private fastZ = 0;
+  private slowX = 0;
+  private slowZ = 0;
   /** The last burst: when its first round went, how many, how far apart. */
   private shotAt = -1e9;
   private shots = 0;
@@ -73,13 +91,21 @@ export class SoldierMotion {
   private carry = 0;
   private gait = 0;
 
+  /** `build` is how this body moves that another does not: `PLAIN` for a simulation's. */
+  constructor(private readonly build: SoldierBuild = PLAIN) {
+    this.pose.build = build;
+    this.phase = build.phase;
+  }
+
   /** Back to a body standing still with nothing in flight. Called on (re)spawn. */
   reset(): void {
     this.clock = 0;
-    this.phase = 0;
+    this.phase = this.build.phase;
     this.vx = 0;
     this.vz = 0;
     this.heading = 0;
+    this.fastX = this.fastZ = this.slowX = this.slowZ = 0;
+    this.pose.leanX = this.pose.leanZ = 0;
     this.shotAt = -1e9;
     this.shots = 0;
     this.reloadAt = -1e9;
@@ -126,12 +152,29 @@ export class SoldierMotion {
       // Heading is held through a stop rather than snapping to forward, so a
       // body easing out of a strafe finishes it sideways.
       if (this.speed > 0.2) this.heading = Math.atan2(this.vx, this.vz);
+      this.push(dt, dx / dt, dz / dt, s, c);
     }
     const dist = Math.hypot(dx, dz);
     if (dist <= 0) return false;
     const was = Math.floor(this.phase / Math.PI);
-    this.phase += (2 * Math.PI * dist) / strideLength(this.speed, this.heading, this.pose.crouch);
+    this.phase += (2 * Math.PI * dist) / strideLength(this.speed, this.heading, this.pose.crouch, this.build.stride);
     return Math.floor(this.phase / Math.PI) !== was;
+  }
+
+  /** Leans the body into the push it is under, given its velocity and its feet's yaw as a sine and a cosine. */
+  private push(dt: number, x: number, z: number, s: number, c: number): void {
+    const fast = ease(PUSH_FAST, dt);
+    const slow = ease(PUSH_SLOW, dt);
+    this.fastX += (x - this.fastX) * fast;
+    this.fastZ += (z - this.fastZ) * fast;
+    this.slowX += (x - this.slowX) * slow;
+    this.slowZ += (z - this.slowZ) * slow;
+    const px = this.fastX - this.slowX;
+    const pz = this.fastZ - this.slowZ;
+    const much = Math.hypot(px, pz);
+    const k = much > 1e-4 ? (LEAN_MOST * Math.tanh((LEAN * this.build.drive * much) / LEAN_MOST)) / much : 0;
+    this.pose.leanX = (px * c - pz * s) * k;
+    this.pose.leanZ = (px * s + pz * c) * k;
   }
 
   /**

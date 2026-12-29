@@ -1776,6 +1776,7 @@ function poseSoldier(rig: SoldierRig, j: Readonly<SoldierJoints>): void {
   rig.body.rotation.x = 0;
   poseLegs(rig, j);
   rig.body.position.x = j.bodyX;
+  rig.body.position.z = j.bodyZ;
   rig.torso.rotation.set(j.torsoX, j.torsoY, j.torsoZ);
   rig.head.rotation.set(j.headX, j.headY, j.headZ);
   rig.gun.rotation.set(j.gunX, j.gunY, j.gunZ);
@@ -1810,7 +1811,7 @@ function poseSoldier(rig: SoldierRig, j: Readonly<SoldierJoints>): void {
   // stride's turn and tip put on.
   Quaternion.RotationYawPitchRollToRef(j.torsoY, j.torsoX, j.torsoZ, _q);
   _q.set(-_q.x, -_q.y, -_q.z, _q.w);
-  Quaternion.RotationYawPitchRollToRef(j.pelvisY, 0, j.pelvisZ, _qTurn);
+  Quaternion.RotationYawPitchRollToRef(j.pelvisY, j.pelvisX, j.pelvisZ, _qTurn);
   _q.multiplyToRef(_qTurn, rig.pelvis.quaternion!);
 }
 

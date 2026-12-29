@@ -1354,6 +1354,8 @@ src/
     soldierGait.ts      # Reading it: strideLength, and where both boots, the
                         #   hips and the pelvis are at a speed, a heading and a
                         #   phase (strideAt); sideways, backward and crouched
+    soldierBuild.ts     # How one soldier moves that the next does not: the
+                        #   slot's build (buildOf), and PLAIN, a simulation's
     bootRoll.ts         # How a boot turns about its heel or its toe; no
                         #   import, since the gait's generator loads it too
     footPlant.ts        # A DRAWN body's boots held where they came down, laid

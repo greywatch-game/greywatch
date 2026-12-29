@@ -40,6 +40,8 @@ export interface StridePose {
   readonly boots: readonly [BootPose, BootPose];
   /** The hips over where they stand at rest, and to the body's right, m. */
   hip: number;
+  /** …and where they were a moment before, which is where what hangs off them still is. */
+  late: number;
   sway: number;
   /** The pelvis turned (`rotation.y`) and tipped (`rotation.z`), radians. */
   yaw: number;
@@ -51,7 +53,7 @@ export function newBoot(): BootPose {
 }
 
 export function newStridePose(): StridePose {
-  return { boots: [newBoot(), newBoot()], hip: 0, sway: 0, yaw: 0, list: 0 };
+  return { boots: [newBoot(), newBoot()], hip: 0, late: 0, sway: 0, yaw: 0, list: 0 };
 }
 
 const SAMPLES = GAIT[0].ahead.length;
@@ -76,6 +78,8 @@ const STEP_WIDE = 0.04;
  * metre up, and a boot any way behind them has its knee in the ground.
  */
 const LOW = { stride: 0.35, ahead: 0.14, roll: 0.3 } as const;
+/** How much of a stride a load lags the hips that carry it. */
+const LATE = 0.07;
 /** Hip to ankle, m, as the hips' height for a sidestep wants it (`soldierPose.ts`'s, which reads this file). */
 const LEG = 0.81;
 
@@ -108,9 +112,9 @@ function shortened(heading: number): number {
   return (1 - (1 - SIDE) * side) * (1 - (1 - BACK) * back);
 }
 
-/** The ground one whole stride covers, two steps, at a speed (m/s) and a heading off the feet (radians), `crouch` of the way down. */
-export function strideLength(speed: number, heading: number, crouch: number): number {
-  return forward(speed) * shortened(heading) * (1 - LOW.stride * crouch);
+/** The ground one whole stride covers, two steps, at a speed (m/s) and a heading off the feet (radians), `crouch` of the way down, for a body whose steps are `long` of the measured ones. */
+export function strideLength(speed: number, heading: number, crouch: number, long: number): number {
+  return forward(speed) * shortened(heading) * (1 - LOW.stride * crouch) * long;
 }
 
 /** A curve of the two rows' at `t` of a stride, in metres or radians. */
@@ -142,7 +146,8 @@ function evenly(at: number, down: number, ground: number): number {
 
 /**
  * The lower body `phase` radians into a stride at `speed`, going `heading` off
- * the way the feet point, `crouch` of the way down.
+ * the way the feet point, `crouch` of the way down, on steps `long` of the
+ * measured ones.
  *
  * **Backward is forward run BACKWARD**: a boot that lands on its toe behind the
  * body and rolls to its heel as the body goes back over it is, to the centimetre,
@@ -151,13 +156,13 @@ function evenly(at: number, down: number, ground: number): number {
  * far to one side as to the other (`evenly`), with no roll in it, and the boots
  * pass one before the other instead of through.
  */
-export function strideAt(speed: number, heading: number, phase: number, crouch: number, out: StridePose): StridePose {
+export function strideAt(speed: number, heading: number, phase: number, crouch: number, long: number, out: StridePose): StridePose {
   const cos = Math.cos(heading);
   const side = Math.sin(heading);
   const fwd = Math.max(0, cos);
   const back = Math.max(0, -cos);
   const across = Math.abs(side);
-  const ground = strideLength(speed, heading, crouch);
+  const ground = strideLength(speed, heading, crouch, long);
   bracket(speed);
   const down = lo.down + (hi.down - lo.down) * between;
   // What the rows' own paths are to be stretched by to cover it.
@@ -201,6 +206,7 @@ export function strideAt(speed: number, heading: number, phase: number, crouch: 
   const wide = (ground * down) / 2 + 0.05;
   const low = Math.sqrt(LEG * LEG - wide * wide) - LEG - 0.01;
   out.hip = curve("hip", t) * (1 - share) + low * share;
+  out.late = curve("hip", back > fwd ? t + LATE : t - LATE) * (1 - share) + low * share;
   out.sway = curve("sway", t) * (1 - share);
   out.yaw = -curve("yaw", t) * (1 - share) * small;
   out.list = curve("list", t) * (1 - 0.5 * share) * small;
