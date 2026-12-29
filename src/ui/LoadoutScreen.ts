@@ -61,7 +61,8 @@
  *
  * The stat bars are DERIVED from the weapon table rather than authored. Each
  * one is that weapon's number against the best number any weapon has, so a
- * weapon added to CONFIG re-scales the chart instead of dating it. "Any weapon"
+ * weapon added to CONFIG re-scales the chart instead of dating it. The weight
+ * alone counts against the pick, and is drawn as a cost. "Any weapon"
  * means `PRIMARY_WEAPON_IDS` throughout — the sidearm is in the same table and
  * is not a choice, so it is on no rail and on no scale; the column names it
  * once, as the one thing in the kit nobody picks.
@@ -89,13 +90,15 @@ import {
 import type { StageBay } from "../entities/ViewModel";
 import { SIGHT_IDS, type SightId } from "../entities/sights";
 import {
-  carriedSetup,
-  weaponSetup,
-  PRIMARY_WEAPON_IDS,
-  SIDEARM,
   type CarriedId,
+  carriedSetup,
+  loadedPace,
+  PRIMARY_WEAPON_IDS,
   type PrimaryWeaponId,
+  RIFLE_KG,
+  SIDEARM,
   type WeaponId,
+  weaponSetup,
 } from "../entities/weapons";
 import { glyph, guessDevice, markDevice, type InputDevice } from "./prompts";
 
@@ -227,6 +230,10 @@ interface StatRow {
   label: string;
   value: string;
   frac: number;
+  /** What the figure costs, for the chart alone: the hero's strip has no room for it. */
+  note?: string;
+  /** A bar that counts AGAINST the pick, long for more of it: drawn neutral. */
+  cost?: true;
 }
 
 /** Formats a magnification the way a lens is marked. */
@@ -330,6 +337,7 @@ function weaponStats(id: PrimaryWeaponId): StatRow[] {
   const w = CONFIG.weapons[id];
   const deg = (rad: number) => ((rad * 180) / Math.PI).toFixed(2);
   const rate = sustainedRate(id);
+  const slowed = Math.round((1 - loadedPace(w.mass)) * 100);
   return [
     {
       // Both ends of the curve, because one number is now a half-truth: the
@@ -378,6 +386,16 @@ function weaponStats(id: PrimaryWeaponId): StatRow[] {
       value: `${w.adsSpeedMult.toFixed(2)}×`,
       frac: w.adsSpeedMult / best((x) => x.adsSpeedMult),
     },
+    {
+      // The one row where longer is not better, so it is the one bar not in the
+      // chart's colour. Inverted as accuracy is, it would be a bar called
+      // Weight that is shortest on the machine gun.
+      label: "Weight",
+      value: `${(w.mass * RIFLE_KG).toFixed(1)} kg`,
+      frac: w.mass / best((x) => x.mass),
+      note: slowed > 0 ? `−${slowed}% pace` : undefined,
+      cost: true,
+    },
   ];
 }
 
@@ -411,11 +429,16 @@ function sightStats(id: SightId): StatRow[] {
 /** One bar row, in the markup `patchWeaponIntel` writes back into. */
 function barRow(s: StatRow): string {
   return `
-    <div class="lo-bar-row">
+    <div class="lo-bar-row${s.cost ? " cost" : ""}">
       <span>${s.label}</span>
-      <b>${s.value}</b>
+      <b>${barValue(s)}</b>
       <u><s style="width:${(s.frac * 100).toFixed(1)}%"></s></u>
     </div>`;
+}
+
+/** A bar's figure, with what it costs in front of it where it costs anything. */
+function barValue(s: StatRow): string {
+  return s.note ? `${s.note} · ${s.value}` : s.value;
 }
 
 /** A figure over its caption, the intel's and the hero's shared shape. */
@@ -997,8 +1020,8 @@ export class LoadoutScreen {
    * the NAME; and a strip of figures under it. Rewritten only when the weapon
    * changes, because replacing it is how `.swap` replays the wipe.
    *
-   * The strip carries all six of the chart's figures and the stylesheet drops
-   * two of them (`.x`) wherever the intel plate is up with its bars — the
+   * The strip carries all seven of the chart's figures and the stylesheet drops
+   * three of them (`.x`) wherever the intel plate is up with its bars — the
    * numbers a player picks on are never further than the title, whatever the
    * viewport has room for.
    */
@@ -1006,7 +1029,7 @@ export class LoadoutScreen {
     const n = PRIMARY_WEAPON_IDS.indexOf(this.weapon) + 1;
     const w = CONFIG.weapons[this.weapon];
     const facts = weaponStats(this.weapon)
-      .map((s, i) => fact(s.value, s.label, i === 3 || i === 5))
+      .map((s, i) => fact(s.value, s.label, i === 3 || i >= 5))
       .join("");
     this.heroEl.innerHTML = `
       <div class="lo-hero-in${swap ? " swap" : ""}">
@@ -1118,7 +1141,7 @@ export class LoadoutScreen {
       </div>`;
   }
 
-  /** The weapon chart moved in place: the name, the six figures, the bars, the copy. */
+  /** The weapon chart moved in place: the name, the seven figures, the bars, the copy. */
   private patchWeaponIntel(): void {
     const rows = this.intelEl.querySelectorAll<HTMLElement>(".lo-bar-row");
     const stats = weaponStats(this.weapon);
@@ -1128,7 +1151,7 @@ export class LoadoutScreen {
     }
     this.intelEl.querySelector("h3")!.textContent = CONFIG.weapons[this.weapon].name;
     rows.forEach((row, i) => {
-      row.querySelector("b")!.textContent = stats[i].value;
+      row.querySelector("b")!.textContent = barValue(stats[i]);
       row.querySelector<HTMLElement>("s")!.style.width = `${(stats[i].frac * 100).toFixed(1)}%`;
     });
     this.intelEl.querySelector(".lo-blurb")!.textContent = WEAPON_BLURBS[this.weapon];

@@ -361,6 +361,18 @@ export interface WeaponSetup {
   shotInterval: number;
 }
 
+/** What a `mass` of 1 is, kg, for anything that prints one: the rifle, loaded. */
+export const RIFLE_KG = 4.7;
+
+/**
+ * The share of every pace a body keeps with this much in its hands, 1 up to a
+ * rifle's weight and never over it (`CONFIG.player.loadSlows`). One formula for
+ * the body that is slowed and the screen that says so.
+ */
+export function loadedPace(mass: number): number {
+  return 1 - CONFIG.player.loadSlows * Math.max(0, mass - 1);
+}
+
 /**
  * Resolves a weapon's config entry into the numbers the player and the camera
  * run on. Called when the loadout changes, never per frame.

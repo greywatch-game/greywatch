@@ -281,7 +281,7 @@
   text-shadow: 0.04em 0.045em 0 #000, 0 0.08em 0.6em rgba(0, 0, 0, 0.55);
 }
 /* The figures a weapon is picked on, spaced rather than ruled, and NOT
-   wrapped: a second line would move the bay. Two of the six (`.x`) are
+   wrapped: a second line would move the bay. Three of the seven (`.x`) are
    dropped wherever the intel is up to carry them in its bars. */
 #loadout .lo-facts {
   display: flex;
@@ -881,6 +881,8 @@
   background: var(--hot);
   transition: width 0.4s cubic-bezier(0.16, 0.84, 0.36, 1);
 }
+/* The weight: long is heavy, which is not a merit, so not in the merits' hue. */
+#loadout .lo-bar-row.cost s { background: rgba(255, 255, 255, 0.5); }
 #loadout .lo-bar-row u::after {
   content: "";
   position: absolute;
@@ -1102,8 +1104,8 @@
   #loadout .lo-hero-in { --t: max(20px, min(9vh, 8cqw)); }
   #loadout .lo-step { min-height: 30px; }
   #loadout .lo-title { margin: 0 0 4px; }
-  /* Four figures, not six: the strip may not wrap (it would move the bay),
-     and the two it drops are the two the rail's cards do not need. */
+  /* Four figures, not seven: the strip may not wrap (it would move the bay),
+     and the three it drops are the three the rail's cards do not need. */
   #loadout .lo-hero .lo-fact.x { display: none; }
   #loadout .lo-facts { gap: 2px 14px; }
   #loadout .lo-fact b { font-size: 13px; }
