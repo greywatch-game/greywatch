@@ -15,12 +15,14 @@
  */
 import { Vector3 } from "../math";
 import type { CelMaterialFactory } from "../shaders/CelShader";
+import { foldedBipod } from "./bipod";
 import type { ProfilePoint } from "./facet";
 import { buildOptics, ironSightFloor, type OpticMount } from "./optics";
 import {
   onPistolGrip,
   underHandguard,
   BODY,
+  KIT_BLACK,
   METAL,
   magDropAxis,
   POLYMER,
@@ -116,9 +118,6 @@ const GRIP_AT = { y: -0.05, z: -0.1644, rake: 0.32 } as const;
 const GRIP_HAND = new Vector3(0.02, -0.108, -0.172);
 const GRIP_ELBOW = new Vector3(0.26, -0.508, -0.547);
 const SUPPORT_ELBOW = new Vector3(-0.3, -0.5 + BORE_Y, 0.1);
-
-/** The magazine's and the bipod's own black. Not a finish group, so they are black on a gun of any colour. */
-const KIT_BLACK = "#181a1e";
 
 /** One half of a section seen from the muzzle, top to bottom, `[x, y]`; the other is its mirror. */
 type HalfSection = readonly (readonly [number, number])[];
@@ -403,28 +402,8 @@ export function buildDmr(
   b.picatinny("bottomRail", 0, -0.007, 0.106, 22, { width: 0.034, height: 0.0062, pitch: 0.014, facing: "down" });
 
   // --- bipod, folded forward along the underside ---
-  // Deployed legs would be geometry the player can never use — nothing here
-  // rests a weapon on anything — so it is stowed, which is also the only state
-  // it would be in while the weapon is being carried. All of it is black but the
-  // clamp, which is the handguard's.
   b.slab("bipodClamp", BODY, pad(0.432, 0.49, -0.0205, -0.0065, 0.003), 0.04, 0.002);
-  b.slab("bipodYoke", KIT_BLACK, [
-    [0.486, -0.0185],
-    [0.438, -0.0185],
-    [0.43, -0.027],
-    [0.4355, -0.0445],
-    [0.448, -0.0505],
-    [0.47, -0.0475],
-    [0.486, -0.038],
-  ], 0.05, 0.003);
-  b.pin("bipodPivot", KIT_BLACK, 0.01, 0.054, 0, -0.034, 0.4535);
-  for (const side of [-1, 1] as const) {
-    b.tube("bipodLeg", KIT_BLACK, 0.0155, 0.0155, 0.142, side * 0.0165, -0.0335, 0.549);
-    b.tube("bipodCollar", KIT_BLACK, 0.0185, 0.0185, 0.012, side * 0.0165, -0.0335, 0.612);
-    b.tube("bipodInner", KIT_BLACK, 0.0105, 0.0105, 0.042, side * 0.0165, -0.0335, 0.638);
-    b.tube("bipodFoot", KIT_BLACK, 0.0215, 0.017, 0.026, side * 0.0165, -0.0335, 0.668);
-    b.tube("bipodSpring", KIT_BLACK, 0.0075, 0.0075, 0.094, side * 0.022, -0.0195, 0.533);
-  }
+  foldedBipod(b, -0.0185, 0.432);
 
   // --- barrel: hardly any of it, and HK's long-slotted hider ---
   const f = BORE_Y;

@@ -160,6 +160,8 @@ const PRISM_RISE = 0.069;
  * weapon's own top deck. A cone that clears the rail HERE clears everything
  * forward of it too, because past the rail there is nothing left standing as
  * high — the gas block, the barrel and the flash hider are all well under it.
+ * The sniper's brake is the one that is not, its bore being so close under its
+ * rail, and it is put away behind glass instead (`WeaponParts.muzzleDevice`).
  *
  * So a new optic's rise and its cone are ONE decision, not two:
  *

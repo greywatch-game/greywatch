@@ -1079,10 +1079,13 @@ src/
                         #   handguard with clip-on panels, shallow lower, black
                         #   magazine, cheek saddle on a sliding stock
     SniperModel.ts      # Bolt-action sniper rifle, an Accuracy International
-                        #   AXMC drawn from photos in the rifle's design
-                        #   language — an action wrapped around the BORE, a
-                        #   drilled forend, a triangulated folding stock, and
-                        #   the BOLT in a joint of its own so the cycle works it
+                        #   AXMC measured off side-on photos — a flat action
+                        #   with the port cut through it, an octagonal
+                        #   KeySlot forend, a folding skeleton stock, the BOLT
+                        #   in a joint of its own so the cycle works it, and
+                        #   the brake in another so a scope never shows it
+    bipod.ts            # The folded Harris under the DMR and the sniper,
+                        #   black on every finish
     LmgModel.ts         # Belt-fed light machine gun, an FN M249 / Minimi
                         #   drawn from photos in the rifle's design language —
                         #   stamped riveted receiver, feed cover and split
