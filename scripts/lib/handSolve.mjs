@@ -520,7 +520,12 @@ export function handSolver(K, coarse) {
           + 0.9 * max(0, e - 0.75) ** 2 + 0.5 * max(0, k + e - 1.15) ** 2;
       };
       let best = null;
-      for (const s of [-0.1, 0.25, 0.6]) for (const r of [-0.4, 0, 0.3, 0.55]) for (const t of [-0.1, 0.4]) for (const k of [0.1, 0.5]) {
+      // On a thing the hand goes round the back of (`over`), flat along its side is
+      // at the end of the thumb's travel, with the thing itself between there and
+      // everywhere else. Two thumbs along a pistol's frame are not that: started
+      // from there, the support hand's drops off the gun.
+      const raises = style === "forward" && over ? [-0.7, -0.4, 0, 0.3, 0.55] : [-0.4, 0, 0.3, 0.55];
+      for (const s of [-0.1, 0.25, 0.6]) for (const r of raises) for (const t of [-0.1, 0.4]) for (const k of [0.1, 0.5]) {
         [s, r, t, k, k + 0.1].forEach((v, i) => (this.angles[ids[i]] = v));
         const c = cost();
         if (!best || c < best[0].c || best.length < 5) {

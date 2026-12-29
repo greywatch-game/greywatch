@@ -57,7 +57,7 @@ export const SOLDIER_TRIGGER: readonly [number, number, number] = [0, -0.062, -0
 type Surface = readonly [ViewSegment, ArrayLike<number>];
 
 /** A part measured along `axis`: its two ends and the middle of its section at `down` from the far one. */
-function measure(on: readonly Surface[], axis: Vector3Like, up: number): { at: Vector3; radius: number } {
+function measure(on: readonly Surface[], axis: Vector3Like, up: number): { at: Vector3; radius: number; depth: number } {
   let far = -Infinity;
   const each = (f: (p: Vector3) => void): void => {
     for (const [seg, w] of on) {
@@ -82,8 +82,16 @@ function measure(on: readonly Surface[], axis: Vector3Like, up: number): { at: V
     lo.minimizeInPlace(q);
     hi.maximizeInPlace(q);
   });
-  return { at: lo.add(hi).scaleInPlace(0.5), radius: (hi.x - lo.x) / 2 };
+  return { at: lo.add(hi).scaleInPlace(0.5), radius: (hi.x - lo.x) / 2, depth: hi.z - lo.z };
 }
+
+/**
+ * How deep front to back a magazine is before a thumb cannot close round it (in
+ * weapon units, 71 mm): the two battle rifles' and the sniper's. Told to wrap
+ * one, the thumb goes straight out across the back of it and stands in the air,
+ * or in the other hand.
+ */
+const TOO_DEEP = 0.1;
 
 /**
  * Everything a weapon's gestures close a hand on: what the hold is for, the
@@ -102,13 +110,24 @@ export function moreHolds(
     const on = under(parts.magazine);
     const drop = parts.magDrop ?? new Vector3(0, -1, 0);
     const { up, how } = CONFIG.viewmodel.reload.styles[parts.reload?.style ?? "rifle"].grip;
-    const { at, radius } = measure(on, drop, up);
+    const { at, radius, depth } = measure(on, drop, up);
     const mid = [at.x, at.y, at.z] as const;
     out.push([
       "mag",
       how === "round"
-        // Round its body from the left, the first finger highest.
-        ? { at: mid, along: [drop.x, drop.y, drop.z], fingers: [0, 0, 1], radius, right: false, seat: "web", turn: [-0.1, 0.5], thumbAlong: [0.2, 0.9, 0.3] }
+        // Round its body from the left, the first finger highest, and the thumb
+        // round the back of it or, on a deep one, laid up its near edge.
+        ? {
+            at: mid,
+            along: [drop.x, drop.y, drop.z],
+            fingers: [0, 0, 1],
+            radius,
+            right: false,
+            seat: "web",
+            turn: [-0.1, 0.5],
+            thumb: depth > TOO_DEEP ? "forward" : "wrap",
+            thumbAlong: [0.2, 0.9, 0.3],
+          }
         // Its floor in the palm, the fingers up its far side.
         : { at: mid, along: [0.25, 0, -1], fingers: [1, 0.15, 0.25], radius: 0, right: false, thumbAlong: [-0.2, 1, 0] },
       on,

@@ -134,6 +134,7 @@ import { buildLmg } from "./LmgModel";
 import { molotovSegments } from "./MolotovModel";
 import type { ThrowableId } from "./throwables";
 import { buildPistol } from "./PistolModel";
+import { wellDepth } from "./magWell";
 import { buildRifle } from "./RifleModel";
 import { buildSmg } from "./SmgModel";
 import { buildSniper } from "./SniperModel";
@@ -1064,6 +1065,7 @@ export class ViewModel {
       magDrop,
       magMouth: mouth,
       magCenter: center,
+      magDepth: wellDepth(this.tree.meshesOn(parts.root), this.tree.meshesOn(magazine), magDrop),
     };
   }
 

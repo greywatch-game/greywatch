@@ -292,7 +292,7 @@ export const weapons = {
      * comes up into the frame with daylight behind it, which is a rifle held
      * out in two hands. The three things with no stock state their own.
      */
-    hipZ: 0,
+    hipZ: 0.026,
     /**
      * And across it (m, before `viewmodel.scale`). The pose is authored
      * around the reference weapon's BORE, and every long gun here carries

@@ -123,7 +123,7 @@ fitted and moved is ["The hand"](#the-hand).
 
     | | overall | real |
     | --- | --- | --- |
-    | rifle, SCAR-H, 16" | 993 | 969 |
+    | rifle, SCAR-H, 16" | 953 | 914-978, by the stock |
     | carbine, FAMAS F1 | 760 | 757 |
     | SMG, MPX, 8" | 649 | 654 |
     | DMR, G28 | 994 | 965-1080, by the stock |
@@ -639,9 +639,15 @@ unrelated things happening at once.
 - **The fresh one comes up on a minimum-jerk ARC** — a quadratic through a
   point back down the well's own axis, so it finishes travelling up the axis
   rather than across it — turning upright a little ahead of arriving, stops
-  for an instant at the mouth (`fresh.index`, a magazine is offered to a well
+  for an instant under the mouth (`fresh.index`, a magazine is offered to a well
   before it is driven) and is driven home with its distance to go falling as
   `1 - x²`, at its fastest on the frame it seats.
+- **A magazine turns only while its top is CLEAR of the well**, going in or being
+  stripped out. It is offered canted and a little to one side, and square by the
+  time its lips go in. How deep the well is comes off the two models' triangles
+  (`entities/magWell.ts`), never from a number: the offer used to stop a fixed
+  0.05 units short of home, which cleared the FAMAS's 0.03 of well, and in the
+  SCAR's 0.10 it put a canted magazine out through the left wall.
 - **Minimum jerk (`10x³ - 15x⁴ + 6x⁵`) is the reach profile throughout**, and
   not `hermite`: it is what a practised hand's path to a target measures as —
   zero speed AND zero acceleration at both ends — where `hermite` starts and
@@ -1190,6 +1196,13 @@ Five files, each with one question:
   firing hand slides down the grip until its middle finger is under the guard
   and its first still reaches the trigger. A trigger too far ahead of its grip
   is one no finger is on: about 0.065 units is a hand's reach.
+- **A magazine deeper than 71 mm is held with the thumb laid up its near side, not
+  round it** (`TOO_DEEP`, `handHolds.ts`): the two battle rifles' and the bolt
+  gun's. Told to wrap one, the thumb went straight out across the back of it and
+  into the firing hand. That pose is at the end of the thumb's travel, so the
+  solver starts one of its searches there, and only for a hand that goes round the
+  back of a thing: given the same start, a pistol's support thumb drops off the
+  frame.
 - **A hand under a handguard points along the gun more than across it**
   (`underHandguard`), so the guard lies in the web between the thumb and the first
   finger and the thumb runs ahead along the near side. Laid square across, the
@@ -2511,10 +2524,10 @@ regression and the lever nothing at all.
 are bounded by the optics rather than the receiver: the scope's cone reaches the
 rail's ribs at about z = 0.61 and the holo's reaches the FOLDED front iron leaf at
 about z = 0.53, which is why the DMR's rail stops where it does and why its front
-iron station sits no further out than the rifle's despite a longer receiver. The
-rear station has none to give either: the G28's receiver ends where it stands,
-so the two rifles have the same sight radius. `DmrModel.ts`'s `MOUNT` documents
-both.
+iron station is only 29 mm further out than the rifle's, whose receiver ends at
+0.52. The rear station has none to give either: the G28's receiver ends where it
+stands. So the two sight radii are 514 mm and 493. `DmrModel.ts`'s `MOUNT`
+documents both, and the rifle's states its shorter rail (`OpticMount.reach`).
 
 **The carbine is that constraint answered by the layout rather than paid for.**
 It is a FAMAS, drawn from photographs of the F1 and the G2, and a FAMAS carries
@@ -2790,16 +2803,16 @@ first**, the way a gun is drawn on paper — a profile point costs nothing and a
 slope is what a box cannot give. **State a grip by its two FACES**
 (`spanRing(y, w, front, back)`) rather than a centre and a depth, because a
 finger groove moves the front face and a palm swell the back, and nothing else.
-**Step a width down as the part rises** (the rifle's belt, wall, deck and rail
-are 86, 72, 64 and 58 mm), because the shelf that makes is the line a real
+**Step a width down as the part rises** (the rifle's handguard, wall, crown
+and rail are 65, 61, 47 and 34 thousandths of a unit), because the shelf that makes is the line a real
 receiver has and one slab cannot — and **give each shelf a real chamfer**, 6 mm
 rather than a bevel's 3, because the cel shader bands by facing and a sloped
 face is a different tone the whole length of the part, where a 4 mm step is a
 pencil line. **Divide a long part along its LENGTH as well as up its height**:
-the rifle's upper was one depth for 80 cm and read as a plank however many
-inlays were laid on it, and what fixed it was a separate handguard block with a
-gap in front of the belt, a swept nose, and one line of port, slot and cuts
-running down the flank. **Sink a panel by building its RIM** — the stock is a
+an upper at one depth for its whole length reads as a plank however many inlays
+are laid on it, and what breaks the rifle's is a handguard bolted under its front
+half and swept away at the back, a nose that leans, and one line of port, slot
+and clamps running down the flank. **Sink a panel by building its RIM**, a
 thin web with a frame stood proud of it on both faces, since a slab cannot be
 cut into and a recess is most of what makes a moulded part read as moulded.
 
@@ -2808,8 +2821,8 @@ style**, and the rifle's second pass was almost entirely this list. Take the
 proportions from PHOTOGRAPHS of the real weapon (the SCAR-H: a long, deep,
 even upper; a shallow lower under its rear half; a barrel standing well out;
 a straight 7.62 magazine) rather than from memory. Put detail at its REAL
-pitch — a rail slotted every 7.5 cm is a toy and one slotted every 2.5 is a
-rail. Keep controls SMALL and in the furniture's own dark: a bright steel
+pitch — a Picatinny rail is slotted every 10 mm, and one slotted at three times
+that is a toy. Keep controls SMALL and in the furniture's own dark: a bright steel
 block the size of a finger (a port, a lever, a floorplate) is the single
 quickest giveaway, and `METAL` is for thin repeated detail that catches light,
 not for slabs. Put the machining on the flat faces as dark inlays a hair
@@ -2908,6 +2921,38 @@ again, only worse:
 - **The deck stops with the teeth at 0.565**, and the forend's own top flat carries
   on, because even 7 mm under the rail it is close to a scope's cone.
 
+### The battle rifle
+
+**It is a SCAR 17S measured the same way**, off FN's own square-on photographs of
+both sides. The rail slots scale one to 953 mm overall and the other to 955, inside
+the 914-978 FN quotes for the stock in and out, and the handguard's M-LOK slots
+come out 40 mm apart, which is what they are. It is the current one, whose receiver
+and handguard run out to the front sight.
+
+The model before it was 993 mm against a real 969, and too deep like the other two:
+
+| | was | the photograph |
+| --- | --- | --- |
+| trigger to muzzle | 671 mm | 603 |
+| rail to the bore | 37 mm | 48 |
+| rail to the bottom of the grip | 246 mm | 202 |
+| rail to the mouth of the well | 159 mm | 120 at the front, 135 at the back |
+| rail to the magazine's floor | 291 mm | 217 |
+| the rail, across | 41 mm | 21 |
+
+- **The bore is LOW, and it is the one height the old model had too shallow.** The
+  piston lies over the barrel, so the barrel comes out of the bottom of the upper.
+- **The rail ends with the receiver at 0.52 and `MOUNT` says so** (`reach`): every
+  optic is carried against that end and not the longest in the kit.
+- **The cheek piece is under `ironSightFloor`**, which its real crown clears.
+- **The barrel, brake, clamps, controls and magazine are black on every finish, and
+  the screws and the carrier in them dark steel.** In the receiver's colour each
+  screw was a white dot on a white rifle.
+- **The brake needs no joint of its own**, unlike the bolt gun's: with the bore that
+  far under the rail it is in no sight's picture.
+- **The bolt release is struck at its foot.** At its middle the open hand's thumb
+  reaches the body of a big scope.
+
 `RifleModel.buildRifle()` merges its static parts into one mesh per colour
 (BODY/POLYMER/METAL/RUBBER/BRASS) — that merge is what makes the outline pass draw
 one border per colour group instead of a black shell around every screw, and it is
@@ -2924,7 +2969,7 @@ that holds it, so the two hands' grips lean APART:
 | | sign | toe goes |
 | --- | --- | --- |
 | every `gripPivot` — the firing hand | **positive** (0.18-0.34) | back, the 15-20 deg off vertical a pistol grip stands at |
-| every `foregripPivot` — the support hand | **negative** (-0.16 to -0.45) | forward, which is what an angled foregrip is |
+| every `foregripPivot` — the support hand | **negative** (-0.16 to -0.45), or 0 for the rifle's vertical one | forward, which is what an angled foregrip is |
 | a magazine (`MAG_RAKE`) | **negative**, or the pistol's own grip rake | forward, because a curved magazine feeds a receiver ahead of it — `magDropAxis` reads the same sign, so it leaves along its own body |
 
 Get a firing grip's sign wrong and the toe lies out over the trigger guard — a

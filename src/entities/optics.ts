@@ -125,8 +125,8 @@ export const eyeDistance = (id: SightId): number =>
  * Rises above the rail. Each is the LOWEST its own optic can be carried, and
  * for the two tube sights the floor is the same thing: the cone the eye sees
  * through the sight spreads with distance, and where it spreads far enough it
- * runs onto the weapon's own top deck — the rifle's rail runs out to 0.53 with
- * a folded iron leaf standing on the end of it. A sight lower than this puts
+ * runs onto the weapon's own top deck — the rifle's rail runs out to 0.52 with
+ * a folded iron leaf standing near the end of it. A sight lower than this puts
  * the gun in its own picture. The irons have no such floor, because what you
  * see under the front post through a rear aperture IS the weapon — theirs is
  * BEHIND them instead: the aperture's cone runs back over the stock, and every

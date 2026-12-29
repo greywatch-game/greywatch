@@ -1,22 +1,28 @@
 /**
- * RifleModel.ts — Builds the low-poly SCAR-pattern battle rifle from
- * primitives, and hangs the three fittable optics off its rail.
+ * RifleModel.ts — Builds the battle rifle, an FN SCAR-H measured off the maker's
+ * own square-on photographs of both sides, and hangs the fittable optics off its
+ * rail.
  * Returns WeaponParts: pose root, alignment landmarks (muzzle, ejection port,
  * the two grips) and the sight assemblies, of which exactly one is enabled.
  * Invariants: everything is assembled at the origin with the root at identity
  * and merged before it is moved — see `weaponKit.ts`, which owns that contract
  * along with the primitives this is written in. The optics are `optics.ts`'s,
- * shared with the SMG rather than duplicated here.
+ * shared with the rest of the kit rather than duplicated here.
+ * Never: a height or a length authored by eye. The photographs were scaled off
+ * their own rail slots (10 mm apart), and what a rifle drawn from memory gets
+ * wrong is depth: a lower, a guard and a magazine hung too far under the bore
+ * (`docs/weapons.md`, "The battle rifle").
  */
 import { Vector3 } from "../math";
 import type { CelMaterialFactory } from "../shaders/CelShader";
+import type { ProfilePoint } from "./facet";
 import { buildOptics, ironSightFloor, type OpticMount } from "./optics";
 import {
   onPistolGrip,
   onForegrip,
   BODY,
+  KIT_BLACK,
   METAL,
-  magDropAxis,
   POLYMER,
   RUBBER,
   spanRing,
@@ -26,113 +32,171 @@ import {
 import type { Joint } from "./rigJoints";
 import type { ViewSegment, ViewTree } from "./viewTree";
 
-/**
- * Height of the bore above the origin: the middle of the upper receiver.
- *
- * It was on y = 0, which on this weapon is the seam between the upper and the
- * lower — a chamber in the trigger housing, 4 cm under its own ejection port
- * and charging handle. A SCAR's barrel comes out of the FRONT FACE of the
- * upper with the lower rail hung beneath it, so the barrel, the gas block and
- * the birdcage move up and the handguard stays where the hand is.
- */
-const BORE_Y = 0.032;
+/** The bare steel in the black hardware: a shade up from `KIT_BLACK`, or it is not seen on it. */
+const STEEL = "#33363d";
 
 /** Top face of the receiver's rail — what every sight base stands on. */
 const RAIL_TOP = 0.084;
 
-/** The rear iron station, which is also the eye reference the irons are aimed
- *  through — so it is the apex of the cone the stock below has to stay under. */
-const IRON_REAR_Z = -0.185;
+/** The flat the rail stands on. */
+const DECK = 0.0775;
 
 /**
- * Where the cheek riser's flat top begins, and the daylight left under the
- * iron sight picture over it. The riser's HEIGHT is `CHEEK_TOP`, below the
- * mount, because it is solved against the mount's irons.
+ * Height of the bore above the origin, 48 mm under the rail: a SCAR's barrel
+ * comes out of the bottom half of the upper, with the gas piston over it.
  */
-const CHEEK_FRONT_Z = -0.36;
-const CHEEK_WIDTH = 0.048;
-const CHEEK_GAP = 0.006;
+const BORE_Y = 0.0165;
 
-/**
- * The magazine's rake, which is also the line it drops out along, and it is
- * NEGATIVE because a rifle magazine leans and curves toward the MUZZLE. The
- * cartridges in it are tapered, so the column they stack into bends away from
- * their bases — which is why every curved box magazine in service, STANAG and
- * AK alike, hangs forward of its well rather than back toward the stock. A
- * pivot's positive `rotX` sends everything below it backwards (see
- * `magDropAxis`), so forward is the minus sign here, and the same sign takes
- * the magazine out of the well down and FORWARD along its own body.
- *
- * Shallow here, because the SCAR-H's 7.62 magazine is STRAIGHT: the column is
- * short enough in a 20-round box that it needs no curve, so the whole of the
- * lean is this rake and none of it is the body's.
- */
-const MAG_RAKE = -0.08;
+/** Where the upper receiver sits down on the lower, and there is a dark seam between them. */
+const SPLIT = 0.0004;
+
+/** The upper's back face, and its nose: one extrusion from the stock's hinge to the front sight. */
+const UPPER_REAR = -0.2343;
+const NOSE = 0.5205;
+
+/** The handguard: bolted under the upper, its front a hair ahead of the nose and its back short of the lower. */
+const GUARD_FRONT = 0.5345;
+const GUARD_FULL = 0.1752;
+const GUARD_REAR = 0.1141;
+
+/** The windows in the upper's nose that the gas regulator is turned through. */
+const WINDOW = { z0: 0.4015, z1: 0.4625, y0: 0.037, y1: 0.065 } as const;
+
+const MUZZLE_Z = 0.7428;
 
 /**
  * Where the rifle offers its rail. The iron stations are as far apart as the
- * receiver allows: the sight radius is what makes irons shootable, and the
- * front station rides the gas block at the far end of the top rail.
+ * receiver allows: the sight radius is what makes irons shootable. The rail ends
+ * with the receiver at 0.52, short of the longest in the kit, and says so
+ * (`reach`), which carries every optic a few millimetres lower.
  */
 const MOUNT: OpticMount = {
   railTop: RAIL_TOP,
   mountZ: 0.02,
-  ironRearZ: IRON_REAR_Z,
-  ironFrontZ: 0.53,
+  ironRearZ: -0.2,
+  ironFrontZ: 0.49,
+  reach: 0.501,
 };
 
 /**
- * The cheek riser's flat top — and it answers to the aimed EYE before it
- * answers to the sight picture.
- *
- * Aimed through the irons, the eye sits a few centimetres behind the riser
- * (`eyeRelief` behind the rear aperture), so everything the riser stands up
- * into is on screen, and it is so close that the camera's near plane cuts
- * through it. At 0.108, with the irons raised to clear it, it was a slab that
- * filled the bottom half of the aimed view, sliced open by the near plane.
- * Held under 0.082, its rear top corner stays below the aimed view's lower edge
- * at the distance it stands from the eye, and the stock drops out of the
- * picture the way it does when a cheek is actually on it.
- *
- * So the rifle takes the DMR's way out rather than raising its sights: the
- * irons stand at the shared rise, and the riser is whichever is lower of that
- * and the line `ironSightFloor` draws for the aperture's cone. At these
- * numbers the eye decides it with about 2 cm to spare over the cone.
+ * The cheek piece's crown at its front, falling away behind it as the real one
+ * does. The eye behind the irons is over the butt, so the crown stands in the one
+ * part of the picture there is no looking round: `ironSightFloor`, less a few
+ * millimetres of daylight, is the ceiling the photograph's height is held to.
  */
-const CHEEK_TOP = Math.min(0.082, ironSightFloor(MOUNT, CHEEK_FRONT_Z) - CHEEK_GAP);
+const COMB_FRONT_Z = -0.2648;
+const COMB_TOP = Math.min(0.0746, ironSightFloor(MOUNT, COMB_FRONT_Z) - 0.006);
 
 /** The middle of the trigger's face, where the firing finger's pad lies. */
-const TRIGGER = new Vector3(0, -0.12, -0.092);
+const TRIGGER = new Vector3(0, -0.0808, -0.101);
+/** The grip's pivot: under the web of the hand, a finger's breadth over the trigger. */
+const GRIP_AT = { y: -0.0715, z: -0.1661, rake: 0.3 } as const;
+/** The vertical grip under the handguard, where the maker has it. It stands square, so it has no rake. */
+const FOREGRIP_AT = { y: -0.0261, z: 0.3811 } as const;
 /** The firing hand, which a reload turns the weapon about, and each arm's elbow, in rifle-local units. */
-const GRIP_HAND = new Vector3(0.02, -0.16, -0.165);
-const GRIP_ELBOW = new Vector3(0.26, -0.555, -0.535);
-const SUPPORT_ELBOW = new Vector3(-0.3, -0.5, 0.12);
+const GRIP_HAND = new Vector3(0.02, -0.129, -0.174);
+const GRIP_ELBOW = new Vector3(0.26, -0.529, -0.549);
+const SUPPORT_ELBOW = new Vector3(-0.3, -0.5, 0.06);
+
+/** One half of a section seen from the muzzle, top to bottom, `[x, y]`; the other is its mirror. */
+type HalfSection = readonly (readonly [number, number])[];
+
+/** The upper's crown: the deck, a groove's worth of neck under it, and the flat the charging slot is cut in. */
+const CROWN: HalfSection = [
+  [0.0185, DECK],
+  [0.0205, 0.0755],
+  [0.0205, 0.0695],
+  [0.0235, 0.0672],
+];
 
 /**
- * Builds a low-poly cel-styled SCAR-pattern battle rifle with a rail optic.
- * Local +z is the barrel axis, origin at the receiver center, the bore
- * `BORE_Y` above it.
+ * The upper whole. Under the crown it is not flat: it swells over the bolt
+ * carrier, and that swell is one long highlight down the side of a SCAR.
+ */
+const UPPER: HalfSection = [
+  ...CROWN,
+  [0.0235, 0.0505],
+  [0.0279, 0.0452],
+  [0.0302, 0.0378],
+  [0.0307, 0.0285],
+  [0.0307, SPLIT],
+];
+
+/** The same with the regulator's window cut through the wall. */
+const UPPER_WINDOW: HalfSection = [
+  ...CROWN,
+  [0.0235, WINDOW.y1],
+  [0.012, WINDOW.y1],
+  [0.012, WINDOW.y0],
+  [0.0303, WINDOW.y0],
+  [0.0307, 0.0285],
+  [0.0307, SPLIT],
+];
+
+/** The handguard: flat sides, and a chamfer under each of them as deep as it is wide. */
+const GUARD: HalfSection = [
+  [0.0305, 0.0285],
+  [0.0326, 0.0268],
+  [0.0326, -0.0007],
+  [0.0215, -0.0185],
+];
+
+/** The cheek piece's crown from the butt to the hinge, `[z, y]`, and its foot, a step out from the tube. */
+const CROWN_LINE: readonly ProfilePoint[] = [
+  [-0.4545, 0.0456], [-0.4504, 0.0487], [-0.4275, 0.055], [-0.4046, 0.0596], [-0.3614, 0.0639], [-0.3156, 0.068], [-0.2851, 0.0733], [COMB_FRONT_Z, COMB_TOP], [-0.2617, COMB_TOP - 0.004],
+];
+const COMB_FLOOR = 0.0037;
+
+/** M-LOK, whose slots are 32 mm by 7 at 40 mm apart: what the photograph's scale was checked against. */
+const SLOT = { half: 0.0225, tall: 0.0049, pitch: 0.056 } as const;
+const SLOT_Z = 0.5017;
+
+/** Letters in strokes on a 1 by 1.4 cell, `[x0, y0, x1, y1]` from its foot, for the receiver's marking. */
+const GLYPHS: Record<"S" | "C" | "A" | "R" | "H" | "-", readonly (readonly [number, number, number, number])[]> = {
+  S: [[1, 1.4, 0, 1.4], [0, 1.4, 0, 0.7], [0, 0.7, 1, 0.7], [1, 0.7, 1, 0], [1, 0, 0, 0]],
+  C: [[1, 0, 0, 0], [0, 0, 0, 1.4], [0, 1.4, 1, 1.4]],
+  A: [[0, 0, 0.5, 1.4], [1, 0, 0.5, 1.4], [0.2, 0.45, 0.8, 0.45]],
+  R: [[0, 0, 0, 1.4], [0, 1.4, 1, 1.4], [1, 1.4, 1, 0.7], [1, 0.7, 0, 0.7], [0.4, 0.7, 1, 0]],
+  H: [[0, 0, 0, 1.4], [1, 0, 1, 1.4], [0, 0.7, 1, 0.7]],
+  "-": [[0.15, 0.7, 0.85, 0.7]],
+};
+
+/** A rectangle with its corners cut, as a side profile: every machined pocket and pad on the weapon. */
+function pad(z0: number, z1: number, y0: number, y1: number, cut: number): ProfilePoint[] {
+  return [
+    [z0 + cut, y0],
+    [z1 - cut, y0],
+    [z1, y0 + cut],
+    [z1, y1 - cut],
+    [z1 - cut, y1],
+    [z0 + cut, y1],
+    [z0, y1 - cut],
+    [z0, y0 + cut],
+  ];
+}
+
+/**
+ * Builds a cel-styled FN SCAR-H. Local +z is the barrel axis, origin at the
+ * receiver's centre, the bore `BORE_Y` above it.
  *
- * The silhouette follows the FN SCAR-H, drawn from photographs rather than
- * from memory: one long, deep upper receiver carrying a full-length top rail
- * at a real rail's slot pitch, a shallow polymer lower whose front slants down
- * to the magwell's mouth, an oversized square guard, a straight 7.62
- * magazine, a long exposed barrel, and a side-folding stock that is a raised
- * frame round a recessed panel with the comb moulded in. The upper is STEPPED
- * rather than even — belt, wall, deck and rail at four widths, a bolted-on
- * handguard forward of the lower — and the lower's flank is framed like the
- * stock's, because a part this long seen side-on has to be divided along its
- * length as well as up its height or it reads as a plank. Every part with a
- * character is a bevelled profile slab or a contoured loft — see
- * `docs/weapons.md`'s procedural-models section, which is the design language
- * the rest of the kit follows.
+ * What makes it a SCAR, each of it measured:
  *
- * All of it is static, so the parts are merged down to one mesh per color
- * once built. That keeps draw calls flat and — more importantly — keeps the
- * outline pass drawing one clean border per color group instead of wrapping
- * every screw and rail rib in its own black shell. Detail here is nearly free
- * for that reason: this is the one model always on screen, half a metre from
- * the lens, and it costs four draws however many boxes go into it.
+ * - **One long upper**, the same section from the stock to the front sight: a
+ *   rail, a flat with the charging slot in it, and the swell over the carrier.
+ * - **A handguard bolted under its front half**, slotted down the sides and
+ *   the chamfers, whose back end sweeps down out of the receiver's way.
+ * - **A SHALLOW polymer lower**, waisted at the front, its floor running down to
+ *   the rear with the magazine's own.
+ * - **Black hardware on it**: two swept clamps a side, the charging handles, the
+ *   magazine and bolt releases.
+ * - **The stock**, a fat cheek piece on a tube that slides, and a butt cut away
+ *   underneath with ribs down the slope.
+ *
+ * All of it is static but the magazine, so the parts are merged down to one mesh
+ * per colour once built: one clean border per colour group instead of a black
+ * shell round every screw. Built from bevelled profile slabs, sections run along
+ * the bore and contoured lofts — see `docs/weapons.md`'s procedural-models
+ * section, which is the design language the rest of the kit follows.
  */
 export function buildRifle(
   mats: CelMaterialFactory,
@@ -142,480 +206,306 @@ export function buildRifle(
 ): WeaponParts {
   const root = view.joint(`${prefix}_rifle`, parent);
   const b = new WeaponBuild(mats, prefix, view, root);
+  b.paint("kitBlack", KIT_BLACK, false, "polymer");
+  // Its bolts and its carrier are steel on every finish too: painted with the
+  // receiver, each is a white dot on a white rifle.
+  b.paint("kitSteel", STEEL, false, "polymer");
 
-  // --- upper receiver: the SCAR's spine. One long, deep aluminium extrusion
-  // from the stock hinge to the gas block, with the lower hung under its rear
-  // half and a full-length rail on top.
-  //
-  // It is NOT one depth, and one depth is what made it read as a plank: seen
-  // side-on it was 80 cm of a single plane with inlays laid on it. The real
-  // extrusion is stepped, so it is built as four widths standing on each
-  // other — a proud BELT along the bottom, the WALL the port and the channel
-  // are cut in, the DECK under the rail, and the rail — each shelf a line the
-  // ink draws the whole length of the weapon. Forward of the lower, the belt
-  // gives way to the bolted-on HANDGUARD that carries the side and bottom
-  // rails, so the length is divided as well as the height ---
-  b.slab("upper", BODY, [
-    [-0.265, -0.022],
-    [0.532, -0.022],
-    [0.548, 0],
-    [0.548, 0.046],
-    [0.542, 0.056],
-    [-0.265, 0.056],
-  ], 0.072, 0.004);
-  // The belt, over the lower: where the receiver is thickest, and where the
-  // takedown pins go through it.
-  b.slab("upperBelt", BODY, [
-    [-0.265, -0.022],
-    [0.186, -0.022],
-    [0.186, 0.004],
-    [0.18, 0.01],
-    [-0.265, 0.01],
-  ], 0.086, 0.006);
-  // The handguard: the widest part of the upper and a separate piece, so a
-  // gap stands between it and the belt, its nose is swept back under the
-  // barrel, and its clamp bolts are showing.
-  b.slab("handguard", BODY, [
-    [0.192, -0.022],
-    [0.5, -0.022],
-    [0.524, 0.002],
-    [0.524, 0.014],
-    [0.2, 0.014],
-    [0.192, 0.006],
-  ], 0.09, 0.007);
-  for (const z of [0.225, 0.345]) {
-    b.pin("hgBolt", METAL, 0.01, 0.094, 0, -0.004, z);
-  }
-  b.slab("upperDeck", BODY, [
-    [-0.25, 0.052],
-    [0.54, 0.052],
-    [0.54, 0.064],
-    [0.534, 0.07],
-    [-0.25, 0.07],
-  ], 0.064, 0.006);
-  // The full-length top rail: a real picatinny, dovetailed teeth on a spine
-  // with open slots between them, at a real rail's pitch — a coarse one is
-  // the quickest way to make a rifle read as a toy. Its teeth top out at
-  // `RAIL_TOP`, which is what every sight base stands on.
-  b.picatinny("topRail", 0, 0.07, -0.25, 40, { width: 0.058, height: RAIL_TOP - 0.07 });
-
-  // Receiver side detail, as dark inlays standing a hair proud of the face:
-  // the long charging-handle channel, the three lightening slots
-  // forward on both sides, and the ejection port on the right. These are what
-  // make a flat extrusion read as a machined receiver rather than a plank.
-  //
-  // The channel runs in a raised RIB of its own, rounded at both ends — a
-  // slot laid straight on the wall was a pencil line on a plank. The SCAR's
-  // charging handle swaps sides, so the right wall carries the same slot,
-  // blanked, running forward from the port: port, slot and lightening cuts
-  // are then one line down that flank.
-  const channel = (side: -1 | 1, rear: number) => {
-    b.slab("chRib", BODY, [
-      [rear - 0.012, 0.024],
-      [rear - 0.006, 0.02],
-      [0.31, 0.02],
-      [0.316, 0.024],
-      [0.316, 0.036],
-      [0.31, 0.04],
-      [rear - 0.006, 0.04],
-      [rear - 0.012, 0.036],
-    ], 0.006, 0.0015, side * 0.039);
-    b.slab("chChannel", RUBBER, [
-      [rear, 0.026],
-      [0.3, 0.026],
-      [0.304, 0.03],
-      [0.3, 0.034],
-      [rear, 0.034],
-      [rear - 0.004, 0.03],
-    ], 0.003, 0, side * 0.0435);
+  /** A section drawn from the muzzle and run along the bore: what a slab is to a side view. */
+  const run = (name: string, color: string, half: HalfSection, z0: number, z1: number, bevel: number) => {
+    const across = b.pivot(`${name}Run`, 0, 0, (z0 + z1) / 2, 0);
+    across.rotation.y = Math.PI / 2;
+    const left = half.map(([x, y]): ProfilePoint => [-x, y]).reverse();
+    b.slab(name, color, [...half, ...left], z1 - z0, bevel, 0, across);
   };
-  channel(-1, -0.16);
-  channel(1, 0.146);
-  for (let i = 0; i < 3; i++) {
-    const zc = 0.35 + i * 0.056;
-    b.slab("lightSlot", RUBBER, [
-      [zc - 0.022, 0.03],
-      [zc - 0.017, 0.025],
-      [zc + 0.017, 0.025],
-      [zc + 0.022, 0.03],
-      [zc + 0.017, 0.035],
-      [zc - 0.017, 0.035],
-    ], 0.075, 0);
-  }
-  b.slab("ejectPort", RUBBER, [
-    [0.005, 0.024],
-    [0.115, 0.024],
-    [0.115, 0.05],
-    [0.005, 0.05],
-  ], 0.003, 0, 0.0375);
-  // The brass deflector: a swept hump behind the port.
-  b.slab("deflector", BODY, [
-    [-0.045, 0.028],
-    [-0.002, 0.028],
-    [-0.002, 0.036],
-    [-0.02, 0.054],
-    [-0.045, 0.054],
-  ], 0.012, 0.003, 0.042);
-  // A thin frame round the port, standing a hair proud of the receiver, so
-  // it reads as an opening cut into the side rather than a patch laid on it.
-  b.box("portRim", BODY, 0.003, 0.004, 0.118, 0.0385, 0.052, 0.06);
-  b.box("portRim", BODY, 0.003, 0.004, 0.118, 0.0385, 0.022, 0.06);
-  b.box("portRim", BODY, 0.003, 0.034, 0.004, 0.0385, 0.037, 0.117);
-  b.box("portRim", BODY, 0.003, 0.034, 0.004, 0.0385, 0.037, 0.003);
-  // Takedown pins through the belt, small — the size a real one is — and the
-  // head of the bolt that clamps the barrel into the upper, on the wall over
-  // the handguard's nose.
-  for (const z of [0.13, IRON_REAR_Z]) {
-    b.pin("pin", METAL, 0.009, 0.09, 0, -0.008, z);
-  }
-  b.pin("barrelBolt", METAL, 0.013, 0.076, 0, 0.03, 0.515);
-  // Charging handle: a small folding lever at the front of its channel.
-  b.box("chArm", POLYMER, 0.03, 0.01, 0.018, -0.055, 0.03, 0.29);
-  b.box("chKnob", POLYMER, 0.012, 0.018, 0.03, -0.069, 0.03, 0.285);
+  /** One slab on each flank, `x` out from the middle. */
+  const both = (name: string, color: string, profile: readonly ProfilePoint[], width: number, bevel: number, x: number) => {
+    for (const side of [-1, 1]) b.slab(name, color, profile, width, bevel, side * x);
+  };
+  /** Screw heads through both flanks, standing `half` out from the middle. */
+  const screws = (color: string, dia: number, half: number, at: readonly ProfilePoint[]) => {
+    for (const [z, y] of at) b.pin("screw", color, dia, half * 2, 0, y, z);
+  };
 
-  // Short side rails on the handguard's flanks, and the bottom rail the
-  // foregrip clamps to — at the same fine pitch as the top, and both stopping
-  // short of the handguard's swept nose.
-  for (const [side, facing] of [[-1, "left"], [1, "right"]] as const) {
-    b.picatinny("sideRail", side * 0.045, -0.004, 0.37, 7, { width: 0.022, height: 0.008, facing });
-  }
-  b.picatinny("bottomRail", 0, -0.022, 0.21, 15, { width: 0.044, height: 0.009, facing: "down" });
+  // --- upper receiver ---
+  run("upper", BODY, UPPER, UPPER_REAR, WINDOW.z0, 0);
+  run("upperWindow", BODY, UPPER_WINDOW, WINDOW.z0, WINDOW.z1, 0);
+  run("upperFront", BODY, UPPER, WINDOW.z1, NOSE, 0);
+  // The nose leans back over the barrel, narrow above the swell and wide below.
+  b.slab("nose", BODY, [[NOSE, 0.03], [NOSE, 0.0768], [0.5222, 0.0755], [0.5299, 0.0553], [0.5327, 0.0446], [0.5327, 0.03]], 0.047, 0.0008);
+  b.slab("noseSwell", BODY, [[NOSE, 0.0268], [NOSE, 0.0455], [0.5317, 0.0445], [0.5332, 0.0395], [0.5337, 0.0268]], 0.059, 0.0015);
+  // The rail, at a real rail's pitch and very nearly its width: the clamps of
+  // the optics are what stop it going narrower.
+  b.picatinny("topRail", 0, DECK, UPPER_REAR + 0.0063, 54, { width: 0.034, height: RAIL_TOP - DECK, pitch: 0.014 });
+  // Seen through the windows: the gas block, its regulator and the dark round them.
+  run("windowDark", RUBBER, [[0.0125, 0.066], [0.0125, 0.0365]], WINDOW.z0 - 0.001, WINDOW.z1 + 0.001, 0);
+  b.box("gasBlock", KIT_BLACK, 0.042, 0.0235, 0.0285, 0, 0.0515, 0.4173);
+  b.pin("regulator", STEEL, 0.0065, 0.0435, 0, 0.0505, 0.4198);
 
-  // --- lower receiver: polymer, shallow, hung under the rear of the upper.
-  // Its front is one steep slant from the upper down to the magwell's mouth,
-  // which is the SCAR lower's signature line; the flat behind the well runs
-  // back to the grip ---
-  b.slab("lower", POLYMER, [
-    [-0.262, -0.018],
-    [0.2, -0.018],
-    [0.2, -0.03],
-    [0.15, -0.126],
-    [0.142, -0.134],
-    [-0.01, -0.134],
-    [-0.022, -0.12],
-    [-0.04, -0.1],
-    [-0.2, -0.1],
-    [-0.245, -0.07],
-    [-0.262, -0.05],
-  ], 0.072, 0.005);
-  // The mouth of the well, a little wider than the lower — the funnel — and
-  // a band as proud as it running up the front slant to the handguard, so the
-  // well is FRAMED on the flank rather than being one more flat plane.
-  b.slab("magwellLip", POLYMER, [
-    [-0.014, -0.138],
-    [0.146, -0.138],
-    [0.14, -0.122],
-    [-0.018, -0.122],
-  ], 0.082, 0.003);
-  b.slab("magwellFront", POLYMER, [
-    [0.186, -0.018],
-    [0.2, -0.018],
-    [0.2, -0.03],
-    [0.15, -0.126],
-    [0.136, -0.126],
-    [0.184, -0.034],
-  ], 0.082, 0.003);
-  // The flat behind the well carries the same rim back to the grip, up the
-  // lower's back and forward along its top under the belt, so the whole flank
-  // is a panel sunk inside its own frame — the stock's construction, and the
-  // one thing that stops the lower being the rifle's biggest flat plane.
-  b.slab("lowerSkirt", POLYMER, [
-    [-0.016, -0.126],
-    [-0.04, -0.1],
-    [-0.2, -0.1],
-    [-0.196, -0.09],
-    [-0.036, -0.09],
-    [-0.008, -0.122],
-  ], 0.082, 0.0025);
-  b.slab("lowerBack", POLYMER, [
-    [-0.2, -0.1],
-    [-0.245, -0.07],
-    [-0.262, -0.05],
-    [-0.262, -0.018],
-    [-0.25, -0.018],
-    [-0.25, -0.048],
-    [-0.236, -0.066],
-    [-0.196, -0.09],
-  ], 0.082, 0.0025);
-  b.slab("lowerTop", POLYMER, [
-    [-0.262, -0.018],
-    [0.186, -0.018],
-    [0.182, -0.026],
-    [-0.262, -0.026],
-  ], 0.082, 0.0025);
-  // Small, dark controls: magazine release at the guard, bolt catch above
-  // it, and the ambidextrous selector over the grip.
-  b.box("magRelease", POLYMER, 0.006, 0.014, 0.016, 0.037, -0.085, -0.012);
-  b.box("magRelease", POLYMER, 0.006, 0.014, 0.016, -0.037, -0.085, -0.012);
-  b.box("boltCatch", POLYMER, 0.005, 0.014, 0.03, -0.037, -0.05, -0.03);
-  // Fire-control pins, and the maker's plate on the left flat with its three
-  // lines of stamping — the one place a real receiver is lettered.
-  b.pin("fcPin", METAL, 0.008, 0.074, 0, -0.06, -0.07);
-  b.pin("fcPin", METAL, 0.008, 0.074, 0, -0.06, -0.215);
-  b.slab("plate", BODY, [
-    [-0.235, -0.028],
-    [-0.14, -0.028],
-    [-0.14, -0.058],
-    [-0.235, -0.058],
-  ], 0.003, 0, -0.0375);
-  for (const [y, len] of [[-0.036, 0.07], [-0.043, 0.056], [-0.05, 0.036]] as const) {
-    b.box("stamp", RUBBER, 0.002, 0.0028, len, -0.039, y, -0.225 + len / 2);
+  // The charging slot, open down both sides with the carrier lying in it, and a
+  // handle standing out of the front of each.
+  both("chSlot", RUBBER, [
+    [0.1574, 0.0599], [-0.0397, 0.0599], [-0.0415, 0.0622], [-0.0491, 0.0622], [-0.0512, 0.0591], [-0.0512, 0.0522], [-0.0486, 0.0487], [-0.042, 0.0487], [-0.0395, 0.051], [0.1574, 0.051], [0.1599, 0.054], [0.1599, 0.0568],
+  ], 0.002, 0, 0.0232);
+  both("chCarrier", STEEL, pad(-0.0364, 0.0943, 0.0525, 0.0581, 0.0008), 0.002, 0, 0.0236);
+  for (const side of [-1, 1]) {
+    b.pin("chNeck", KIT_BLACK, 0.0115, 0.022, side * 0.034, 0.0525, 0.1543);
+    b.pin("chKnob", KIT_BLACK, 0.0175, 0.016, side * 0.052, 0.0525, 0.1543);
+    b.pin("chKnobEnd", RUBBER, 0.0095, 0.0165, side * 0.0522, 0.0525, 0.1543);
   }
-  b.pin("safetyPin", METAL, 0.01, 0.078, 0, -0.045, -0.118);
-  for (const side of [-1, 1] as const) {
-    b.box("safetyLever", METAL, 0.006, 0.024, 0.009, side * 0.04, -0.035, -0.118);
-  }
-  // The guard is oversized and square, the way the SCAR's is — a gloved
-  // finger has to get in. A U drawn from the side, down from the lower, along
-  // under the trigger and into the grip's front face.
-  b.slab("guard", POLYMER, [
-    [-0.028, -0.095],
-    [-0.028, -0.152],
-    [-0.038, -0.162],
-    [-0.15, -0.162],
-    [-0.15, -0.151],
-    [-0.042, -0.151],
-    [-0.04, -0.148],
-    [-0.04, -0.095],
-  ], 0.022, 0.002);
-  // Trigger: a curved blade, hollow along its front face where the finger lies
-  // and curling forward at the tip.
-  b.slab("trigger", METAL, [
-    [-0.1, -0.095],
-    [-0.091, -0.095],
-    [-0.093, -0.112],
-    [-0.093, -0.126],
-    [-0.088, -0.137],
-    [-0.086, -0.142],
-    [-0.092, -0.139],
-    [-0.098, -0.128],
-    [-0.1, -0.112],
-  ], 0.008, 0.001);
 
-  // Raked back, and the SIGN is the whole of it: positive `rotX` sends
-  // everything below the pivot BACKWARDS, which is the ~17 deg off vertical a
-  // pistol grip stands at. Negative lays the toe out over the trigger guard,
-  // which is not a rake at all — it is the grip on backwards. `PistolModel`'s
-  // `GRIP_RAKE` carries the same note; every FIRING grip in the kit is this
-  // sign, and every foregrip is its mirror — see the foregrip below.
-  const gripPivot = b.pivot("gripPivot", 0, -0.1, -0.155, 0.3);
-  // An A2-pattern grip, drawn by its two faces: a single finger swell on the
-  // FRONT between the middle and ring fingers, a beavertail hump on the BACK
-  // under the web of the hand, and slimmer than a hand-width block.
-  b.upright("grip", POLYMER, [
-    spanRing(-0.148, 0.05, 0.033, -0.037),
-    spanRing(-0.12, 0.052, 0.032, -0.039),
-    spanRing(-0.085, 0.053, 0.03, -0.041),
-    spanRing(-0.066, 0.053, 0.037, -0.042),
-    spanRing(-0.048, 0.053, 0.03, -0.043),
-    spanRing(-0.02, 0.051, 0.033, -0.045),
-    spanRing(0.01, 0.048, 0.034, -0.038),
-  ], gripPivot);
-  // The textured panel on each flank: a raised pad with the stippling given as
-  // a run of fine ridges across it, standing past the moulding on both sides.
-  b.slab("gripPanel", POLYMER, [
-    [-0.03, -0.132],
-    [0.014, -0.132],
-    [0.02, -0.124],
-    [0.02, -0.03],
-    [0.014, -0.022],
-    [-0.03, -0.022],
-    [-0.036, -0.03],
-    [-0.036, -0.124],
-  ], 0.057, 0.002, 0, gripPivot);
-  for (let i = 0; i < 7; i++) {
-    b.box("gripStipple", POLYMER, 0.059, 0.0028, 0.042, 0, -0.035 - i * 0.014, -0.008, gripPivot);
+  // The swept clamps that hold the barrel and the gas block, two a side.
+  both("clampFront", KIT_BLACK, [
+    [0.5236, 0.0591], [0.518, 0.0662], [0.5083, 0.0693], [0.4714, 0.0693], [0.4658, 0.0655], [0.4646, 0.0583], [0.4676, 0.0517], [0.4727, 0.0497], [0.5007, 0.0502], [0.5185, 0.054],
+  ], 0.008, 0.003, 0.0265);
+  screws(STEEL, 0.0095, 0.0312, [[0.4956, 0.0586], [0.4752, 0.0586]]);
+  both("clampRear", KIT_BLACK, [
+    [0.1569, 0.0171], [0.1508, 0.0238], [0.1391, 0.0273], [0.0907, 0.0278], [0.0836, 0.0243], [0.0816, 0.0171], [0.0841, 0.0095], [0.0912, 0.007], [0.1345, 0.0075], [0.1508, 0.0115],
+  ], 0.008, 0.003, 0.0333);
+  screws(STEEL, 0.0095, 0.038, [[0.1268, 0.0171], [0.1101, 0.0171], [0.0933, 0.0171]]);
+  screws(RUBBER, 0.0108, 0.0242, [[0.3537, 0.0604], [0.3384, 0.0604]]);
+  screws(RUBBER, 0.0108, 0.0315, [[-0.0842, 0.021], [-0.1933, 0.021], [-0.2114, 0.0174], [-0.2269, 0.0174]]);
+  // The left wall's own screw, where the right one has its deflector.
+  b.pin("screw", RUBBER, 0.0108, 0.004, -0.0298, 0.021, 0.0188);
+  // The maker's roundel.
+  b.pin("roundel", RUBBER, 0.0185, 0.0624, 0, 0.0146, -0.1381);
+  b.pin("roundelFace", BODY, 0.0148, 0.0632, 0, 0.0146, -0.1381);
+  b.box("roundelMark", RUBBER, 0.064, 0.0016, 0.0075, 0, 0.0146, -0.1381);
+  // What is cut into the left wall: the model, and two lines of small print.
+  let pen = -0.0613;
+  for (const c of ["S", "C", "A", "R", "-", "H"] as const) {
+    const u = 0.0052;
+    for (const [x0, y0, x1, y1] of GLYPHS[c]) {
+      const [za, ya, zb, yb] = [pen - x0 * u, 0.0575 + y0 * u, pen - x1 * u, 0.0575 + y1 * u];
+      const t = 0.00055 / Math.hypot(zb - za, yb - ya);
+      const [nz, ny] = [(yb - ya) * t, (za - zb) * t];
+      b.slab("mark", METAL, [[za + nz, ya + ny], [zb + nz, yb + ny], [zb - nz, yb - ny], [za - nz, ya - ny]], 0.001, 0, -0.0236);
+    }
+    pen -= 0.0076;
   }
-  // Dark cap: a light one reads as a second magazine floorplate at a glance.
-  b.upright("gripCap", RUBBER, [
-    spanRing(-0.158, 0.05, 0.033, -0.037),
-    spanRing(-0.146, 0.051, 0.034, -0.038),
-  ], gripPivot);
+  for (const [z, len] of [[-0.0613, 0.024], [-0.1651, 0.0265]] as const) {
+    b.box("mark", METAL, 0.001, 0.0011, len, -0.0236, 0.0538, z - len / 2);
+  }
 
-  // --- the side-folding stock: a hinge knuckle, then a solid trapezoid whose
-  // top runs level from the receiver and whose underside falls away to a deep
-  // toe. Built as a raised FRAME round a recessed web, because a SCAR stock's
-  // side is a panel sunk inside its own rim, and that sunk panel is most of
-  // what makes it read as moulded rather than cut from a block ---
-  b.slab("stockHinge", BODY, [
-    [-0.262, 0.05],
-    [-0.27, 0.058],
-    [-0.33, 0.058],
-    [-0.338, 0.05],
-    [-0.338, -0.024],
-    [-0.33, -0.032],
-    [-0.27, -0.032],
-    [-0.262, -0.024],
-  ], 0.074, 0.005);
-  b.pin("hingePin", METAL, 0.012, 0.08, 0, 0.035, -0.3);
-  b.pin("hingePin", METAL, 0.012, 0.08, 0, -0.012, -0.3);
-  // The web: the recessed panel the frame stands round.
-  b.slab("stockWeb", POLYMER, [
-    [-0.34, 0.066],
-    [-0.52, 0.078],
-    [-0.52, -0.11],
-    [-0.34, -0.026],
-  ], 0.036, 0.003);
-  // The frame: a front post at the hinge, a top bar, a raked bottom bar and
-  // the butt post, each proud of the web on both sides.
-  b.slab("stockFront", POLYMER, [
-    [-0.336, 0.066],
-    [-0.362, 0.068],
-    [-0.362, -0.036],
-    [-0.336, -0.028],
-  ], 0.056, 0.005);
-  b.slab("stockTop", POLYMER, [
-    [-0.34, 0.046],
-    [-0.34, 0.068],
-    [-0.5, 0.079],
-    [-0.5, 0.057],
-  ], 0.056, 0.005);
-  b.slab("stockBottom", POLYMER, [
-    [-0.34, -0.004],
-    [-0.34, -0.028],
-    [-0.5, -0.108],
-    [-0.5, -0.084],
-  ], 0.056, 0.005);
-  b.slab("stockRear", POLYMER, [
-    [-0.485, 0.079],
-    [-0.498, 0.085],
-    [-0.516, 0.085],
-    [-0.524, 0.076],
-    [-0.524, -0.106],
-    [-0.516, -0.116],
-    [-0.494, -0.114],
-    [-0.485, -0.102],
-  ], 0.06, 0.005);
-  b.box("slingRear", METAL, 0.004, 0.018, 0.012, -0.032, -0.07, -0.505);
-  // The fold release on the front post, and a run of grip ridges across the
-  // bottom bar where the support hand clamps the stock into the shoulder.
-  b.pin("foldRelease", BODY, 0.014, 0.062, 0, 0.012, -0.35);
-  for (let i = 0; i < 4; i++) {
-    const z = -0.42 - i * 0.016;
-    b.box("stockRidge", POLYMER, 0.059, 0.02, 0.004, 0, -0.016 + (z + 0.34) * 0.5, z);
-  }
-  // Cheek riser — the one part of the weapon a face actually rests on, and the
-  // last place a square edge belongs, hence the deepest bevel on the rifle.
-  // Moulded into the top bar rather than bolted on: it ramps up out of the
-  // stock ahead of `CHEEK_FRONT_Z`, so the ramp stands lower than the top
-  // everywhere the top's own bound is argued.
-  b.slab("cheekRiser", POLYMER, [
-    [-0.336, 0.062],
-    [CHEEK_FRONT_Z, CHEEK_TOP - 0.004],
-    [CHEEK_FRONT_Z - 0.008, CHEEK_TOP],
-    [-0.488, CHEEK_TOP],
-    [-0.498, CHEEK_TOP - 0.008],
-    [-0.498, 0.06],
-  ], CHEEK_WIDTH, 0.009);
-  // Butt pad: full height, its back face curved so the shoulder meets a
-  // crescent rather than a plank, with grip ribs across its lower half.
-  b.slab("buttPad", RUBBER, [
-    [-0.522, 0.085],
-    [-0.535, 0.083],
-    [-0.541, 0.066],
-    [-0.542, -0.098],
-    [-0.536, -0.116],
-    [-0.522, -0.117],
-  ], 0.062, 0.004);
+  // The right wall: the port with the bolt in it, and the deflector behind.
+  b.slab("ejectPort", RUBBER, pad(-0.0496, 0.0837, 0.0073, 0.0279, 0.002), 0.002, 0, 0.0304);
+  b.slab("boltInPort", STEEL, pad(-0.0299, 0.0724, 0.0091, 0.0246, 0.0015), 0.002, 0.0006, 0.0308);
+  b.slab("boltGroove", RUBBER, pad(-0.0258, 0.0688, 0.0114, 0.022, 0.0015), 0.002, 0, 0.0312);
+  b.pin("boltPin", RUBBER, 0.0055, 0.004, 0.0302, 0.0202, -0.0374);
+  b.slab("deflector", KIT_BLACK, [
+    [-0.0971, 0.0173], [-0.0909, 0.023], [-0.0754, 0.0266], [-0.0537, 0.029], [-0.0483, 0.0153], [-0.0496, 0.0073], [-0.0656, 0.0049], [-0.0754, 0.0101], [-0.0909, 0.0124],
+  ], 0.009, 0.0028, 0.0335);
+
+  // --- handguard ---
+  run("handguard", BODY, GUARD, GUARD_FULL, GUARD_FRONT, 0.0015);
+  // Its back end: the chamfered floor runs on, and the side sweeps down to it.
+  run("guardTail", BODY, [[0.0326, 0.0019], [0.0326, -0.0007], [0.0215, -0.0185]], GUARD_REAR, GUARD_FULL + 0.001, 0.0015);
+  both("guardSweep", BODY, [[0.1757, 0.0271], [0.1691, 0.0222], [0.1574, 0.009], [0.1467, 0.0032], [0.1141, 0.0016], [0.1141, -0.0007], [0.1757, -0.0007]], 0.004, 0.0012, 0.0306);
+  // The hollow the barrel comes out of.
+  run("guardMouth", RUBBER, [[0.0195, 0.0315], [0.0265, 0.0245], [0.0265, 0.0005], [0.0175, -0.0135]], GUARD_FRONT - 0.002, GUARD_FRONT + 0.0006, 0);
   for (let i = 0; i < 5; i++) {
-    b.box("padRib", RUBBER, 0.064, 0.005, 0.012, 0, -0.03 - i * 0.017, -0.534);
+    const z = SLOT_Z - i * SLOT.pitch;
+    both("guardSlot", RUBBER, pad(z - SLOT.half, z + SLOT.half, 0.0115 - SLOT.tall, 0.0115 + SLOT.tall, 0.0022), 0.002, 0, 0.0321);
   }
+  // The same slots down the two chamfers, each in the frame of its own flat.
+  const [[xTop, yTop], [xFoot, yFoot]] = GUARD.slice(2);
+  const tilt = Math.atan2(xTop - xFoot, yTop - yFoot);
+  for (const side of [-1, 1]) {
+    const flat = b.pivot("guardFlat", side * (xTop + xFoot) / 2, (yTop + yFoot) / 2, 0, 0);
+    flat.rotation.z = -side * tilt;
+    for (let i = 0; i < 6; i++) {
+      const z = SLOT_Z - 0.001 - i * SLOT.pitch;
+      b.slab("guardSlot", RUBBER, pad(z - SLOT.half, z + SLOT.half, -0.0044, 0.0044, 0.0022), 0.002, 0, -side * 0.0004, flat);
+    }
+  }
+  // The sling cup in the last pair of slots.
+  both("slingCup", KIT_BLACK, [
+    [0.2443, 0.0115], [0.2423, 0.0171], [0.2337, 0.0187], [0.2265, 0.0217], [0.2159, 0.0217], [0.2082, 0.0187], [0.1986, 0.0171], [0.1965, 0.0115], [0.1986, 0.0054], [0.2082, 0.0044], [0.2159, 0.0009], [0.2265, 0.0009], [0.2337, 0.0044], [0.2423, 0.0054],
+  ], 0.007, 0.002, 0.0345);
+  b.pin("slingCupHole", RUBBER, 0.0135, 0.0768, 0, 0.0113, 0.2209);
+  screws(STEEL, 0.0075, 0.0383, [[0.2362, 0.0113], [0.2067, 0.0113]]);
 
-  // Raked the OTHER way from the pistol grip, and that is the rule rather
-  // than an inconsistency: a rake leans away from the wrist that holds it, so
-  // the firing hand's grip puts its toe BACK and the support hand's puts its
-  // toe FORWARD. Two grips leaning apart is the silhouette; two leaning the
-  // same way reads as a mistake in one of them. A slim ribbed vertical grip
-  // on the bottom rail, not a paddle.
-  const foregripPivot = b.pivot("foregripPivot", 0, -0.03, 0.44, -0.2);
-  b.box("foregripClamp", POLYMER, 0.05, 0.012, 0.05, 0, -0.004, 0, foregripPivot);
+  // --- barrel and brake: both black, whatever the rifle is painted ---
+  b.tube("barrel", KIT_BLACK, 0.0226, 0.0226, 0.112, 0, BORE_Y, 0.579);
+  b.tube("barrelCollar", KIT_BLACK, 0.0262, 0.0262, 0.0148, 0, BORE_Y, 0.6357);
+  b.tube("brakeBody", KIT_BLACK, 0.029, 0.029, 0.0534, 0, BORE_Y, 0.6703);
+  for (const z of [0.6711, 0.6675, 0.6639]) b.tube("brakeRing", RUBBER, 0.0297, 0.0297, 0.0014, 0, BORE_Y, z);
+  // Two chambers open from side to side: a wall between them, a nose, and the
+  // straps that join them.
+  const wall: HalfSection = [[0.0062, BORE_Y + 0.0148], [0.0148, BORE_Y + 0.0062], [0.0148, BORE_Y - 0.0062], [0.0062, BORE_Y - 0.0148]];
+  run("brakeWall", KIT_BLACK, wall, 0.713, 0.7232, 0);
+  run("brakeNose", KIT_BLACK, wall, 0.7359, MUZZLE_Z, 0.0016);
+  for (const side of [-1, 1]) {
+    b.box("brakeStrap", KIT_BLACK, 0.0165, 0.0046, 0.0412, 0, BORE_Y + side * 0.0124, 0.7166);
+  }
+  b.tube("brakeBore", RUBBER, 0.0125, 0.0125, 0.002, 0, BORE_Y, MUZZLE_Z);
+
+  // --- lower receiver ---
+  b.slab("seam", RUBBER, [[0.1035, -0.0042], [0.1035, 0.0024], [-0.2343, 0.0024], [-0.2343, -0.0042]], 0.0515, 0);
+  b.slab("lower", POLYMER, [
+    [0.1045, -0.0012], [0.105, -0.0113], [0.1027, -0.0197], [0.0951, -0.0251], [0.0849, -0.0261], [0.0785, -0.0312], [0.0755, -0.0388], [0.0755, -0.0591], [0.0798, -0.0719], [0.0803, -0.082], [0.0773, -0.0841],
+    [-0.0448, -0.1054], [-0.0484, -0.1024], [-0.0484, -0.0612], [-0.133, -0.0612], [-0.1796, -0.063], [-0.189, -0.0528], [-0.2101, -0.0393], [-0.2343, -0.0447], [-0.2358, -0.0012],
+  ], 0.0545, 0.003);
+  // The well's mouth stands proud, down the slope and up the front edge.
+  b.slab("wellLip", POLYMER, [[0.0798, -0.0724], [0.0803, -0.082], [0.0773, -0.0841], [-0.0448, -0.1054], [-0.0456, -0.0983], [0.075, -0.0769]], 0.0585, 0.002);
+  b.slab("wellFront", POLYMER, [[0.0849, -0.0261], [0.0785, -0.0312], [0.0755, -0.0388], [0.0755, -0.0591], [0.0798, -0.0724], [0.0734, -0.0749], [0.0699, -0.0591], [0.0699, -0.0363], [0.0755, -0.0271]], 0.0585, 0.002);
+  b.pin("pivotPin", RUBBER, 0.0092, 0.0558, 0, -0.0152, 0.093);
+  b.slab("guard", POLYMER, [
+    [-0.0435, -0.1049], [-0.0517, -0.1067], [-0.1346, -0.1075], [-0.1346, -0.0612], [-0.1244, -0.0612], [-0.1239, -0.0947], [-0.1173, -0.1016], [-0.0562, -0.1016], [-0.0496, -0.0963], [-0.0484, -0.0871], [-0.0435, -0.0871],
+  ], 0.031, 0.0025);
+  // Hollow along its face where the finger lies, hooked at the tip.
+  b.slab("trigger", METAL, [
+    [-0.0847, -0.0604], [-0.0944, -0.0645], [-0.1, -0.0719], [-0.102, -0.0825], [-0.1007, -0.0922], [-0.0969, -0.1003], [-0.1, -0.1016], [-0.1051, -0.0958], [-0.1091, -0.0833], [-0.1109, -0.0724], [-0.1114, -0.0604],
+  ], 0.0095, 0.001);
+  // The magazine release in its fence, on both sides.
+  both("releaseFence", POLYMER, pad(-0.0685, -0.0339, -0.0281, -0.0215, 0.0015), 0.0055, 0.0012, 0.029);
+  both("releaseFence", POLYMER, pad(-0.0685, -0.0339, -0.0571, -0.0508, 0.0015), 0.0055, 0.0012, 0.029);
+  both("magRelease", KIT_BLACK, [
+    [-0.0374, -0.0337], [-0.0435, -0.0302], [-0.0562, -0.0312], [-0.0664, -0.0393], [-0.0669, -0.0464], [-0.0618, -0.0497], [-0.0461, -0.0485], [-0.0374, -0.0434],
+  ], 0.006, 0.0015, 0.0295);
+  b.slab("magReleaseBar", KIT_BLACK, pad(-0.0384, -0.0049, -0.0434, -0.0345, 0.003), 0.003, 0.0008, -0.028);
+  // The bolt release: a ribbed paddle standing up over the split on the left,
+  // which the heel of the support hand drops the bolt with, and a long lever on
+  // the right.
+  b.slab("boltCatch", KIT_BLACK, [
+    [-0.0468, 0.0146], [-0.0496, 0.0197], [-0.0537, 0.0212], [-0.0578, 0.0197], [-0.0601, 0.0146], [-0.0596, 0.007], [-0.0568, 0.0014], [-0.0501, 0.0014], [-0.0473, 0.007],
+  ], 0.006, 0.0015, -0.034);
+  for (let i = 0; i < 5; i++) b.box("catchRib", RUBBER, 0.0008, 0.0014, 0.0105, -0.0372, 0.0042 + i * 0.0032, -0.0534);
+  b.slab("catchStem", KIT_BLACK, pad(-0.0585, -0.0461, -0.0235, 0.0024, 0.0015), 0.007, 0.001, -0.0305);
+  b.slab("boltLever", KIT_BLACK, [
+    [-0.0997, -0.0209], [-0.0852, -0.0214], [-0.0677, -0.0163], [-0.0535, -0.0142], [-0.0408, -0.0142], [-0.0408, -0.0199], [-0.0522, -0.0194], [-0.0666, -0.0219], [-0.0837, -0.0276], [-0.0992, -0.0266],
+  ], 0.006, 0.0012, 0.0298);
+  // The selector, a disc with a lever trailing back from it on both flanks.
+  b.pin("selDisc", KIT_BLACK, 0.0198, 0.0605, 0, -0.0299, -0.1338);
+  both("selLever", KIT_BLACK, [[-0.1351, -0.0235], [-0.1473, -0.0312], [-0.1631, -0.0322], [-0.1646, -0.0347], [-0.1631, -0.0378], [-0.1465, -0.0388], [-0.1351, -0.0393]], 0.0045, 0.001, 0.0292);
+  b.pin("selScrew", STEEL, 0.0085, 0.0618, 0, -0.0304, -0.1346);
+  screws(RUBBER, 0.0112, 0.0278, [[-0.1066, -0.0502], [-0.1534, -0.0126], [-0.069, -0.033]]);
+  for (const [z, y] of [[-0.1208, -0.0157], [-0.1152, -0.0296]] as const) b.box("mark", METAL, 0.001, 0.0062, 0.0022, -0.0274, y, z);
+
+  // --- grip: FN's, waisted under the web, a beavertail over it, and a panel of
+  // stipple down each side ---
+  const gripPivot = b.pivot("gripPivot", 0, GRIP_AT.y, GRIP_AT.z, GRIP_AT.rake);
+  b.upright("grip", POLYMER, [
+    spanRing(-0.1318, 0.044, -0.028, -0.0355),
+    spanRing(-0.1255, 0.0475, 0.0085, -0.0378),
+    spanRing(-0.121, 0.0495, 0.0372, -0.0382),
+    spanRing(-0.112, 0.049, 0.0334, -0.0386),
+    spanRing(-0.09, 0.0475, 0.0314, -0.0379),
+    spanRing(-0.07, 0.046, 0.0295, -0.0363),
+    spanRing(-0.05, 0.0445, 0.0284, -0.033),
+    spanRing(-0.04, 0.0435, 0.029, -0.0303),
+    spanRing(-0.03, 0.043, 0.0328, -0.0274),
+    spanRing(-0.02, 0.0425, 0.0395, -0.0268),
+    spanRing(-0.006, 0.042, 0.0352, -0.0325),
+    spanRing(0.009, 0.041, 0.0303, -0.0456),
+    spanRing(0.0195, 0.038, 0.027, -0.0555),
+  ], gripPivot);
+  b.slab("gripPanel", RUBBER, [
+    [0.003, -0.0385],
+    [-0.0165, -0.038],
+    [-0.0215, -0.0531],
+    [-0.0245, -0.0776],
+    [-0.0235, -0.1167],
+    [-0.0193, -0.1205],
+    [0.0194, -0.1165],
+    [0.0225, -0.1105],
+    [0.0123, -0.0551],
+  ], 0.0502, 0.0008, 0, gripPivot);
+
+  // --- the vertical grip, clamped in the third slot ---
+  const foregripPivot = b.pivot("foregripPivot", 0, FOREGRIP_AT.y, FOREGRIP_AT.z, 0);
   b.upright("foregrip", POLYMER, [
-    spanRing(-0.1, 0.038, 0.02, -0.02, 0.45),
-    spanRing(0.0, 0.034, 0.018, -0.018, 0.45),
+    spanRing(-0.0995, 0.037, 0.0246, -0.0326),
+    spanRing(-0.095, 0.039, 0.0267, -0.0337),
+    spanRing(-0.065, 0.038, 0.0295, -0.0316),
+    spanRing(-0.035, 0.0365, 0.0323, -0.0292),
+    spanRing(-0.02, 0.036, 0.0333, -0.0274),
+    spanRing(-0.0075, 0.0375, 0.037, -0.0286),
+    spanRing(-0.0015, 0.0425, 0.0413, -0.0345),
+    spanRing(0.006, 0.0425, 0.0445, -0.0356),
+    spanRing(0.0098, 0.0415, 0.042, -0.0335),
   ], foregripPivot);
-  for (let i = 0; i < 4; i++) {
-    const y = -0.025 - i * 0.018;
-    b.upright("foregripRib", POLYMER, [
-      spanRing(y - 0.003, 0.039, 0.021, -0.021, 0.45),
-      spanRing(y + 0.003, 0.039, 0.021, -0.021, 0.45),
-    ], foregripPivot);
-  }
-  b.upright("foregripCap", RUBBER, [
-    spanRing(-0.112, 0.041, 0.022, -0.022, 0.45),
-    spanRing(-0.098, 0.041, 0.022, -0.022, 0.45),
-  ], foregripPivot);
+  b.slab("foregripPanel", RUBBER, [
+    [0.0153, -0.0369], [-0.0153, -0.0343], [-0.0209, -0.0915], [0.0203, -0.0928], [0.0203, -0.0559],
+  ], 0.0396, 0.0008, 0, foregripPivot);
 
-  // --- barrel: gas block and its regulator, a long exposed barrel, and the
-  // flash hider. The SCAR's barrel stands well out of the receiver; that
-  // length is half of its silhouette ---
-  b.slab("gasBlock", BODY, [
-    [0.548, BORE_Y - 0.02],
-    [0.598, BORE_Y - 0.02],
-    [0.602, BORE_Y - 0.014],
-    [0.602, BORE_Y + 0.016],
-    [0.594, BORE_Y + 0.024],
-    [0.548, BORE_Y + 0.024],
-  ], 0.04, 0.004);
-  b.pin("gasRegulator", BODY, 0.018, 0.056, 0, BORE_Y + 0.004, 0.575);
-  b.box("regulatorLever", BODY, 0.004, 0.024, 0.008, -0.03, BORE_Y + 0.012, 0.575, b.frame, 0.4);
-  b.tube("barrel", BODY, 0.024, 0.03, 0.18, 0, BORE_Y, 0.692);
-  b.tube("barrelShoulder", BODY, 0.03, 0.03, 0.02, 0, BORE_Y, 0.612);
-  // Birdcage: rear collar, four struts with the slots between them, open front
-  // ring. `a0` is a half facet, so a slot rather than a strut sits at top dead
-  // centre — which is where a muzzle device vents, to hold the barrel down.
-  // The dark core is what the slots are cut against: without something behind
-  // them they open onto the skybox and the cage reads as a smooth tube. Its
-  // front face doubles as the bore, seen through the ring.
-  b.tube("mzCollar", BODY, 0.036, 0.034, 0.02, 0, BORE_Y, 0.792);
-  b.tube("mzCore", RUBBER, 0.022, 0.022, 0.044, 0, BORE_Y, 0.824);
-  b.shell("mzStrut", BODY, 0.024, 0.007, 0.036, BORE_Y, 0.82, 4, Math.PI / 4, 0.5);
-  // The bottom slot is webbed shut, the way a device that fights muzzle rise
-  // vents everywhere but down.
-  b.box("mzWeb", BODY, 0.016, 0.008, 0.036, 0, BORE_Y - 0.0155, 0.82);
-  b.shell("crown", BODY, 0.024, 0.008, 0.01, BORE_Y, 0.843, 10);
+  // --- the stock: a hinge, a tube that slides, a cheek piece over it ---
+  b.slab("backPlate", KIT_BLACK, [[-0.2343, 0.0741], [-0.2421, 0.0741], [-0.2421, -0.0452], [-0.2343, -0.0452]], 0.056, 0.0015);
+  b.slab("endCap", BODY, [[-0.235, 0.0817], [-0.2373, 0.0838], [-0.2546, 0.0838], [-0.2599, 0.0802], [-0.2605, 0.0741], [-0.235, 0.0731]], 0.034, 0.002);
+  b.pin("slingRing", KIT_BLACK, 0.019, 0.0655, 0, 0.0588, -0.2274);
+  b.pin("slingRingHole", RUBBER, 0.0118, 0.0663, 0, 0.0588, -0.2274);
+  b.slab("hingeStrip", POLYMER, [[-0.2419, 0.0731], [-0.2566, 0.0736], [-0.2571, 0.0527], [-0.2663, 0.0502], [-0.2724, -0.021], [-0.2734, -0.0452], [-0.2419, -0.0452]], 0.051, 0.002);
+  both("hingeLatch", POLYMER, [[-0.2551, 0.0502], [-0.2663, 0.0502], [-0.2724, -0.0205], [-0.2536, -0.0248]], 0.005, 0.0014, 0.027);
+  both("hingeSlot", RUBBER, [[-0.2566, 0.0095], [-0.2632, 0.009], [-0.2643, -0.0019], [-0.2577, -0.0012]], 0.002, 0, 0.0292);
+  both("hingeSlot", RUBBER, [[-0.2582, -0.0083], [-0.265, -0.009], [-0.266, -0.02], [-0.2592, -0.0195]], 0.002, 0, 0.0292);
+  b.slab("stockTube", POLYMER, [[-0.2658, 0.0222], [-0.4352, 0.0222], [-0.4352, 0.0032], [-0.4265, -0.0413], [-0.4224, -0.0457], [-0.2658, -0.0452]], 0.0485, 0.004);
+  // The cheek piece falls away to the rear, so it is a loft laid along the bore:
+  // a section at each change of the crown's slope, its two top corners cut back.
+  b.slab("combGap", RUBBER, [[-0.2561, 0.0731], [-0.2653, 0.0731], [-0.2683, 0.0497], [-0.2561, 0.0497]], 0.04, 0);
+  const lying = b.pivot("combLoft", 0, 0, 0, Math.PI / 2);
+  b.upright("comb", POLYMER, CROWN_LINE.map(([z, top]) => {
+    return { y: z, w: 0.0555, d: top - COMB_FLOOR, z: -(top + COMB_FLOOR) / 2, k: 0.05, kn: 0.5 };
+  }), lying);
+  both("combBoss", POLYMER, [[-0.2686, 0.0527], [-0.2749, 0.0609], [-0.3182, 0.0609], [-0.3238, 0.0553], [-0.3238, 0.0273], [-0.3187, 0.0182], [-0.2813, 0.0166], [-0.2724, 0.0222]], 0.004, 0.0015, 0.0285);
+  both("combButton", KIT_BLACK, pad(-0.2999, -0.277, 0.024, 0.0474, 0.004), 0.004, 0.0012, 0.031);
+  both("combGrip", RUBBER, [[-0.2729, 0.009], [-0.2831, 0.0085], [-0.2889, 0.0024], [-0.2902, -0.0045], [-0.2882, -0.0121], [-0.2821, -0.0179], [-0.2739, -0.019]], 0.002, 0.0005, 0.0244);
+  b.pin("combPin", RUBBER, 0.0126, 0.0562, 0, 0.0141, -0.4306);
+  b.pin("combPinFace", POLYMER, 0.0102, 0.057, 0, 0.0141, -0.4306);
+  b.slab("innerTube", POLYMER, [[-0.4224, 0.0388], [-0.5038, 0.0388], [-0.5038, -0.0408], [-0.4224, -0.0408]], 0.0405, 0.003);
+  // The butt: cut away underneath, open where a sling goes through the top of it.
+  b.slab("butt", POLYMER, [
+    [-0.4962, 0.0291], [-0.561, 0.0291], [-0.561, -0.1545], [-0.5501, -0.1537], [-0.5374, -0.1469], [-0.5298, -0.1344], [-0.4845, -0.0515], [-0.4809, -0.0452], [-0.4743, -0.0408], [-0.488, -0.0159],
+  ], 0.0455, 0.0035);
+  b.slab("buttTop", POLYMER, [[-0.4992, 0.039], [-0.5038, 0.0421], [-0.561, 0.0421], [-0.561, 0.0375], [-0.4997, 0.0372]], 0.0405, 0.002);
+  b.slab("buttTop", POLYMER, [[-0.4962, 0.038], [-0.5084, 0.038], [-0.5084, 0.0283], [-0.4952, 0.0283]], 0.0405, 0.002);
+  b.slab("buttTop", POLYMER, [[-0.5575, 0.038], [-0.561, 0.038], [-0.561, 0.0283], [-0.5575, 0.0283]], 0.0405, 0);
+  b.pin("buttCup", RUBBER, 0.0155, 0.0472, 0, 0.0159, -0.5348);
+  b.pin("buttCupHole", KIT_BLACK, 0.0105, 0.048, 0, 0.0159, -0.5348);
+  both("buttFence", POLYMER, [[-0.5114, -0.0047], [-0.5598, -0.0047], [-0.5598, -0.0088], [-0.5181, -0.0088], [-0.5165, -0.0363], [-0.514, -0.0452], [-0.5038, -0.0419], [-0.5023, -0.0337]], 0.005, 0.0014, 0.0245);
+  both("buttButton", KIT_BLACK, [[-0.517, -0.0088], [-0.5521, -0.0083], [-0.5521, -0.0337], [-0.545, -0.0358], [-0.517, -0.0342]], 0.004, 0.0012, 0.0243);
+  b.pin("buttScrew", RUBBER, 0.0108, 0.0468, 0, -0.0533, -0.5575);
+  for (let i = 0; i < 8; i++) {
+    const [z, y] = [-0.4878 - i * 0.0061, -0.0538 - i * 0.0112];
+    b.slab("buttRib", POLYMER, pad(z - 0.0062, z + 0.0056, y - 0.0025, y + 0.0025, 0.002), 0.0467, 0.0005);
+  }
+  // Deeper at the heel than at the toe, and toothed where the shoulder is.
+  const teeth: ProfilePoint[] = [];
+  for (let i = 0; i <= 17; i++) {
+    const t = i / 17;
+    const [z, y] = [-0.586 - 0.0028 * Math.abs(t * 2 - 1), -0.138 + 0.1557 * t];
+    teeth.push([z + 0.0019, y - 0.0028], [z, y]);
+  }
+  b.slab("buttPad", RUBBER, [
+    [-0.5598, 0.0436], [-0.5587, -0.1553], [-0.5613, -0.1624], [-0.5832, -0.1662], [-0.5882, -0.1583], ...teeth, [-0.5903, 0.0299], [-0.5898, 0.0461], [-0.5852, 0.0497], [-0.5664, 0.0487],
+  ], 0.0505, 0.0022);
 
   // The rifle itself is finished. Merge it before any optic is built, so a
   // sight's parts can never end up inside the weapon's colour groups.
   const meshes: ViewSegment[] = b.merge("rifle", root);
 
-  // The SCAR-H's 20-round 7.62 magazine: STRAIGHT, deep and plain, standing
-  // at a slight forward rake. Built AFTER the weapon's own merge and merged
-  // into a joint of its own, so the reload can drop it out of the well — see
-  // `WeaponParts.magazine`.
+  // --- magazine: FN's straight steel twenty, the floor of it a wedge ---
+  // Black on every finish, so all of its detail is relief. It stands square, so it
+  // leaves its well straight down (`WeaponParts.magDrop`, absent). Built after the
+  // weapon's own merge and merged into a joint of its own, so the reload can drop
+  // it out of the well — see `WeaponParts.magazine`.
   const magazine = b.joint(`${prefix}_magazine`, root);
-  const magPivot = b.pivot("magPivot", 0, -0.12, 0.066, MAG_RAKE);
-  const magRing = (y: number, w: number, d: number, k = 0.18) => ({ y, w, d, k });
-  b.upright("magBody", POLYMER, [
-    magRing(-0.178, 0.054, 0.108),
-    magRing(0.03, 0.052, 0.106),
-  ], magPivot);
-  // Raised edges down the front and back, so each flank is a panel sunk
-  // between them — the stock's trick, at the magazine's scale.
-  for (const [front, back] of [[0.056, 0.047], [-0.047, -0.056]] as const) {
-    b.slab("magEdge", POLYMER, [
-      [back, -0.176],
-      [front, -0.176],
-      [front, 0.02],
-      [back, 0.02],
-    ], 0.058, 0.002, 0, magPivot);
+  const mag = (name: string, p: readonly ProfilePoint[], w: number, bevel: number) => b.slab(name, KIT_BLACK, p, w, bevel);
+  mag("magBox", [[0.0684, -0.0022], [-0.0415, -0.0022], [-0.042, -0.2056], [0.0679, -0.1909]], 0.0355, 0);
+  // A spine at each end, a flat between them, and the ridge pressed down it.
+  // Each runs down to the floor plate, which slopes: front, back, the foot at each, across.
+  for (const [z0, z1, y0, y1, w] of [
+    [0.0689, 0.0516, -0.1907, -0.1931, 0.0405],
+    [0.0404, -0.0257, -0.1946, -0.2034, 0.0385],
+    [0.0099, 0.0055, -0.1987, -0.1992, 0.0402],
+    [-0.0308, -0.0428, -0.2041, -0.2057, 0.0405],
+  ] as const) {
+    mag("magPress", [[z0, 0], [z1, 0], [z1, y1], [z0, y0]], w, 0.0014);
   }
-  // Two stiffening ribs round the lower body, where a hand strips it out.
-  for (const y of [-0.14, -0.155]) {
-    b.upright("magRib", POLYMER, [
-      magRing(y - 0.003, 0.057, 0.111),
-      magRing(y + 0.003, 0.057, 0.111),
-    ], magPivot);
-  }
-  // Floorplate: polymer, a little proud all round, the way a real one is — a
-  // bright steel base is the other giveaway of a toy.
-  b.upright("magFloor", POLYMER, [
-    magRing(-0.194, 0.058, 0.116, 0.25),
-    magRing(-0.176, 0.058, 0.116, 0.25),
-  ], magPivot);
-  b.upright("magBase", RUBBER, [
-    magRing(-0.2, 0.054, 0.108, 0.3),
-    magRing(-0.192, 0.056, 0.112, 0.3),
-  ], magPivot);
+  // The floor plate, a wedge open through the middle.
+  mag("magFloorTop", [[0.0689, -0.1904], [0.0353, -0.1939], [-0.041, -0.2077], [-0.039, -0.2117], [-0.0186, -0.2107], [0.0429, -0.1975], [0.0684, -0.196]], 0.0445, 0.0015);
+  mag("magFloorFront", [[0.0689, -0.1919], [0.0628, -0.1939], [0.0612, -0.2133], [0.0684, -0.2133]], 0.0445, 0.0015);
+  mag("magFloor", [[0.0684, -0.2112], [-0.0194, -0.2097], [-0.0395, -0.2077], [-0.0384, -0.2163], [-0.0308, -0.2183], [0.0175, -0.2196], [0.0653, -0.2173], [0.0689, -0.2143]], 0.0455, 0.002);
+  mag("magFloorCore", [[0.0628, -0.1939], [0.0353, -0.1955], [-0.0194, -0.2102], [0.0628, -0.2122]], 0.0255, 0);
   meshes.push(...b.merge("rifleMag", magazine));
 
   // Every colour group the WEAPON itself merged, taken before the optics are
@@ -627,24 +517,27 @@ export function buildRifle(
 
   return {
     root,
-    muzzle: new Vector3(0, BORE_Y, 0.85),
-    // Matches the `ejectPort` box above: brass leaves the right side of the
-    // receiver, not the middle of the gun.
-    ejectPort: new Vector3(0.05, 0.04, 0.06),
+    muzzle: new Vector3(0, BORE_Y, MUZZLE_Z),
+    // The middle of the port on the right of the receiver.
+    ejectPort: new Vector3(0.037, 0.0176, 0.0171),
     trigger: TRIGGER,
-    grip: { hand: GRIP_HAND, elbow: GRIP_ELBOW, hold: onPistolGrip(-0.1, -0.155, 0.3, TRIGGER) },
-    support: { elbow: SUPPORT_ELBOW, hold: onForegrip(-0.03, 0.44, -0.2) },
+    grip: {
+      hand: GRIP_HAND,
+      elbow: GRIP_ELBOW,
+      hold: onPistolGrip(GRIP_AT.y, GRIP_AT.z, GRIP_AT.rake, TRIGGER),
+    },
+    support: { elbow: SUPPORT_ELBOW, hold: onForegrip(FOREGRIP_AT.y, FOREGRIP_AT.z, 0, 0.056) },
     magazine,
-    magDrop: magDropAxis(MAG_RAKE),
-    // A dry SCAR locks its carrier back, and the heel of the support hand
-    // drops it off the catch above the magazine release on the left flank —
-    // the `boltCatch` box above. The fist stands off it to the left and is
-    // driven in along x.
+    // A dry SCAR locks its carrier back, and the heel of the support hand drops
+    // it off the paddle over the magazine release on the left (`boltCatch`
+    // above). The fist stands off it to the left and is driven in along x.
     reload: {
       style: "rifle",
       action: {
         kind: "catch",
-        hand: new Vector3(-0.0395, -0.05, -0.03),
+        // The foot of the paddle: struck at its middle, the thumb reaches the
+        // body of a big scope.
+        hand: new Vector3(-0.037, -0.009, -0.0534),
         strike: new Vector3(0.036, 0.006, 0),
       },
     },
