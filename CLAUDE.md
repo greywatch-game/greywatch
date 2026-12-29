@@ -1049,7 +1049,7 @@ surface:
   (`Game.bloomColour`).
 - `noShadowCaster: true` — excluded from the shadow casters (`BlockHandover`'s pass masks). Flat receivers
   (ground, roads) need it: casting from them is pure shadow acne — and so does an open
-  SHEET (`CelMaterialFactory.getLeaf`, an ash's leaf), which something closed casts for.
+  SHEET (`CelMaterialFactory.getLeaf`, an ash's or a maple's leaf), which something closed casts for.
 - `shadowOnly: true` — that something: in the shadow maps and in no picture, no bake and no
   mask (`BlockHandover.takeShade`). Closed, block-merged and casting, or the map is REFUSED,
   and standing INSIDE what it casts for, or it shades its lit side.

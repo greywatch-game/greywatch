@@ -834,10 +834,10 @@ export const graphics = {
   /**
    * How full a tree's CROWN is, per rung of `Settings.foliage` — today the
    * hedgerow ash's (`buildAshTree`) and the Japanese maple's (`buildMaple`),
-   * a crown of clumps drawn in patches of leaf and one of masses skinned in it,
-   * and the jungle palm's (`buildJungleTree`), a crown of feather fronds.
-   * `detail` is the share of a clump's or a billow's full leaf it is laid with,
-   * and of a frond's full count of leaflets a side.
+   * both crowns of clumps drawn in patches of leaf, and the jungle palm's
+   * (`buildJungleTree`), a crown of feather fronds. `detail` is the share of a
+   * clump's full leaf it is laid with, and of a frond's full count of leaflets
+   * a side.
    *
    * **It is the one graphics setting decided at BUILD time.** A cluster is
    * geometry merged into the block it stands in, so a rung is a different
@@ -850,17 +850,18 @@ export const graphics = {
    *
    * What a rung costs is VERTICES, three hundred trees' worth on Harrowmead:
    * ~14.5 k a tree at `high`, ~12 k at `medium` and ~7 k at `low` (whose leaves
-   * are plainer too: `ASH_CROWN.plain`), which is 11.3 M and 6.9 M scene
+   * are plainer too: `PLAIN` in `props/crown.ts`), which is 11.3 M and 6.9 M scene
    * vertices on the map at the two ends. Measured on a desktop GPU at 1440p, at
    * four vantages in and round its densest stand, `high` takes 4.3-5.9 ms of GPU
    * a frame, and the round builds ~1.2 s sooner at `low`. Each patch grows a
    * little to cover for the ones a lower rung leaves out, and no more than
    * `maxGrow`: past that they read as a few big leaves rather than a full crown.
    *
-   * The maple's is Kurenai's few hundred trees: ~6.6 k a tree at `high`
-   * (+2.6 M on the map), ~5.4 k at `medium` and ~4.1 k at `low`; `high`
-   * measured 0-7% of the frame against the crown of slabs it replaced, at four
-   * vantages round the valley's densest stand, and ~3.5 s of build.
+   * The maple's is Kurenai's few hundred trees: ~15 k a tree at `high`,
+   * ~12.5 k at `medium` and ~6.5 k at `low`, which is 9.3 M and 5.6 M scene
+   * vertices on the map at the two ends. At four vantages in and round the
+   * valley's densest stand `low` takes 4-11% less GPU than `high`, and the
+   * round builds ~1 s sooner at it.
    *
    * The palm's is Greyfen's fourteen hundred, the most-placed model in the
    * game: twenty-six leaflets a side at `high` (~4.3 k a tree), twenty at

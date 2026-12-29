@@ -11,13 +11,14 @@ import { Part } from "../parts";
 import { mulberry32 } from "../rng";
 import { boughRig, frondBend, marksSway, rigPhase } from "../sway";
 import {
-  type Billow,
-  type BillowSkin,
+  type BoughEnd,
+  type Clump,
+  type CrownSpec,
+  clumpShade,
   crownPart,
-  leafFaces,
-  leafStalk,
+  fan,
+  leafClump,
   rigVerts,
-  skinBillows,
 } from "./crown";
 import {
   type Flat,
@@ -29,6 +30,7 @@ import {
   sheetVert,
   type V3,
   v3add,
+  v3cross,
   v3dist,
   v3unit,
 } from "./geometry";
@@ -47,19 +49,11 @@ const MAPLE_BARK = "#3b2d26";
  * block carries a draw per material, and eight tones is eight draws a block.
  */
 const MAPLE_CROWNS: readonly [string, string][] = [
-  ["#6a1410", "#a61e17"],
-  ["#7d1d12", "#b8301a"],
-  ["#86300f", "#c4521c"],
-  ["#5c1512", "#931b1a"],
+  ["#7c1912", "#ab2018"],
+  ["#8f2314", "#bd331b"],
+  ["#993a12", "#c9571d"],
+  ["#6e1916", "#9a1d1b"],
 ];
-/**
- * The HEART under each crown's leaf, in `MAPLE_CROWNS`' order: that crown's
- * shade tone taken most of the way down — the deep red of the reference
- * frame's shadowed interior, never black, because what is seen between two
- * maple leaves is more maple leaves in the shade. Matte, so they go into the
- * block's palette and cost no draw of their own.
- */
-const MAPLE_HEARTS = ["#5c120e", "#6c1a10", "#73290d", "#4f120f"];
 /** What the maples have dropped — the crowns' tones, browned and dulled. */
 const FALLEN = ["#8e2a1b", "#b33c20", "#c9602a", "#6f2a1d"];
 const BAMBOO_CULM = "#71803e";
@@ -111,135 +105,38 @@ function crownOf(pick: number): number {
 }
 
 /**
- * The seven lobes of a Japanese maple's leaf, as [bearing off the leaf's
- * midrib, length as a share of its reach]: the middle three long and nearly
- * equal, the next pair shorter, and the basal pair half the length and swept
- * back either side of the stalk — which leaves a gap at the back of the leaf
- * where the stalk enters, so the outline is a HAND rather than a star.
- */
-const MAPLE_LOBES: readonly Flat[] = [
-  [-1.9, 0.55],
-  [-1.24, 0.82],
-  [-0.62, 0.96],
-  [0, 1],
-  [0.62, 0.96],
-  [1.24, 0.82],
-  [1.9, 0.55],
-];
-
-/**
- * One leaf of a Japanese maple (`buildMaple`): seven pointed lobes cut most of
- * the way to the stalk, laid on a billow whose outward normal at `p` is `out`,
- * `L` its reach from the stalk to the tip of the middle lobe.
- *
- * A closed, gently cupped lens on its stalk (`leafStalk`), tipped down the
- * billow's slope like a fish scale, so its lower lobes stand off the leaf below
- * and are a step in depth the ink draws. The rim is the whole of why this reads
- * as a MAPLE: an ash's spray is a few separate leaves off a twig, and this is a
- * hand of narrow pointed fingers with sky between them, the middle one down the
- * slope and the stalk's notch up it, toward the shoot it hangs from. Each lobe
- * is a sinus-tip-sinus triangle: lanceolate at this size, and the cheapest
- * outline that keeps the points. The tips droop past the cup and the sinuses
- * stay up, so each lobe is creased along its own midrib into a lit and a
- * shade half.
- *
- * `2 + 2 * 7` vertices. `rig` is each vertex's sway rig, from where it is and
- * where it sits across the leaf's tipping axis (`boughRig`).
- */
-function mapleLeaf(
-  into: Sheet,
-  p: V3,
-  out: V3,
-  L: number,
-  lift: number,
-  rnd: () => number,
-  rig: (q: V3, edge: number) => [number, number],
-): void {
-  // Knocked off the billow's face a little each way: a maple's leaves lie
-  // along their shoots at every angle, and a skin laid square to its billow
-  // read as stars painted on a disc.
-  const face = v3unit([out[0] + (rnd() - 0.5) * 0.4, out[1] + (rnd() - 0.5) * 0.3, out[2] + (rnd() - 0.5) * 0.4]);
-  const { m, fwd, side, cup, base, top, under, tilt } = leafStalk(
-    into, p, face, L, lift, 0.12, 0.1, L * 1.1, rnd, rig,
-  );
-  // Turned a little off the fall line: a leaf hangs down its shoot, but no two
-  // hang square to it.
-  const turn = (rnd() - 0.5) * 0.8;
-  const rim: number[] = [];
-  const at = (a: number, r: number, fall: number): void => {
-    const dir = v3unit(v3add(v3add([0, 0, 0], fwd, Math.cos(a)), side, Math.sin(a)));
-    const q = v3add(v3add(base, dir, r), m, -cup * fall);
-    rim.push(sheetVert(into, q, dir, rig(q, tilt(q))));
-  };
-  for (let k = 0; k < MAPLE_LOBES.length; k++) {
-    const [a, len] = MAPLE_LOBES[k];
-    at(turn + a + (rnd() - 0.5) * 0.12, L * len * (0.9 + rnd() * 0.2), 1.3);
-    // The sinus to the next lobe, cut two thirds of the way in — or, after
-    // the last, the notch at the back where the stalk enters.
-    const last = k === MAPLE_LOBES.length - 1;
-    const next = last ? MAPLE_LOBES[0][0] + Math.PI * 2 : MAPLE_LOBES[k + 1][0];
-    at(turn + (a + next) / 2, L * (last ? 0.12 : 0.42 + rnd() * 0.07), last ? 0.2 : 0.65);
-  }
-  leafFaces(into, top, under, rim);
-}
-
-/**
- * The maple's skin — see `buildMaple`. Flatter billows than the ash's with a
- * shallower belly, smaller leaves laid thicker, and lifted less, because a
- * maple's leaf lies out flat along its shoot where an ash's spray stands off it.
- *
- * **The leaves are laid ON the heart, not around it**: the stalks a tenth of
- * the billow outside it, which on the biggest billow is 0.14 m against a
- * leaf's 0.4 m reach. A smaller heart under a wider skin was tried first, to
- * keep the heart from showing, and the leaves read as floating a hand's
- * breadth off the blob; what keeps the heart from showing is the leaves
- * covering it, which is why the belly is fully laid too.
- */
-const MAPLE_SKIN: BillowSkin = {
-  heart: 0.76,
-  skin: 0.86,
-  density: 2.5,
-  belly: 0.55,
-  // A garden maple's crown is walked under, and its belly is what is seen.
-  salt: 0x6b1c2f09,
-  size: (rnd) => 0.36 + rnd() * 0.08,
-  lift: (rnd) => 0.22 + rnd() * 0.3,
-  leaf: mapleLeaf,
-};
-
-/**
  * Japanese maple (Acer palmatum): a short, dark, sinewy bole on a spread of
  * surface roots, forking a little over head height into three or four limbs
  * that climb steeply out of the fork and then level off, each throwing a
  * drooping branch to the skirt and a climbing one to the shoulder, and a
  * leader up the middle — and on the ends of them a broad, LAYERED crown of
- * flat BILLOWS of seven-lobed leaves, a tier at the skirt, a tier at the
- * shoulder and a cap, with sky and limbs between them. Wider than it is tall,
- * as a garden maple is: the tree the whole map is named for and the one the
- * reference frame (`reference-media/new-map.jpg`) is made of.
+ * flat pads of leaf, a tier at the skirt, a tier at the shoulder and a cap,
+ * with sky and limbs between them. Wider than it is tall, as a garden maple
+ * is: the tree the whole map is named for and the one the reference frame
+ * (`reference-media/new-map.jpg`) is made of.
  *
- * **It was a crown of red slabs on a pole** — thirty-odd five-sided plates a
- * metre and a half across, tipped every way through a dome over a straight
- * cylinder — and in this look a plate is one shape and one tone however it is
- * tipped, so a crown of them read as boards. What the reference draws is
- * LEAVES: masses of red with a hand-shaped leaf at every edge, the lit ones
- * scarlet on the shoulders and the shadowed interior a deep crimson. So this
- * is a crown of dark hearts skinned in leaf, as the ash's is (`skinBillows`),
- * and two things make it a MAPLE rather than an ash in red:
+ * What the reference draws is LEAVES: drifts of red with a hand-shaped leaf at
+ * every edge, scarlet where the sun is on them and a deep crimson behind. So it
+ * is the ash's crown (`buildAshTree`, which argues the construction): clumps
+ * with nothing solid in them, each patch of leaf ONE tone lit off its clump
+ * (`leafClump`, `CelMaterialFactory.getLeaf`), and a closed shape inside each
+ * that casts for it and is in no picture (`clumpShade`). Three things make it a
+ * MAPLE rather than an ash in red:
  *
- * - **The leaf is a HAND** (`mapleLeaf`): seven narrow pointed lobes cut most
- *   of the way to the stalk, where the ash's is a spray of separate leaves.
- *   That is the one shape anyone recognises a maple by, and at every crown's
- *   edge it is drawn against the sky leaf by leaf.
- * - **The crown is TIERED**: flat billows — a third as deep as they are wide
- *   — at the ends of limbs that level off, the skirt's hung low and far out
- *   on drooping branches. A palmatum carries its leaf in layers along
- *   horizontal sprays, and that layering is its silhouette from across the
- *   valley, where no leaf can be told apart.
+ * - **The leaf is a HAND** (`hand`), and every patch is one of them. That is
+ *   the one shape anyone recognises a maple by, and at a crown's edge it is
+ *   drawn against the sky leaf by leaf.
+ * - **The crown is SEEN THROUGH.** Its clumps have no lining
+ *   (`MAPLE_CROWN.lining`): a plain shape behind leaves this open is a plate
+ *   with hands stuck on it. What a gap shows is the limbs, the leaf of the next
+ *   tier and the sky, so every limb and twig runs out thin.
+ * - **The crown is TIERED** (`tiered`): flat pads — half as deep as they are
+ *   wide — at the ends of limbs that level off, stepped up and down along them,
+ *   the skirt's hung low and far out on drooping branches. A palmatum carries
+ *   its leaf in layers along horizontal sprays, and that layering is its
+ *   silhouette from across the valley, where no leaf can be told apart.
  *
- * The HEART under each billow is the crown's own deep red (`MAPLE_HEARTS`),
- * never the ash's near-black — between two maple leaves is more leaf in the
- * shade. **The whole crown is RIGGED on the ash's `bough` layer** and for its
+ * **The whole crown is RIGGED on the ash's `bough` layer** and for its
  * reasons: it bends from the fork, every leaf rustles whole on its stalk, and
  * the limbs sway with the leaf they carry (`world/sway.ts`).
  *
@@ -251,25 +148,25 @@ const MAPLE_SKIN: BillowSkin = {
  *   outside it, under 0.3 m where they leave the box and falling to a few
  *   centimetres — a thing a boot steps over. Above the fork the limbs leave
  *   the box over every head.
- * - **The lowest leaf is at ~2.6 m at scale 1**, clear of the 1.7 m hit sphere
- *   at the 0.9 the margin's maples are sown at. A billow's belly is held over
+ * - **The lowest leaf is at ~2.7 m at scale 1**, clear of the 1.7 m hit sphere
+ *   at the 0.9 the margin's maples are sown at. A clump's belly is held over
  *   `LOWEST` where it is placed, not hoped for. The collider is the bole only
  *   (see `PROP_BODIES`), so everything above is leaf a round passes through.
  * - **The top leaf is under 7 m**, inside `PROP_BODIES.maple.visualTop` (7.2),
  *   which is frozen: the burial test every prop runs reads it.
- * - **It takes from the shared stream exactly what the slab crown took**
- *   (`mapleSharedDraws`), so no prop on Kurenai moved and the collision bake
- *   is the one it was. Everything structural is a stream of the tree's own,
- *   and every billow's leaf one of the billow's, so the foliage setting
- *   (`detail`) lays fewer, bigger leaves without moving a limb.
+ * - **It takes from the shared stream exactly what `mapleSharedDraws` does**, so
+ *   nothing here can move a prop on Kurenai or its collision bake. Everything
+ *   structural is a stream of the tree's own, the clumps one per limb's end and
+ *   the leaf one per clump, so the foliage setting (`detail`) lays fewer,
+ *   bigger leaves without moving a limb.
  *
  * Budgeted as DRESSING, a busy one: a few hundred stand in a valley 240 m
- * across. Sixteen vertices a leaf, about three hundred and fifty leaves a tree
- * at full detail — ~6.6 k vertices a tree, ~4.1 k at a phone's rung (the slab
- * crown was ~1 k). Built from parts (`world/parts.ts`), merged to five: the
- * bole, the limbs, the hearts and the two leaf sheets. The limbs and hearts
- * are matte and go into the block's palette, but being RIGGED they are a merge
- * group of their own — one draw a block the slab crown did not cost.
+ * across. Twenty vertices a leaf, about six hundred leaves a tree at full
+ * detail — ~15 k vertices a tree, ~6.5 k at a phone's rung, and a triangle is
+ * laid once for both its sides. Built from parts (`world/parts.ts`), merged to
+ * five: the bole, the limbs, the two leaf sheets and what casts for them. The
+ * limbs are matte and go into the block's palette, but being RIGGED they are a
+ * merge group of their own.
  */
 export function buildMaple(
   mats: CelMaterialFactory,
@@ -281,7 +178,7 @@ export function buildMaple(
   const crown = crownOf(pick);
   const [shadeHex, litHex] = MAPLE_CROWNS[crown];
   const bark = mats.get(MAPLE_BARK);
-  const leafMat = (hex: string) => mats.getTranslucent(hex, CONFIG.graphics.translucency.maple);
+  const leafMat = (hex: string) => mats.getLeaf(hex, CONFIG.graphics.translucency.maple);
   const seed = Math.floor(lz * 4294967296);
   const own = mulberry32(seed ^ 0x3ac3e1d5);
 
@@ -368,20 +265,21 @@ export function buildMaple(
     boleParts.push(root);
   }
 
-  // The CROWN: its wood, every member rigged, and the billows it carries.
+  // The CROWN: its wood, every member rigged, and what stands at its ends.
   const wood: GeometryBuffer[] = [];
-  const clumps: Billow[] = [];
-  // No billow's belly under this — what holds the lowest leaf where the
+  const ends: BoughEnd[] = [];
+  // No clump's belly under this — what holds the lowest leaf where the
   // header says it is.
   const LOWEST = 2.85;
-  // A billow's half-height for its half-width: a layer, not a dome.
+  // The half-height a limb's end is given for its half-width, which holds it off
+  // `LOWEST` and the ceiling; its clumps have a shape of their own (`MAPLE_CROWN`).
   const SQUAT = 0.52;
-  const addClump = (c: V3, r: number, phase: number): void => {
+  const addEnd = (c: V3, r: number, phase: number, stem: V3, tip: V3): void => {
     const h = r * SQUAT;
     // Lifted rather than shrunk, and held under the crown's ceiling the same
-    // way: a billow keeps its size.
+    // way: it keeps its size.
     const y = Math.min(Math.max(c[1], LOWEST + h * 0.8), 6.35 - h * 1.1);
-    clumps.push({ c: [c[0], y, c[2]], r, h, phase });
+    ends.push({ c: [c[0], y, c[2]], r, h, phase, stem, tip });
   };
   const member = (pts: readonly V3[], r0: number, r1: number, sides: number, phase: number): void => {
     const n = pts.length - 1;
@@ -415,28 +313,27 @@ export function buildMaple(
     return pts;
   };
 
-  // The LEADER: up the middle from the fork to the CAP, the crown's top
-  // billow. It leans a little, as a maple's crown is never quite centred.
+  // The LEADER: up the middle from the fork to the CAP, the crown's top. It leans a little, as a maple's crown is never quite centred.
   const leaderPhase = rigPhase(seed * 1e-9, 0.5);
   {
     const lead = run(fork, own() * Math.PI * 2, 1.35, 1.0, 2.2 + own() * 0.4, 4);
-    member(lead, forkAt.r * 0.75, 0.05, 6, leaderPhase);
+    member(lead, forkAt.r * 0.75, 0.022, 6, leaderPhase);
     const tip = lead[lead.length - 1];
-    addClump([tip[0], tip[1] + 0.35, tip[2]], 1.4 + own() * 0.2, leaderPhase);
-    // And the HEART of the crown: a billow off the leader's first bend, out
-    // over the fork on a short spur, that closes the hole the limbs leave in
-    // the middle of the dome.
+    addEnd([tip[0], tip[1] + 0.35, tip[2]], 1.4 + own() * 0.2, leaderPhase, lead[lead.length - 2], tip);
+    // And the MIDDLE of the crown: leaf off the leader's first bend, out over
+    // the fork on a short spur, that closes the hole the limbs leave in the
+    // dome.
     const spur = run(lead[1], own() * Math.PI * 2, 0.6, 0.3, 0.9 + own() * 0.3, 2);
-    member(spur, 0.06, 0.035, 5, leaderPhase);
+    member(spur, 0.06, 0.018, 5, leaderPhase);
     const end = spur[spur.length - 1];
-    addClump([end[0], end[1] + 0.1, end[2]], 1.15 + own() * 0.2, leaderPhase);
+    addEnd([end[0], end[1] + 0.1, end[2]], 1.15 + own() * 0.2, leaderPhase, spur[spur.length - 2], end);
   }
 
   // The LIMBS: three or four out of the fork at staggered heights, climbing
   // steeply and levelling off — the vase a palmatum grows into. Each ends in
-  // a billow of the middle tier; most throw a branch off their first bend
+  // leaf of the middle tier; most throw a branch off their first bend
   // that droops out to the SKIRT, the low, wide tier that is the maple's
-  // silhouette, and many a second off their shoulder that climbs to a billow
+  // silhouette, and many a second off their shoulder that climbs to leaf
   // between the middle tier and the cap. Sky between all of them.
   const limbs = own() < 0.5 ? 4 : 3;
   const limbTurn = own() * Math.PI * 2;
@@ -446,9 +343,9 @@ export function buildMaple(
     const root = bole(FORK - 0.15 + (i / limbs) * 0.45);
     const len = 2.8 + own() * 0.6;
     const pts = run([root.x, root.y, root.z], a, 0.85 + own() * 0.15, 0.02 + own() * 0.15, len, 5);
-    member(pts, root.r * 0.72, 0.045, 6, phase);
+    member(pts, root.r * 0.72, 0.022, 6, phase);
     const tip = pts[pts.length - 1];
-    addClump([tip[0], tip[1] + 0.15, tip[2]], 1.25 + own() * 0.25, phase);
+    addEnd([tip[0], tip[1] + 0.15, tip[2]], 1.25 + own() * 0.25, phase, pts[pts.length - 2], tip);
 
     if (own() < 0.85) {
       // To the skirt: out of the limb's first bend, flatter than it, and
@@ -456,9 +353,9 @@ export function buildMaple(
       const base = pts[2];
       const side = a + (own() < 0.5 ? -1 : 1) * (0.5 + own() * 0.4);
       const bp = run(base, side, 0.15 + own() * 0.15, -0.35, 2.0 + own() * 0.5, 4);
-      member(bp, 0.07, 0.035, 5, phase);
+      member(bp, 0.07, 0.018, 5, phase);
       const end = bp[bp.length - 1];
-      addClump([end[0], end[1] + 0.12, end[2]], 1.1 + own() * 0.2, phase);
+      addEnd([end[0], end[1] + 0.12, end[2]], 1.1 + own() * 0.2, phase, bp[bp.length - 2], end);
     }
     if (own() < 0.7) {
       // To the shoulder: off the limb's last bend, climbing back in toward
@@ -466,29 +363,145 @@ export function buildMaple(
       const base = pts[3];
       const side = a + (own() < 0.5 ? -1 : 1) * (0.35 + own() * 0.3);
       const sp = run(base, side, 0.9, 0.5, 1.3 + own() * 0.4, 3);
-      member(sp, 0.055, 0.03, 5, phase);
+      member(sp, 0.055, 0.016, 5, phase);
       const end = sp[sp.length - 1];
-      addClump([end[0], end[1] + 0.15, end[2]], 1.1 + own() * 0.2, phase);
+      addEnd([end[0], end[1] + 0.15, end[2]], 1.1 + own() * 0.2, phase, sp[sp.length - 2], end);
     }
   }
 
-  // The HEARTS and the LEAVES on them.
+  // The CLUMPS, each on a twig out of its limb, and their leaf.
   const lit = newSheet();
   const shade = newSheet();
-  const hearts = skinBillows(clumps, seed, detail, MAPLE_SKIN, rigAt, rigged, lit, shade);
+  const clumps = tiered(ends, seed, LOWEST);
+  for (const { c, r, phase, from } of clumps) {
+    const end: V3 = [c[0], c[1] - r * 0.02, c[2]];
+    const mid: V3 = [from[0] * 0.45 + end[0] * 0.55, from[1] * 0.55 + end[1] * 0.45, from[2] * 0.45 + end[2] * 0.55];
+    member([from, mid, end], 0.045, 0.016, 4, phase);
+  }
+  clumps.forEach((_, i) => leafClump(MAPLE_CROWN, clumps, i, seed, detail, rigAt, lit, shade));
 
   const trunk = new Part("maple-trunk", boleParts[0].merge(boleParts.slice(1)));
   trunk.material = bark;
   // A garden tree leans, but its collider does not, so not by much.
   trunk.rotation.z = (lz - 0.5) * 0.04;
   trunk.rotation.x = (lx - 0.5) * 0.03;
-  // Emitted leaf first and hearts last: the merge keeps the order, so the
-  // depth test rejects the heart behind the leaves instead of shading it.
-  crownPart(trunk, "maple-leaf-lit", lit, leafMat(litHex), true);
-  crownPart(trunk, "maple-leaf", shade, leafMat(shadeHex), true);
+  // Leaf first: the merge keeps the order, so the depth test rejects the wood
+  // behind a clump instead of shading it.
+  crownPart(trunk, "maple-leaf-lit", lit, leafMat(litHex), true, "none");
+  crownPart(trunk, "maple-leaf", shade, leafMat(shadeHex), true, "none");
   crownPart(trunk, "maple-limbs", wood, bark, true);
-  crownPart(trunk, "maple-hearts", hearts, mats.get(MAPLE_HEARTS[crown]), true);
+  crownPart(trunk, "maple-shade", clumps.map((k) => clumpShade(MAPLE_CROWN, k, detail)), bark, false, "only");
   return trunk;
+}
+
+/**
+ * How a maple's crown is laid (`CrownSpec`): flat PADS of small leaves pointing
+ * every way out of them, and no lining — a maple's leaf is thin and open, and
+ * the sky between its hands is what draws them.
+ */
+const MAPLE_CROWN: CrownSpec = {
+  dome: 0.5,
+  belly: 0.2,
+  density: 3.6,
+  skin: 0.8,
+  loose: 0.24,
+  reach: 0.42,
+  crest: 0.8,
+  splay: 1.7,
+  lining: null,
+  shade: { point: 0.9, hollow: 0.4, fine: 0 },
+  patch: hand,
+};
+
+/**
+ * The CLUMPS of a maple's crown — see `buildMaple`. Each limb's end keeps one
+ * over its tip and throws a pair either side of its heading, as a maple's
+ * shoots leave in pairs, one stepped up and one down, so that a limb carries a
+ * drift of leaf rather than a disc; the first end, the leader's, has three all
+ * round it and lower. A stream per end, so nothing of the tree's own is drawn
+ * for them. None hangs its leaf under `lowest`.
+ */
+function tiered(ends: readonly BoughEnd[], seed: number, lowest: number): Clump[] {
+  const out: Clump[] = [];
+  const clump = (c: V3, r: number, phase: number, from: V3): void => {
+    const floor = lowest + r * MAPLE_CROWN.belly + 0.1;
+    out.push({ c: [c[0], Math.max(c[1], floor), c[2]], r, h: r * MAPLE_CROWN.dome, phase, from });
+  };
+  ends.forEach((k, i) => {
+    const rnd = mulberry32((seed ^ 0x4b1d93c7) + i * 6151);
+    const r0 = k.r * (0.66 + rnd() * 0.1);
+    // From a little back down the limb, so the twig is out of it and not stood
+    // on the end of it.
+    clump([k.c[0], k.c[1] + k.r * 0.06, k.c[2]], r0, k.phase, v3add(k.tip, v3add(k.stem, k.tip, -1), 0.2));
+    const heading = Math.atan2(k.tip[2] - k.stem[2], k.tip[0] - k.stem[0]);
+    const up = rnd() < 0.5 ? 1 : -1;
+    const leader = i === 0;
+    const n = leader ? 3 : 2;
+    for (let j = 0; j < n; j++) {
+      const a = leader ? ((j + rnd() * 0.4) / n) * Math.PI * 2 + k.phase : heading + (j ? -1 : 1) * (1.0 + rnd() * 0.6);
+      const r = k.r * (0.48 + rnd() * 0.14);
+      const off = r0 * 0.75 + r * (0.6 + rnd() * 0.25);
+      const y = k.c[1] + k.r * (leader ? -0.34 : j ? up * 0.24 : -up * 0.24) + (rnd() - 0.5) * 0.16;
+      clump([k.c[0] + Math.cos(a) * off, y, k.c[2] + Math.sin(a) * off], r, k.phase, k.stem);
+    }
+  });
+  return out;
+}
+
+/**
+ * The lobes of a Japanese maple's leaf, as [bearing off its midrib, length as a
+ * share of its reach]: three long ones and a short pair swept back either side
+ * of the stalk, which leaves a gap there — a HAND, not a star.
+ */
+const LOBES: readonly Flat[] = [
+  [-1.62, 0.6],
+  [-0.8, 0.9],
+  [0, 1],
+  [0.8, 0.9],
+  [1.62, 0.6],
+];
+
+/**
+ * One leaf of a Japanese maple (`buildMaple`), a patch of its own (`LeafPatch`):
+ * a HAND of five lobes cut most of the way to the stalk, each broadest past its
+ * middle and pointed — a lobe that runs straight from its notch to its tip is a
+ * spike, and a pad of them a sea urchin. A `plain` one's lobes have the one
+ * shoulder. It cups at the stalk and its tips droop, so it stands off the leaf
+ * behind it by a step in depth the ink draws.
+ */
+function hand(
+  into: Sheet,
+  p: V3,
+  m: V3,
+  d: V3,
+  face: V3,
+  L: number,
+  plain: boolean,
+  rnd: () => number,
+  rig: (q: V3, tilt: number) => [number, number],
+): void {
+  const side = v3cross(m, d);
+  const droop = 0.14 + rnd() * 0.22;
+  const turn = (rnd() - 0.5) * 0.6;
+  // A tone a little off its clump's, or two hands side by side are one plate.
+  const tone = v3unit([face[0] + (rnd() - 0.5) * 0.6, face[1] + (rnd() - 0.5) * 0.6, face[2] + (rnd() - 0.5) * 0.6]);
+  const at = (a: number, k: number, h: number): number => {
+    const x = Math.sin(turn + a) * k;
+    const y = Math.cos(turn + a) * k;
+    const q = v3add(v3add(v3add(p, side, x * L), d, y * L), m, (h - droop * k * k) * L);
+    return sheetVert(into, q, tone, rig(q, x * 0.8));
+  };
+  const hub = at(0, 0, 0);
+  const rim: number[] = [];
+  LOBES.forEach(([a0, l0], i) => {
+    const a = a0 + (rnd() - 0.5) * 0.18;
+    const l = l0 * (0.88 + rnd() * 0.26);
+    rim.push(at(a - 0.24, l * 0.6, 0.02), at(a, l, 0));
+    if (!plain) rim.push(at(a + 0.24, l * 0.6, 0.02));
+    // The notch to the next lobe; after the last is the gap the stalk enters by.
+    if (i + 1 < LOBES.length) rim.push(at((a0 + LOBES[i + 1][0]) / 2, 0.3 + rnd() * 0.06, 0.05));
+  });
+  fan(into, hub, rim);
 }
 
 /**
