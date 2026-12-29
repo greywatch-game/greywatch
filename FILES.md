@@ -278,6 +278,12 @@ scripts/                      # Node tooling, run by hand or by `npm run build`,
                               #   writes src/entities/handFits.ts. `--check` is
                               #   a build gate; `--only a,b`. The jobs are
                               #   lib/handJobs.mjs, the solver lib/handSolve.mjs
+  fit-gait.mjs                # `npm run gait`: stands the measured strides in
+                              #   tables/gait-strides.json on the soldier's leg
+                              #   and writes src/entities/gaitTable.ts. `--check`
+                              #   is a build gate; `--print`; `--lab` makes the
+                              #   strides again from the public recordings, which
+                              #   lib/gaitLab.mjs fetches, reads and averages
   math-check.mjs              # `node scripts/math-check.mjs`: runs every
                               #   method in src/math/ on seeded inputs and
                               #   holds the answers BIT for bit to Babylon
@@ -1343,8 +1349,21 @@ src/
                         #   to the joint channels, the skeleton's measures the
                         #   rig is built from, and the bot's MUZZLE replayed
                         #   off them in src/math, bit for bit the node chain
+    gaitTable.ts        # GENERATED (`npm run gait`): a human stride at each
+                        #   of eight speeds, on a soldier's leg
+    soldierGait.ts      # Reading it: strideLength, and where both boots, the
+                        #   hips and the pelvis are at a speed, a heading and a
+                        #   phase (strideAt); sideways, backward and crouched, and
+                        #   how far the legs turn to a heading (legsTurn)
+    soldierBuild.ts     # How one soldier moves that the next does not: the
+                        #   slot's build (buildOf), and PLAIN, a simulation's
+    bootRoll.ts         # How a boot turns about its heel or its toe; no
+                        #   import, since the gait's generator loads it too
+    footPlant.ts        # A DRAWN body's boots held where they came down, laid
+                        #   on the ground there, and stepped back under a body
+                        #   that has turned: FootPlant, the page's alone
     SoldierMotion.ts    # One body's motion turned into a SoldierPose: gait
-                        #   phase and stepLength, velocity in the feet's frame,
+                        #   phase, velocity in the feet's frame,
                         #   kick, reload, ready. Bot and NetSoldier drive the
                         #   same one the same way
     facet.ts            # The faceted LOFT (chamfered cross-sections joined;
@@ -2215,6 +2234,8 @@ src/
                         #   build carries none (`GameMap.cover` null)
     boxGeometry.ts      # Analytic WorldBox primitives, shared by NavGrid /
                         #   ObstacleField / CoverMap
+    groundNear.ts       # The floor under a point, terrain or box, within a band
+                        #   of a height: a bot's feet and a drawn boot's
     ObstacleField.ts    # Sub-cell collision push-out for thin props, and two
                         #   bucketed queries over the same boxes: `groundAt`,
                         #   what a track contact — and now a body's feet —

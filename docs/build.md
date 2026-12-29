@@ -370,6 +370,21 @@ ten seconds. `-- --only rifle,pistol` solves those and leaves the rest of the fi
 as it is. What a fit is, and what owes a re-run, is [`weapons.md`](weapons.md),
 "The hand".
 
+## The soldiers' stride is generated: `fit-gait.mjs`
+
+**`src/entities/gaitTable.ts` is written by `npm run gait` and by nothing else**, off
+`scripts/tables/gait-strides.json`, which is committed beside the generator as every
+generated file's input is. `npm run build` runs it with `--check`: no network, no game,
+a fraction of a second. `-- --print` says what each row came to.
+
+**The JSON is generated too, and that half is the only thing here that needs a
+network**: `-- --lab` fetches the marker recordings it averages (~100 MB, cached in
+`node_modules/.cache/gait-lab`; single files read out of a 687 MB archive by range)
+and takes about twenty seconds after that. Nothing owes it a re-run but a change to
+`scripts/lib/gaitLab.mjs`. The recordings are CC BY 4.0 and are not in the tree;
+`licenses/gait-data.md` is the credit they ask for, and it travels with the table. What
+the table is for is [`bots.md`](bots.md), "Boots on the ground".
+
 ## The simulation's Worker is a second bundle, and two compiler settings it rests on
 
 **`server/localMatchWorker.ts` is its own Rollup build** (`BABYLON_EXIT.md`

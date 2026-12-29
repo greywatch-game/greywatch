@@ -3316,3 +3316,34 @@ detail off and on (the capture records it, `graphics.paintwork`), beside the sam
 which has neither the lean nor the relief. For the edge, `shadowTiers.high.near` at 4096 on the
 desktop, scored on the shadow term alone as the table in `docs/rendering.md` was, with a near
 redraw forced every frame. If it is worth it, it is a rung over `high` and never `high` itself.
+
+## 79. A crouched sidestep still slides, and three of the soldiers' gaits are made by hand
+
+**Status:** open. What was left when the stride was measured and the boots were planted
+(`docs/bots.md`, "Boots on the ground").
+
+### What is measured
+
+- Crouched, the hips stand 0.4 m up and a leg folded that far cannot put its boot out to
+  the side: the roll a hip may take (`ROLL_MOST`, inside its ragdoll range) carries it a
+  few centimetres. At 2.3 m/s sideways a planted boot goes over the ground at 0.9 m/s at
+  the median, with the legs turned 50 degrees toward the travel; it was 2.3 with them
+  square. Every other crouched heading holds to about 0.08.
+- At a jog a standing sidestep holds to 0.21 to 0.26 m/s: the ankle's roll stops at 0.14
+  rad, so the sole tips as the leg swings over it.
+- **Nobody was seen crouched and moving** in 32 seconds each of Hollowmere and Coldharbour:
+  bots went sideways 2 and 5 percent of the time, always standing.
+- Thrown into full reverse at a jog in one frame, a knee turns up to 54 degrees in a frame.
+
+### What is not
+
+- **A sprint, a sidestep and a crouched walk off real people.** The recordings go
+  forward, to 4.5 m/s, and have no trunk or arms in them. The rows and paths in their
+  place were judged from strips and one film, not against a reference.
+- **A phone.** Posing and planting 48 bodies is 0.15 ms on the desktop.
+
+### How to settle it
+
+For the sidestep, more turn is what is left (`legsTurn`, a crouch of its own), with the
+hips' yaw range (`RAGDOLL_LINKS`) as the bound. For the rest, a video from the front and the side of
+somebody doing each with a rifle's length in their hands.

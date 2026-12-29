@@ -68,6 +68,7 @@ import { assignSkills } from "../entities/BotSkill";
 import { OTHER_TEAM, type Combatant, type Team } from "../entities/Combatant";
 import { Vector3, type Vector3Like, type Vector3Ref } from "../math";
 import type { CoverMap } from "../world/CoverMap";
+import { groundNear } from "../world/groundNear";
 import type { FlowField, NavGrid } from "../world/NavGrid";
 import type { GameMap } from "../world/MapBuilder";
 import type { ObstacleField } from "../world/ObstacleField";
@@ -452,14 +453,7 @@ export class BattleSystem {
    */
   private groundHeight(x: number, z: number, near: number): number {
     const band = CONFIG.nav.stepHeight;
-    let best: number | null = null;
-    const ground = this.terrain?.surfaceAt(x, z) ?? null;
-    if (ground !== null && ground >= near - band && ground <= near + band) {
-      best = ground;
-    }
-    const box = this.obstacles?.groundAt(x, z, near + band, near - band) ?? null;
-    if (box !== null && (best === null || box > best)) best = box;
-    return best ?? near;
+    return groundNear(this.terrain, this.obstacles, x, z, near, band) ?? near;
   }
 
   /**

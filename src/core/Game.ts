@@ -281,6 +281,7 @@ import {
   type EnvironmentSpec,
 } from "../world/environment";
 import { Leash, LEASH_KILLER } from "../world/leash";
+import { groundNear } from "../world/groundNear";
 import { perTeamOf, type Heightfield } from "../world/layout";
 import type { ViewerSession } from "../viewer";
 import type { MixerSession } from "../dev/mixer";
@@ -10103,6 +10104,13 @@ export class Game {
     // both times, or the two orders would disagree on a map that states a
     // `bodyDrawDistance`.
     net.roster.setViewDistance(bodyDrawDistanceOf(this.mapDef.environment));
+
+    // The floor under a near body's boots, off whichever map is standing when
+    // it is asked, so there is nothing here for `installMap` to push again.
+    net.roster.ground = (x, z, near) =>
+      this.map
+        ? groundNear(this.map.terrain, this.map.obstacles, x, z, near, CONFIG.bots.footing.band)
+        : null;
 
     // Boots, played at the body's own position, and the one sound in a
     // round that crosses no wire at all: a footfall is a

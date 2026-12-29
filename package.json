@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/check-collision.mjs && node scripts/check-maps.mjs && node scripts/fit-hands.mjs --check && node scripts/check-webgpu-globals.mjs && node scripts/check-babylon-free.mjs && node scripts/check-audio.mjs && npm run typecheck && vite build && node scripts/check-proving.mjs",
+    "build": "node scripts/check-collision.mjs && node scripts/check-maps.mjs && node scripts/fit-hands.mjs --check && node scripts/fit-gait.mjs --check && node scripts/check-webgpu-globals.mjs && node scripts/check-babylon-free.mjs && node scripts/check-audio.mjs && npm run typecheck && vite build && node scripts/check-proving.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p server/tsconfig.json",
     "collision": "node scripts/bake-collision.mjs",
@@ -34,6 +34,7 @@
     "audio:measure": "node scripts/measure-audio.mjs",
     "loc": "node scripts/loc.mjs",
     "hands": "node scripts/fit-hands.mjs",
+    "gait": "node scripts/fit-gait.mjs",
     "kit:hash": "node scripts/kit-hash.mjs",
     "merge:hash": "node scripts/merge-hash.mjs",
     "maps:check": "node scripts/check-maps.mjs"

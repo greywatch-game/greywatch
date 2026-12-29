@@ -66,6 +66,7 @@ import {
   CENTER_HEIGHT,
   GUN_AT,
   HEAD_ABOVE_TORSO,
+  HIP_AT,
   MUZZLE_AT,
   newSoldierJoints,
   REST_POSE,
@@ -566,20 +567,20 @@ export const RAGDOLL_LINKS: Readonly<Partial<Record<BoneJoint, BoneLink>>> = {
     z: [-0.1, 0.1],
   },
   // A hip is measured off the CHEST, so it takes the waist's share as well as
-  // its own: the chest bladed and turned over planted feet is its yaw, and a
+  // its own: a chest on its target over legs that run another way is its yaw, and a
   // body down on one knee leaning into its rifle is most of a fold.
   hipL: {
     parent: "torso",
     pivot: [-0.12, -0.12, 0],
     x: [-2.5, 1.1],
-    y: [-0.9, 0.9],
+    y: [-1.35, 1.35],
     z: [-0.45, 0.8],
   },
   hipR: {
     parent: "torso",
     pivot: [0.12, -0.12, 0],
     x: [-2.5, 1.1],
-    y: [-0.9, 0.9],
+    y: [-1.35, 1.35],
     z: [-0.8, 0.45],
   },
   // The knee is a HINGE and the only joint here with a one-way range: it folds
@@ -1395,11 +1396,11 @@ function buildRig(view: number): SoldierRig {
   };
 
   const hipL = tree.add("bot-hipL", body);
-  hipL.position.set(-0.12, -0.02, 0);
+  hipL.position.set(-HIP_AT[0], HIP_AT[1], 0);
   const [kneeL, ankleL] = leg("bot-legL", hipL);
 
   const hipR = tree.add("bot-hipR", body);
-  hipR.position.set(0.12, -0.02, 0);
+  hipR.position.set(HIP_AT[0], HIP_AT[1], 0);
   const [kneeR, ankleR] = leg("bot-legR", hipR);
 
 
@@ -1745,10 +1746,12 @@ function reloadKey(
 /**
  * Poses the rig: solves `p` (`soldierPose.ts`'s `solveSoldier`) and writes it
  * onto the joints (`poseSoldier`). What each field means is `SoldierPose`'s;
- * what drives them is `SoldierMotion`'s.
+ * what drives them is `SoldierMotion`'s. Hands back what it solved, which is
+ * scratch and the next body's a call later.
  */
-export function animateSoldier(rig: SoldierRig, p: Readonly<SoldierPose>): void {
+export function animateSoldier(rig: SoldierRig, p: Readonly<SoldierPose>): SoldierJoints {
   poseSoldier(rig, solveSoldier(p, _solved));
+  return _solved;
 }
 
 /**
@@ -1770,14 +1773,10 @@ function poseSoldier(rig: SoldierRig, j: Readonly<SoldierJoints>): void {
   // body. Havok is required and the pool refuses nothing the player can see, so
   // the only bodies that reach a death without a solver are ones already past
   // the fog wall, and they are not drawn. See `Bot.update`'s dead branch.
-  rig.body.rotation.x = 0;
-  rig.hipL.rotation.set(j.hipLX, 0, j.hipLZ);
-  rig.hipR.rotation.set(j.hipRX, 0, j.hipRZ);
-  rig.kneeL.rotation.x = j.kneeL;
-  rig.kneeR.rotation.x = j.kneeR;
-  rig.ankleL.rotation.x = j.ankleL;
-  rig.ankleR.rotation.x = j.ankleR;
-  rig.body.position.y = j.bodyY;
+  rig.body.rotation.set(0, j.bodyR, 0);
+  poseLegs(rig, j);
+  rig.body.position.x = j.bodyX;
+  rig.body.position.z = j.bodyZ;
   rig.torso.rotation.set(j.torsoX, j.torsoY, j.torsoZ);
   rig.head.rotation.set(j.headX, j.headY, j.headZ);
   rig.gun.rotation.set(j.gunX, j.gunY, j.gunZ);
@@ -1808,9 +1807,27 @@ function poseSoldier(rig: SoldierRig, j: Readonly<SoldierJoints>): void {
   Quaternion.RotationYawPitchRollToRef(j.gunY, j.gunX, j.gunZ, _qGun);
   holdAs(_qGun, rig.shoulderL, rig.elbowL, rig.handL);
   holdAs(_qGun, rig.shoulderR, rig.elbowR, rig.handR);
-  // And the pelvis as the feet do: the chest's own rotation undone.
+  // And the pelvis as the legs do: the chest's own rotation undone, and the
+  // stride's turn and tip put on.
   Quaternion.RotationYawPitchRollToRef(j.torsoY, j.torsoX, j.torsoZ, _q);
-  rig.pelvis.quaternion!.set(-_q.x, -_q.y, -_q.z, _q.w);
+  _q.set(-_q.x, -_q.y, -_q.z, _q.w);
+  Quaternion.RotationYawPitchRollToRef(j.pelvisY, j.pelvisX, j.pelvisZ, _qTurn);
+  _q.multiplyToRef(_qTurn, rig.pelvis.quaternion!);
+}
+
+/**
+ * The legs of a solved pose, and the height they stand the body at, onto the
+ * rig: the half of `poseSoldier` that is written AGAIN once the boots have been
+ * put on the ground (`footPlant.ts`).
+ */
+export function poseLegs(rig: SoldierRig, j: Readonly<SoldierJoints>): void {
+  rig.hipL.rotation.set(j.hipLX, j.hipLY, j.hipLZ);
+  rig.hipR.rotation.set(j.hipRX, j.hipRY, j.hipRZ);
+  rig.kneeL.rotation.x = j.kneeL;
+  rig.kneeR.rotation.x = j.kneeR;
+  rig.ankleL.rotation.set(j.ankleL, 0, j.ankleLZ);
+  rig.ankleR.rotation.set(j.ankleR, 0, j.ankleRZ);
+  rig.body.position.y = j.bodyY;
 }
 
 const _qGun = new Quaternion();

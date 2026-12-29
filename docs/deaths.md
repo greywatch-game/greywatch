@@ -449,14 +449,14 @@ FINDINGS #8's older 1.37 ms for four does not reproduce; see the note there.
   (strafe both ways, sprint carry, crouch run, mid-reload, aim up at full twist): no
   joint jumps further over the first six frames of the fall than a standing death's
   do. **A hip is measured off the CHEST, so its range holds the waist as well**: the
-  chest is bladed and twisted over planted feet (its yaw, 0.9) and a body on one
+  chest is bladed and twisted over legs that go another way (its yaw, 1.35) and a body on one
   knee leaning into its rifle is a fold of 2.3 rad. **Havok's 6DoF limits read in the
   rig's own sign**, a fold NEGATIVE: killed kneeling, the lead hip held its -2.02 and
   opened smoothly under [-2.5, 1.1], and jumped 1.3 rad in one frame under the mirror
   of it. The hips' ROLL ranges still look inverted by that rule — a positive
   `rotation.z` on the LEFT hip carries the boot INBOARD, and that side is the one
   given 0.8 — and only the pitch was measured; the gait keeps its sideways roll
-  under 0.4 either way.
+  under 0.44 either way (`standLeg`'s `ROLL_MOST`), which is inside the narrower.
 - **A corpse sinks; it cannot fade.** The cel shader writes alpha 1.0 outright and
   its materials are shared per COLOUR by `CelMaterialFactory`, so an alpha write would
   dim every bot on the map.

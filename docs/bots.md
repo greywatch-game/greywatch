@@ -361,7 +361,8 @@ budget is the one thing here that does not scale.
   feet (`BLADE`), which the rifle and the head take back, so the bore holds the
   look and both hands reach. Standing still a body has a STANCE and crouched still
   it is down on one KNEE (`kneel`, at the squat's own hip height, so the helmet is
-  where the hit sphere is); moving, both go back to the legs the gait can step.
+  where the hit sphere is); moving, both go back to the legs the gait can step
+  ("Boots on the ground", below).
 - **A bot's MUZZLE is an outcome, so it is ARITHMETIC and never a rig read.**
   It is where a bot's shot is heard from and where its rocket leaves, and
   `Bot.muzzleWorld` replays it (`soldierPose.ts`'s `soldierMuzzleToRef`) off
@@ -707,7 +708,8 @@ so before the split a bot aimed its whole body at whatever it was tracking and o
 strafing across a doorway walked visibly sideways. `animateSoldier` takes a `twist`
 for the look-minus-feet difference, applied at `torso` with the head taking a share
 on top, and `SoldierMotion` reads the travel off the FEET's own frame, so the gait
-steps forward, sideways or back as the body really moves. **Where the feet point is
+steps forward, sideways or back as the body really moves ("Boots on the ground",
+below, is what a step is). **Where the feet point is
 a policy with three continuous bands** (`Bot.update`): travel within
 `movement.faceTravelArc` of the look, the feet follow travel; a sidestep, they stay
 turned `movement.strafeTurn` into it; a retreat, they come square to the look and the
@@ -744,3 +746,103 @@ drawn from the movement stream would make where a bot walks next depend on how
 many rounds it has fired. Whether the movement stream should take the round's
 seed too is an open game-feel question (`BABYLON_EXIT.md`, "Decisions that are
 yours"); the skill draw stays constant regardless, or balance is chance.
+
+## Boots on the ground
+
+**A soldier's stride is a real one.** `entities/gaitTable.ts` is a human stride at
+each of eight speeds, 0.6 m/s to 7: where the boot is ahead of the hips, how far off
+the ground, how it is pitched, and how the hips rise, sway, turn and tip over it. Both
+drivers of a body read it through `soldierGait.ts`, by phase, blending the two rows a
+speed is between. It replaced one sine wave down both legs, which had a jog that never
+left the ground, hips that never turned, and a planted boot sliding at up to 0.9 m/s.
+
+- **One length, or it skates.** The phase is advanced by ground covered over
+  `strideLength`, and every boot's path is scaled to that same length, so a boot that
+  is down goes back under the body exactly as fast as the body goes on. A change to
+  how long a step is belongs in `strideLength` and nowhere else.
+- **The boots come first and the legs are solved to them** (`standLeg`, two links,
+  exact in the order the joints compose). It is what makes one path do for a walk, a
+  sidestep, a retreat and a crouch, and what lets the boot be moved to the ground after.
+- **The roll is not in the path.** `ahead` and `lift` are the boot's as if it lay flat
+  and `pitch` turns it about its heel or its toe (`bootRoll.ts`, which the fit reads
+  too), so any blend of two rows is on the ground when both are, and never in it.
+- **The left boot comes down at phase 0 and the right at pi.** That is the footfall
+  `SoldierMotion.step` reports, and why rows can be blended at all.
+- **What is measured and what is not.** Walking (0.6 to 1.8 m/s) and running (2.5 to
+  4.5) are averages over six walkers and six runners, 1,502 strides of the running. The sprint row is the
+  3.5-to-4.5 change carried on to 7, at a sprinter's cadence and ground contact.
+  Backward is the forward row played in reverse, which is what walking backward is,
+  shorter, lower and flatter. Sideways and crouched are made by hand (`evenly`, `LOW`). The recordings have no
+  upper body in them: the chest's turn against the pelvis is a share of the pelvis's.
+
+**`FootPlant` (`footPlant.ts`) is the rest of it, and it is the page's alone.** The
+table stands still under a body going steadily straight on; a body that turns, starts,
+stops or changes pace is what is left. Each boot is held to the spot it came down on
+until the stride takes it up, and makes up what it is out by in the air. A STANDING body
+whose feet are out from under it by 11 cm or 24 degrees picks one up and puts it right,
+one at a time, so a body turning on the spot steps round. Within `footing.range` of the
+camera the ground is asked for under each heel and toe (`world/groundNear.ts`), so a
+boot lies along a slope, and the hips come down, at most 12 cm, for the leg that would not
+reach.
+
+**It may not reach an outcome.** A bot's muzzle is replayed from the pose BEFORE it, on
+an authority with no rig at all. That is allowed because nothing on the muzzle's path
+(`body`, `torso`, `gun`) is the legs', and the gait's own part in it, the hips' height
+and sway, is in the pose and replayed (`soldierMuzzleToRef`).
+
+**Measured** on the rig's own joints at 60 frames a second, a planted sole's speed over
+the ground: 0.01 to 0.07 m/s at the median from 0.8 m/s to 6.9 straight on, 0.05 in a 4 m
+circle at a jog, 0 turning on the spot, 0.03 backward and 0.21 to 0.26 straight sideways
+at a jog, 0.08 crouched. In a round on Harrowmead's hills 2,829 readings of
+a held boot were 0.1 cm off the ground at the median and 3.9 at the worst. Forty-eight
+bodies cost 0.15 ms a frame, posed and planted. What still slides is a CROUCHED
+sidestep, at 0.9 (`FINDINGS.md` 79).
+
+## Going a way the body is not facing
+
+**Nobody runs sideways: the LEGS turn, and the chest does not** (`legsTurn`). A body whose
+travel is off its feet turns its legs toward it, by up to 26 degrees at a creep and 60 at a
+run, and its hips most of the way with them (`SoldierJoints.bodyR`), so a strafe is mostly a
+run and only the rest of it a sidestep. The rifle stays on the look.
+
+- **Past 115 degrees it is backing up**, and the legs turn so that the travel is behind them.
+  It goes back to going forward at 97 and not at 115 (`backing`), or a body strafing on that
+  line would throw its legs from one side to the other.
+- **`torso` hangs off hips that have turned**, so its yaw has `bodyR` taken out of it, and
+  anything new that wants the chest's yaw off the feet adds the two.
+- **A leg is never more than `OFF_CHEST` from the chest**, planted boot and all, because the
+  hips' yaw in `RAGDOLL_LINKS` (1.35 rad) is measured off the chest and a body can die there.
+  Those ranges were 0.9, and a strafing bot whose feet lagged its look was already past them.
+- **The stride counts only ground covered the way the legs are going**
+  (`SoldierMotion.step`). A body thrown into reverse is braced until it has stopped; counted
+  whole, that ground was covered in strides a hand long and the legs spun.
+
+**A crouch that goes somewhere bends at the waist** (`STOOP`), which brings the hips up 5 cm
+and gives the legs room, with the head where `stanceEye` has it. Past that the rifle is at the
+belly. **A bore that lies across a bent chest is solved for and not subtracted**
+(`solveSoldier`): the plain sum was several degrees off the look, and more the further the back is bent.
+
+## Weight, and one soldier from the next
+
+**A body is thrown the way it is pushed** (`SoldierMotion.push`): forward into a start,
+back against a stop, into a turn, all three being one thing, how far its velocity is from
+its velocity of a moment ago. Bodies here go from nothing to a jog in a frame, so a lean
+read off the acceleration would be a spike a frame long; two eases of the velocity, one
+fast and one slow, give a lean that is there in a tenth of a second and gone in one,
+and the same at 30 frames a second and 144. At a jog a start is 10 degrees.
+
+- **It leans about its CHEST and never about its feet.** The boots and the hips go out
+  from under it (`TRAIL`, `SWING`) and the helmet stays, because the head is shot at where
+  `stanceEye` says it is. Leaned over its feet, a body in a steady turn carried its helmet
+  16 cm from there against 10. A change to either owes that measurement.
+- **A shouldered rifle holds the look through all of it**: the lean, the nod and a rolled
+  chest's tip are taken back out of `gunX`. Between rounds the bore is within 2 degrees.
+- **What hangs off the hips is late.** The chest nods and a rifle that is not shouldered
+  hangs back by how far the hips have come since a moment before (`StridePose.late`).
+- It is in the POSE, so a bot's muzzle is replayed with it, bit for bit the rig's.
+
+**No two are in step** (`soldierBuild.ts`): the length of a step, the bend of the back,
+how wide the boots go, how far the shoulders turn, how low the rifle hangs, how hard the
+body throws itself about, and where in a stride a life begins. **A build is the SLOT's**, so
+it says nothing of whether a bot or a person is in it, **and it is a picture**: a `Bot` is
+`PLAIN`, and no build changes how fast, tall or wide a body is.
