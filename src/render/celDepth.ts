@@ -13,7 +13,8 @@
  * Invariants: it writes what Babylon's wrote, number for number — the clip z
  * of the light's orthographic projection, `(z_view - near) / (far - near)`
  * under WebGPU's half-z range, as the varying Babylon's `vDepthMetricSM` is
- * with `depthValuesSM` (0, 1) and no bias, into the colour's first channel
+ * with `depthValuesSM` (0, 1) and no bias, but held from the volume's middle
+ * (`SHADOW_MIDDLE`), where a half float is fine, into the colour's first channel
  * and 1 into the other three (`SHADOW_TARGETS` keeps only the first) — and
  * reads only a vertex's POSITION, so a caster's shadow does not sway, as
  * Babylon's depth pass, which never ran the cel vertex body, never swayed
@@ -22,6 +23,7 @@
  * Never: imports Babylon; restates the cel stage's decode.
  * Contract: `docs/rendering.md`, "Our renderer's frame".
  */
+import { SHADOW_MIDDLE } from "../core/shadowWindow";
 import { CEL_SCATTER_LIST, pulledWorld } from "./celVertex";
 import { SHADOW_TARGETS } from "./targets";
 import {
@@ -64,10 +66,10 @@ fn depthVertex() {
 }
 `;
 
-/** Babylon's `shadowMap.fragment` (`shadowMapFragment`), likewise. */
+/** Babylon's `shadowMap.fragment` (`shadowMapFragment`), likewise, its metric from the volume's middle. */
 const DEPTH_FRAGMENT_BODY = `
 fn depthSurface() -> vec4f {
-  return vec4f(fragmentInputs.vDepthMetricSM, 1.0, 1.0, 1.0);
+  return vec4f(fragmentInputs.vDepthMetricSM - ${SHADOW_MIDDLE.toFixed(1)}, 1.0, 1.0, 1.0);
 }
 `;
 

@@ -623,8 +623,9 @@ export const graphics = {
      * `forceBackFacesOnly`), so a lit surface is never compared against its own
      * depth: what it is compared against is the far side of whatever it belongs
      * to, a wall's or a roof's thickness behind it. The bias only has to cover
-     * the half-float depth map's rounding — ~4 cm at the far half of a 180 m
-     * volume — for the thinnest board in the kit.
+     * the half-float depth map's rounding, less the thinnest board in the kit: 2 cm
+     * at the ends of a 180 m volume, and a centimetre and less about its middle,
+     * which is what it is held from (`SHADOW_MIDDLE`).
      *
      * **Every metre of it is a LEAK where a caster meets a receiver**: a
      * receiver within this distance of the occluder, measured along the light,
@@ -634,25 +635,32 @@ export const graphics = {
      * depth map stepped per texel. It was that big to hide ACNE on roofs, which
      * front faces produce and back faces do not.
      */
-    bias: 0.05,
+    bias: 0.012,
+    /**
+     * How steeply a receiver may lean away from the light, metres of depth a metre
+     * across, and still be followed texel by texel (`shadowLean`, `wgsl/chunks.ts`).
+     * 12 is a wall five degrees off edge on, which the key's lowest band gives nothing.
+     */
+    leanMax: 12,
     /**
      * Facet-normal offset, in metres, always TOWARD the light — see
      * `shadowVisibility`. The faceted shader shades whole triangles at once,
-     * so the offset pushes each triangle's sample off its own plane.
+     * so the offset pushes each triangle's sample off its own plane. A hair,
+     * because the receiver's lean is followed over the map's texels
+     * (`shadowLean`): at 6 cm a gable in the shade of its own eaves was lit from
+     * the edge of the near cascade out, and dark inside it.
      */
-    normalBias: 0.06,
+    normalBias: 0.005,
     /**
      * The same offset for the NEAR cascade, in TEXELS of that map rather than
      * metres, because the offset is a function of the texel and not of the
      * surface: it exists to step a sample off its own facet's depth, and what
-     * it has to clear is the rounding of one texel of a sloped receiver. Past
-     * that it is a LEAK, carrying the sample out past any caster thinner than
-     * it is. At 6 cm on a 2.3 cm texel every jamb stone, string course and
-     * corbel lost its shadow outright; at 1.5 cm a buttress's lit side came
-     * out saw-toothed at its edge. 1.3 is 3 cm at `high`'s 2048 and 6 cm at
-     * `medium`'s 1024 — about what 6 cm is of the far map's 5.4.
+     * it has to clear is what is left of one texel once the receiver's lean is
+     * followed over it (`shadowLean`). Past that it is a LEAK, carrying the
+     * sample out past any caster thinner than it is: at 1.3 a window's bars
+     * cast nothing on the glass 3 cm behind them.
      */
-    nearNormalBiasTexels: 1.3,
+    nearNormalBiasTexels: 0.6,
     /**
      * How many pixels the shadow edge is cut across — see `shadowTap` in
      * `shaders/wgsl/chunks.ts`. Every map's lookup is the depth compare
@@ -763,8 +771,8 @@ export const graphics = {
      * **Nothing in this map is ever its own receiver**: the casters are proxy
      * boxes that are never drawn and the receivers are the world and the
      * bodies' visible meshes, so there is no correlated depth error to hide.
-     * What is left to beat is half-float quantisation (~5e-4 of the volume near
-     * the far plane, 4.5 cm of this one) and the receiver's own normal offset,
+     * What is left to beat is half-float quantisation (2.5e-4 of the volume at
+     * its ends, 2 cm of this one) and the receiver's own normal offset,
      * and 13 cm is under a boot rather than under a body. It was 0.0015 of
      * normalised depth, which is the same 13 cm over this 90 m volume.
      */

@@ -55,6 +55,17 @@ export const SHADOW_NEAR = 1;
 export const HALF_Z_RANGE = true;
 
 /**
+ * What a directional map's depth is held FROM: the focus, the middle of the volume. The maps
+ * are half-float, which is fine about 0 and coarse towards 1: over 180 m a depth from the near
+ * plane comes in steps of 9 cm where the player stands, and every shadow that meets its caster
+ * is cut along one step and the next, a sawtooth no finer map takes out. Held from the focus it
+ * comes in steps of a centimetre within 20 m of it. Whoever writes a map takes this off
+ * (`render/celDepth.ts`) and whoever reads one takes it off what it compares
+ * (`wgsl/chunks.ts`, `wgsl/volumetrics.ts`). A cleared texel still holds 1, past every receiver.
+ */
+export const SHADOW_MIDDLE = 0.5;
+
+/**
  * A depth bias stated in METRES along the light, as the shader's normalised
  * depth over a volume `depthRange` deep.
  *

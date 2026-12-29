@@ -1932,6 +1932,43 @@ a lone texel peaks at 0.44 and is cut — while a line one texel wide survives a
 0.67. **Widening the footprint does not soften anything**: the cut takes the
 softness back, and what is left is rounder corners and fewer small shadows.
 
+**A map holds its depth from the FOCUS** (`SHADOW_MIDDLE`, `core/shadowWindow.ts`). The maps are
+half-float, which is fine about 0 and coarse towards 1. Held from the light's near plane, as Babylon
+held it, a depth where the player stands came in steps of 9 cm over the 180 m volume, and wherever a
+shadow meets what casts it (under a sill, down a jamb, under an eave) its edge ran along one step
+and then the next: a sawtooth, the size of the STEP and not of the texel, so a map eight times finer
+drew the same teeth. Held from the middle of the volume it comes in steps of a centimetre within 20 m of
+the focus and four at its ends, in the same bytes. Whoever writes a directional map takes it off
+(`celDepth.ts`) and whoever reads one takes it off what it compares (`shadowTapW`, the volumetrics'
+`litIn`).
+
+**And each of the sixteen texels is compared at the depth the RECEIVER has THERE** (`shadowLean`): a
+wall the sun rakes is a hand nearer the light at one of them than at the next. One depth for all of them
+cuts the edge along the grid in finer teeth, and it is what the old margins were hiding: with the lean
+followed, the bias is 1.2 cm where it was 5 and the facet offset 5 mm where it was 6 cm, so a beam's shadow
+touches the beam, a window's bars cast on the glass, and a gable in the shade of its own eaves is dark
+from the far map too, where it used to go dark as one walked up to it. The lean is one answer for every
+map of one light and is worked out once.
+
+Scored on the shadow term alone against a 1.5 cm map 120 m wide, 15 views a map, per cent of the picture:
+
+| map | shade where there is none, before and after | none where there is shade |
+| --- | --- | --- |
+| Coldharbour | 0.010, 0.009 | 0.085, 0.026 |
+| Harrowmead | 0.007, 0.007 | 0.068, 0.022 |
+| Hollowmere | 0.005, 0.002 | 0.077, 0.014 |
+| Kurenai | 0.043, 0.024 | 0.092, 0.038 |
+| Sarab | 0.008, 0.015 | 0.181, 0.118 |
+
+**The margins were tightened on BOTH maps because of the `low` rung**, which has the far one alone: with
+the lean followed and the old margins kept, a gable that was half shaded by its own teeth came out wholly
+lit, and no setting may brighten the dark. On `low` what is in shadow is now what it was on Sarab (2.28%
+of the picture, though a strip under a cornice narrower than its 23 cm texel is gone) and more on
+Harrowmead (30.03% for 29.88). It costs 0.03 to 0.05 ms at 3840x2160 on the RTX box. It adds nothing to
+the crawl on a townhouse's framing (0.58%) and 0.05% on a row of mud houses, whose shadows are more.
+What is left is the texel's own: a thin shadow a texel or two wide still waves, and a shadow drawn out
+over the ground by a low sun is scalloped.
+
 **And no filter fixes a texel that is too big, which is why the world's map
 is TWO CASCADES.** Every map that lowered its sun widened `shadowWindow` to
 keep the long shadows on screen — 185 to 240 m over 2048 texels, 9-12 cm a
@@ -1955,10 +1992,9 @@ shadows.** A 6 mm reference (24 m at 4096, a millimetre-scale offset) drew the
 chapel's jamb stones, string course and eave corbels as the thin slivers a
 raking sun actually makes; the far map's 10 cm texels had smeared each into a
 chunky band, and that band is what wobbled. So the near map dropping them is
-the correct answer, not a regression. **The facet offset is sized to a TEXEL
-and the near map has its own** (`nearNormalBiasTexels`, 1.3 texels — 3 cm on
-`high` — against the far map's 6 cm): 6 cm on a 2.3 cm texel carried the
-sample past every thin caster, and 1.5 cm saw-toothed a buttress's own lit edge. Cost on the Windows box: a forced
+the correct answer, not a regression. **The near map's facet offset is sized to its TEXEL**
+(`nearNormalBiasTexels`, 0.6 of one, 1.4 cm on `high`): 6 cm on a 2.3 cm texel carried the
+sample past every thin caster, and 3 cm past a window's bars. Cost on the Windows box: a forced
 near redraw every frame put ~0.1-0.2 ms on the CPU side of `scene.render`
 (Coldharbour, 16 casters, 263k triangles), and in play it redraws only when the
 held focus moves.
@@ -2032,7 +2068,7 @@ off one focus.
 ### The world's map records BACK faces, and the foliage has a map of its own
 
 **The world's depth map stores the FAR side of every caster**
-(a generator's `forceBackFacesOnly`, `WorldDepth`'s `"back"`), and its bias is **5 cm, stated in metres**
+(a generator's `forceBackFacesOnly`, `WorldDepth`'s `"back"`), and its bias is **1.2 cm, stated in metres**
 (`CONFIG.graphics.shadows.bias`, converted to normalised depth by
 `core/shadowWindow.ts`'s `depthBias`). It used to store front faces with a bias
 of 0.0035 of normalised depth — **63 cm** over the 179 m volume, a number nobody
@@ -2167,7 +2203,7 @@ It faces up now, culls its back as it always did, and from below draws nothing.
 **None of its numbers transfer from the world's map**, which is the mistake to
 avoid when editing either: the tap radius is in UV and a UV texel is
 `1 / mapSize` (1/1024 against 1/2048), and the bias is 13 cm against the
-world's 5 — both in metres now (`depthBias`), so a number copied across at
+world's 1.2 — both in metres now (`depthBias`), so a number copied across at
 least means the same distance, but the two maps have different reasons for
 theirs. Copying the tap radius across is still a 2x-wide kernel — a soft shadow
 floating off its own body. `bodyShadowParams`

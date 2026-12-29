@@ -1242,7 +1242,7 @@ fn celSurface() -> vec4f {
   // A thin sheet (an awning) states no depth and transmits across its face.
   //
   // **A solid is gated against the WORLD map with the same allowance, and not
-  // by the surfaces' own shadow term.** That term's 5 cm bias is tuned for
+  // by the surfaces' own shadow term.** That term's 1.2 cm bias is tuned for
   // faces the key LIGHTS; on a face turned away from it — a steep cone's back,
   // compared against a back-face map that IS that surface — the four taps land
   // on neighbouring texels of itself and it shades itself in blotches. The key
@@ -1252,9 +1252,9 @@ fn celSurface() -> vec4f {
   // does not.
   var transLit = shadow;
   if (uniforms.transDepth > 0.0) {
-    let thin = shadowTap(uniforms.foliageLightMatrix, foliageMap, foliageMapSampler,
+    let thin = shadowTap(vec2f(0.0), uniforms.foliageLightMatrix, foliageMap, foliageMapSampler,
       fragmentInputs.vPosW, uniforms.transDepth * uniforms.foliageParams.y);
-    let clear = shadowTap(uniforms.lightMatrix, shadowMap, shadowMapSampler,
+    let clear = shadowTap(vec2f(0.0), uniforms.lightMatrix, shadowMap, shadowMapSampler,
       fragmentInputs.vPosW, uniforms.transDepth * uniforms.foliageParams.y);
     transLit = mix(uniforms.shadowParams.y, 1.0, thin * clear);
   }

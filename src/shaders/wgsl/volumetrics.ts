@@ -46,6 +46,7 @@
  * text; the fragment's own source is the game's.
  */
 import { CONFIG } from "../../config";
+import { SHADOW_MIDDLE } from "../../core/shadowWindow";
 import type { AssembledBinding } from "../../render/wgsl/assemble";
 
 /** The rungs, derived from the config so the ladder is declared exactly once. */
@@ -257,7 +258,7 @@ min(sc.z, 1.0 - sc.z)
 );
 if (edge <= 0.0) { return 1.0;
 }
-let lit = step(sc.z - bias, textureSampleLevel(tex, smp, uv, 0.0).x);
+let lit = step(sc.z - bias - ${SHADOW_MIDDLE.toFixed(1)}, textureSampleLevel(tex, smp, uv, 0.0).x);
 return mix(1.0, lit, smoothstep(0.0, ${EDGE_FADE}, edge));
 }
 fn shadowAt(p: vec3f) -> f32 {
