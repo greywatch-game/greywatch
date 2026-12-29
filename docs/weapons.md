@@ -395,6 +395,40 @@ loaded soldier's, so none of them moved; what changed is everything between them
   trigger already spent and nothing fires.
 - **Bots have none of this**: they still reach their pace on the frame they ask.
 
+## A weapon's weight is one number, and all of it is at the hip
+
+`CONFIG.weapons[id].mass` is what a weapon weighs, loaded, as a share of the
+rifle (a SCAR-H, 4.7 kg), off the real one each model is drawn from: 0.28 for the
+pistol, 0.7 the SMG, 0.92 the carbine, 1.28 the DMR, 1.5 the sniper, 2.25 the
+machine gun and 2.05 the launcher. **Everything a weapon does by being heavy comes
+off it, and nothing about weight is tuned per weapon.**
+
+- **The same two arms hold every weapon** (`viewmodel.arms`): a spring and a
+  damper. On a mass `m` both the rate and the damping ratio of that go as
+  `1 / sqrt(m)`, which is where the whole ladder comes from: a heavy weapon trails
+  further, comes back later, swings past and settles, and the pistol just stops.
+  Measured off a 3 rad/s turn: the pistol trails 2.7 degrees and passes nothing,
+  the rifle 5.3 and 0.1, the machine gun 9.1 and 1.3, over 0.8 s.
+- **It is thrown by the BODY as well as by the look.** `Player` hands over the
+  change in the momentum's velocity each frame (`pushX`, `pushZ`) and the weapon is
+  left behind by a share of it, so a stop runs it forward and a sidestep leans it.
+  This is what the momentum above is FOR on screen: a body that stops over a third
+  of a metre with a weapon that stops with it reads as a camera easing.
+- **Aimed, every weapon is the same one** (`aimedRate`, damping 1, thrown by
+  nothing). A sight still swinging after the camera has stopped is a reticle that
+  is not where the round goes, which is the one thing it may not be. Weight while
+  aiming is said where it is honest: how long the sight takes to come up
+  (`adsSpeedMult`) and how steady it is (`swayMult`). The aimed settle is level
+  with the eased one it replaced a fifth of a second after a slow turn stops, a
+  twentieth of a degree behind it before that, and well ahead after a quick one.
+- **`core/armSpring.ts` is stepped in closed form**, never by Euler: the overshoot
+  is what is being drawn, and an Euler step's depends on the display.
+- **It costs pace** (`player.loadSlows`): the machine gun jogs at 0.86, the
+  launcher at 0.88, the sniper at 0.95, the DMR at 0.97 and everything else at 1.
+  Nothing is FASTER for being light, because `server/validate.ts` holds the ceiling
+  at the bare sprint. It is the weapon in the hands, so drawing the sidearm to run
+  is a real choice.
+
 ## The reload is two hands changing a magazine on a weapon that has weight
 
 `entities/ReloadGesture.ts` DECIDES it, `ViewModel.poseReload` draws it,

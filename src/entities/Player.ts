@@ -387,6 +387,9 @@ export class Player implements Combatant {
   private pitchRate = 0;
   private prevYaw = 0;
   private prevPitch = 0;
+  /** The velocity the weapon was last told of, m/s: it is thrown by the change. */
+  private prevVelX = 0;
+  private prevVelZ = 0;
   /** Last frame's bob phase, for the footfall crossing test. */
   private prevBobPhase = 0;
   /** This frame's outgoing events; rewritten each update, never reallocated. */
@@ -733,6 +736,8 @@ export class Player implements Combatant {
     trigger: false,
     turnRate: 0,
     pitchRate: 0,
+    pushX: 0,
+    pushZ: 0,
     bobPhase: 0,
     velY: 0,
     landDip: 0,
@@ -1405,7 +1410,7 @@ export class Player implements Combatant {
     this.burstLeft = 0;
     this.pullOwed = false;
     this.velY = 0;
-    this.momentum.stop();
+    this.standStill();
     this.spreadBloom = 0;
     this.stringShots = 0;
     this.sinceShot = CONFIG.recoil.stringResetTime;
@@ -1454,6 +1459,13 @@ export class Player implements Combatant {
     this.health = this.regen.step(this.health, dt);
   }
 
+  /** No velocity, and nothing for the weapon to be thrown by in having none. */
+  private standStill(): void {
+    this.momentum.stop();
+    this.prevVelX = 0;
+    this.prevVelZ = 0;
+  }
+
   placeAt(spawn: Vector3Like): void {
     // By its fields: a spawn is `scatterSpawn`'s `src/math` vector or the
     // wire's (a Babylon one until X6.1f), and `Vector3Like` is all either is
@@ -1461,7 +1473,7 @@ export class Player implements Combatant {
     this.mid.copyFromFloats(spawn.x, spawn.y, spawn.z);
     this.mid.y = spawn.y + this.groundY;
     this.velY = 0;
-    this.momentum.stop();
+    this.standStill();
     this.grounded = true;
     // The spawn IS a standable surface, so it is the right answer until the
     // first probe runs — without this the blob shadow spends the frame the
@@ -1719,11 +1731,12 @@ export class Player implements Combatant {
     this.crouchBlend = easeStance(this.crouchBlend, this.crouching, dt);
 
     // --- horizontal movement (camera-relative), with collision sliding ---
-    // The pace the stance allows, going straight ahead at a jog. The sight's
-    // share is eased in with the sight, so raising one brakes the body rather
-    // than halving its speed between two frames.
+    // The pace the stance and the weapon allow, going straight ahead at a jog.
+    // The sight's share is eased in with the sight, so raising one brakes the
+    // body rather than halving its speed between two frames.
     const pace =
       p.moveSpeed *
+      (1 - p.loadSlows * Math.max(0, this.weapon.mass - 1)) *
       (1 - (1 - p.adsMoveMult) * cam.adsBlend) *
       (1 - (1 - p.crouchMoveMult) * this.crouchBlend);
     // Built in scratch, on the one path that runs on every frame of a round.
@@ -1933,10 +1946,11 @@ export class Player implements Combatant {
     this.prevYaw = cam.yaw;
     if (dYaw > Math.PI) dYaw -= Math.PI * 2;
     else if (dYaw < -Math.PI) dYaw += Math.PI * 2;
-    this.turnRate = ease(this.turnRate, dt > 0 ? dYaw / dt : 0, 8);
+    const look = 1 - Math.exp(-CONFIG.viewmodel.arms.lookSmooth * dt);
+    this.turnRate += ((dt > 0 ? dYaw / dt : 0) - this.turnRate) * look;
     const dPitch = cam.pitch - this.prevPitch;
     this.prevPitch = cam.pitch;
-    this.pitchRate = ease(this.pitchRate, dt > 0 ? dPitch / dt : 0, 8);
+    this.pitchRate += ((dt > 0 ? dPitch / dt : 0) - this.pitchRate) * look;
 
     // --- weapon punch: an arrest and a haul, not a spring ---
     // The aim's model (`core/recoilCurve.ts`) at this system's own, stiffer
@@ -2032,6 +2046,12 @@ export class Player implements Combatant {
     v.trigger = this.triggerHeld || this.burstLeft > 0;
     v.turnRate = this.turnRate;
     v.pitchRate = this.pitchRate;
+    const gainX = this.momentum.x - this.prevVelX;
+    const gainZ = this.momentum.z - this.prevVelZ;
+    this.prevVelX = this.momentum.x;
+    this.prevVelZ = this.momentum.z;
+    v.pushX = gainX * Math.cos(cam.yaw) - gainZ * Math.sin(cam.yaw);
+    v.pushZ = gainX * Math.sin(cam.yaw) + gainZ * Math.cos(cam.yaw);
     v.bobPhase = cam.bobPhase;
     v.velY = this.velY;
     v.landDip = cam.landDip;

@@ -966,6 +966,9 @@ src/
                         #   recoilGain — the arrest, the haul and the shoulder
                         #   the aim and the weapon on screen both run on.
                         #   Imports nothing but math.ts
+    armSpring.ts        # One axis of a weapon held in two arms: a mass on a
+                        #   damped spring, stepped in closed form at any dt.
+                        #   ViewModel holds one per axis it trails on
     recoilVector.ts     # What ONE ROUND does, as arithmetic: hasString, the
                         #   first-shot ramp, the stance scale, the pattern
                         #   envelope (aimKick), the lateral sweep (sweepDrift),

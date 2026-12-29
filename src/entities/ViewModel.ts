@@ -125,6 +125,7 @@
  *   what keeps it out of every other state in the game.
  */
 import { CONFIG } from "../config";
+import { ArmSpring } from "../core/armSpring";
 import { clamp, hermite, impulse } from "../core/math";
 import type { CelMaterialFactory } from "../shaders/CelShader";
 import { buildCarbine } from "./CarbineModel";
@@ -424,9 +425,12 @@ export interface ViewModelParams {
   trigger: boolean;
   /** The carried weapon's share of the kick — `Player.kickWeight`. */
   kickWeight: number;
-  /** Smoothed look rates (rad/s) — the weapon trails both. */
+  /** Look rates (rad/s) — the weapon trails both. */
   turnRate: number;
   pitchRate: number;
+  /** What the body's velocity changed by this frame, m/s: to its right, and ahead. */
+  pushX: number;
+  pushZ: number;
   /** The camera's bob phase, so weapon and view stride together. */
   bobPhase: number;
   /** Vertical velocity (m/s), for the airborne give. */
@@ -740,10 +744,15 @@ export class ViewModel {
 
   // Sway state: a spring behind the look rates, so the weapon settles after
   // the camera has stopped instead of snapping back with it.
-  private swayX = 0;
-  private swayY = 0;
-  private swayYaw = 0;
-  private swayPitch = 0;
+  private readonly swayX = new ArmSpring();
+  private readonly swayY = new ArmSpring();
+  private readonly swayYaw = new ArmSpring();
+  private readonly swayPitch = new ArmSpring();
+  /** The weapon left behind by the body, m: across it, and fore and aft. */
+  private readonly pushX = new ArmSpring();
+  private readonly pushZ = new ArmSpring();
+  /** How much further than a rifle this one is thrown, this frame: 1 aimed. */
+  private heavy = 1;
   /**
    * Smoothed airborne give (metres). The lag is the point: the body's vertical
    * speed steps at both ends of a jump, and the weapon is the one thing on
@@ -1250,10 +1259,12 @@ export class ViewModel {
 
   /** Drops every transient offset — called when a round starts. */
   reset(): void {
-    this.swayX = 0;
-    this.swayY = 0;
-    this.swayYaw = 0;
-    this.swayPitch = 0;
+    this.swayX.reset();
+    this.swayY.reset();
+    this.swayYaw.reset();
+    this.swayPitch.reset();
+    this.pushX.reset();
+    this.pushZ.reset();
     this.stow();
     this.throwHand.enabled = false;
   }
@@ -1660,22 +1671,41 @@ export class ViewModel {
     return throwing;
   }
 
-  /** Sway: the weapon trails the look, damped hard while braced. */
+  /**
+   * Sway: the weapon trails the look and the body, as far and for as long as it
+   * is heavy (`viewmodel.arms`). Aimed, every weapon is the same one, damped
+   * hard, passing nothing and thrown by nothing the body does.
+   */
   private layerSway(dt: number, p: ViewModelParams, t: number): void {
     const v = CONFIG.viewmodel;
-    const swayMult = 1 - (1 - v.adsSwayMult) * t;
-    const s = Math.min(1, dt * v.swaySmooth);
-    this.swayX += (clamp(-p.turnRate * v.swayPos, -v.swayMax, v.swayMax) - this.swayX) * s;
-    this.swayY +=
-      (clamp(-p.pitchRate * v.swayPitchPos, -v.swayMax, v.swayMax) - this.swayY) * s;
-    this.swayYaw +=
-      (clamp(-p.turnRate * v.swayRot, -v.swayMax, v.swayMax) - this.swayYaw) * s;
-    this.swayPitch +=
-      (clamp(p.pitchRate * v.swayRot, -v.swayMax, v.swayMax) - this.swayPitch) * s;
-    this.off.x += this.swayX * swayMult;
-    this.off.y += this.swayY * swayMult;
-    this.rot.y += this.swayYaw * swayMult;
-    this.rot.x += this.swayPitch * swayMult;
+    const a = v.arms;
+    const root = Math.sqrt(this.weaponFit.mass);
+    const rate = a.rate / root + (a.aimedRate - a.rate / root) * t;
+    const loose = Math.min(1, a.damping / root);
+    const damping = loose + (1 - loose) * t;
+    this.heavy = root + (1 - root) * t;
+    const most = v.swayMax;
+    this.swayX.step(dt, clamp(-p.turnRate * v.swayPos, -most, most), rate, damping);
+    this.swayY.step(dt, clamp(-p.pitchRate * v.swayPitchPos, -most, most), rate, damping);
+    this.swayYaw.step(dt, clamp(-p.turnRate * v.swayRot, -most, most), rate, damping);
+    this.swayPitch.step(dt, clamp(p.pitchRate * v.swayRot, -most, most), rate, damping);
+    const trail = this.heavy * (1 - (1 - v.adsSwayMult) * t);
+    this.off.x += this.swayX.x * trail;
+    this.off.y += this.swayY.x * trail;
+    this.rot.y += this.swayYaw.x * trail;
+    this.rot.x += this.swayPitch.x * trail;
+
+    // The body going out from under it: a kick the other way, sprung back. It
+    // needs no scale for the mass, which the soft spring is already.
+    this.pushX.v -= p.pushX * a.push;
+    this.pushZ.v -= p.pushZ * a.push;
+    this.pushX.step(dt, 0, rate, damping);
+    this.pushZ.step(dt, 0, rate, damping);
+    const hip = 1 - t;
+    this.off.x += this.pushX.x * hip;
+    this.off.z += this.pushZ.x * hip;
+    this.rot.z -= this.pushX.x * a.pushRoll * hip;
+    this.rot.x += this.pushZ.x * a.pushPitch * hip;
   }
 
   /** Bob: the camera's phase, so the weapon strides with the view. */
@@ -1700,7 +1730,7 @@ export class ViewModel {
     // pop the landing absorb below exists to replace.
     const give = -clamp(p.velY * v.airDrop, -v.airDropMax, v.airDropMax);
     this.airGive += (give - this.airGive) * Math.min(1, dt * v.airDropSmooth);
-    this.off.y += this.airGive;
+    this.off.y += this.airGive * this.heavy;
 
     // --- landing absorb: the hands take the impact after the eye does ---
     // The camera owns the spring and this reads it, the same arrangement as
@@ -1709,8 +1739,8 @@ export class ViewModel {
     // share of the sink again on top of it, and the muzzle dropping (rot.x
     // positive is nose-down, the way the per-shot kick is nose-up) as the
     // arms give and come back.
-    this.off.y += p.landDip * v.landFollow;
-    this.rot.x -= p.landDip * v.landPitch;
+    this.off.y += p.landDip * v.landFollow * this.heavy;
+    this.rot.x -= p.landDip * v.landPitch * this.heavy;
   }
 
   /**
