@@ -38,6 +38,7 @@ import {
   type RagdollSubject,
   type SoldierRig,
 } from "./SoldierModel";
+import { FootPlant, type BodyGround } from "./footPlant";
 import { SoldierMotion } from "./SoldierMotion";
 import { stanceCentre, stanceEye } from "./stance";
 
@@ -154,6 +155,8 @@ export class NetSoldier implements Combatant, RagdollSubject {
    * drives, driven the same way. See `SoldierMotion`.
    */
   private readonly motion = new SoldierMotion();
+  /** Its boots on the ground: the picture's alone (`footPlant.ts`). */
+  private readonly plant = new FootPlant();
   /** The `renderTime` of the last posed frame, or null before the first. */
   private lastRender: number | null = null;
   /** `muzzleWorld`'s answer, reused. */
@@ -208,8 +211,11 @@ export class NetSoldier implements Combatant, RagdollSubject {
    * the rest is an exact exponential. A frame `dt` in this signature would be
    * an invitation to make something here frame-dependent, and a body drawn from
    * the wire must look the same at 30 fps and 144.
+   *
+   * `ground` is the floor under its boots, handed to a body near enough for
+   * uneven ground to be seen and null to the rest, which stand level.
    */
-  update(renderTime: number): void {
+  update(renderTime: number, ground: BodyGround | null = null): void {
     if (this.samples.length === 0) return;
 
     const [a, b, blend] = this.bracket(renderTime);
@@ -232,6 +238,7 @@ export class NetSoldier implements Combatant, RagdollSubject {
     // spent on the walk cycle in a single frame.
     if (this.ragdolling) {
       this.hasPosition = false;
+      this.plant.reset();
       return;
     }
 
@@ -264,7 +271,7 @@ export class NetSoldier implements Combatant, RagdollSubject {
     // milliseconds it is not a slow body or a fast one — it is a body whose
     // every quantity is out by a thousand at once, and the tell is the GAIT:
     // `SoldierMotion` reads a 4.4 m/s run as 0.0044, which is under the floor
-    // of `stepLength`, so every remote body in the game took the shortest
+    // of `strideLength`, so every remote body in the game took the shortest
     // step it has at nearly three times the cadence it should — and, the
     // heading never clearing 0.2, took it FORWARDS whichever way it was
     // actually travelling. The rest went with it silently: `clock` runs a
@@ -283,6 +290,7 @@ export class NetSoldier implements Combatant, RagdollSubject {
     // half-second of sprinting animation and, now that a stride crossing makes
     // a noise, a phantom bootfall at the far end of the map. The same reason
     // the ragdoll branch above clears it, arrived at from the other side.
+    if (!this.hasPosition) this.plant.reset();
     this.hasPosition = this.alive;
     this.position.set(x, y, z);
 
@@ -337,10 +345,11 @@ export class NetSoldier implements Combatant, RagdollSubject {
     // The travel is read off the FEET: a person's `bodyYaw` is their look, so a
     // human strafing or backpedalling is one whose legs step sideways or back.
     if (this.motion.step(dt, dx, dz, bodyYaw)) this.onStep();
-    animateSoldier(
+    const joints = animateSoldier(
       this.rig,
       this.motion.fill(dt, moving, pitch, wrapAngle(yaw - bodyYaw), crouch),
     );
+    this.plant.update(this.rig, joints, dt, ground);
   }
 
   /**
@@ -442,6 +451,7 @@ export class NetSoldier implements Combatant, RagdollSubject {
   reset(): void {
     this.samples.length = 0;
     this.motion.reset();
+    this.plant.reset();
     this.lastRender = null;
     this.hasPosition = false;
     this.alive = false;

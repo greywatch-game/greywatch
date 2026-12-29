@@ -383,7 +383,7 @@ Two consequences to preserve:
 
 - **`SoldierMotion` is shared** (`entities/SoldierMotion.ts`). Both `Bot` and
   `NetSoldier` own one and advance its gait by distance travelled over the same
-  `stepLength(speed)`, read the travel direction off the feet the same way, and
+  `strideLength`, read the travel direction off the feet the same way, and
   kick and reload it off the same events (`fire`, `reload`). If they differed, a
   bot and a person moving side by side at the same speed would swing their legs
   at different rates — which is precisely the tell that would give away which

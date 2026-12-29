@@ -3316,3 +3316,31 @@ detail off and on (the capture records it, `graphics.paintwork`), beside the sam
 which has neither the lean nor the relief. For the edge, `shadowTiers.high.near` at 4096 on the
 desktop, scored on the shadow term alone as the table in `docs/rendering.md` was, with a near
 redraw forced every frame. If it is worth it, it is a rung over `high` and never `high` itself.
+
+## 79. A crouched sidestep still slides, and three of the soldiers' gaits are made by hand
+
+**Status:** open. What was left when the stride was measured and the boots were planted
+(`docs/bots.md`, "Boots on the ground").
+
+### What is measured
+
+- Crouched, the hips stand 0.36 m up and a leg folded that far cannot put its boot out to
+  the side: the roll a hip may take (`ROLL_MOST`, inside its ragdoll range) carries it a
+  few centimetres. At 2.3 m/s sideways a planted boot goes with the body. Every other
+  crouched heading holds to about 0.16 m/s.
+- At a jog a standing sidestep holds to 0.25 m/s: the ankle's roll stops at 0.14 rad,
+  so the sole tips as the leg swings over it.
+
+### What is not
+
+- **A sprint, a sidestep and a crouched walk off real people.** The recordings go
+  forward, to 4.5 m/s, and have no trunk or arms in them. The rows and paths in their
+  place were judged from strips and one film, not against a reference.
+- **A phone.** Posing and planting 48 bodies is 0.15 ms on the desktop.
+
+### How to settle it
+
+For the sidestep, turn the legs some way toward the travel (`standLeg`'s `yaw`, which the
+planter already turns) and let the chest take it back, with the hips' yaw range
+(`RAGDOLL_LINKS`) as the bound. For the rest, a video from the front and the side of
+somebody doing each with a rifle's length in their hands.

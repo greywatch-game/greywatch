@@ -35,6 +35,7 @@
  */
 import { Vector3, type Vector3Like } from "../math";
 import { CONFIG, FOG_WALL } from "../config";
+import type { BodyGround } from "../entities/footPlant";
 import { NetSoldier } from "../entities/NetSoldier";
 import type { Team } from "../entities/Combatant";
 import { viewerTeam } from "../core/teamView";
@@ -72,6 +73,12 @@ export class NetRoster {
   setViewDistance(metres: number): void {
     this.viewDistance = metres;
   }
+
+  /**
+   * The floor of the standing map, for the boots of the bodies near the camera
+   * — wired by `Game` once a session, answering for whichever map is up.
+   */
+  ground: BodyGround | null = null;
 
   /** Mirrored from the server each snapshot. */
   readonly tickets: [number, number] = [0, 0];
@@ -367,7 +374,9 @@ export class NetRoster {
       // a value changing rather than an event arriving, and this is the only
       // place both readings exist.
       const was = soldier.alive;
-      soldier.update(renderTime);
+      const near =
+        Vector3.DistanceSquared(soldier.position, cameraPos) < CONFIG.bots.footing.range ** 2;
+      soldier.update(renderTime, near ? this.ground : null);
       if (was !== soldier.alive) {
         if (soldier.alive) this.onRetire(soldier);
         else this.onDeath(soldier);

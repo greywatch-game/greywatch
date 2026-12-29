@@ -474,7 +474,9 @@ One license covers the whole repository. Almost nothing in it is art: every
 mesh is built from Babylon primitives at runtime and nearly all audio is
 synthesized. The exception is the seventeen samples in `audio/` and the masters
 they are cut from in `audio/src/`, which were generated with Adobe Firefly on a
-paid account and are distributed under the same license.
+paid account and are distributed under the same license. The soldiers' stride is
+measured from two public gait-laboratory data sets, CC BY 4.0, credited in
+`licenses/gait-data.md`.
 The dependencies are permissive and keep their own terms — Babylon.js is
 Apache-2.0, `ws` is MIT, and the Havok physics build pulled in by
 `@babylonjs/havok` (the one binary that ships, for the ragdolls, glass and

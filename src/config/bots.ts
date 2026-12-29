@@ -550,6 +550,14 @@ export const bots = {
   },
 
   /**
+   * A drawn body's boots on uneven ground (`entities/footPlant.ts`): how near
+   * the camera it has to be, metres, for the floor to be asked for under each of
+   * them, and how far above or below the body that floor may be and still be
+   * what it is standing on — a stair's rise and the run of a steep bank, and
+   * under a storey.
+   */
+  footing: { range: 45, band: 0.5 },
+  /**
    * Dying: the ragdoll.
    *
    * The ragdoll is Havok-powered and strictly cosmetic — nothing here feeds

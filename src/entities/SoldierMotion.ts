@@ -10,36 +10,14 @@
  * person moving, shooting and reloading alike are drawn alike, and nothing on
  * screen says which slots are AI. Everything here is a function of distance or
  * of time since an event, or smoothed by an exact exponential, so a body looks
- * the same at 30 fps and 144. **`fill` is stateful** (the ready and carry
- * eases), so a bot fills EVERY frame whether or not its rig is drawn: its
+ * the same at 30 fps and 144. **`fill` is stateful** (the ready, carry and
+ * gait eases), so a bot fills EVERY frame whether or not its rig is drawn: its
  * muzzle is replayed off the pose (`Bot.muzzleWorld`), and a fill skipped
  * while the body was out of sight would leave that outcome to the camera.
  * Never: allocates per frame, or reads anything but what it is handed.
  */
 import { REST_POSE, type SoldierPose } from "./soldierPose";
-
-/**
- * How long one STEP is, in metres, at a given speed — the replacement for the
- * old fixed `STRIDE`, and shared by both drivers for that constant's reason: a
- * bot and a person moving at the same speed must swing their legs at the same
- * rate, or the cadence is the tell.
- *
- * A step lengthens with speed but not in proportion to it — people run faster
- * mostly by stepping more often — so cadence rises too: ~1.7 steps a second at
- * a 1.5 m/s walk, ~3.1 at the 4.4 m/s a bot patrols at, ~3.6 at a 6.9 m/s
- * sprint. The old constant put one step every 2.8 m whatever the pace, which is
- * one and a half steps a second at a jog, and legs that could only have covered
- * a third of that ground skating under a body that did.
- *
- * Sideways steps are shorter (a sidestep cannot reach as far as a stride) and
- * so are backward ones.
- */
-function stepLength(speed: number, heading: number): number {
-  const base = Math.min(2, Math.max(0.5, 0.55 + 0.2 * speed));
-  const side = Math.abs(Math.sin(heading));
-  const back = Math.max(0, -Math.cos(heading));
-  return base * (1 - 0.3 * side) * (1 - 0.15 * back);
-}
+import { strideLength } from "./soldierGait";
 
 /**
  * Rates, per second, for the exact-exponential smoothing below. Art constants
@@ -50,6 +28,8 @@ const VELOCITY_RATE = 10;
 const READY_UP_RATE = 9;
 const READY_DOWN_RATE = 1.6;
 const CARRY_RATE = 7;
+/** How fast a body gets into a stride and out of one: a boot in the air when it stops comes down over a quarter of a second. */
+const GAIT_RATE = 11;
 /** How fast a round's kick is taken back out of the body. */
 const KICK_RATE = 13;
 /**
@@ -91,6 +71,7 @@ export class SoldierMotion {
   private reloadFor = 1;
   private ready = 1;
   private carry = 0;
+  private gait = 0;
 
   /** Back to a body standing still with nothing in flight. Called on (re)spawn. */
   reset(): void {
@@ -104,6 +85,7 @@ export class SoldierMotion {
     this.reloadAt = -1e9;
     this.ready = 1;
     this.carry = 0;
+    this.gait = 0;
   }
 
   /** Metres per second over the ground, smoothed. */
@@ -125,8 +107,12 @@ export class SoldierMotion {
    * The gait is advanced by DISTANCE rather than by time, so a footfall is a
    * point on the cycle and never a timer: a body slowed to a walk steps more
    * slowly for free, and one that is stopped (or grinding on a wall) stops
-   * stepping. The left boot's place along the line of travel is `sin(phase)`,
-   * so it lands at pi/2 and the right at 3pi/2 — every pi, offset by pi/2.
+   * stepping. The left boot comes down at 0 and the right at pi.
+   *
+   * **The distance is `strideLength`'s**, which is also what the boots' paths
+   * are scaled by: one length for both is what stands a boot still on the
+   * ground, and what makes a bot and a person going at the same speed step at
+   * the same rate.
    */
   step(dt: number, dx: number, dz: number, feetYaw: number): boolean {
     if (dt > 0) {
@@ -143,9 +129,9 @@ export class SoldierMotion {
     }
     const dist = Math.hypot(dx, dz);
     if (dist <= 0) return false;
-    const was = Math.floor((this.phase - Math.PI / 2) / Math.PI);
-    this.phase += (Math.PI * dist) / stepLength(this.speed, this.heading);
-    return Math.floor((this.phase - Math.PI / 2) / Math.PI) !== was;
+    const was = Math.floor(this.phase / Math.PI);
+    this.phase += (2 * Math.PI * dist) / strideLength(this.speed, this.heading, this.pose.crouch);
+    return Math.floor(this.phase / Math.PI) !== was;
   }
 
   /**
@@ -169,8 +155,9 @@ export class SoldierMotion {
   }
 
   /**
-   * Fills `pose` for this frame and returns it. `moving` is the driver's gait
-   * weight; `aim`, `twist` and `crouch` are what they always were.
+   * Fills `pose` for this frame and returns it. `moving` is the driver's word
+   * that the body is going somewhere, 0..1; how much of a gait that is is the
+   * ground it covers, so a body grinding on a wall stands at it.
    *
    * `alert` raises the rifle to the shoulder before a round is fired and
    * keeps it out of a sprint carry, and only an offline bot passes it (it has
@@ -188,14 +175,6 @@ export class SoldierMotion {
   ): SoldierPose {
     const p = this.pose;
     const speed = this.speed;
-    const run = smooth(2.2, 6.2, speed);
-    const step = stepLength(speed, this.heading);
-    // The hip swing that covers a step with a planted boot: half the step
-    // either side, over the rig's 0.81 m of hip to ankle, shortened at a run
-    // where the stance is a smaller share of the cycle, and scaled down for a
-    // shuffle.
-    const reach = Math.min(0.95, (step * (1 - 0.3 * run)) / 1.62);
-    const shuffle = Math.min(1, Math.max(0.35, speed / 1.2));
 
     // Kick: the most recent round of the burst that has actually gone.
     let kick = 0;
@@ -216,9 +195,12 @@ export class SoldierMotion {
     this.ready += (want - this.ready) * ease(want > this.ready ? READY_UP_RATE : READY_DOWN_RATE, dt);
 
     p.phase = this.phase;
-    p.moving = moving;
-    p.run = run;
-    p.stride = Math.min(0.62, Math.asin(reach)) * shuffle;
+    // Whole at anything a body does on purpose: a gait at half strength is legs
+    // that cover half the ground, over ground going by at its own rate.
+    const going = Math.min(1, moving * 4) * smooth(0.1, 0.6, speed);
+    this.gait += (going - this.gait) * ease(GAIT_RATE, dt);
+    p.moving = this.gait;
+    p.speed = speed;
     p.heading = this.heading;
     p.aim = aim;
     p.twist = twist;
