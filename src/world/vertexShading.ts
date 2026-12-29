@@ -489,6 +489,15 @@ export function shadingContext(
 }
 
 /**
+ * `shelteredAt` for a caller with a place and no vertex: whether a roof stands over what a face at
+ * `(x, y, z)`, looking `(nx, nz)`, looks out on. Nothing is sheltered where nothing was baked.
+ */
+export function shelterOf(ctx: ShadingContext | null): (x: number, y: number, z: number, nx: number, nz: number) => boolean {
+  if (!ctx) return () => false;
+  return (x, y, z, nx, nz) => shelteredAt(x, y, z, nx, nz, ctx.index, ctx.terrain, ctx.wearProbe, ctx.wearCover);
+}
+
+/**
  * Whether a surface painted with `material` is given the buffer at all.
  *
  * **Only the cel shader may be given this buffer.** It is a lighting term
@@ -526,13 +535,7 @@ export function takesShading(material: MaterialKey | null): boolean {
  * Returns the number of vertices shaded, which is the only number worth having
  * about the cost — everything here is linear in it.
  */
-export function bakeVertexShading(
-  parts: readonly Part[],
-  boxes: readonly WorldBox[],
-  terrain: TerrainField,
-  size: number,
-): number {
-  const ctx = shadingContext(boxes, terrain, size);
+export function bakeVertexShading(parts: readonly Part[], ctx: ShadingContext | null): number {
   if (!ctx) return 0;
   let total = 0;
   const world = new Matrix();

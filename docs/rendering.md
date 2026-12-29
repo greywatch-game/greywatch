@@ -1932,6 +1932,43 @@ a lone texel peaks at 0.44 and is cut — while a line one texel wide survives a
 0.67. **Widening the footprint does not soften anything**: the cut takes the
 softness back, and what is left is rounder corners and fewer small shadows.
 
+**A map holds its depth from the FOCUS** (`SHADOW_MIDDLE`, `core/shadowWindow.ts`). The maps are
+half-float, which is fine about 0 and coarse towards 1. Held from the light's near plane, as Babylon
+held it, a depth where the player stands came in steps of 9 cm over the 180 m volume, and wherever a
+shadow meets what casts it (under a sill, down a jamb, under an eave) its edge ran along one step
+and then the next: a sawtooth, the size of the STEP and not of the texel, so a map eight times finer
+drew the same teeth. Held from the middle of the volume it comes in steps of a centimetre within 20 m of
+the focus and four at its ends, in the same bytes. Whoever writes a directional map takes it off
+(`celDepth.ts`) and whoever reads one takes it off what it compares (`shadowTapW`, the volumetrics'
+`litIn`).
+
+**And each of the sixteen texels is compared at the depth the RECEIVER has THERE** (`shadowLean`): a
+wall the sun rakes is a hand nearer the light at one of them than at the next. One depth for all of them
+cuts the edge along the grid in finer teeth, and it is what the old margins were hiding: with the lean
+followed, the bias is 1.2 cm where it was 5 and the facet offset 5 mm where it was 6 cm, so a beam's shadow
+touches the beam, a window's bars cast on the glass, and a gable in the shade of its own eaves is dark
+from the far map too, where it used to go dark as one walked up to it. The lean is one answer for every
+map of one light and is worked out once.
+
+Scored on the shadow term alone against a 1.5 cm map 120 m wide, 15 views a map, per cent of the picture:
+
+| map | shade where there is none, before and after | none where there is shade |
+| --- | --- | --- |
+| Coldharbour | 0.010, 0.009 | 0.085, 0.026 |
+| Harrowmead | 0.007, 0.007 | 0.068, 0.022 |
+| Hollowmere | 0.005, 0.002 | 0.077, 0.014 |
+| Kurenai | 0.043, 0.024 | 0.092, 0.038 |
+| Sarab | 0.008, 0.015 | 0.181, 0.118 |
+
+**The margins were tightened on BOTH maps because of the `low` rung**, which has the far one alone: with
+the lean followed and the old margins kept, a gable that was half shaded by its own teeth came out wholly
+lit, and no setting may brighten the dark. On `low` what is in shadow is now what it was on Sarab (2.28%
+of the picture, though a strip under a cornice narrower than its 23 cm texel is gone) and more on
+Harrowmead (30.03% for 29.88). It costs 0.03 to 0.05 ms at 3840x2160 on the RTX box. It adds nothing to
+the crawl on a townhouse's framing (0.58%) and 0.05% on a row of mud houses, whose shadows are more.
+What is left is the texel's own: a thin shadow a texel or two wide still waves, and a shadow drawn out
+over the ground by a low sun is scalloped.
+
 **And no filter fixes a texel that is too big, which is why the world's map
 is TWO CASCADES.** Every map that lowered its sun widened `shadowWindow` to
 keep the long shadows on screen — 185 to 240 m over 2048 texels, 9-12 cm a
@@ -1955,10 +1992,9 @@ shadows.** A 6 mm reference (24 m at 4096, a millimetre-scale offset) drew the
 chapel's jamb stones, string course and eave corbels as the thin slivers a
 raking sun actually makes; the far map's 10 cm texels had smeared each into a
 chunky band, and that band is what wobbled. So the near map dropping them is
-the correct answer, not a regression. **The facet offset is sized to a TEXEL
-and the near map has its own** (`nearNormalBiasTexels`, 1.3 texels — 3 cm on
-`high` — against the far map's 6 cm): 6 cm on a 2.3 cm texel carried the
-sample past every thin caster, and 1.5 cm saw-toothed a buttress's own lit edge. Cost on the Windows box: a forced
+the correct answer, not a regression. **The near map's facet offset is sized to its TEXEL**
+(`nearNormalBiasTexels`, 0.6 of one, 1.4 cm on `high`): 6 cm on a 2.3 cm texel carried the
+sample past every thin caster, and 3 cm past a window's bars. Cost on the Windows box: a forced
 near redraw every frame put ~0.1-0.2 ms on the CPU side of `scene.render`
 (Coldharbour, 16 casters, 263k triangles), and in play it redraws only when the
 held focus moves.
@@ -2032,7 +2068,7 @@ off one focus.
 ### The world's map records BACK faces, and the foliage has a map of its own
 
 **The world's depth map stores the FAR side of every caster**
-(a generator's `forceBackFacesOnly`, `WorldDepth`'s `"back"`), and its bias is **5 cm, stated in metres**
+(a generator's `forceBackFacesOnly`, `WorldDepth`'s `"back"`), and its bias is **1.2 cm, stated in metres**
 (`CONFIG.graphics.shadows.bias`, converted to normalised depth by
 `core/shadowWindow.ts`'s `depthBias`). It used to store front faces with a bias
 of 0.0035 of normalised depth — **63 cm** over the 179 m volume, a number nobody
@@ -2167,7 +2203,7 @@ It faces up now, culls its back as it always did, and from below draws nothing.
 **None of its numbers transfer from the world's map**, which is the mistake to
 avoid when editing either: the tap radius is in UV and a UV texel is
 `1 / mapSize` (1/1024 against 1/2048), and the bias is 13 cm against the
-world's 5 — both in metres now (`depthBias`), so a number copied across at
+world's 1.2 — both in metres now (`depthBias`), so a number copied across at
 least means the same distance, but the two maps have different reasons for
 theirs. Copying the tap radius across is still a 2x-wide kernel — a soft shadow
 floating off its own body. `bodyShadowParams`
@@ -7297,6 +7333,166 @@ off with one uniform; it is off by default where the pointer is a finger.
 maps, on against off, interleaved); 54 to 140 ms of a map's build for the layout, and
 ~0.1 s once at boot for the tiles and the edges. It adds one texture, 15 of the 16 a
 stage may sample in the world's variant, and no draw. No phone has been measured.
+
+## The walls' relief: brick, stone, concrete, a coat broken off them, timber and slate
+
+A mark changes a wall's colour and the light goes on treating it as one sheet, which
+beside a street of cobbles that each catch the sun reads as card. So a wall of **brick**,
+**mud** or **plaster** has relief (`shaders/wgsl/celWall.ts`, `CONFIG.graphics.wallRelief`): a
+brick leans a little out of true, its arris takes the light on one side and loses it on the
+other, and where a coat has gone there is a lip, the shade it throws, and what it was laid
+on behind. **Timber** has eased arrises, an adze's cuts, splits along its grain and gaps
+between its planks, and a roof of **slate** is laid slate over slate. **Stone** that is a flat
+wall is laid in courses of its own, and **concrete** has the holes its ties left and is broken
+down to its bars. It is on with the Painted detail setting and off with it.
+
+- **It bends the normal before the light's bands are cut**, exactly as the ground's relief
+  does (`perturbNormal`), so what it draws is hard steps of the frame's own light. Every
+  shadow lookup keeps the geometry's facet: the relief is a fiction, and a lookup pushed
+  along it leaks light at its edges. **And a wall turned from the key has none of it** on any joint or
+  broken edge: all of it is carved into the sheet, whose own mass is between the two, and the shadow
+  map cannot say so of a wall that is one solid box (`shadowVisibility`). Lightning the same.
+- **It has DEPTH, and the eye's ray is what finds it.** A slope turns the light and hides
+  nothing, so a patch of bare brick was a sticker on a sheet. The sheet is the TOP, as it is
+  for the ground (`reliefParallax`), and all of it is carved in, so nothing stands proud of
+  the mesh that the depth buffer and the ink know. Where the coat has gone the look goes on
+  in until it meets the coat's broken side or what is `thick` behind it, marched and then
+  halved in on, since the edge is a noise. A joint is a slot with straight walls and a brick
+  whose face has gone is a box, so where a look meets either is worked out and costs no march.
+  The shade each throws is the same question asked toward the light. What the depth moves
+  is put away with the size of a pixel and not with the distance, there being no mip chain
+  to have flattened it first. The **Ground relief** setting stops the look
+  (`reliefMarch`) and leaves the slopes and the shades.
+- **The broken side is measured off ONE slope** (`coatOver`), never the slope at the pixel:
+  that is another number in every triangle, so a depth made of it is torn along each line of
+  the lattice, and a look through the tear draws a patch of dots.
+- **What breaks has straight edges.** The coat's outline is a contour of `chipped`, a noise
+  on a lattice of triangles with a plane over each, so its contours are straight lines and
+  its slope is exact and one a triangle. A smooth noise's contours are round, and a wall of
+  them is a cheese.
+- **What is behind a coat is the BUILDING's, and its colour says which** (`BACKINGS` and
+  `backingOf`, `world/surfaceKinds.ts`): mud brick under Sarab's mud and its limewashes, fired
+  brick under the city's render and the manor's stucco, riven lath in a timber frame, split
+  bamboo and earth under shikkui, rubble under the chapel's limewash, concrete block under the cement
+  render of Sarab's flats and fuel stations. It rides the palette's
+  `w` beside the kind (`BACKING_STEP`), so a colour used for two sorts of wall has one thing
+  behind both, and **a new coat's colour owes a row there or it never breaks**. So what is only PAINTED
+  a coat's colour owes a colour of its own, a hair off: a sign, a banner's hem, a window's blind.
+- **Every backing is a course of units** (`wallRelief.backs`): a lath is a unit 1.2 m long and
+  4.6 cm high, and one that has gone is a sunk unit 9 cm deep. A new one is a row of numbers. Each
+  states how `thick` the coat over it is and whether the coat's broken side is the coat's own
+  colour (`core`): a limewash is a skin on brown mud, and lime plaster is lime right through.
+- **Bare stone is a backing with no coat over it**, so the same row lays a chapel's wall and
+  what shows where its limewash has gone. `wild` is what makes it stone: each joint strays
+  from its place by a hash of its own and a course of long stones follows one of short
+  (`masoned`), and `round` is what is gone from their corners. A field wall has no mortar, so its
+  gaps go 7 cm in and hold nothing but the dark; a gatehouse's blocks are big, close and near true.
+- **Stone is laid only where it is FLAT.** Half the stone in the kit is modelled, joints and
+  all, and courses drawn over those are a second wall on the first. So a stone's colour has a
+  row in `BACKINGS` or it has none: `DARK_STONE` has none, being the core behind a ruin's
+  modelled stones and every corner stone and lintel, which is why the gatehouse has a stone of
+  its own. Ashlar, granite, sandstone and boulders have none either. And nothing under 0.95 m
+  high is laid (`WALL_KINDS`): the trough is one stone, cut out.
+- **A corner stone beside a coursed wall owes its joints.** Stacked touching, a tavern's quoins
+  are one flat pier; they stand 14 mm apart, as the chapel's do.
+- **Concrete is its own coat.** Where it has gone there is broken stuff 4.5 cm in and a grid of
+  bars standing 2.4 cm out of that (`bars`), so a look meets the bar first and the sun lays its
+  shade on what is behind it. A tie's hole is where the painted tile drew one (`ties`), so
+  the places in `paintTiles`' `concrete` and in the shader move together.
+- **A board knows its own edges.** `paintLayout` lays each from one long edge in a stretch of
+  `uv.y` of its own (`BOARD_STRIDE`), with its breadth in `uv2.y`, so the shader finds both and
+  eases them: down a beam's length that is the line of light that says it is solid. A face too
+  wide to be a board is planks, and the gap between two is a joint of the one function that lays
+  courses, not a pen line. An adze's cut is one triangle of a long, thin `chipped`: the
+  light takes it whole.
+- **Slate is a kind of its own, and fired tile is not laid.** Every tile on Kurenai is
+  modelled, and courses drawn on the sheet under them would be a second roof. A slate's face
+  runs back as it goes up to where the next one's foot stands over it, so a look from below
+  meets that foot and the sun over the ridge puts a shade under it. A slope is coursed from its
+  own eave and up its own fall, however shallow, and what is within ten degrees of level is a deck and has none.
+- **A triangle here is wound AGAINST the way it faces**: `paintLayout`'s normal looks inward, so
+  what faces the sky has `ny` under 0. Read the other way the slates are all on the soffits.
+- **A coat goes where a coat goes**: at a wall's two ends, along its foot, and on some
+  houses sooner than others. Evenly scattered it is a pattern. How readily is a backing's
+  `gone` and what `coat` adds to it; at a quarter with the rest on top a street is a bombed one.
+- **`world/paintLayout.ts` says where a wall ENDS.** A builder cuts a wall up round its
+  windows and the merge keeps nothing of it, so the faces of one plane that touch are
+  gathered back into one wall (within 4 mm: a ruin's dressed stones stand 12 apart and are no wall, and one set flush with the core behind it is still one stone), laid from its own left end in a stretch of `uv.x` to itself
+  (`WALL_STRIDE`), with its NUMBER in `uv2.y` on every vertex. The stretch is a whole number
+  of tiles, so the painted bricks and the laid ones are the same bricks. 0 is no wall: a
+  round thing, a level face, a scrap under `WALL_KINDS`' least, and every surface that is
+  not the world's. A wall past 60 m does not fit a stretch and is laid in world metres.
+- **What else is to be known of a wall is a ROW of a table, not a vertex's** (`world/wallRuns.ts`).
+  A wall's face is one rectangle however much happens on it, so four corners can say nothing of a
+  sill in the middle. Its row holds its left end, its foot, its breadth and the cells its runs are found
+  by; the shader reads it by number out of `wallRuns`, a storage buffer in the world
+  material's group (`CEL_MATERIAL_TABLES`), which costs none of the sixteen textures. The factory holds
+  the words (`setWallRuns`) and `WorldBlocks` uploads them when the map is cut.
+- **It breaks where the WATER runs.** Whatever stands 8 cm proud of a wall and is as long as a sill
+  sheds at its two ends, and an eave leaks somewhere about every eight metres. Down each run the coat goes
+  sooner (`weak`), more bricks and stones have lost their faces (`sunk`), and a stain runs down: a
+  faint wash with darker streaks in it, no two one breadth, drawn out to nothing. **Nothing hangs level
+  past the end of what it ran off**: a run knows which way that is (`past`), and out there the wet begins
+  lower the further out it is, since half of a stain with a ruled top is a stain in mid-air. The ledge
+  has to END, too: a window's own bars butt against its jambs and shed nothing (`post`). **The ledges are FOUND, never declared**: an underside of two triangles against a wall's
+  plane is one, so a new builder's sill sheds with nothing said, and a corner stone, 5 to 7 cm
+  proud, does not. **Nothing runs where a roof stands over it**, by the test that keeps the
+  grime outside (`shelterOf`), so a shelf and a mantelpiece are dry. An eave's leak has no edge to
+  hug, so its head is ragged and its wash softer than a sill's.
+- **It is BLACK over what burns** (`wallRelief.soot`). A fire is found by the colour it is drawn in
+  (`EMBER`, `world/burning.ts`), asked of a structure's parts before the merge puts that colour in the
+  palette, and never declared: a new builder's coals blacken their own hearth. It takes every wall it
+  stands within a metre in front of, from its own top up, and every wall it burns in an OPENING of,
+  from that opening's head up. **A MANTEL stops it** (`shelf`): the smoke rises until something over the
+  fire stands out past the front of its hearth, is thrown into the room there, and leaves what is above clean;
+  a lintel is flush with that front and stops nothing, so a furnace blackens its own and the wall over it. **A wall that is whole in front of a
+  fire is not sooted**, or the street side of every chimney would be. It is a run in the same table
+  that goes up instead of down (`past` 2), drawn in tongues, in four tones worked into each other.
+  A wall with no relief, a hearth's back or a furnace's lintel, still has a number and takes the soot,
+  and nothing else. A lantern hangs clear of its wall and leaves none.
+- **What a run does to the coat is a WEDGE**, worst a hand below where it starts, so its contours are straight as the coat's are, and its slope goes with it
+  (`pull`): the march for a broken edge reads the coat up to a hand away, and one read with the run's
+  strength here and not there tears. **A unit's lost face is asked at the unit's own middle**
+  (`fallen`), or half a brick has gone and half has not.
+- **What is under a pixel goes to its MEAN**: a joint to its share of the course, a brick's
+  own tone and lean to none. A wall keeps its value down the whole street, and nothing in
+  it crawls. The lean goes first, because the bands make a step of it.
+- **It samples nothing.** The world's variant has one texture left and the bumped ground
+  none. Over most of a coat the widest noise alone says the coat is whole and the rest is
+  never asked.
+- **A colour is still what says what a wall is**, so a thing painted a wall's colour is laid
+  in courses. Earth that is one thing right through (a kura's, a rammed garden wall's,
+  laterite) is `clay` and has none, and a parked car takes a step off any colour the town is
+  built of (`kit/city/car.ts`' `coachwork`).
+
+**Does it crawl?** The camera crept 11 mm a frame over nine frames, 1080p, counting pixels
+that went up and back by more than 12 of 255: a brick gable at 25 m 0.24% (0.20% without
+relief or marks), a depot wall from 10 to 40 m 0.11% (0.26%), a row of mud houses 1.69%
+(0.67%), a broken patch of mud 3 m off 2.48% (0.06%), bare laths 2.9% at 4 m (0.5%) and 5.1% at
+12 m (1.8%), and the cobbles in the row's shot 2.0 to 2.2%. The count takes in any line a pixel
+wide that the creep carries over a pixel, and a gap between laths at 12 m is one. **So boards and
+beams are read at a creep under half a pixel**, 2.5 mm: a boarded shed at 5 m 0.53%, against 0.24%
+with its painted grain alone, and a townhouse's framing 0.43% against 0.41%. A slate roof at the
+full creep is 0.29% (0.28%). Stone and concrete at that small creep: a field wall at 8 m 0.19%
+(0.16%), a chapel among grass 1.43% (1.41%, the grass's), Coldharbour's towers from 50 m 0.20%
+(0.09%), a blast wall 0.03% (0.03%). The runs add nothing to it: 0.19, 0.15 and 0.13% on three fronts,
+0.19, 0.14 and 0.13% with them dry. Soot adds nothing
+either: none on a hearth's sooted stone, and 0.01% on a furnace wall with it or without.
+
+**What it costs**, on the RTX box, the relief alone against the marks without it, one page,
+interleaved, lower quartiles: `gpu.frame` at 3840x2160 and render scale 1 rises 0.09 ms down
+a street of Sarab and 0.25 ms with a mud wall filling the frame (5.3 ms), and 0.13 ms with
+Coldharbour's brick doing so (7.9 ms). The depth is a third of the first two. Plaster filling
+the frame costs the same: 0.12 ms for a limewashed house, 0.13 ms for render over brick, 0.16 ms
+for a timber frame's laths. Timber is the dearest: 0.46 ms with a boarded wall filling the
+frame (10 ms), 0.37 ms with a townhouse's framing and 0.12 ms down a street of it; a slate roof is
+0.14 ms. With the frame full of it, dry stone is 0.19 ms, a smelter's blocks 0.25 ms, a blast wall's
+concrete 0.25 ms and a chapel's rubble 0.28 to 0.49 ms. The runs are 0.03 to 0.08 ms of any of these, and up
+to 0.16 ms with a sooted furnace wall filling the frame. **Read the card's
+clock beside it**: a run begun on an idle card read 15 ms for that same wall. Gathering the
+walls is 0.12 s of Sarab's build and finding where water runs down them as much again (11,000 walls,
+20,000 runs, 1 MB), and less elsewhere. No phone has been measured, and a finger's
+machine has it off by default with the marks.
 
 ## The rim of a road
 

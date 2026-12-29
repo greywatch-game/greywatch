@@ -153,8 +153,8 @@ export class ShadowSystem {
    *
    * **Why the foliage has a map of its own.** The world map records back faces
    * so that a lit surface is compared against the far side of its own wall
-   * rather than against itself, which is what let its bias drop from 63 cm to
-   * 5. That same choice makes a face turned AWAY from the key its own recorded
+   * rather than against itself, which is what lets its bias be a centimetre.
+   * That same choice makes a face turned AWAY from the key its own recorded
    * surface, so the map can no longer say how much of a pine's crown the light
    * crossed on the way to it — and the translucency term needs exactly that to
    * light a crown at its thin rim and not across its whole shaded side. The

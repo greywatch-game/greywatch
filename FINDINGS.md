@@ -3282,3 +3282,37 @@ Hollowmere, facing the moon; one at Cinderhaven, from the quay, facing the mount
 Harrowmead, from Orchard Hill, facing the sun; and `?bench=sarab&gpu`, the map with least of its
 frame to spare. Each beside the same on a build with the painted dome (`ae48fd1e`), which is
 not in the tree any more.
+
+---
+
+## 78. The shadows' edge still waves at a texel, and neither it nor the walls' relief has been read on a phone
+
+**Status:** open. What was left when a shadow's edge was made straight where it meets its
+caster and the walls took relief (`docs/rendering.md`, "A map holds its depth from the FOCUS"
+and "The walls' relief").
+
+### What is measured
+
+- The sawtooth under a sill and down a jamb was the DEPTH's step and is gone. What is left is
+  the TEXEL's, 2.3 cm in the near map (2048 over 48 m, `high`) and coarser in the far one: a thin
+  shadow a texel or two wide waves along its length, and a shadow a low sun draws out over
+  the ground has a scalloped edge.
+- On a desktop card (RTX 4070 Ti SUPER, 3840x2160 at render scale 1) following the receiver's
+  lean costs 0.03 to 0.05 ms, and the relief from 0.09 ms down a street of Sarab to 0.49 with a
+  chapel's rubble filling the frame. The runs of water and soot are up to 0.16 of that.
+
+### What is not
+
+- **A phone.** The lean is worked out for every lit pixel on every rung, with no setting that
+  takes it off. The relief goes with Painted detail and its depth with Ground relief, both off
+  by default on a coarse pointer, and that default is a guess until it is priced.
+- **What a finer near map buys.** 4096 over the same 48 m halves the texel and is four times the
+  memory and the fill of every near redraw. Neither the picture nor the price has been taken.
+
+### How to settle it
+
+A `?profile&gpu` capture on the phone down a street of Sarab and one of Harrowmead, with Painted
+detail off and on (the capture records it, `graphics.paintwork`), beside the same on `f2759191`,
+which has neither the lean nor the relief. For the edge, `shadowTiers.high.near` at 4096 on the
+desktop, scored on the shadow term alone as the table in `docs/rendering.md` was, with a near
+redraw forced every frame. If it is worth it, it is a rung over `high` and never `high` itself.

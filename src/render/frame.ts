@@ -124,7 +124,7 @@ export const FRAME_FIELDS = [
   { name: "wearGrain", type: "vec3f" },
   // The Ground relief setting: 1 marches the depth and the self-shadow, 0 skips
   // both and leaves the slope and the cavity — see setGroundRelief. Read by
-  // the bumped ground alone, declared for every variant (the header).
+  // the bumped ground and by walls with relief, declared for every variant (the header).
   { name: "reliefMarch", type: "f32" },
   // The paintwork: x how much of it there is (0 is the setting off), y and z the
   // metres it fades over.
@@ -245,7 +245,8 @@ export const FRAME_FIELDS = [
   // is a material's and never rides the frame (`CEL_OWN_PALETTE`, the soldier
   // kit's, `celMaterial.ts` — `BABYLON_EXIT.md` X4.1d), so a variant holding
   // its own declares none here and reads the same offsets as every other.
-  // Its w is the colour's KIND (`world/surfaceKinds.ts`): which marks lie on it.
+  // Its w is the colour's KIND (`world/surfaceKinds.ts`), which marks lie on it, and
+  // `BACKING_STEP` times what is behind it where it is a coat.
   { name: "celPalette", type: "vec4f", count: MAX_PALETTE, when: ["CEL_PALETTE", "!CEL_OWN_PALETTE"] },
 ] as const satisfies readonly UniformField[];
 

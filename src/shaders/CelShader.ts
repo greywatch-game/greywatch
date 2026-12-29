@@ -77,12 +77,14 @@ import type { FrameTextures, FrameUniforms } from "../render/frame";
 import {
   createMaterialUniforms,
   type CelMaterialField,
+  type CelMaterialTable,
   type CelMaterialTexture,
   type CelRecipe,
 } from "../render/celMaterial";
 import type { OwnTexture } from "../render/HostBindGroup";
 import { anisotropic, type Picture, type TextureMaker } from "../render/TextureMaker";
 import { paintTiles } from "../world/paintTiles";
+import { BACKING_STEP } from "../world/surfaceKinds";
 import { ShadowBindings } from "./ShadowBindings";
 // The two shader-sized numbers live with the fragment's body, which our own
 // renderer reads.
@@ -184,8 +186,9 @@ export function writePaletteIndex(buffer: GeometryBuffer, slot: number): void {
 /** `slot` in `uv2.x` of every one of `count` vertices, as a `Float32Array`. */
 function paletteIndexArray(count: number, slot: number): Float32Array {
   const uv2 = new Float32Array(count * 2);
-  // Only x is read. y is left at 0 rather than given a second meaning: the
-  // slot's whole value is that it is the ONE thing this attribute says.
+  // y is left at 0 here and is not the palette's: on the world's own surfaces it is
+  // the NUMBER of the wall a vertex is on, or how broad its board or its slope of slate
+  // is (`world/paintLayout.ts`, written after the merge), and 0 is none of them.
   for (let i = 0; i < count; i++) uv2[i * 2] = slot;
   return uv2;
 }
@@ -220,6 +223,7 @@ export interface GiBinding extends GiWindow {
 /** A `CelRecipe` as the factory writes it. */
 interface MutableRecipe extends CelRecipe {
   readonly textures: Partial<Record<CelMaterialTexture, OwnTexture>>;
+  tables?: Readonly<Record<CelMaterialTable, Uint32Array<ArrayBuffer>>>;
 }
 
 /** The variants a recipe-keeping getter makes, bare — one statement each, the recipe's `defines`. */
@@ -636,17 +640,29 @@ export class CelMaterialFactory {
    * kit's is its own (`bodyCelRecipe`), drawn by our renderer alone since
    * `BABYLON_EXIT.md` X4.1d, so the frame holds no table but this.
    */
-  setPalette(colors: readonly Color3[], kinds: ArrayLike<number>): void {
+  setPalette(colors: readonly Color3[], kinds: ArrayLike<number>, backings: ArrayLike<number>): void {
     this.palette.fill(0);
     const n = Math.min(colors.length, MAX_PALETTE);
     for (let i = 0; i < n; i++) {
       this.palette[i * 4] = colors[i].r;
       this.palette[i * 4 + 1] = colors[i].g;
       this.palette[i * 4 + 2] = colors[i].b;
-      // By the 1-based slot, as the layout step reads the same list.
-      this.palette[i * 4 + 3] = kinds[i + 1] ?? 0;
+      // Both by the 1-based slot, as the layout step reads the first of them.
+      this.palette[i * 4 + 3] = (kinds[i + 1] ?? 0) + BACKING_STEP * (backings[i + 1] ?? 0);
     }
   }
+
+  /**
+   * Publishes where water runs down the map's walls (`world/wallRuns.ts`), into the recipe the
+   * world is drawn with. Called once per map build, after its paint is laid and before
+   * the renderer uploads it.
+   */
+  setWallRuns(rows: Uint32Array<ArrayBuffer>): void {
+    this.tables.wallRuns = rows;
+  }
+
+  /** The world material's tables, by reference in its recipe. One empty row is a map with no wall. */
+  private readonly tables = { wallRuns: new Uint32Array(4) };
 
   /**
    * Files a freshly built material in the cache — the one door into `cache`,
@@ -765,7 +781,9 @@ export class CelMaterialFactory {
     if (!mat) {
       mat = new MaterialKey(WORLD_CEL_NAME, "cel");
       this.bear(mat, PALETTE_VARIANT, 0);
-      this.recipes.get(mat)!.textures.paintTiles = this.paintTiles();
+      const recipe = this.recipes.get(mat)!;
+      recipe.textures.paintTiles = this.paintTiles();
+      recipe.tables = this.tables;
       // `baseColor` is deliberately NOT set. Every vertex this material ever
       // draws carries an index, because `MapBuilder` only hands a mesh to this
       // material when it has one — so the uniform path is unreachable here and
@@ -1895,7 +1913,7 @@ export class CelMaterialFactory {
     });
   }
 
-  /** 1 with the Ground relief setting on, 0 off — the frame's, so every bumped ground reads it. */
+  /** 1 with the Ground relief setting on, 0 off — the frame's, so every bumped ground and every wall with relief reads it. */
   private reliefMarch = 1;
 
   /** 1 with the Painted detail setting on, 0 off: the frame's (`paintParams`), so everything that wears marks reads it. */
@@ -1911,7 +1929,8 @@ export class CelMaterialFactory {
    * `reliefParallax` and `reliefLit` take their early return on every pixel —
    * a uniform branch, no variant compiled — and the ground keeps its bumped
    * slope and its cavity: flatter up close, the same from the far side of the
-   * fade, where the marches had already gone to nothing.
+   * fade, where the marches had already gone to nothing. The depth of a wall's relief
+   * goes with it (`wgsl/celWall.ts`), and its slopes and shades stay.
    */
   setGroundRelief(on: boolean): void {
     const march = on ? 1 : 0;

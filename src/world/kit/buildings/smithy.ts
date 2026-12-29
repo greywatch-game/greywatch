@@ -122,7 +122,7 @@ export function buildSmithy(mats: CelMaterialFactory): Structure {
     for (const sz of [-1, 1]) {
       for (let i = 0; i < QN; i++) {
         const [lx, lz] = i % 2 === 0 ? [0.6, 0.37] : [0.35, 0.62];
-        b.box(lx, QH, lz, sx * (gx + 0.06 - lx / 2), F + (i + 0.5) * QH, sz * (gz + 0.06 - lz / 2), DARK_STONE);
+        b.box(lx, QH - 0.014, lz, sx * (gx + 0.06 - lx / 2), F + (i + 0.5) * QH, sz * (gz + 0.06 - lz / 2), DARK_STONE);
       }
     }
   }
@@ -131,7 +131,7 @@ export function buildSmithy(mats: CelMaterialFactory): Structure {
   for (const sx of [-1, 1]) {
     for (let i = 0; i < JN; i++) {
       const lx = i % 2 === 0 ? 0.55 : 0.32;
-      b.box(lx, JH, t + 0.08, sx * (open + lx / 2 - 0.03), F + (i + 0.5) * JH, -d / 2, DARK_STONE);
+      b.box(lx, JH - 0.014, t + 0.08, sx * (open + lx / 2 - 0.03), F + (i + 0.5) * JH, -d / 2, DARK_STONE);
     }
   }
   b.box(2 * open + 0.9, 0.36, t + 0.1, 0, head + 0.18, -d / 2, TIMBER);

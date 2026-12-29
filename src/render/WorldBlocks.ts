@@ -145,7 +145,7 @@
  * the cull's list and source as well (`celVertex.ts`'s `celGeometry`);
  * every group with no scatter keeps the plain stage.
  */
-import { CEL_MATERIAL_BLOCK, CEL_MATERIAL_TEXTURES, type CelRecipe } from "./celMaterial";
+import { CEL_MATERIAL_BLOCK, CEL_MATERIAL_TABLES, CEL_MATERIAL_TEXTURES, type CelRecipe } from "./celMaterial";
 import { celFragment } from "./celFragment";
 import { celGeometry, celVertex } from "./celVertex";
 import {
@@ -204,7 +204,9 @@ export interface ClusterOptions {
 interface MaterialSlot {
   readonly recipe: CelRecipe;
   readonly block: UniformBlockBuffer;
-  readonly group: HostBindGroup;
+  /** Made at `finish`, when the tables it binds are the map's; null until then. */
+  group: HostBindGroup | null;
+  readonly tables: GPUBuffer[];
 }
 
 /** A palette material's GPU half (`EmissiveRecipe`): its block's buffer and its group 1. */
@@ -638,6 +640,7 @@ export class WorldBlocks {
         continue;
       }
       if (!group.material) continue;
+      this.bindMaterial(group.material);
       if (group.scattered) group.program = this.programOf(group.material.recipe.defines, this.stride);
       this.geometryOf(group);
       this.ask(group);
@@ -780,6 +783,7 @@ export class WorldBlocks {
     for (const g of this.groups) {
       for (const b of g.arrays) b.destroy();
       g.material?.block.destroy();
+      for (const b of g.material?.tables ?? []) b.destroy();
       g.emissive?.block.destroy();
     }
     this.transforms?.destroy();
@@ -1128,14 +1132,27 @@ export class WorldBlocks {
     const label = `world blocks: material [${recipe.defines.join("+")}]`;
     const block = new UniformBlockBuffer(device, CEL_MATERIAL_BLOCK, recipe.defines, label);
     block.write(recipe.values);
-    const group = new HostBindGroup(
-      device,
-      label,
-      [CEL_MATERIAL_BLOCK, ...CEL_MATERIAL_TEXTURES],
-      recipe.defines,
-      { [CEL_MATERIAL_BLOCK.var]: block.buffer },
-    );
-    return { recipe, block, group };
+    return { recipe, block, group: null, tables: [] };
+  }
+
+  /** A material's group 1, its recipe's tables uploaded with it. */
+  private bindMaterial(material: MaterialSlot): void {
+    const { recipe, block } = material;
+    const device = this.renderer.device;
+    const label = `world blocks: material [${recipe.defines.join("+")}]`;
+    const buffers: Record<string, GPUBuffer> = { [CEL_MATERIAL_BLOCK.var]: block.buffer };
+    for (const [name, rows] of Object.entries(recipe.tables ?? {})) {
+      const buffer = device.createBuffer({
+        label: `${label} ${name}`,
+        size: rows.byteLength,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      });
+      device.queue.writeBuffer(buffer, 0, rows);
+      material.tables.push(buffer);
+      buffers[name] = buffer;
+    }
+    const entries = [CEL_MATERIAL_BLOCK, ...CEL_MATERIAL_TEXTURES, ...CEL_MATERIAL_TABLES];
+    material.group = new HostBindGroup(device, label, entries, recipe.defines, buffers);
   }
 
   /**
@@ -1421,7 +1438,7 @@ export class WorldBlocks {
    */
   private groupsFor(group: Group, built: BuiltPipeline, geometry: HostBindGroup | null, group0: FrameGroup): boolean {
     const material = group.material;
-    if (material) material.group.refresh(material.recipe.textures);
+    material?.group?.refresh(material.recipe.textures);
     const own = material ? material.group : group.emissive?.group;
     const frame = group0(built.groups[0]);
     const mine = own?.get(built.groups[1]);

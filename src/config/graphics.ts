@@ -623,8 +623,9 @@ export const graphics = {
      * `forceBackFacesOnly`), so a lit surface is never compared against its own
      * depth: what it is compared against is the far side of whatever it belongs
      * to, a wall's or a roof's thickness behind it. The bias only has to cover
-     * the half-float depth map's rounding — ~4 cm at the far half of a 180 m
-     * volume — for the thinnest board in the kit.
+     * the half-float depth map's rounding, less the thinnest board in the kit: 2 cm
+     * at the ends of a 180 m volume, and a centimetre and less about its middle,
+     * which is what it is held from (`SHADOW_MIDDLE`).
      *
      * **Every metre of it is a LEAK where a caster meets a receiver**: a
      * receiver within this distance of the occluder, measured along the light,
@@ -634,25 +635,32 @@ export const graphics = {
      * depth map stepped per texel. It was that big to hide ACNE on roofs, which
      * front faces produce and back faces do not.
      */
-    bias: 0.05,
+    bias: 0.012,
+    /**
+     * How steeply a receiver may lean away from the light, metres of depth a metre
+     * across, and still be followed texel by texel (`shadowLean`, `wgsl/chunks.ts`).
+     * 12 is a wall five degrees off edge on, which the key's lowest band gives nothing.
+     */
+    leanMax: 12,
     /**
      * Facet-normal offset, in metres, always TOWARD the light — see
      * `shadowVisibility`. The faceted shader shades whole triangles at once,
-     * so the offset pushes each triangle's sample off its own plane.
+     * so the offset pushes each triangle's sample off its own plane. A hair,
+     * because the receiver's lean is followed over the map's texels
+     * (`shadowLean`): at 6 cm a gable in the shade of its own eaves was lit from
+     * the edge of the near cascade out, and dark inside it.
      */
-    normalBias: 0.06,
+    normalBias: 0.005,
     /**
      * The same offset for the NEAR cascade, in TEXELS of that map rather than
      * metres, because the offset is a function of the texel and not of the
      * surface: it exists to step a sample off its own facet's depth, and what
-     * it has to clear is the rounding of one texel of a sloped receiver. Past
-     * that it is a LEAK, carrying the sample out past any caster thinner than
-     * it is. At 6 cm on a 2.3 cm texel every jamb stone, string course and
-     * corbel lost its shadow outright; at 1.5 cm a buttress's lit side came
-     * out saw-toothed at its edge. 1.3 is 3 cm at `high`'s 2048 and 6 cm at
-     * `medium`'s 1024 — about what 6 cm is of the far map's 5.4.
+     * it has to clear is what is left of one texel once the receiver's lean is
+     * followed over it (`shadowLean`). Past that it is a LEAK, carrying the
+     * sample out past any caster thinner than it is: at 1.3 a window's bars
+     * cast nothing on the glass 3 cm behind them.
      */
-    nearNormalBiasTexels: 1.3,
+    nearNormalBiasTexels: 0.6,
     /**
      * How many pixels the shadow edge is cut across — see `shadowTap` in
      * `shaders/wgsl/chunks.ts`. Every map's lookup is the depth compare
@@ -763,8 +771,8 @@ export const graphics = {
      * **Nothing in this map is ever its own receiver**: the casters are proxy
      * boxes that are never drawn and the receivers are the world and the
      * bodies' visible meshes, so there is no correlated depth error to hide.
-     * What is left to beat is half-float quantisation (~5e-4 of the volume near
-     * the far plane, 4.5 cm of this one) and the receiver's own normal offset,
+     * What is left to beat is half-float quantisation (2.5e-4 of the volume at
+     * its ends, 2 cm of this one) and the receiver's own normal offset,
      * and 13 cm is under a boot rather than under a body. It was 0.0015 of
      * normalised depth, which is the same 13 cm over this 90 m volume.
      */
@@ -1814,9 +1822,11 @@ export const graphics = {
       brick: { dark: 0.16, light: 0.14, line: 0.7 },
       concrete: { dark: 0.1, light: 0.08, line: 0.7 },
       mud: { dark: 0.07, light: 0.07, line: 0.7 },
+      clay: { dark: 0.07, light: 0.07, line: 0.7 },
       metal: { dark: 0.12, light: 0.24, line: 0.6 },
       thatch: { dark: 0.18, light: 0.2, line: 0.7 },
       tile: { dark: 0.14, light: 0.18, line: 0.7 },
+      slate: { dark: 0.14, light: 0.18, line: 0.7 },
       bark: { dark: 0.15, light: 0.18, line: 0.7 },
       cloth: { dark: 0.26, light: 0.2, line: 0.65 },
       canvas: { dark: 0.2, light: 0.24, line: 0.6 },
@@ -1840,6 +1850,174 @@ export const graphics = {
     worn: { width: 0.0024, perMetre: 0.006, strength: 1 },
   },
   /**
+   * What stands proud on a wall and what has gone from it (`shaders/wgsl/celWall.ts`;
+   * `docs/rendering.md`, "The walls' relief"). On with the painted detail and off with it.
+   */
+  wallRelief: {
+    /**
+     * Fired brick. `unit` is a brick and its joint, along and up, and is the painted
+     * tile's own, so the bricks it draws darker are these. `joint` and `arris` are
+     * metres; `tilt` is how far out of true a face may lie, as a slope, `shade` how far
+     * one brick's fire is from the next's, and `recess` what the joint loses. `deep` is how
+     * far back the joint lies; `sunk` is the share of bricks whose face has gone, and
+     * `hole` how far back the worst of those lies.
+     */
+    brick: { unit: [0.225, 0.075], joint: 0.009, arris: 0.007, tilt: 0.3, shade: 0.2, recess: 0.26, deep: 0.012, sunk: 0.035, hole: 0.03 },
+    /**
+     * What a wall is built of: what shows where its coat has gone, and the whole face of bare
+     * stone (`world/surfaceKinds.ts`' `BACKINGS` says which colour is which). The course it is laid in, as brick's is above; its
+     * `color`, and what the coat's broken side is (`core`: null is the coat's own, right
+     * through); how `thick` the coat over it is; and how readily that goes (`gone`): against
+     * a noise about a half, a fifth is a scar here and there and a half is a ruin.
+     */
+    backs: {
+      /**
+       * A course of 12 cm and a unit of 36 and its joint, the bond `kit/desert/adobe.ts` lays
+       * its own scars in. Under a coat of its own mud it takes that coat's colour (`tone`,
+       * a share of it), and under a limewash its own.
+       */
+      mudBrick: {
+        unit: [0.38, 0.12], joint: 0.013, arris: 0.012, tilt: 0.34, shade: 0.2, recess: 0.26, deep: 0.022, sunk: 0.07, hole: 0.05,
+        color: "#735f45", core: "#85704f", thick: 0.05, gone: 0.17,
+      },
+      brick: {
+        unit: [0.225, 0.075], joint: 0.009, arris: 0.007, tilt: 0.3, shade: 0.24, recess: 0.26, deep: 0.012, sunk: 0.06, hole: 0.03,
+        color: "#64453a", core: null, thick: 0.03, gone: 0.19,
+      },
+      /** Riven laths nailed across the studs, a finger apart, and nothing but the dark where one is gone. */
+      lath: {
+        unit: [1.2, 0.046], joint: 0.013, arris: 0.005, tilt: 0.16, shade: 0.34, recess: 0.55, deep: 0.03, sunk: 0.07, hole: 0.09,
+        color: "#64543c", core: null, thick: 0.032, gone: 0.2,
+      },
+      /** Split bamboo tied across, with the earth of the wall pressed up between. */
+      bamboo: {
+        unit: [1.5, 0.062], joint: 0.026, arris: 0.009, tilt: 0.26, shade: 0.28, recess: 0.3, deep: 0.012, sunk: 0.1, hole: 0.025,
+        color: "#7b6a48", core: "#6f5a3f", thick: 0.036, gone: 0.17,
+      },
+      /**
+       * Stone as it came, laid to courses that are not one height (`wild`: how far a joint
+       * strays from where a brick's would be, as a share of the stone) and with its corners gone
+       * (`round`, metres). A bare wall of it has no coat and reads neither `thick` nor `gone`.
+       */
+      rubble: {
+        unit: [0.44, 0.22], joint: 0.018, arris: 0.014, tilt: 0.34, shade: 0.24, recess: 0.3, deep: 0.018, sunk: 0.03, hole: 0.035,
+        wild: 0.62, round: 0.02, color: "#5f6461", core: null, thick: 0.028, gone: 0.18,
+      },
+      /** No mortar: the gaps go a hand deep and there is nothing in them but the dark. */
+      drystone: {
+        unit: [0.4, 0.17], joint: 0.022, arris: 0.026, tilt: 0.5, shade: 0.34, recess: 0.7, deep: 0.07, sunk: 0.05, hole: 0.06,
+        wild: 0.8, round: 0.045, color: "#4f574c", core: null, thick: 0, gone: 0,
+      },
+      /** Squared, big and close. */
+      block: {
+        unit: [0.92, 0.44], joint: 0.014, arris: 0.02, tilt: 0.16, shade: 0.2, recess: 0.34, deep: 0.02, sunk: 0, hole: 0,
+        wild: 0.3, round: 0.012, color: "#3f444b", core: null, thick: 0, gone: 0,
+      },
+      /** Broken concrete, and the grid of bars a hand apart that stands out of it (`bars`, below). */
+      rebar: {
+        unit: [0.21, 0.13], joint: 0.006, arris: 0.02, tilt: 0.7, shade: 0.3, recess: 0.2, deep: 0.01, sunk: 0, hole: 0,
+        wild: 0.9, round: 0.05, color: "#4c4a42", core: null, thick: 0.045, gone: 0.1,
+      },
+      /** Concrete block, in the course `kit/desert/shellBlock.ts` and `fuelStation.ts` lay their own scars in; where a face has gone it is hollow. */
+      breeze: {
+        unit: [0.4, 0.2], joint: 0.02, arris: 0.008, tilt: 0.14, shade: 0.16, recess: 0.3, deep: 0.014, sunk: 0.05, hole: 0.06,
+        color: "#57564f", core: null, thick: 0.026, gone: 0.17,
+      },
+    },
+    /**
+     * Timber. A beam or a post: how wide its eased arris is, metres; `hewn` the length and
+     * breadth of an adze's cut and `hew` how far out of true each lies, as a slope; and the
+     * SPLITS along its grain, one to a lane `lane` broad and `run` long in `often` of them,
+     * `wide` at its middle. A boarded face: planks laid as brick's units are, the gap between
+     * two its `joint`.
+     */
+    timber: {
+      arris: 0.009,
+      hewn: [0.8, 0.075],
+      hew: 0.17,
+      split: { lane: 0.06, run: 0.95, often: 0.2, wide: 0.007, dark: 0.62 },
+      plank: { joint: 0.007, arris: 0.006, tilt: 0.09, shade: 0.16, recess: 0.62, deep: 0.03, sunk: 0, hole: 0 },
+    },
+    /**
+     * Slate, each course lapped over the one below: `unit` what shows of one, along and up;
+     * `lap` how far the foot of a slate stands over the next, metres; `ragged` how far down some
+     * hang; `gone` the share of them that have slid off.
+     */
+    slate: { unit: [0.3, 0.2], joint: 0.006, lap: 0.02, ragged: 0.018, tilt: 0.14, shade: 0.34, recess: 0.45, gone: 0.009 },
+    /** The bars in concrete: metres apart, how thick, how far they stand out of what is left, and their rust. */
+    bars: { pitch: 0.17, thick: 0.014, proud: 0.024, color: "#6e4129" },
+    /**
+     * Where the ties went through the form: the painted tile's own places (`paintTiles`'
+     * `concrete`), metres across and deep.
+     */
+    ties: { wide: 0.042, deep: 0.03 },
+    /**
+     * Where WATER RUNS (`world/wallRuns.ts`): off both ends of whatever stands `proud` of an
+     * outdoor wall, metres least and most, and is as `long` as a sill or a hood; `inset` from its
+     * end and more than `over` the wall's foot; `often` of them, for `down` metres, but not at an
+     * end that butts against a `post` no broader than that. And from the
+     * eave of a wall `leak.least` high, about one in every `leak.every` metres of it.
+     * `wide` is half a run's breadth, and what a hard one adds. Under one the coat is `weak`er and
+     * more units lose their faces (`sunk`), from `rise` over where it starts and worst as far
+     * under it; and a stain, of streaks about a `lane` broad, takes it to `dark` of the wall's
+     * own colour. `cell` is the squares a pixel finds them by.
+     */
+    water: {
+      proud: [0.08, 0.55],
+      long: [0.35, 4.2],
+      inset: 0.04,
+      over: 0.35,
+      post: 0.5,
+      often: 0.7,
+      down: [0.7, 2.1],
+      leak: { least: 2.2, every: 8, down: [1.4, 3.8] },
+      wide: [0.1, 0.15],
+      rise: 0.12,
+      weak: 0.42,
+      sunk: 0.55,
+      lane: 0.04,
+      dark: [0.45, 0.46, 0.42],
+      cell: [2, 2.5],
+    },
+    /**
+     * SOOT, up the wall over anything that burns: a fire standing within `reach` metres in front of
+     * it, or as far as `behind` it in an opening of its own whose head is within `head` of the
+     * fire; for `rise` metres and so much more
+     * for each metre of half its breadth. `dark` is what the thick of it leaves of the wall's
+     * colour.
+     */
+    soot: {
+      reach: 1.1,
+      behind: 0.75,
+      head: 2.1,
+      rise: [1.5, 1.7],
+      dark: [0.17, 0.155, 0.15],
+    },
+    /** What mud brick is of the colour of the mud coat over it. */
+    tone: [0.82, 0.79, 0.76],
+    coat: {
+      /** Metres across of the three sizes it breaks in: a patch, a flake, a chip. */
+      patch: 1.5,
+      flake: 0.42,
+      chip: 0.12,
+      /** How far its broken side runs out, as a share of how thick it is, and how wide the arris at the top of it is. */
+      batter: 0.5,
+      lip: 0.02,
+      /** What its broken side is of the coat's own colour, and what lies close in under it loses. */
+      core: 0.86,
+      cavity: 0.24,
+      /**
+       * What is added to how readily it goes (`gone`): at a wall's two ends and how far in
+       * from them, at its foot, and between one house and the next, over `ageMetres`.
+       */
+      corner: 0.11,
+      cornerReach: 1.1,
+      foot: 0.09,
+      age: 0.3,
+      ageMetres: 23,
+    },
+  },
+  /**
    * Cobblestone bump: fake relief height (metres) of a sett dome at
    * height-map value 1.0. The light bands ripple across individual
    * stones; too high and the street reads as rubble.
@@ -1854,7 +2032,7 @@ export const graphics = {
    * `reliefParallax` and `reliefLit`) put that back off the same height map at
    * the same `bumpScale`, so the depth, the slope and the shadow are one fact.
    * The Ground relief setting (`Settings.groundRelief`) turns both marches off
-   * together and leaves the slope.
+   * together, and the depth of `wallRelief` above with them, and leaves the slope.
    */
   relief: {
     /**

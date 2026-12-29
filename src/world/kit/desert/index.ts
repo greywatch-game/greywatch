@@ -118,6 +118,10 @@
  * piece built of the CITY kit's materials — concrete, alloy, enamel, glass and
  * `AWNING` for its faded band — because it is the one piece a highway put
  * there rather than the town.
+ *
+ * **`BLOCK_RENDER` and `WHITE_PAINT` are `WHITEWASH` to the eye and no new tone**: a
+ * colour says what is behind it where it breaks (`world/surfaceKinds.ts`), and behind
+ * limewash that is mud brick, which a flat, a fuel station and a sign are not built of.
  */
 export { buildAdobeHouse } from "./adobe";
 export { buildCompoundWall, buildBlastWall, buildSandbags } from "./walls";

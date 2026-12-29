@@ -21,9 +21,9 @@
  * split); `CelShader.ts`'s header is the material's own.
  */
 import { CONFIG } from "../../config";
-import { PAINT_PLANKED, PAINT_WRAPPED } from "../../world/paintLayout";
+import { BOARD_STRIDE, PAINT_PLANKED, PAINT_WRAPPED } from "../../world/paintLayout";
 import { LOOSE_TILES, PAINT_METRES } from "../../world/paintTiles";
-import { SURFACE_KINDS, type PaintedKind } from "../../world/surfaceKinds";
+import { BACKING_STEP, SURFACE_KINDS, type PaintedKind } from "../../world/surfaceKinds";
 
 const PAINT_TABLE = SURFACE_KINDS.map((kind) => {
   if (kind === "none") return "vec4f(0.0)";
@@ -230,6 +230,14 @@ const PAINT_SCALE = array<vec2f, ${SURFACE_KINDS.length}>(${PAINT_SCALES});
 // A plank's breadth and length, in metres, on a face that is boarded.
 const PLANK = vec2f(0.21, 3.1);
 
+// A number of a plank's own, which says where its ends are and which grain it has.
+fn plankOwn(plank: f32) -> f32 {
+  return variationHash(vec3f(plank, 3.0, floor(fragmentInputs.vNormalW.x * 2.0 + 0.5)));
+}
+
+// Metres of \`vPaint.y\` a board has to itself, one of its long edges at the foot of them.
+const BOARD_STRIDE: f32 = ${BOARD_STRIDE.toFixed(3)};
+
 // Where on its tile this pixel lies, in metres. The builder said, for a flat face
 // (\`world/paintLayout.ts\`); a round one says only which way it runs, and takes
 // the world position off the two axes its facet looks at least.
@@ -302,21 +310,13 @@ fn painted(base: vec3f, n: vec3f, kind: u32, near: f32) -> vec3f {
   var lies = paintCoord(n, kind);
   let gx = dpdx(lies) * PAINT_SCALE[kind];
   let gy = dpdy(lies) * PAINT_SCALE[kind];
-  // A timber face too wide to be a board is parted into planks: each its own
-  // length of grain, its own ends, and a pen line between it and the next.
-  var seam = 0.0;
+  // A timber face too wide to be a board is parted into planks, each its own
+  // length of grain and its own ends; the gap between two is \`celWall\`'s.
   if (lies.y > ${(PAINT_PLANKED * 0.9).toFixed(1)}) {
-    let foot = max(length(vec2f(dpdx(lies.y), dpdy(lies.y))), 1e-5);
-    let reach = max(length(vec2f(dpdx(lies.x), dpdy(lies.x))), 1e-5);
     let y = lies.y - ${PAINT_PLANKED.toFixed(1)};
     let plank = floor(y / PLANK.x);
-    let own = variationHash(vec3f(plank, 3.0, floor(fragmentInputs.vNormalW.x * 2.0 + 0.5)));
+    let own = plankOwn(plank);
     let along = (lies.x + own * 7.0) / PLANK.y;
-    let side = abs(fract(y / PLANK.x + 0.5) - 0.5) * PLANK.x;
-    let end = abs(fract(along + 0.5) - 0.5) * PLANK.y;
-    seam = max(
-      (1.0 - smoothstep(0.003, 0.003 + foot, side)) * min(1.0, 0.012 / foot),
-      (1.0 - smoothstep(0.003, 0.003 + reach, end)) * min(1.0, 0.012 / reach));
     lies = vec2f(lies.x + own * 40.0 + floor(along) * 1.7, y + own * 13.0);
   }
   var at = lies * PAINT_SCALE[kind];
@@ -331,7 +331,6 @@ fn painted(base: vec3f, n: vec3f, kind: u32, near: f32) -> vec3f {
   let soft = clamp(texels * 0.5, 0.06, 0.5);
   let cut = smoothstep(vec3f(0.5 - soft), vec3f(0.5 + soft), ink);
   var mark = mix(cut, ink, smoothstep(0.8, 2.5, texels)) * how.xyz * near;
-  mark.z = max(mark.z, seam * how.z * near);
 #ifdef CEL_WORN_EDGES
   mark.y = max(mark.y, worn() * how.y * ${CONFIG.graphics.paintwork.worn.strength.toFixed(3)} * near);
 #endif
@@ -373,6 +372,12 @@ fn valueNoise(p: vec3f) -> f32 {
     mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
     f.z);
 }
+
+#ifdef CEL_PAINT
+#ifndef CEL_OWN_MARKS
+#include<celWall>
+#endif
+#endif
 
 #ifdef CEL_BUMP
 // Bump mapping for the world-XZ ground textures: perturbs the facet normal by
@@ -643,6 +648,23 @@ fn celSurface() -> vec4f {
   n = perturbNormal(n, groundUV, groundGX, groundGY);
   #endif
 
+  #ifdef CEL_PAINT
+  #ifndef CEL_OWN_MARKS
+  // A wall's relief, which every light term below sees and no shadow lookup above did, for
+  // the reason the ground's is not one's business either.
+  var wall = WallRelief(n, vec4f(0.0), vec3f(1.0), 1.0, 1.0);
+  if (uniforms.paintParams.x > 0.0 && fragmentInputs.vWall > 0.0 && fragmentInputs.vPalette >= 0.5) {
+    let word = u32(uniforms.celPalette[u32(fragmentInputs.vPalette + 0.5) - 1u].w + 0.5);
+    wall = wallRelief(nFacet, word % ${BACKING_STEP}u, word / ${BACKING_STEP}u);
+    n = wall.n;
+    // All of it is carved INTO the sheet, so a wall turned from the key has its own mass between
+    // the two: no joint and no broken edge of it is lit, whichever way that one looks. The map
+    // cannot say so, a face turned away being its own recorded surface (shadowVisibility).
+    shadow *= wall.lit * step(0.0, ndlGeo);
+  }
+  #endif
+  #endif
+
   // Baked ambient occlusion, and it multiplies the two AMBIENT terms only.
   //
   // Not the key light: the shadow map already owns what the moon can reach, and
@@ -881,13 +903,20 @@ fn celSurface() -> vec4f {
   if (uniforms.paintParams.x > 0.0) {
   #else
   if (uniforms.paintParams.x > 0.0 && fragmentInputs.vPalette >= 0.5) {
-    let kind = u32(uniforms.celPalette[u32(fragmentInputs.vPalette + 0.5) - 1u].w + 0.5);
+    let kind = u32(uniforms.celPalette[u32(fragmentInputs.vPalette + 0.5) - 1u].w + 0.5) % ${BACKING_STEP}u;
   #endif
     let near = 1.0 - smoothstep(uniforms.paintParams.y, uniforms.paintParams.z,
       distance(fragmentInputs.vPosW, uniforms.camPos));
     if (kind > 0u && near > 0.0) {
+      #ifdef CEL_OWN_MARKS
       base = painted(base, nFacet, kind, near * uniforms.paintParams.x);
+      #else
+      base = painted(base, nFacet, kind, near * uniforms.paintParams.x * wall.marks);
+      #endif
     }
+    #ifndef CEL_OWN_MARKS
+    base = mix(base, wall.bare.rgb, wall.bare.w) * wall.tone;
+    #endif
   }
   #endif
   #endif
@@ -1216,7 +1245,7 @@ fn celSurface() -> vec4f {
   // A thin sheet (an awning) states no depth and transmits across its face.
   //
   // **A solid is gated against the WORLD map with the same allowance, and not
-  // by the surfaces' own shadow term.** That term's 5 cm bias is tuned for
+  // by the surfaces' own shadow term.** That term's 1.2 cm bias is tuned for
   // faces the key LIGHTS; on a face turned away from it — a steep cone's back,
   // compared against a back-face map that IS that surface — the four taps land
   // on neighbouring texels of itself and it shades itself in blotches. The key
@@ -1226,9 +1255,9 @@ fn celSurface() -> vec4f {
   // does not.
   var transLit = shadow;
   if (uniforms.transDepth > 0.0) {
-    let thin = shadowTap(uniforms.foliageLightMatrix, foliageMap, foliageMapSampler,
+    let thin = shadowTap(vec2f(0.0), uniforms.foliageLightMatrix, foliageMap, foliageMapSampler,
       fragmentInputs.vPosW, uniforms.transDepth * uniforms.foliageParams.y);
-    let clear = shadowTap(uniforms.lightMatrix, shadowMap, shadowMapSampler,
+    let clear = shadowTap(vec2f(0.0), uniforms.lightMatrix, shadowMap, shadowMapSampler,
       fragmentInputs.vPosW, uniforms.transDepth * uniforms.foliageParams.y);
     transLit = mix(uniforms.shadowParams.y, 1.0, thin * clear);
   }

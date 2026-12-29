@@ -5,7 +5,8 @@
  * `BABYLON_EXIT.md` X6.1c deleted the cel program's Babylon declarations.
  * Owns: `WGSL_CHUNKS`, the one table of shared shader text — `celBand`,
  * `celCloud`, `celShadow`, `celGi`, `celProbe`, `celProbeBox`, `celDither`,
- * `celSurface` (the fragment) and `celVertex` (the vertex stage) — and the
+ * `celSurface` (the fragment), `celWall` (the relief on a wall, the fragment's) and
+ * `celVertex` (the vertex stage) — and the
  * compile-time literals the bodies are written with.
  * Invariants: **a body DECLARES NOTHING** — no `uniform`, no `varying`, no
  * texture or sampler — because the PROGRAM declares, as data
@@ -29,9 +30,11 @@
  * the picture.
  */
 import { CONFIG } from "../../config";
+import { SHADOW_MIDDLE } from "../../core/shadowWindow";
 import { DITHER_WGSL } from "../Dither";
 import { CEL_HAZE } from "./haze";
 import { CEL_SURFACE } from "./celSurface";
+import { CEL_WALL } from "./celWall";
 import { CEL_VERTEX } from "./celVertex";
 
 /**
@@ -54,6 +57,9 @@ import { CEL_VERTEX } from "./celVertex";
 const EDGE_FADE = Math.max(CONFIG.graphics.shadows.edgeFade, 1e-4);
 /** How many PIXELS the shadow edge is cut across — see `shadowTap`. */
 const SHADOW_EDGE_PX = CONFIG.graphics.shadows.edgePixels;
+
+/** The steepest a receiver is taken to lean away from the light — see `shadowLean`. */
+const SHADOW_LEAN = CONFIG.graphics.shadows.leanMax;
 
 /**
  * The hard-band quantizer, shared verbatim by every surface shader in the game.
@@ -210,7 +216,8 @@ export const CEL_SHADOW = `
 // ALREADY in [0, 1] — and DirectionalLight.getDepthMinZ/MaxZ return 0 and 1
 // there, which makes Babylon's own depthValuesSM (0, 1) and its caster metric
 // (position.z + 0) / 1 the raw clip z. The receiver has to compare against
-// exactly that, so depth here is sc.z and the range gate is [0, 1].
+// exactly that, so depth here is sc.z and the range gate is [0, 1] — but what a
+// map HOLDS is that depth from the middle of its volume (SHADOW_MIDDLE).
 //
 // **This carried the GLSL form through the WebGPU migration** — (clip.z + 1)
 // * 0.5, which is correct under WebGL's [-1, 1] depth — and what it cost is
@@ -286,6 +293,13 @@ export const CEL_SHADOW = `
 // dozen pixels, and the best contour through it still wanders a fraction of
 // that texel either side of the true line. Only density takes that out.
 //
+// **And each of the sixteen is compared at the depth the RECEIVER has there**, not
+// at the one it has at the pixel (shadowLean). A wall the light rakes is a hand
+// nearer the light at one of them than at the next, so one depth for all of them
+// cuts the shadow along the grid, in teeth, wherever it meets what casts it; and
+// the offset and the bias had to be big enough to hide the same error in a face's
+// comparison with itself, which left a lit gap between a beam and its shadow.
+//
 // The gather is taken at the CORNER shared by its four texels, and the weights
 // are worked out from the same floor: a gather taken at the tap itself lets the
 // hardware's own sub-texel rounding pick the next footprint over on the last
@@ -312,8 +326,9 @@ fn shadowCmp(tex: texture_2d<f32>, smp: sampler, uv: vec2f, size: vec2f, depth: 
 
 // The compare over the 4x4 texels round uv, weighted by a CUBIC B-spline —
 // four gathers, each at the corner its own 2x2 shares, with i the texel the
-// second of four sits in along each axis.
-fn shadowCubic(tex: texture_2d<f32>, smp: sampler, uv: vec2f, size: vec2f, depth: f32) -> f32 {
+// second of four sits in along each axis. lean is what the receiver's own depth
+// gains a texel along u and along v.
+fn shadowCubic(tex: texture_2d<f32>, smp: sampler, uv: vec2f, size: vec2f, depth: f32, lean: vec2f) -> f32 {
   let t = uv * size - 0.5;
   let i = floor(t);
   let f = t - i;
@@ -324,16 +339,36 @@ fn shadowCubic(tex: texture_2d<f32>, smp: sampler, uv: vec2f, size: vec2f, depth
   let w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
   let w3 = f3 / 6.0;
   let wx = vec4f(w0.x, w1.x, w2.x, w3.x);
-  let d = vec4f(depth);
+  // The receiver's depth at each of the four columns and what each row adds to it.
+  let du = depth + lean.x * (vec4f(-1.0, 0.0, 1.0, 2.0) - f.x);
+  let dv = lean.y * (vec4f(-1.0, 0.0, 1.0, 2.0) - f.y);
   // Gather order is (u0,v1) (u1,v1) (u1,v0) (u0,v0).
-  let a = step(d, textureGather(0, tex, smp, (i + vec2f(0.0, 0.0)) / size));
-  let b = step(d, textureGather(0, tex, smp, (i + vec2f(2.0, 0.0)) / size));
-  let c = step(d, textureGather(0, tex, smp, (i + vec2f(0.0, 2.0)) / size));
-  let e = step(d, textureGather(0, tex, smp, (i + vec2f(2.0, 2.0)) / size));
+  let a = step(du.xyyx + dv.yyxx, textureGather(0, tex, smp, (i + vec2f(0.0, 0.0)) / size));
+  let b = step(du.zwwz + dv.yyxx, textureGather(0, tex, smp, (i + vec2f(2.0, 0.0)) / size));
+  let c = step(du.xyyx + dv.wwzz, textureGather(0, tex, smp, (i + vec2f(0.0, 2.0)) / size));
+  let e = step(du.zwwz + dv.wwzz, textureGather(0, tex, smp, (i + vec2f(2.0, 2.0)) / size));
   return w0.y * dot(vec4f(a.w, a.z, b.w, b.z), wx)
     + w1.y * dot(vec4f(a.x, a.y, b.x, b.y), wx)
     + w2.y * dot(vec4f(c.w, c.z, e.w, e.z), wx)
     + w3.y * dot(vec4f(c.x, c.y, e.x, e.y), wx);
+}
+
+// How a plane facing n leans away from the light: metres of depth it gains a metre
+// along the map's u and along its v. m's rows are the light's three axes in the
+// world, square to one another, so of every map of ONE light the answer is the same.
+// Held under SHADOW_LEAN: a face edge on to the light has no lean to speak of and
+// no key. Of a map that is off no axis has a length, and the lean is none.
+fn shadowLean(n: vec3f, m: mat4x4f) -> vec2f {
+  let x = vec3f(m[0][0], m[1][0], m[2][0]);
+  let y = vec3f(m[0][1], m[1][1], m[2][1]);
+  let z = vec3f(m[0][2], m[1][2], m[2][2]);
+  let on = vec3f(dot(n, x), dot(n, y), dot(n, z))
+    * inverseSqrt(max(vec3f(dot(x, x), dot(y, y), dot(z, z)), vec3f(1e-12)));
+  if (abs(on.z) < 1e-4) {
+    return vec2f(0.0);
+  }
+  let lean = on.xy / -on.z;
+  return lean * min(1.0, ${SHADOW_LEAN.toFixed(1)} / max(length(lean), 1e-6));
 }
 
 // One map's answer, as a pair: x is how LIT this receiver is by it, 0..1, and
@@ -350,10 +385,13 @@ fn shadowCubic(tex: texture_2d<f32>, smp: sampler, uv: vec2f, size: vec2f, depth
 // parameter list it never touched. The alternative was a second copy of the
 // tap, which is the exact failure mode this file's header exists to describe.
 //
+// lean is the receiver's own (shadowLean); none is one depth for all sixteen.
+//
 // Babylon's rewrite of those declarations was a regex over the whole shader
 // source, comments included, which is why wgsl/includes.ts stripped every
 // entry's comments before registering it (until BABYLON_EXIT.md X6.1c).
 fn shadowTapW(
+  lean: vec2f,
   m: mat4x4f,
   tex: texture_2d<f32>,
   smp: sampler,
@@ -372,9 +410,12 @@ fn shadowTapW(
     min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)),
     min(sc.z, 1.0 - sc.z)
   );
-  let depth = sc.z - bias;
+  let depth = sc.z - bias - ${SHADOW_MIDDLE.toFixed(1)};
   let size = vec2f(textureDimensions(tex, 0));
-  let field = shadowCubic(tex, smp, uv, size, depth);
+  // Metres a texel, and the map's own depth a metre.
+  let texel = 2.0 / size.x * length(vec3f(m[0][2], m[1][2], m[2][2]))
+    / max(length(vec3f(m[0][0], m[1][0], m[2][0])), 1e-6);
+  let field = shadowCubic(tex, smp, uv, size, depth, lean * texel);
   // Cut at 0.5, one pixel wide. Where a texel is smaller than a pixel the
   // field moves faster than the clamp and this is the field itself, which is
   // sub-pixel there anyway; the floor keeps a texel that fills the screen from
@@ -391,13 +432,14 @@ fn shadowTapW(
 // One map's answer with its edge ramped back to fully LIT — what every map
 // but a cascade's near half wants.
 fn shadowTap(
+  lean: vec2f,
   m: mat4x4f,
   tex: texture_2d<f32>,
   smp: sampler,
   p: vec3f,
   bias: f32
 ) -> f32 {
-  let t = shadowTapW(m, tex, smp, p, bias);
+  let t = shadowTapW(lean, m, tex, smp, p, bias);
   return mix(1.0, t.x, t.y);
 }
 
@@ -422,15 +464,16 @@ fn shadowVisibility(n: vec3f, posW: vec3f) -> f32 {
   // its own edge as every map does, and the near one is laid over it by ITS
   // edge weight — so crossing the near window's boundary is the far map's
   // coarser texel taking over, never a shadow ending.
-  let far = shadowTap(uniforms.lightMatrix, shadowMap, shadowMapSampler, p,
+  let lean = shadowLean(n, uniforms.lightMatrix);
+  let far = shadowTap(lean, uniforms.lightMatrix, shadowMap, shadowMapSampler, p,
     uniforms.shadowParams.x);
   // Offset by its OWN amount: the offset is sized to a texel, and the far
   // map's would carry the sample past every thin caster this one resolves.
   let pNear = posW + n * (toward * uniforms.nearShadowParams.y);
-  let near = shadowTapW(uniforms.nearLightMatrix, nearShadowMap, nearShadowMapSampler, pNear,
+  let near = shadowTapW(lean, uniforms.nearLightMatrix, nearShadowMap, nearShadowMapSampler, pNear,
     uniforms.nearShadowParams.x);
   let world = mix(far, near.x, near.y);
-  let bodies = shadowTap(uniforms.bodyLightMatrix, bodyShadowMap, bodyShadowMapSampler,
+  let bodies = shadowTap(lean, uniforms.bodyLightMatrix, bodyShadowMap, bodyShadowMapSampler,
     p, uniforms.bodyShadowParams.x);
   // Either occluder is enough, and min is the only combination that does not
   // invent a darkness neither map claimed: multiplying two 0.15 terms is 0.0225,
@@ -515,7 +558,7 @@ fn localLayer(base: f32, d: vec3f, rel: f32, spot: vec4f) -> f32 {
   let size = vec2f(1.0 / texel);
   var field: f32;
   if (uniforms.localAtlas.w >= 2.0) {
-    field = shadowCubic(localAtlasMap, localAtlasMapSampler, uv, size, rel);
+    field = shadowCubic(localAtlasMap, localAtlasMapSampler, uv, size, rel, vec2f(0.0));
   } else {
     field = shadowCmp(localAtlasMap, localAtlasMapSampler, uv, size, rel);
   }
@@ -538,7 +581,7 @@ fn localLayer(base: f32, d: vec3f, rel: f32, spot: vec4f) -> f32 {
 fn flashVisibility(n: vec3f, posW: vec3f) -> f32 {
   let toward = select(1.0, -1.0, dot(n, uniforms.flashDir) > 0.0);
   let p = posW + n * (toward * uniforms.shadowParams.z);
-  return shadowTap(uniforms.flashLightMatrix, flashMap, flashMapSampler, p,
+  return shadowTap(shadowLean(n, uniforms.flashLightMatrix), uniforms.flashLightMatrix, flashMap, flashMapSampler, p,
     uniforms.flashParams.x);
 }
 
@@ -548,7 +591,8 @@ fn flashLight(n: vec3f, facet: vec3f, posW: vec3f) -> vec3f {
   if (max(uniforms.flashColor.r, max(uniforms.flashColor.g, uniforms.flashColor.b)) <= 0.0) {
     return vec3f(0.0);
   }
-  let ndl = clamp(dot(n, -uniforms.flashDir), 0.0, 1.0);
+  // A facet turned from it has none, whichever way the relief on it looks: see celSurface's key.
+  let ndl = clamp(dot(n, -uniforms.flashDir), 0.0, 1.0) * step(0.0, dot(facet, -uniforms.flashDir));
   return uniforms.flashColor * band(ndl, 4.0) * flashVisibility(facet, posW);
 }
 
@@ -887,6 +931,7 @@ export const WGSL_CHUNKS = {
   celDither: CEL_DITHER,
   celHaze: CEL_HAZE,
   celSurface: CEL_SURFACE,
+  celWall: CEL_WALL,
   celVertex: CEL_VERTEX,
 } as const satisfies Record<`cel${string}`, string>;
 

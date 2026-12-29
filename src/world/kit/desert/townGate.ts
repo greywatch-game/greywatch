@@ -39,6 +39,7 @@ import {
   SCORCH,
   TILE_BLUE,
   WHITEWASH,
+  WHITE_PAINT,
   WINDOW_VOID,
 } from "./shared";
 import {
@@ -307,9 +308,9 @@ function banner(lay: Lay, glow: StoneBatch, s: Side, plane: number, u: number, b
   // The white hem round it, which is what parts the side's colour from the
   // tile whichever side it is — the blue one hangs on blue.
   const hem = 0.07;
-  lay.sb.onFace(s, plane, u, top - body / 2, bw + 2 * hem, body + hem, 0.02, 0.08, WHITEWASH, 0, 0, back);
+  lay.sb.onFace(s, plane, u, top - body / 2, bw + 2 * hem, body + hem, 0.02, 0.08, WHITE_PAINT, 0, 0, back);
   for (const k of [-1, 1]) {
-    lay.sb.onFace(s, plane, u + (k * bw) / 4, bottom + tail / 2 - 0.01, bw / 2 - 0.06 + 2 * hem, tail + 0.04, 0.02, 0.08, WHITEWASH, k * 0.12, 0, back);
+    lay.sb.onFace(s, plane, u + (k * bw) / 4, bottom + tail / 2 - 0.01, bw / 2 - 0.06 + 2 * hem, tail + 0.04, 0.02, 0.08, WHITE_PAINT, k * 0.12, 0, back);
   }
   // The rod across the niche, its knobs, and the cords up to its hook.
   lay.sb.onFace(s, plane, u, top + 0.03, bw + 0.36, 0.05, 0.05, 0.11, IRON, 0, 0, back);

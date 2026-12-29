@@ -38,7 +38,7 @@ import {
   type Structure,
   type V3,
 } from "../core";
-import { PALM_BEAM, SANDBAG, SCORCH, WHITEWASH, WINDOW_VOID } from "./shared";
+import { BLOCK_RENDER, PALM_BEAM, SANDBAG, SCORCH, WHITE_PAINT, WINDOW_VOID } from "./shared";
 import {
   HIDE_DOWN,
   Lay,
@@ -290,7 +290,7 @@ export function buildFuelStation(
   lay.flush(b);
 
   // The cores, after what is laid on them.
-  b.box(kw, kh, kd, kx, kh / 2, kz, WHITEWASH);
+  b.box(kw, kh, kd, kx, kh / 2, kz, BLOCK_RENDER);
   return b;
 }
 
@@ -470,7 +470,7 @@ function forecourt(lay: Lay, k: Station): void {
       const x = x0 + (x1 - x0) * t;
       const z = z0 + (z1 - z0) * t;
       const sl = len / n - 0.02;
-      sb.box(alongX ? sl : 0.18, 0.13, alongX ? 0.18 : sl, x, FT + 0.065, z, i % 2 ? IRON : WHITEWASH, undefined, HIDE_DOWN);
+      sb.box(alongX ? sl : 0.18, 0.13, alongX ? 0.18 : sl, x, FT + 0.065, z, i % 2 ? IRON : WHITE_PAINT, undefined, HIDE_DOWN);
     }
   };
   kerb(-hw + 0.09, -hd + 1.2, -hw + 0.09, hd - 0.09);
@@ -491,7 +491,7 @@ function forecourt(lay: Lay, k: Station): void {
   const f0 = -hw + 1.4;
   if (k.kx - k.kw / 2 - f0 > 3.4) {
     sb.box(3.5, 0.03, 1.1, f0 + 1.6, FT + 0.015, fz, CONCRETE, undefined, HIDE_DOWN);
-    const codes = [AWNING, ENAMEL, WHITEWASH, IRON];
+    const codes = [AWNING, ENAMEL, WHITE_PAINT, IRON];
     for (let i = 0; i < 4; i++) {
       const x = f0 + 0.4 + i * 0.8;
       const y = FT + 0.03;
@@ -510,7 +510,7 @@ function forecourt(lay: Lay, k: Station): void {
   // of each gone under the tyres.
   const lanes = [k.islandX[0] - 1.7, (k.islandX[0] + k.islandX[1]) / 2, k.islandX[1] + 1.7];
   const az = -hd + 0.9;
-  const paint = lay.m(WHITEWASH);
+  const paint = lay.m(WHITE_PAINT);
   for (const ax of lanes) {
     if (ax < -hw + 0.6 || ax > hw - 0.6) continue;
     const gap = 0.2 + rnd() * 0.4;
@@ -589,11 +589,11 @@ function island(lay: Lay, k: Station, ix: number): void {
     sb.box(0.04, 0.04, run, ix + e * 0.535, KERB - 0.015, cz, IRON, undefined, HIDE_DOWN);
     const n = Math.floor(run / 0.45);
     for (let i = 0; i < n; i += 2) {
-      sb.box(0.008, 0.15, run / n - 0.02, ix + e * 0.554, 0.1, cz - run / 2 + ((i + 0.5) * run) / n, WHITEWASH, undefined, hideBack(xSide(e)) | HIDE_DOWN);
+      sb.box(0.008, 0.15, run / n - 0.02, ix + e * 0.554, 0.1, cz - run / 2 + ((i + 0.5) * run) / n, WHITE_PAINT, undefined, hideBack(xSide(e)) | HIDE_DOWN);
     }
     // The bollard on the tip: a pipe filled with concrete, banded, its head domed.
     const bz = cz + e * (islandL / 2 + 0.1);
-    const bm = lay.m(WHITEWASH);
+    const bm = lay.m(WHITE_PAINT);
     band(bm, 8, 0, 0.1, KERB, 0.1, KERB + 0.85, ix, bz);
     band(bm, 8, 0, 0.1, KERB + 0.85, 0.05, KERB + 0.93, ix, bz);
     disc(bm, 8, 0, 0.05, 0, KERB + 0.93, true, ix, bz);
@@ -642,7 +642,7 @@ function pump(lay: Lay, k: Station, ix: number, pz: number, burnt: boolean): voi
   const { rnd } = k;
   const sb = lay.sb;
   const body = burnt ? SCORCH : ENAMEL;
-  const head = burnt ? SCORCH : WHITEWASH;
+  const head = burnt ? SCORCH : WHITE_PAINT;
   const y0 = KERB + 0.18;
   const y1 = y0 + 1.0;
   const h0 = y1 + 0.03;
@@ -679,10 +679,10 @@ function pump(lay: Lay, k: Station, ix: number, pz: number, burnt: boolean): voi
       const right = e < 0 ? -1 : 1;
       for (let r = -1; r <= 1; r++) {
         sb.onFace(s, hp, pz - right * 0.27, dy + r * 0.085, 0.12, 0.03, 0.008, 0.014, AWNING, 0, 0, f);
-        for (let i = 0; i < 5; i++) sb.onFace(s, hp, pz + right * (0.3 - i * 0.05), dy + r * 0.085, 0.034, 0.05, 0.008, 0.014, WHITEWASH, 0, 0, f);
+        for (let i = 0; i < 5; i++) sb.onFace(s, hp, pz + right * (0.3 - i * 0.05), dy + r * 0.085, 0.034, 0.05, 0.008, 0.014, WHITE_PAINT, 0, 0, f);
       }
     }
-    if (!burnt) sb.onFace(s, pl(e, ix, 0.3), pz, h1 + 0.1, 0.9, 0.05, 0.01, 0.005, WHITEWASH, 0, 0, back);
+    if (!burnt) sb.onFace(s, pl(e, ix, 0.3), pz, h1 + 0.1, 0.9, 0.05, 0.01, 0.005, WHITE_PAINT, 0, 0, back);
 
     // The nozzles in their boots, and the hoses off the head down to the kerb.
     for (const g of [-1, 1]) {
@@ -701,7 +701,7 @@ function pump(lay: Lay, k: Station, ix: number, pz: number, burnt: boolean): voi
     // The grade's price on each end.
     const zs = zSide(e);
     const zp = pl(e, pz, 0.43);
-    sb.onFace(zs, zp, ix, y1 - 0.3, 0.34, 0.22, 0.01, 0.005, burnt ? SCORCH : WHITEWASH, 0, 0, hideBack(zs));
+    sb.onFace(zs, zp, ix, y1 - 0.3, 0.34, 0.22, 0.01, 0.005, burnt ? SCORCH : WHITE_PAINT, 0, 0, hideBack(zs));
     if (!burnt) for (let i = 0; i < 3; i++) numeral(lay, zs, zp, ix + (i - 1) * 0.08 * (e < 0 ? 1 : -1), y1 - 0.3, 0.12, Math.floor(rnd() * 10), 0.012, IRON);
   }
   if (burnt) {
@@ -737,7 +737,7 @@ function columns(lay: Lay, k: Station): void {
       const top = ISLAND_COVER - 0.06;
       sb.box(0.56, top - KERB, 0.56, ix, (KERB + top) / 2, z, CONCRETE, undefined, HIDE_DOWN);
       band(lay.m(CONCRETE), 4, 0, 0.28, top, 0.19, top + 0.08, ix, z);
-      for (const [y, c] of [[0.42, WHITEWASH], [0.62, IRON], [0.82, WHITEWASH]] as const) {
+      for (const [y, c] of [[0.42, WHITE_PAINT], [0.62, IRON], [0.82, WHITE_PAINT]] as const) {
         sb.box(0.572, 0.12, 0.572, ix, y, z, c, undefined, HIDE_DOWN | HIDE_UP);
       }
       // Rust bleeding out of the joint onto the cap.
@@ -752,13 +752,13 @@ function columns(lay: Lay, k: Station): void {
       // and the back face of the back ones.
       const s: Side = road ? "-z" : "+z";
       const plane = pl(road ? -1 : 1, z, 0.18);
-      sb.onFace(s, plane, ix, 2.3, 0.24, 0.32, 0.01, 0.005, WHITEWASH, 0, 0, hideBack(s));
+      sb.onFace(s, plane, ix, 2.3, 0.24, 0.32, 0.01, 0.005, WHITE_PAINT, 0, 0, hideBack(s));
       numeral(lay, s, plane, ix, 2.3, 0.22, number++ % 10, 0.012, IRON);
       if (road) {
         // No smoking: a white disc in a red ring, the bar across it.
         const at = fp("-z", plane, ix, 1.75, 0);
         eye(lay.m(AWNING), at, fdir("-z", 0, 0, 1), 0.17, 0.17, 0.012, 12, true, false);
-        eye(lay.m(WHITEWASH), at, fdir("-z", 0, 0, 1), 0.13, 0.13, 0.02, 12, true, false);
+        eye(lay.m(WHITE_PAINT), at, fdir("-z", 0, 0, 1), 0.13, 0.13, 0.02, 12, true, false);
         sb.onFace("-z", plane, ix + 0.02, 1.75, 0.16, 0.04, 0.008, 0.024, IRON, 0, 0, onlyFront("-z"));
         sb.onFace("-z", plane, ix, 1.75, 0.3, 0.04, 0.008, 0.028, AWNING, Math.PI / 4, 0, onlyFront("-z"));
       } else {
@@ -843,10 +843,10 @@ function canopy(lay: Lay, k: Station, w0: number, x0: number, torn: boolean): vo
         const th = 0.5 + rnd() * 0.6;
         const e = rnd() < 0.5 ? -1 : 1;
         const zp = z - e * (pd / 2);
-        sb.box(pw - 0.03, 0.02, pd - 0.03, x, CLEAR - 0.01 - (Math.sin(th) * pd) / 2, zp + (e * Math.cos(th) * pd) / 2, WHITEWASH, { x: e * th });
+        sb.box(pw - 0.03, 0.02, pd - 0.03, x, CLEAR - 0.01 - (Math.sin(th) * pd) / 2, zp + (e * Math.cos(th) * pd) / 2, WHITE_PAINT, { x: e * th });
         continue;
       }
-      sb.box(pw - 0.03, 0.02, pd - 0.03, x, CLEAR - 0.01, z, WHITEWASH, undefined, HIDE_UP);
+      sb.box(pw - 0.03, 0.02, pd - 0.03, x, CLEAR - 0.01, z, WHITE_PAINT, undefined, HIDE_UP);
     }
   }
 
@@ -863,7 +863,7 @@ function canopy(lay: Lay, k: Station, w0: number, x0: number, torn: boolean): vo
       } else if (r < 0.85) {
         sb.box(1.0, 0.05, 0.42, lx, CLEAR - 0.045, lz, ALLOY, undefined, HIDE_UP);
         sb.box(0.92, 0.01, 0.34, lx, CLEAR - 0.066, lz, WINDOW_VOID, undefined, HIDE_UP);
-        for (const e of [-1, 1]) if (rnd() < 0.8) sb.box(0.86, 0.025, 0.025, lx, CLEAR - 0.085, lz + e * 0.08, WHITEWASH, undefined, HIDE_UP);
+        for (const e of [-1, 1]) if (rnd() < 0.8) sb.box(0.86, 0.025, 0.025, lx, CLEAR - 0.085, lz + e * 0.08, WHITE_PAINT, undefined, HIDE_UP);
       } else {
         const e = rnd() < 0.5 ? -1 : 1;
         const ph = 0.6 + rnd() * 0.5;
@@ -903,7 +903,7 @@ function canopy(lay: Lay, k: Station, w0: number, x0: number, torn: boolean): vo
       }
       const tilt = !named && r < 0.16 ? (rnd() - 0.5) * 0.08 : 0;
       const dent = !named && r > 0.95 ? -0.03 : 0;
-      sb.onFace(s, P, u, (CLEAR + 0.04 + top - 0.06) / 2 - Math.abs(tilt) * 0.4, fw - 0.025, FASCIA - 0.1, 0.04, -0.02 + dent, WHITEWASH, tilt, 0, back);
+      sb.onFace(s, P, u, (CLEAR + 0.04 + top - 0.06) / 2 - Math.abs(tilt) * 0.4, fw - 0.025, FASCIA - 0.1, 0.04, -0.02 + dent, WHITE_PAINT, tilt, 0, back);
       // Rust running down from the joint.
       if (rnd() < 0.35) {
         const l = 0.15 + rnd() * 0.35;
@@ -961,7 +961,7 @@ function canopy(lay: Lay, k: Station, w0: number, x0: number, torn: boolean): vo
 /** The company's emblem on a face: a disc in its band's colour and a star on it. */
 function emblem(lay: Lay, s: Side, plane: number, u: number, y: number, r: number): void {
   eye(lay.m(AWNING), fp(s, plane, u, y, 0), fdir(s, 0, 0, 1), r, r, 0.02, 14, true, false);
-  star(lay, s, plane, u, y, r * 1.05, 0.035, WHITEWASH);
+  star(lay, s, plane, u, y, r * 1.05, 0.035, WHITE_PAINT);
 }
 
 /**
@@ -997,16 +997,16 @@ function fallen(lay: Lay, k: Station): void {
     for (let j = 0; j < nv; j++) {
       if (rnd() < 0.5) continue;
       const [py, pz] = at(-0.26, -len / 2 + 0.2 + (j + 0.5) * pd);
-      sb.box(pw - 0.03, 0.02, pd - 0.03, fx - cw / 4 + 0.15 + (i + 0.5) * pw, py, pz, WHITEWASH, rot, HIDE_UP);
+      sb.box(pw - 0.03, 0.02, pd - 0.03, fx - cw / 4 + 0.15 + (i + 0.5) * pw, py, pz, WHITE_PAINT, rot, HIDE_UP);
     }
   }
   // The fascia still on its -X edge, the band on it.
   const ex = cx - cw / 2 + 0.06;
-  sb.box(0.12, FASCIA, len - 0.2, ex, y, cz, WHITEWASH, rot);
+  sb.box(0.12, FASCIA, len - 0.2, ex, y, cz, WHITE_PAINT, rot);
   const [by, bz] = at(-0.05, 0);
   sb.box(0.14, 0.2, len - 0.2, ex, by, bz, AWNING, rot);
   // The front's fascia lying at its foot, crumpled.
-  sb.box(cw / 2 - 0.3, 0.6, 0.12, fx, 0.4, cz - cd / 2 + 0.2, WHITEWASH, { x: 0.3 });
+  sb.box(cw / 2 - 0.3, 0.6, 0.12, fx, 0.4, cz - cd / 2 + 0.2, WHITE_PAINT, { x: 0.3 });
   sb.box(cw / 2 - 0.3, 0.2, 0.14, fx, 0.42, cz - cd / 2 + 0.12, AWNING, { x: 0.3 });
   // The torn +X edge: purlins bent out of it, where they are over a head.
   for (let j = 0; j <= 4; j++) {
@@ -1016,7 +1016,7 @@ function fallen(lay: Lay, k: Station): void {
   }
   // Panels and fittings shaken out of it.
   for (let i = 0; i < 6; i++) {
-    sb.box(0.9, 0.02, 0.5, fx + (rnd() - 0.5) * cw * 0.45, FT + 0.02, cz - cd / 2 - 0.4 + rnd() * 1.0, WHITEWASH, { y: rnd() * 3, x: (rnd() - 0.5) * 0.12 }, HIDE_DOWN);
+    sb.box(0.9, 0.02, 0.5, fx + (rnd() - 0.5) * cw * 0.45, FT + 0.02, cz - cd / 2 - 0.4 + rnd() * 1.0, WHITE_PAINT, { y: rnd() * 3, x: (rnd() - 0.5) * 0.12 }, HIDE_DOWN);
   }
   for (let i = 0; i < 2; i++) {
     sb.box(1.0, 0.05, 0.42, fx + (rnd() - 0.5) * cw * 0.4, FT + 0.03, cz - cd / 2 - 0.9 - rnd() * 0.6, ALLOY, { y: rnd() * 3, z: 0.1 }, HIDE_DOWN);
@@ -1050,7 +1050,7 @@ function kiosk(lay: Lay, k: Station): void {
     sb.onFace(s, P + 0.25, um, kh + 0.14, ub - ua + 0.5, 0.12, 0.012, 0.006, AWNING, 0, 0, back);
   }
   sb.box(kw + 0.5, 0.28, kd + 0.5, kx, kh + 0.14, kz, DARK_CONCRETE);
-  sb.box(kw + 0.6, 0.12, kd + 0.6, kx, kh + 0.34, kz, WHITEWASH);
+  sb.box(kw + 0.6, 0.12, kd + 0.6, kx, kh + 0.34, kz, WHITE_PAINT);
   kioskFront(lay, k);
   kioskEnds(lay, k);
   kioskBack(lay, k);
@@ -1067,7 +1067,7 @@ function kiosk(lay: Lay, k: Station): void {
   }
   // Where on that face the render has gone: clear of what hangs on it.
   const [hu, hy] = hit === "-x" ? [kz + 0.3, 1.3] : hit === "+x" ? [kz + 1.3, 1.0] : [kx - kw / 2 + 3.2, 1.05];
-  spall(lay, hit, kPlane(k, hit), hu, hy, 0.45, 0.3, WHITEWASH, rnd, BLOCK);
+  spall(lay, hit, kPlane(k, hit), hu, hy, 0.45, 0.3, BLOCK_RENDER, rnd, BLOCK);
 }
 
 /**
@@ -1131,7 +1131,7 @@ function kioskFront(lay: Lay, k: Station): void {
   const sh = kh - 0.3 - 2.52;
   sb.onFace(s, P, shopX, sy, shop + 0.2, sh, 0.06, 0.04, AWNING, 0, 0, back);
   kufic(
-    (uu, yy, along, tall) => sb.onFace(s, P, uu, yy, along, tall, 0.01, 0.075, WHITEWASH, 0, 0, f),
+    (uu, yy, along, tall) => sb.onFace(s, P, uu, yy, along, tall, 0.01, 0.075, WHITE_PAINT, 0, 0, f),
     shopX - Math.min(shop - 0.6, 3.2) / 2,
     shopX + Math.min(shop - 0.6, 3.2) / 2,
     sy - sh / 2 + 0.05,
@@ -1174,7 +1174,7 @@ function kioskFront(lay: Lay, k: Station): void {
     sb.onFace(s, P, shutterX, foot, 1.62, 0.06, 0.05, 0.085, IRON, 0, 0, back);
     for (const e of [-1, 1]) sb.onFace(s, P, shutterX + e * 0.84, (FT + top) / 2, 0.07, top - FT, 0.08, 0.075, IRON, 0, 0, back);
     sb.onFace(s, P, shutterX, top + 0.16, 1.8, 0.34, 0.3, 0.15, ALLOY, 0, 0, back);
-    sb.onFace(s, P, shutterX, top + 0.5, 1.4, 0.22, 0.02, 0.01, WHITEWASH, 0, 0, back);
+    sb.onFace(s, P, shutterX, top + 0.5, 1.4, 0.22, 0.02, 0.01, WHITE_PAINT, 0, 0, back);
     kufic(
       (uu, yy, along, tall) => sb.onFace(s, P, uu, yy, along, tall, 0.006, 0.022, AWNING, 0, 0, f),
       shutterX - 0.6,
@@ -1240,7 +1240,7 @@ function kioskEnds(lay: Lay, k: Station): void {
     for (const e of [-1, 1]) sb.onFace(s, P, du + e * 0.52, 1.12, 0.08, 2.2, 0.05, 0.025, ALLOY, 0, 0, back);
     sb.onFace(s, P, du, 2.2, 1.12, 0.08, 0.05, 0.025, ALLOY, 0, 0, back);
     sb.onFace(s, P, du + 0.34, 1.05, 0.03, 0.14, 0.04, 0.03, IRON, 0, 0, back);
-    sb.onFace(s, P, du, 2.55, 0.7, 0.24, 0.02, 0.01, WHITEWASH, 0, 0, back);
+    sb.onFace(s, P, du, 2.55, 0.7, 0.24, 0.02, 0.01, WHITE_PAINT, 0, 0, back);
     kufic(
       (uu, yy, along, tall) => sb.onFace(s, P, uu, yy, along, tall, 0.006, 0.022, ENAMEL, 0, 0, onlyFront(s)),
       du - 0.28,
@@ -1257,7 +1257,7 @@ function kioskEnds(lay: Lay, k: Station): void {
     const back = hideBack(s);
     const f = onlyFront(s);
     const mid = kz;
-    sb.onFace(s, P, mid, 2.35, 1.7, 0.85, 0.008, 0.004, WHITEWASH, 0, 0, back);
+    sb.onFace(s, P, mid, 2.35, 1.7, 0.85, 0.008, 0.004, WHITE_PAINT, 0, 0, back);
     kufic(
       (uu, yy, along, tall) => sb.onFace(s, P, uu, yy, along, tall, 0.006, 0.01, AWNING, 0, 0, f),
       mid - 0.75,
@@ -1316,7 +1316,7 @@ function kioskBack(lay: Lay, k: Station): void {
   // The air-conditioner and its drip.
   const au = x0 + kw * 0.62;
   const ay = 2.3;
-  sb.onFace(s, P, au, ay, 0.8, 0.5, 0.3, 0.15, WHITEWASH, 0, 0, back);
+  sb.onFace(s, P, au, ay, 0.8, 0.5, 0.3, 0.15, WHITE_PAINT, 0, 0, back);
   eye(lay.m(IRON), fp(s, P, au + 0.13, ay, 0.3), fdir(s, 0, 0, 1), 0.18, 0.18, 0.015, 8, true, false);
   for (let i = 0; i < 4; i++) sb.onFace(s, P, au - 0.27, ay - 0.15 + i * 0.1, 0.16, 0.025, 0.01, 0.305, IRON, 0, 0, back);
   for (const e of [-1, 1]) sb.onFace(s, P, au + e * 0.3, ay - 0.27, 0.04, 0.04, 0.34, 0.17, IRON, 0, 0, back);
@@ -1355,8 +1355,8 @@ function kioskRoof(lay: Lay, k: Station): void {
   const hx = (kw + 0.6) / 2;
   const hz = (kd + 0.6) / 2;
   for (const e of [-1, 1]) {
-    sb.box(kw + 0.6, 0.16, 0.12, kx, R + 0.08, kz + e * (hz - 0.06), WHITEWASH, undefined, HIDE_DOWN);
-    sb.box(0.12, 0.16, kd + 0.36, kx + e * (hx - 0.06), R + 0.08, kz, WHITEWASH, undefined, HIDE_DOWN);
+    sb.box(kw + 0.6, 0.16, 0.12, kx, R + 0.08, kz + e * (hz - 0.06), WHITE_PAINT, undefined, HIDE_DOWN);
+    sb.box(0.12, 0.16, kd + 0.36, kx + e * (hx - 0.06), R + 0.08, kz, WHITE_PAINT, undefined, HIDE_DOWN);
   }
   // The air-conditioner on its rails, its fan, its pipes over the edge.
   const ax = kx + kw * 0.25;
@@ -1383,7 +1383,7 @@ function kioskRoof(lay: Lay, k: Station): void {
   const dz = kz - kd / 2 + 0.6;
   rod(lay, [dx, R, dz], [dx, R + 0.9, dz], 0.05, IRON);
   const aim: V3 = [-0.35, 0.55, -0.75];
-  eye(lay.m(WHITEWASH), [dx, R + 0.95, dz], aim, 0.08, 0.42, 0.16, 12, true, true);
+  eye(lay.m(WHITE_PAINT), [dx, R + 0.95, dz], aim, 0.08, 0.42, 0.16, 12, true, true);
   rod(lay, [dx, R + 0.95, dz], [dx + aim[0] * 0.55, R + 0.95 + aim[1] * 0.55, dz + aim[2] * 0.55], 0.02, IRON);
   const mx = kx - kw / 2 + 0.6;
   const mz = kz - kd / 2 + 0.5;
@@ -1427,7 +1427,7 @@ function waterTank(lay: Lay, k: Station): void {
   }
   for (let i = -4; i <= 4; i++) sb.box(1.2, 0.03, 0.03, tx, 2.04, kz + i * 0.13, IRON, undefined, HIDE_DOWN | 1 | 2);
   // The tank, painted, banded, a lid and a vent on its cone.
-  const tm = lay.m(WHITEWASH);
+  const tm = lay.m(WHITE_PAINT);
   band(tm, 14, 0, 0.64, 2.06, 0.64, 3.48, tx, kz);
   band(tm, 14, 0, 0.64, 3.48, 0.16, 3.62, tx, kz);
   for (const y of [2.12, 2.5, 2.9, 3.3]) band(lay.m(ALLOY), 14, 0, 0.66, y, 0.66, y + 0.05, tx, kz);
@@ -1513,13 +1513,13 @@ function sign(lay: Lay, k: Station): void {
     if (e === blown) {
       // This face blown in: the dark inside, its tubes, the shards.
       sb.onFace(s, P, bxc, by, bw - 0.1, 1.44, 0.01, 0.005, WINDOW_VOID, 0, 0, back);
-      for (const y of [by - 0.45, by, by + 0.45]) sb.onFace(s, P, bxc, y, bw - 0.3, 0.04, 0.04, 0.03, WHITEWASH, 0, 0, back);
+      for (const y of [by - 0.45, by, by + 0.45]) sb.onFace(s, P, bxc, y, bw - 0.3, 0.04, 0.04, 0.03, WHITE_PAINT, 0, 0, back);
       const a = bxc - bw / 2 + 0.05;
-      slabOn(lay, s, P, [[a, by + 0.72], [a + 0.6, by + 0.72], [a, by + 0.1]], 0.012, 0.022, WHITEWASH);
-      slabOn(lay, s, P, [[a + bw - 0.1, by - 0.72], [a + bw - 0.1, by - 0.2], [a + bw - 0.7, by - 0.72]], 0.012, 0.022, WHITEWASH);
+      slabOn(lay, s, P, [[a, by + 0.72], [a + 0.6, by + 0.72], [a, by + 0.1]], 0.012, 0.022, WHITE_PAINT);
+      slabOn(lay, s, P, [[a + bw - 0.1, by - 0.72], [a + bw - 0.1, by - 0.2], [a + bw - 0.7, by - 0.72]], 0.012, 0.022, WHITE_PAINT);
       continue;
     }
-    sb.onFace(s, P, bxc, by, bw - 0.08, 1.44, 0.01, 0.005, WHITEWASH, 0, 0, back);
+    sb.onFace(s, P, bxc, by, bw - 0.08, 1.44, 0.01, 0.005, WHITE_PAINT, 0, 0, back);
     emblem(lay, s, P, bxc, by + 0.22, 0.4);
     kufic(
       (uu, yy, along, tall) => sb.onFace(s, P, uu, yy, along, tall, 0.01, 0.015, ENAMEL, 0, 0, onlyFront(s)),
@@ -1547,7 +1547,7 @@ function sign(lay: Lay, k: Station): void {
       const lu = bxc - right * 0.6;
       sb.onFace(s, P, lu, y, 0.5, 0.4, 0.02, 0.01, grades[r], 0, 0, back);
       kufic(
-        (uu, yy, along, tall) => sb.onFace(s, P, uu, yy, along, tall, 0.006, 0.022, WHITEWASH, 0, 0, onlyFront(s)),
+        (uu, yy, along, tall) => sb.onFace(s, P, uu, yy, along, tall, 0.006, 0.022, WHITE_PAINT, 0, 0, onlyFront(s)),
         lu - 0.18,
         lu + 0.18,
         y - 0.11,
@@ -1561,9 +1561,9 @@ function sign(lay: Lay, k: Station): void {
           blob(lay, s, P, [u, y], ragged(u, y, 0.1, 0.13, 8, rnd), 0.01, 0.014, SCORCH);
           continue;
         }
-        numeral(lay, s, P, u, y, 0.32, Math.floor(rnd() * 10), 0.014, WHITEWASH);
+        numeral(lay, s, P, u, y, 0.32, Math.floor(rnd() * 10), 0.014, WHITE_PAINT);
       }
-      sb.onFace(s, P, bxc + right * 0.04, y - 0.16, 0.035, 0.035, 0.008, 0.014, WHITEWASH, 0, 0, onlyFront(s));
+      sb.onFace(s, P, bxc + right * 0.04, y - 0.16, 0.035, 0.035, 0.008, 0.014, WHITE_PAINT, 0, 0, onlyFront(s));
       if (r < 2) sb.onFace(s, P, bxc, y - 0.275, bw - 0.06, 0.03, 0.02, 0.012, ALLOY, 0, 0, back);
     }
   }

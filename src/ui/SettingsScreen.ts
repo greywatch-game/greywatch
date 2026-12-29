@@ -485,13 +485,13 @@ const PAGES: readonly Page[] = [
       {
         key: "groundRelief",
         label: "Ground relief",
-        hint: "The depth and shadows of the stones underfoot. Off is flatter up close, and cheaper on a phone.",
+        hint: "The depth and shadows of the stones underfoot, and the depth of brick, stone and broken plaster. Off is flatter up close, and cheaper on a phone.",
         options: OFF_ON,
       },
       {
         key: "paintwork",
         label: "Painted detail",
-        hint: "Wood grain, brickwork and cracks on the buildings near you, and wear on soldiers and your weapon. Off is plain colour.",
+        hint: "Wood grain, brickwork, cracks and broken plaster on buildings, and wear on soldiers and your weapon. Off is plain colour.",
         options: OFF_ON,
       },
       {

@@ -36,9 +36,11 @@ export const PAINT_METRES: Record<PaintedKind, readonly [number, number]> = {
   brick: [1.8, 1.8],
   concrete: [3.6, 3.6],
   mud: [3.6, 3.6],
+  clay: [3.6, 3.6],
   metal: [1.6, 1.6],
   thatch: [1.6, 1.6],
   tile: [1.6, 1.6],
+  slate: [1.6, 1.6],
   bark: [1.2, 2.4],
   cloth: [0.8, 0.8],
   canvas: [0.64, 0.64],
@@ -53,7 +55,7 @@ export const PAINT_METRES: Record<PaintedKind, readonly [number, number]> = {
  * run on.
  */
 export const LOOSE_TILES: ReadonlySet<PaintedKind> = new Set([
-  "plaster", "stone", "mud", "metal", "tile", "cloth", "leather", "gunmetal", "polymer",
+  "plaster", "stone", "mud", "clay", "metal", "tile", "slate", "cloth", "leather", "gunmetal", "polymer",
 ] as const);
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -203,6 +205,43 @@ function places(t: Tile, n: number, m: number): Point[] {
   return out;
 }
 
+// Mud laid on by hand: the palm's long sweeps, chopped straw, one long
+// shrinkage crack that goes where it likes, and a corner of the coat gone.
+function mud(t: Tile): void {
+  for (const [x, y] of places(t, 4, 4)) {
+    const a = t.between(-0.35, 0.35);
+    const ink = t.rnd() < 0.5 ? DARK : LIGHT;
+    const len = t.between(0.4, 0.95);
+    t.dab(x, y, len, t.between(0.08, 0.17), a, ink, t.between(-0.12, 0.12));
+    if (t.rnd() < 0.4) t.dab(x + t.between(-0.15, 0.15), y - t.between(0.12, 0.17), len * 0.6, t.between(0.025, 0.045), a, ink);
+  }
+  for (let i = 0; i < 80; i++) {
+    const [x, y, a] = [t.between(0, t.w), t.between(0, t.h), t.between(0, Math.PI)];
+    const l = t.between(0.022, 0.055);
+    t.pen([[x, y], [x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l * 0.5], [x + Math.cos(a + 0.2) * l, y + Math.sin(a + 0.2) * l]], 0.0095, i % 3 ? LIGHT : DARK);
+  }
+  t.crack(0.7, 3.2, 1.5, -1.3, 0.016, 0.8);
+  t.crack(2.35, 0.7, 0.9, 0.5, 0.013, 0.5);
+  t.crack(2.9, 2.9, 0.45, 2.8, 0.012, 0);
+  const [x, y] = [1.95, 1.8];
+  t.chip(x, y, 0.13, DARK, 1.6, 0.2);
+  t.chip(x + 0.2, y - 0.09, 0.045, DARK, 1.4);
+  t.pen([[x - 0.2, y + 0.04], [x - 0.1, y + 0.125], [x + 0.06, y + 0.14], [x + 0.2, y + 0.1]], 0.015);
+}
+
+/** Slate and fired tile: a face scaled off here, a corner gone there, lichen. */
+function scaled(t: Tile): void {
+  for (const [x, y] of places(t, 4, 5)) {
+    const ink = t.rnd() < 0.55 ? LIGHT : DARK;
+    t.chip(x, y, t.between(0.02, 0.05), ink, t.between(1.3, 2.2), t.between(-0.4, 0.4));
+    if (t.rnd() < 0.45) for (let i = 0; i < 3; i++) t.chip(x + t.between(-0.08, 0.08), y + t.between(-0.08, 0.08), t.between(0.007, 0.013), ink, 1.1);
+  }
+  for (let i = 0; i < 6; i++) {
+    const [x, y] = [t.between(0, t.w), t.between(0, t.h)];
+    t.pen([[x, y], [x + 0.05, y + t.between(-0.02, 0.02)], [x + t.between(0.09, 0.15), y + t.between(-0.04, 0.04)]], 0.0065);
+  }
+}
+
 const PAINTERS: Record<PaintedKind, (t: Tile) => void> = {
   // The float's passes, long and nearly level, two or three together where the
   // hand went back over it; a hairline or two; and a patch blown, its lip drawn.
@@ -339,6 +378,7 @@ const PAINTERS: Record<PaintedKind, (t: Tile) => void> = {
         x += len + t.between(0.05, 0.55);
       }
     }
+    // The ties' holes: `wgsl/celWall.ts` cuts them at these same places.
     for (const [x, y] of [[0.6, 0.66], [2.4, 0.66], [1.5, 1.86], [3.3, 1.86], [0.6, 3.06], [2.4, 3.06]] as const) {
       t.chip(x, y, 0.021, DARK, 1, 0);
       if (t.rnd() < 0.7) t.dab(x + 0.004, y - 0.17, t.between(0.18, 0.34), t.between(0.012, 0.024), Math.PI / 2, DARK);
@@ -357,29 +397,8 @@ const PAINTERS: Record<PaintedKind, (t: Tile) => void> = {
     t.crack(2.9, 2.35, 0.9, -1.4, 0.011);
   },
 
-  // Mud laid on by hand: the palm's long sweeps, chopped straw, one long
-  // shrinkage crack that goes where it likes, and a corner of the coat gone.
-  mud(t) {
-    for (const [x, y] of places(t, 4, 4)) {
-      const a = t.between(-0.35, 0.35);
-      const ink = t.rnd() < 0.5 ? DARK : LIGHT;
-      const len = t.between(0.4, 0.95);
-      t.dab(x, y, len, t.between(0.08, 0.17), a, ink, t.between(-0.12, 0.12));
-      if (t.rnd() < 0.4) t.dab(x + t.between(-0.15, 0.15), y - t.between(0.12, 0.17), len * 0.6, t.between(0.025, 0.045), a, ink);
-    }
-    for (let i = 0; i < 80; i++) {
-      const [x, y, a] = [t.between(0, t.w), t.between(0, t.h), t.between(0, Math.PI)];
-      const l = t.between(0.022, 0.055);
-      t.pen([[x, y], [x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l * 0.5], [x + Math.cos(a + 0.2) * l, y + Math.sin(a + 0.2) * l]], 0.0095, i % 3 ? LIGHT : DARK);
-    }
-    t.crack(0.7, 3.2, 1.5, -1.3, 0.016, 0.8);
-    t.crack(2.35, 0.7, 0.9, 0.5, 0.013, 0.5);
-    t.crack(2.9, 2.9, 0.45, 2.8, 0.012, 0);
-    const [x, y] = [1.95, 1.8];
-    t.chip(x, y, 0.13, DARK, 1.6, 0.2);
-    t.chip(x + 0.2, y - 0.09, 0.045, DARK, 1.4);
-    t.pen([[x - 0.2, y + 0.04], [x - 0.1, y + 0.125], [x + 0.06, y + 0.14], [x + 0.2, y + 0.1]], 0.015);
-  },
+  mud,
+  clay: mud,
 
   // Rubbed along the way it is handled: scratches in families, a dint, a run.
   metal(t) {
@@ -409,18 +428,8 @@ const PAINTERS: Record<PaintedKind, (t: Tile) => void> = {
     }
   },
 
-  // Slate and fired tile: a face scaled off here, a corner gone there, lichen.
-  tile(t) {
-    for (const [x, y] of places(t, 4, 5)) {
-      const ink = t.rnd() < 0.55 ? LIGHT : DARK;
-      t.chip(x, y, t.between(0.02, 0.05), ink, t.between(1.3, 2.2), t.between(-0.4, 0.4));
-      if (t.rnd() < 0.45) for (let i = 0; i < 3; i++) t.chip(x + t.between(-0.08, 0.08), y + t.between(-0.08, 0.08), t.between(0.007, 0.013), ink, 1.1);
-    }
-    for (let i = 0; i < 6; i++) {
-      const [x, y] = [t.between(0, t.w), t.between(0, t.h)];
-      t.pen([[x, y], [x + 0.05, y + t.between(-0.02, 0.02)], [x + t.between(0.09, 0.15), y + t.between(-0.04, 0.04)]], 0.0065);
-    }
-  },
+  tile: scaled,
+  slate: scaled,
 
   // Furrows up the trunk that open, close and fork, a ridge lit beside each.
   bark(t) {

@@ -1959,11 +1959,20 @@ src/
                         #   1 mm write-back. No geometry, no index, no mesh;
                         #   hulls and broken glass arrive through RayWorld
     surfaceKinds.ts     # What a paint colour is a colour OF (plaster, timber,
-                        #   stone…), which says which painted marks lie on it
+                        #   stone…), which says which painted marks lie on it, and what a
+                        #   coat was laid on, which shows where it has broken
     paintTiles.ts       # Those marks: one tile a kind, painted with a brush and
                         #   a pen on a canvas
     paintLayout.ts      # Where each lies: every world vertex's place on its
-                        #   tile, in metres, written into `uv` after the merge
+                        #   tile, in metres, written into `uv` after the merge; and
+                        #   which WALL with relief it is on
+    wallRuns.ts         # WallBook: every such wall by its number, and where
+                        #   water runs down it — off the ends of a sill, a hood,
+                        #   a spout, and from its eave — found in the finished
+                        #   geometry and packed into the table the shader reads;
+                        #   and where soot goes up it, over a fire
+    burning.ts          # Which of a structure's parts burn, by the colour they
+                        #   are drawn in, for the soot above
     vertexShading.ts    # The world's baked vertex-colour buffer, written after
                         #   every merge and before the upload: AO in the ALPHA,
                         #   the world mark in the GREEN, the wind's sway weight
@@ -2885,7 +2894,7 @@ src/
     wgsl/
       chunks.ts         # The WGSL BODIES every surface shares, Babylon-free:
                         #   celBand, celCloud, celShadow, celGi, celProbe,
-                        #   celProbeBox, celDither, celHaze, celSurface, celVertex, as
+                        #   celProbeBox, celDither, celHaze, celSurface, celWall, celVertex, as
                         #   WGSL_CHUNKS —
                         #   the one table our renderer includes from. A body
                         #   declares NOTHING; the program states its own
@@ -2906,6 +2915,11 @@ src/
                         #   celSurface(): every term the cel material lights a
                         #   pixel with. Babylon-free; included by
                         #   src/render/. MAX_POINT_LIGHTS and MAX_PALETTE
+      celWall.ts        # celWall: the relief on a wall, a beam or a roof — brick
+                        #   and stone in courses, a coat broken off what it was
+                        #   laid on, concrete off its bars,
+                        #   planks and splits, slate on slate, and how deep —
+                        #   as a normal, a tone and a shade for celSurface() to light
       celVertex.ts      # The cel VERTEX stage's body, celVertex(): the world
                         #   transform, the wind's ramp and rigged layers, the
                         #   varyings. Babylon-free; included by
