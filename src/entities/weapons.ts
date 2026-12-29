@@ -329,6 +329,8 @@ export interface WeaponSetup {
   adsSpeedMult: number;
   /** Scales the aimed hold sway — how steady this weapon is in the hands. */
   swayMult: number;
+  /** What it weighs, the rifle being 1 — see `CONFIG.weapons.rifle.mass`. */
+  mass: number;
   /** Hip-pose shift along the camera axis: what puts this weapon's butt in the shoulder. */
   hipZ: number;
   /** …and across it, for a weapon that hangs below its bore rather than above. */
@@ -387,6 +389,7 @@ export function weaponSetup(id: WeaponId): WeaponSetup {
     bloomMult: w.bloomMult,
     adsSpeedMult: w.adsSpeedMult,
     swayMult: w.swayMult,
+    mass: w.mass,
     hipZ: w.hipZ,
     hipY: w.hipY,
     hipYaw: w.hipYaw,

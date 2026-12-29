@@ -377,7 +377,9 @@ whatever PUTS a player somewhere goes through `placeAt`, which stops it, and a
 reader of "is it moving" asks the ground it COVERED, never the stick. **The look
 never lags**, and **nothing fires until the weapon is up out of the sprint's
 carry**. There is no vault: `momentum.leapSpeed` and the jump are what carry a
-body over a rail, and a map's parapets rely on both.
+body over a rail, and a map's parapets rely on both. **A weapon's weight is ONE
+number** (`weapons[id].mass`), spent on how it trails the look and the body
+(`viewmodel.arms`) and on the pace, and **all of it is the hip's**.
 
 **A new weapon is a table entry, a model builder and a row in `ViewModel`'s
 `WEAPON_BUILDERS`; a new optic is a table entry and a builder in `optics.ts`.**
@@ -447,7 +449,7 @@ measured against it, and each is held to a real sight's millimetres
 plane is `viewmodel.adsNearest`, never the relief.
 
 → **[`docs/weapons.md`](docs/weapons.md)** — the report's five layers, the crouch
-latch, the momentum, the hand (its skeleton, its fits, its fingers and its forearm), the gloss ladder, the viewmodel's rendering group and pose stack, the
+latch, the momentum, a weapon's mass, the hand (its skeleton, its fits, its fingers and its forearm), the gloss ladder, the viewmodel's rendering group and pose stack, the
 reload (its beats, dry against tactical, the two magazines, the action each
 weapon closes, why impacts ring in seconds and the wrist turns), the kick
 spring, the recoil pattern's envelope and sweep, the bolt cycle's two

@@ -200,6 +200,7 @@ export function equipmentSetup(id: EquipmentId): WeaponSetup {
     bloomMult: c.bloomMult,
     adsSpeedMult: c.adsSpeedMult,
     swayMult: c.swayMult,
+    mass: c.mass,
     hipZ: c.hipZ,
     hipY: c.hipY,
     hipYaw: c.hipYaw,

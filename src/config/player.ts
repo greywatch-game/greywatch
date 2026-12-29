@@ -65,6 +65,14 @@ export const player = {
    */
   sprintMult: 1.5,
   /**
+   * What the weapon in the hands takes off every pace, per rifle's weight over a
+   * rifle (`weapons[id].mass`): the machine gun jogs at 0.86 of it and nothing
+   * is faster for being lighter, so `server/validate.ts`'s ceiling stands. The
+   * one in the hands and not the one on the sling, which is a reason to draw the
+   * sidearm that has nothing to do with shooting it.
+   */
+  loadSlows: 0.11,
+  /**
    * The carry a sprint puts the weapon in, in seconds: how long it takes to go
    * across the body, and how long to come back up. **Nothing fires until it is
    * up** (`Player.tryShot`), so `raise` is what running costs a gunfight. It is

@@ -230,6 +230,8 @@ export const equipment = {
       adsSpeedMult: 0.7,
       /** Heavy, held out on the arms and past the shoulder. */
       swayMult: 1.5,
+      /** An RPG-7 with a rocket in it, 9.6 kg. */
+      mass: 2.05,
       /**
        * **Pulled all the way IN, because a launcher is fired off the SHOULDER
        * and the shoulder is BEHIND the lens.**
@@ -385,6 +387,8 @@ export const equipment = {
       /** Nothing to look through, so the blend is quick and means nothing. */
       adsSpeedMult: 1.2,
       swayMult: 0.9,
+      /** One mine in the hands, 5.6 kg. */
+      mass: 1.2,
       /**
        * Held out in both hands and HIGH — the opposite of the launcher's
        * numbers, because the thing is a flat plate a third of a metre across

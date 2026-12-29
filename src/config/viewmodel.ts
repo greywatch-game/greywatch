@@ -923,8 +923,7 @@ export const viewmodel = {
   /**
    * Sway: the weapon lags the view. Position offsets oppose the turn,
    * rotation follows it, both clamped so a fast flick can't swing the
-   * rifle out of frame, and both eased so the weapon settles after the
-   * camera stops.
+   * rifle out of frame. How it gets there and comes back is `arms`.
    */
   swayPos: 0.05,
   swayRot: 0.1,
@@ -932,7 +931,35 @@ export const viewmodel = {
   /** One ceiling for all four terms — metres for the offsets, radians for
    *  the rotations. They happen to want the same number. */
   swayMax: 0.09,
-  swaySmooth: 8,
+  /**
+   * The ARMS a weapon is held in, and the same two arms hold every one of them:
+   * a spring and a damper. What a weapon does in them is its `mass`
+   * (`weapons[id].mass`) and nothing else, the way it is for a real one — the
+   * rate and the damping both go down with the square root of it, so a heavy
+   * weapon trails further, comes back later, swings past and settles, and a
+   * pistol is simply where the hands are.
+   *
+   * **All of it is the HIP's.** Taken to the aim, every weapon is the same
+   * braced one (`aimedRate`, which swings past nothing): a sight still settling
+   * after the camera has stopped is a reticle that is not where the round goes.
+   */
+  arms: {
+    /** The rifle's rate (rad/s) and damping ratio at the hip: a hair past, once. */
+    rate: 9,
+    damping: 0.75,
+    aimedRate: 10.5,
+    /** How fast the look rate the weapon trails is smoothed (per second). */
+    lookSmooth: 30,
+    /**
+     * What the BODY starting, stopping and turning does to it: the share of the
+     * body's change of speed the weapon is left behind by. Let go of at a jog, a
+     * rifle runs on a centimetre and a machine gun nearly two.
+     */
+    push: 0.05,
+    /** …and how it leans as it goes, radians a metre: over to the side, and nose. */
+    pushRoll: 1.6,
+    pushPitch: 1.2,
+  },
   /** Weapon bob, on the camera's own bob phase (`Player.strideTurn`). */
   bobLateral: 0.022,
   bobVertical: 0.014,

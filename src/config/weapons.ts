@@ -316,6 +316,15 @@ export const weapons = {
      */
     swayMult: 1,
     /**
+     * What it weighs, loaded and with its glass, as a share of this one (a
+     * SCAR-H, 4.7 kg). **Everything a weapon does by being heavy comes off this
+     * one number**: how far it trails the look and the body, how long it takes
+     * to settle (`viewmodel.arms`), and what carrying it costs a pace
+     * (`player.loadSlows`). The rest of a weapon's handling is not its mass and
+     * is stated apart: `adsSpeedMult`, `drawTime`, `swayMult`.
+     */
+    mass: 1,
+    /**
      * Seconds from the swap button to this weapon being usable — the whole
      * gesture, since the one being put away is gone by then (see
      * `viewmodel.swap.switchFrac`). It is the INCOMING weapon's number
@@ -535,6 +544,8 @@ export const weapons = {
     hipYaw: 0,
     /** Mass sat back over the shoulder: steadier than its length suggests. */
     swayMult: 0.95,
+    /** A FAMAS, 4.3 kg. */
+    mass: 0.92,
     drawTime: 0.5,
     /**
      * A rifle round out of a bullpup's short barrel: sharper than the rifle,
@@ -636,6 +647,8 @@ export const weapons = {
     hipYaw: 0,
     /** Light, short, and held high — the liveliest thing in the kit. */
     swayMult: 1.2,
+    /** An MPX, 3.3 kg. */
+    mass: 0.7,
     drawTime: 0.48,
     /**
      * The thinnest report in the kit and the busiest mechanism in it. A
@@ -794,6 +807,8 @@ export const weapons = {
      * reason. Crouched with a scope this is ~0.13 deg.
      */
     swayMult: 0.7,
+    /** A G28 and its scope, 6 kg. */
+    mass: 1.28,
     /** The heaviest thing here, and the slowest into the shoulder. */
     drawTime: 0.72,
     /** A heavier charge in a longer barrel: lower, and (see `Sfx.shoot`,
@@ -976,6 +991,8 @@ export const weapons = {
      * bigger optic — the same wander on screen, bought back.
      */
     swayMult: 0.42,
+    /** A long bolt rifle and a 6x, 7 kg. */
+    mass: 1.5,
     /** A second, flat. Nothing else here is slower to get into your hands, and
      *  a weapon you cannot bring up in a hurry is one you have to have been
      *  holding already. */
@@ -1126,6 +1143,8 @@ export const weapons = {
     /** Heavy, and carried low on a bipod's worth of nose weight. Steadier than
      *  anything but the DMR, which is the trade its own optic pays for. */
     swayMult: 0.75,
+    /** An M249 with a full box under it, 10.5 kg. */
+    mass: 2.25,
     /** Nothing here is slower to get up. Caught with it slung is caught. */
     drawTime: 0.95,
     /**
@@ -1233,6 +1252,8 @@ export const weapons = {
     hipYaw: 0,
     /** Light, and held out on the arms rather than braced on a shoulder. */
     swayMult: 1.45,
+    /** 1.3 kg. */
+    mass: 0.28,
     /** The number the whole weapon exists for. */
     drawTime: 0.34,
     /**
