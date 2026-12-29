@@ -39,6 +39,7 @@ export const SURFACE_KINDS = [
   // Last, out of the world's own: a tile's seed is its place in this list
   // (`paintTiles`), so one put in among them repaints every kind after it.
   "clay",
+  "slate",
 ] as const;
 
 export type SurfaceKind = (typeof SURFACE_KINDS)[number];
@@ -74,7 +75,10 @@ const LISTS: Partial<Record<PaintedKind, readonly string[]>> = {
   clay: ["#8f7552", "#5e4a37"],
   metal: ["#4a4f54", "#2f3338", "#262a33", "#3f4b52", "#6d4130", "#5d4a3c", "#3f6055", "#6f5b3a", "#33413b"],
   thatch: ["#5c5340", "#74673f", "#6a5a3f", "#4d412d", "#7f7862"],
-  tile: ["#33383a", "#35332f", "#4a4744", "#4a4c46", "#5b4536", "#2c2d2f"],
+  // A roof laid flat, slate on slate (`wgsl/celWall.ts`).
+  slate: ["#33383a"],
+  // Fired tile and flags, each modelled.
+  tile: ["#35332f", "#4a4744", "#4a4c46", "#5b4536", "#2c2d2f"],
   bark: ["#5b5443", "#4a4238", "#6b6553", "#3b2d26", "#6d5c44", "#3c3730"],
 };
 

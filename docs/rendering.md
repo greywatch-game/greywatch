@@ -7298,14 +7298,16 @@ maps, on against off, interleaved); 54 to 140 ms of a map's build for the layout
 ~0.1 s once at boot for the tiles and the edges. It adds one texture, 15 of the 16 a
 stage may sample in the world's variant, and no draw. No phone has been measured.
 
-## The walls' relief: brick in courses, and a coat broken off it
+## The walls' relief: brick, a coat broken off it, timber and slate
 
 A mark changes a wall's colour and the light goes on treating it as one sheet, which
 beside a street of cobbles that each catch the sun reads as card. So a wall of **brick**,
 **mud** or **plaster** has relief (`shaders/wgsl/celWall.ts`, `CONFIG.graphics.wallRelief`): a
 brick leans a little out of true, its arris takes the light on one side and loses it on the
 other, and where a coat has gone there is a lip, the shade it throws, and what it was laid
-on behind. It is on with the Painted detail setting and off with it.
+on behind. **Timber** has eased arrises, an adze's cuts, splits along its grain and gaps
+between its planks, and a roof of **slate** is laid slate over slate. It is on with the Painted
+detail setting and off with it.
 
 - **It bends the normal before the light's bands are cut**, exactly as the ground's relief
   does (`perturbNormal`), so what it draws is hard steps of the frame's own light. Every
@@ -7339,6 +7341,19 @@ on behind. It is on with the Painted detail setting and off with it.
   4.6 cm high, and one that has gone is a sunk unit 9 cm deep. A new one is a row of numbers. Each
   states how `thick` the coat over it is and whether the coat's broken side is the coat's own
   colour (`core`): a limewash is a skin on brown mud, and lime plaster is lime right through.
+- **A board knows its own edges.** `paintLayout` lays each from one long edge in a stretch of
+  `uv.y` of its own (`BOARD_STRIDE`), with its breadth in `uv2.y`, so the shader finds both and
+  eases them: down a beam's length that is the line of light that says it is solid. A face too
+  wide to be a board is planks, and the gap between two is a joint of the one function that lays
+  courses, not a pen line. An adze's cut is one triangle of a long, thin `chipped`: the
+  light takes it whole.
+- **Slate is a kind of its own, and fired tile is not laid.** Every tile on Kurenai is
+  modelled, and courses drawn on the sheet under them would be a second roof. A slate's face
+  runs back as it goes up to where the next one's foot stands over it, so a look from below
+  meets that foot and the sun over the ridge puts a shade under it. A slope is coursed from its
+  own eave, and what is within ten degrees of level is a deck and has none.
+- **A triangle here is wound AGAINST the way it faces**: `paintLayout`'s normal looks inward, so
+  what faces the sky has `ny` under 0. Read the other way the slates are all on the soffits.
 - **A coat goes where a coat goes**: at a wall's two ends, along its foot, and on some
   houses sooner than others. Evenly scattered it is a pattern. How readily is a backing's
   `gone` and what `coat` adds to it; at a quarter with the rest on top a street is a bombed one.
@@ -7366,14 +7381,19 @@ that went up and back by more than 12 of 255: a brick gable at 25 m 0.24% (0.20%
 relief or marks), a depot wall from 10 to 40 m 0.11% (0.26%), a row of mud houses 1.69%
 (0.67%), a broken patch of mud 3 m off 2.48% (0.06%), bare laths 2.9% at 4 m (0.5%) and 5.1% at
 12 m (1.8%), and the cobbles in the row's shot 2.0 to 2.2%. The count takes in any line a pixel
-wide that the creep carries over a pixel, and a gap between laths at 12 m is one.
+wide that the creep carries over a pixel, and a gap between laths at 12 m is one. **So boards and
+beams are read at a creep under half a pixel**, 2.5 mm: a boarded shed at 5 m 0.53%, against 0.24%
+with its painted grain alone, and a townhouse's framing 0.43% against 0.41%. A slate roof at the
+full creep is 0.29% (0.28%).
 
 **What it costs**, on the RTX box, the relief alone against the marks without it, one page,
 interleaved, lower quartiles: `gpu.frame` at 3840x2160 and render scale 1 rises 0.09 ms down
 a street of Sarab and 0.25 ms with a mud wall filling the frame (5.3 ms), and 0.13 ms with
 Coldharbour's brick doing so (7.9 ms). The depth is a third of the first two. Plaster filling
 the frame costs the same: 0.12 ms for a limewashed house, 0.13 ms for render over brick, 0.16 ms
-for a timber frame's laths. **Read the card's
+for a timber frame's laths. Timber is the dearest: 0.46 ms with a boarded wall filling the
+frame (10 ms), 0.37 ms with a townhouse's framing and 0.12 ms down a street of it; a slate roof is
+0.14 ms. **Read the card's
 clock beside it**: a run begun on an idle card read 15 ms for that same wall. Gathering the
 walls is 0.12 s of Sarab's build and less elsewhere. No phone has been measured, and a finger's
 machine has it off by default with the marks.

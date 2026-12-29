@@ -1818,6 +1818,7 @@ export const graphics = {
       metal: { dark: 0.12, light: 0.24, line: 0.6 },
       thatch: { dark: 0.18, light: 0.2, line: 0.7 },
       tile: { dark: 0.14, light: 0.18, line: 0.7 },
+      slate: { dark: 0.14, light: 0.18, line: 0.7 },
       bark: { dark: 0.15, light: 0.18, line: 0.7 },
       cloth: { dark: 0.26, light: 0.2, line: 0.65 },
       canvas: { dark: 0.2, light: 0.24, line: 0.6 },
@@ -1890,6 +1891,26 @@ export const graphics = {
         color: "#5f6461", core: null, thick: 0.028, gone: 0.18,
       },
     },
+    /**
+     * Timber. A beam or a post: how wide its eased arris is, metres; `hewn` the length and
+     * breadth of an adze's cut and `hew` how far out of true each lies, as a slope; and the
+     * SPLITS along its grain, one to a lane `lane` broad and `run` long in `often` of them,
+     * `wide` at its middle. A boarded face: planks laid as brick's units are, the gap between
+     * two its `joint`.
+     */
+    timber: {
+      arris: 0.009,
+      hewn: [0.8, 0.075],
+      hew: 0.17,
+      split: { lane: 0.06, run: 0.95, often: 0.2, wide: 0.007, dark: 0.62 },
+      plank: { joint: 0.007, arris: 0.006, tilt: 0.09, shade: 0.16, recess: 0.62, deep: 0.03, sunk: 0, hole: 0 },
+    },
+    /**
+     * Slate, each course lapped over the one below: `unit` what shows of one, along and up;
+     * `lap` how far the foot of a slate stands over the next, metres; `ragged` how far down some
+     * hang; `gone` the share of them that have slid off.
+     */
+    slate: { unit: [0.3, 0.2], joint: 0.006, lap: 0.02, ragged: 0.018, tilt: 0.14, shade: 0.34, recess: 0.45, gone: 0.009 },
     /** What mud brick is of the colour of the mud coat over it. */
     tone: [0.82, 0.79, 0.76],
     coat: {

@@ -1,7 +1,8 @@
 /**
- * wgsl/celWall.ts — What stands proud on a wall and what has gone from it: brick laid
- * in courses, and a coat of mud, limewash, plaster or render broken away from what it was
- * laid on, with the depth of both.
+ * wgsl/celWall.ts — What stands proud on a wall, a beam or a roof and what has gone from
+ * it: brick laid in courses; a coat of mud, limewash, plaster or render broken away from
+ * what it was laid on; timber's planks, cuts and splits; slate lapped on slate; with the
+ * depth of each.
  * Owns: `CEL_WALL` (the chunk `celWall` in `WGSL_CHUNKS`), one function,
  * `wallRelief(n, kind, backing)`, which hands back the normal the light is to see, what the
  * surface's colour is changed for and multiplied by, how much of the key reaches it and
@@ -16,13 +17,16 @@
  * says is in front; how far a look goes in is `reliefMarch`'s, the Ground relief setting.
  * The geometry's facet still owns every shadow lookup: this is a fiction laid over it.
  * Never: samples a texture (the ground's variant is at the sixteen a stage may bind, and
- * the world's one short of it); moves a silhouette; is asked about a level face.
+ * the world's one short of it); moves a silhouette; is asked about a level face, but a
+ * boarded one.
  * Contract: `docs/rendering.md`, "The walls' relief".
  */
 import { CONFIG } from "../../config";
+import { PAINT_PLANKED } from "../../world/paintLayout";
 import { BACKINGS, SURFACE_KINDS, type Backing } from "../../world/surfaceKinds";
 
 const R = CONFIG.graphics.wallRelief;
+const T = R.timber;
 /** The slope a coat's noise has at a broken edge, on the whole: what turns it into metres. */
 const EDGE_SLOPE = 0.7;
 const f = (v: number): string => v.toFixed(5);
@@ -108,15 +112,21 @@ struct Laid {
   lit: f32,
 }
 
-// Units laid in courses, every other one a half along, with the joints between them SLOTS
+// Every other course half a unit along.
+fn halfBond(y: f32, high: f32) -> f32 {
+  let row = floor(y / high);
+  return 0.5 * (row - 2.0 * floor(row * 0.5));
+}
+
+// Units laid in courses, each row \`slip\` of a unit along, with the joints between them SLOTS
 // \`deep\` metres back and here and there a unit whose own face is gone. \`eye\` is how far
 // along and up the wall a look travels for a metre it goes in, \`sun\` how far for a metre back
 // out toward the light. A slot's walls are straight, so where either ray meets one is
 // worked out and not marched for.
-fn laid(p: vec2f, foot: vec2f, unit: vec2f, joint: f32, arris: f32, tilt: f32, shade: f32,
+fn laid(p: vec2f, slip: f32, foot: vec2f, unit: vec2f, joint: f32, arris: f32, tilt: f32, shade: f32,
   deep: f32, sunk: f32, hole: f32, eye: vec2f, sun: vec2f) -> Laid {
   let row = floor(p.y / unit.y);
-  let x = p.x / unit.x + 0.5 * (row - 2.0 * floor(row * 0.5));
+  let x = p.x / unit.x + slip;
   let col = floor(x);
   let at = vec2f(x - col, p.y / unit.y - row);
   // Metres in from the unit's own edge, along and up.
@@ -190,12 +200,105 @@ fn coatDeep(coat: vec3f, thick: f32) -> f32 {
   return clamp(-coatOver(coat) / (thick * ${f(R.coat.batter)}), 0.0, 1.0);
 }
 
+// Wood: a boarded face is planks with a gap between each two; a beam has its arrises
+// eased, an adze's cuts down it and splits along its grain.
+fn timbered(p: vec2f, foot: vec2f, eye: vec2f, sun: vec2f) -> Laid {
+  let reach = max(foot.x, foot.y);
+  var out = Laid(vec2f(0.0), 1.0, 0.0, 1.0);
+  var grain = p;
+  if (p.y > ${f(PAINT_PLANKED * 0.9)}) {
+    let up = p.y - ${f(PAINT_PLANKED)};
+    let plank = floor(up / PLANK.x);
+    let own = plankOwn(plank);
+    out = laid(vec2f(p.x, up), own * 7.0 / PLANK.y, foot, PLANK.yx, ${[T.plank.joint, T.plank.arris, T.plank.tilt, T.plank.shade, T.plank.deep, T.plank.sunk, T.plank.hole].map(f).join(", ")}, eye, sun);
+    grain = vec2f(p.x + own * 31.0, up);
+  } else {
+    // In from the one long edge, and from the other.
+    let near = p.y - BOARD_STRIDE * floor(p.y / BOARD_STRIDE);
+    let far = fragmentInputs.vWall - near;
+    let ease = min(${f(T.arris)}, fragmentInputs.vWall * 0.2);
+    let held = 1.0 - smoothstep(0.6, 1.8, foot.y / ease);
+    out.slope.y = (step(near, ease) - step(far, ease)) * 0.75 * held;
+  }
+  // The adze's cuts, which the light takes one at a time.
+  let hewn = vec2f(${f(1 / T.hewn[0])}, ${f(1 / T.hewn[1])});
+  let cut = 1.0 - smoothstep(0.12, 0.4, max(foot.x * hewn.x, foot.y * hewn.y));
+  if (cut > 0.0) {
+    let face = chipped(grain * hewn, 6.0);
+    out.slope += face.yz * vec2f(0.25, 1.0) * ${f(T.hew)} * cut;
+  }
+  // A split: one lane of the grain in some, its two sides running out to nothing.
+  let fine = 1.0 - smoothstep(0.5, 1.4, foot.y / ${f(T.split.wide)});
+  if (fine > 0.0) {
+    let lane = floor(grain.y / ${f(T.split.lane)});
+    let s = grain.x / ${f(T.split.run)} + variationHash(vec3f(lane, 21.0, 5.0));
+    let run = floor(s);
+    if (variationHash(vec3f(lane, run, 22.0)) < ${f(T.split.often)}) {
+      let u = s - run;
+      let kink = variationHash(vec3f(lane, run, 23.0));
+      let line = (lane + 0.3 + 0.4 * kink) * ${f(T.split.lane)} + (abs(fract(u * 1.7 + kink) - 0.5) - 0.25) * 0.016;
+      let wide = ${f(T.split.wide * 0.5)} * clamp(u * (1.0 - u) * 5.0, 0.0, 1.0);
+      let off = grain.y - line;
+      let gap = clamp((wide - abs(off)) / foot.y + 0.5, 0.0, 1.0) * step(1e-5, wide) * fine;
+      out.tone *= 1.0 - ${f(T.split.dark)} * gap;
+      out.lit *= 1.0 - gap;
+      out.slope.y += sign(off) * 0.7 * step(abs(off), wide + 0.005) * (1.0 - gap) * step(4e-4, wide) * fine;
+    }
+  }
+  return out;
+}
+
+// Slate, each course lapped over the one below, so a face runs back as it goes up to where
+// the next one's foot stands over it.
+fn slated(p: vec2f, foot: vec2f, eye: vec2f, sun: vec2f) -> Laid {
+  let unit = ${v2(R.slate.unit)};
+  var row = floor(p.y / unit.y);
+  // Some hang lower than their course, so the one above may be here already.
+  let over = floor(p.x / unit.x + halfBond(p.y + unit.y, unit.y));
+  let hang = variationHash(vec3f(over, row + 1.0, 31.0));
+  var top = (row + 1.0) * unit.y - ${f(R.slate.ragged)} * hang * hang;
+  if (p.y >= top) {
+    row += 1.0;
+    top += unit.y;
+  }
+  let x = p.x / unit.x + 0.5 * (row - 2.0 * floor(row * 0.5));
+  let col = floor(x);
+  let own = vec3f(
+    variationHash(vec3f(col, row, 32.0)), variationHash(vec3f(col, row, 33.0)), variationHash(vec3f(col, row, 34.0)));
+  let small = foot / unit;
+  let most = max(small.x, small.y);
+  let whole = 1.0 - smoothstep(0.25, 0.7, most);
+  let sharp = 1.0 - smoothstep(0.35, 0.8, small.y);
+  let f2 = max(foot, vec2f(1e-5));
+  var out = Laid((own.xy - 0.5) * ${f(R.slate.tilt)} * (1.0 - smoothstep(0.14, 0.42, most)), 1.0 + (own.z - 0.5) * ${f(R.slate.shade)} * whole, 0.0, 1.0);
+  // The side of it, and the foot of the slate above as a look from below meets it.
+  let e = (0.5 - abs(x - col - 0.5)) * unit.x;
+  let beside = mix(clamp((${f(R.slate.joint * 0.5)} - e) / f2.x + 0.5, 0.0, 1.0), ${f(R.slate.joint / R.slate.unit[0])}, smoothstep(0.35, 0.8, small.x));
+  let below = top - p.y;
+  let rise = clamp(${f(R.slate.lap)} * max(eye.y, 0.0), 0.0, unit.y * 0.5);
+  let butt = mix(clamp((rise - below) / f2.y + 0.5, 0.0, 1.0) * step(1e-4, rise), rise / unit.y, 1.0 - sharp);
+  // What that foot shades, and the dark line under it whichever way the light is.
+  let shade = clamp(${f(R.slate.lap)} * max(sun.y, 0.0) + rise, 0.0, unit.y);
+  out.lit = 1.0 - (1.0 - butt) * mix(clamp((shade - below) / f2.y + 0.5, 0.0, 1.0) * step(1e-4, shade - rise), (shade - rise) / unit.y, 1.0 - sharp);
+  let line = mix(clamp((rise + 0.008 - below) / f2.y + 0.5, 0.0, 1.0), (rise + 0.008) / unit.y, 1.0 - sharp) * (1.0 - butt);
+  out.seam = max(beside, line);
+  out.slope = mix(out.slope, vec2f(0.0, 1.8 * sharp), butt);
+  // One slid off: what it lay on, in the dark.
+  if (variationHash(vec3f(col, row, 35.0)) < ${f(R.slate.gone)}) {
+    out.tone *= 1.0 - 0.6 * whole;
+    out.lit *= 1.0 - 0.7 * whole;
+  }
+  return out;
+}
+
 fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
   var out = WallRelief(n, vec4f(0.0), vec3f(1.0), 1.0, 1.0);
   let brick = kind == ${SURFACE_KINDS.indexOf("brick")}u;
   // Under a coat of its own mud a brick is that mud's colour, whatever it is on this house.
   let mud = kind == ${SURFACE_KINDS.indexOf("mud")}u;
-  if (!(brick || backing > 0u) || fragmentInputs.vWall <= 0.0) {
+  let timber = kind == ${SURFACE_KINDS.indexOf("timber")}u;
+  let slate = kind == ${SURFACE_KINDS.indexOf("slate")}u;
+  if (!(brick || timber || slate || backing > 0u) || fragmentInputs.vWall <= 0.0) {
     return out;
   }
   let p = fragmentInputs.vPaint;
@@ -205,10 +308,20 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
   let foot = vec2f(length(vec2f(gx.x, gy.x)), length(vec2f(gx.y, gy.y)));
   let reach = max(foot.x, foot.y);
   // The wall's own two ways in the world: along it, level, and up it.
-  let level = normalize(vec3f(-n.z, 0.0, n.x));
+  let px = dpdx(fragmentInputs.vPosW);
+  let py = dpdy(fragmentInputs.vPosW);
+  let level = normalize(vec3f(-n.z, 0.0, n.x) + vec3f(0.0, 0.0, 1e-6));
   let rise = cross(level, n);
-  let along = level * select(-1.0, 1.0, dot(level, dpdx(fragmentInputs.vPosW)) * gx.x + dot(level, dpdy(fragmentInputs.vPosW)) * gy.x >= 0.0);
-  let up = rise * select(-1.0, 1.0, rise.y >= 0.0);
+  var along = level * select(-1.0, 1.0, dot(level, px) * gx.x + dot(level, py) * gy.x >= 0.0);
+  var up = rise * select(-1.0, 1.0, rise.y >= 0.0);
+  if (timber) {
+    // A board runs whichever way it was cut: the ways its own metres grow.
+    let r1 = cross(py, n);
+    let r2 = cross(n, px);
+    let turn = select(-1.0, 1.0, dot(px, r1) >= 0.0);
+    along = normalize((r1 * gx.x + r2 * gy.x) * turn + n * 1e-9);
+    up = normalize((r1 * gx.y + r2 * gy.y) * turn + n * 1e-9);
+  }
   // The look into the wall and the light back out of it, over the wall for a metre of depth.
   // Both are held short of a graze, where either would run the length of the street.
   let v = normalize(uniforms.camPos - fragmentInputs.vPosW);
@@ -218,10 +331,26 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
 
   if (brick) {
     let eye = look * (1.0 - smoothstep(${f(R.brick.joint * 0.5)}, ${f(R.brick.joint * 1.5)}, reach));
-    let face = laid(p, foot, ${v2(R.brick.unit)}, ${f(R.brick.joint)}, ${f(R.brick.arris)}, ${f(R.brick.tilt)}, ${f(R.brick.shade)},
+    let face = laid(p, halfBond(p.y, ${f(R.brick.unit[1])}), foot, ${v2(R.brick.unit)}, ${f(R.brick.joint)}, ${f(R.brick.arris)}, ${f(R.brick.tilt)}, ${f(R.brick.shade)},
       ${f(R.brick.deep)}, ${f(R.brick.sunk)}, ${f(R.brick.hole)}, eye, sun);
     out.n = normalize(n - along * face.slope.x - up * face.slope.y);
     out.tone = vec3f(face.tone * (1.0 - ${f(R.brick.recess)} * face.seam));
+    out.lit = face.lit;
+    out.marks = 1.0 - face.seam;
+    return out;
+  }
+
+  if (timber || slate) {
+    var face: Laid;
+    var dark = ${f(T.plank.recess)};
+    if (timber) {
+      face = timbered(p, foot, look * (1.0 - smoothstep(${f(T.plank.joint * 0.5)}, ${f(T.plank.joint * 1.5)}, reach)), sun);
+    } else {
+      face = slated(p, foot, look * (1.0 - smoothstep(${f(R.slate.lap)}, ${f(R.slate.lap * 3)}, reach)), sun);
+      dark = ${f(R.slate.recess)};
+    }
+    out.n = normalize(n - along * face.slope.x - up * face.slope.y);
+    out.tone = vec3f(face.tone * (1.0 - dark * face.seam));
     out.lit = face.lit;
     out.marks = 1.0 - face.seam;
     return out;
@@ -302,7 +431,7 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
     return out;
   }
   let backEye = look * (1.0 - smoothstep(back.joint * 0.5, back.joint * 1.5, reach));
-  let face = laid(q, foot, back.unit, back.joint, back.arris, back.tilt, back.shade, back.deep, back.sunk, back.hole, backEye, sun);
+  let face = laid(q, halfBond(q.y, back.unit.y), foot, back.unit, back.joint, back.arris, back.tilt, back.shade, back.deep, back.sunk, back.hole, backEye, sun);
   // Close in under the edge it sees less of the sky.
   let under = smoothstep(-0.5, 0.5, (coatOver(hit) + back.thick * 1.3) / max(reach, 1e-5));
   out.n = normalize(n - (along * face.slope.x + up * face.slope.y) * bare);

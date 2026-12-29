@@ -632,11 +632,11 @@ everything else `uv` is the PAINTWORK's.**
 (`world/surfaceKinds.ts`, `paintTiles.ts`, `paintLayout.ts`): a new world hex
 owes a row in that table or stays flat, and two materials sharing a hex share
 its marks. What is carried says its own kind (`KIT_SURFACES`,
-`ViewSegment.surface`), and **the accent never has marks**. **Brick, mud
-and plaster have RELIEF, and depth** (`wgsl/celWall.ts`), carved INTO the sheet and never proud
+`ViewSegment.surface`), and **the accent never has marks**. **Brick, mud,
+plaster, timber and slate have RELIEF, and depth** (`wgsl/celWall.ts`), carved INTO the sheet and never proud
 of it, and **a coat's colour also says what is BEHIND it** (`BACKINGS`): a new plaster hex
-owes a row there or never breaks. `paintLayout` writes each wall's breadth into `uv2.y`
-after the merge, 0 being "no wall", so that half of `uv2` is spoken for.
+owes a row there or never breaks. `paintLayout` writes each wall's or board's breadth into
+`uv2.y` after the merge, 0 being "none", so that half of `uv2` is spoken for.
 
 **The frame's ALPHA CHANNEL is TRANSLUCENT COVERAGE, and every shader in the
 tree owes it.** Everything opaque writes **0** (`CelShader`'s `opaqueAlpha`),

@@ -28,6 +28,8 @@
  *   gathered back into the wall they were cut from — one plane, edge to edge — and
  *   laid from that wall's left end, in a stretch of `uv.x` no other wall near it has, so
  *   that what has broken off it is its own and starts at its corners.
+ * - **A board knows its own edges** (`BOARD_STRIDE`), and a slope of slate is coursed from
+ *   its own eave. Both say how broad they are in `uv2.y`, as a wall does.
  *
  * Never: reads a material or a colour but through the kinds it is handed.
  * Contract: `docs/rendering.md`, "The paintwork" and "The walls' relief".
@@ -48,6 +50,7 @@ export const PAINT_PLANKED = 1000;
 const WIDEST_BOARD = 0.42;
 
 const TIMBER = SURFACE_KINDS.indexOf("timber");
+const SLATE = SURFACE_KINDS.indexOf("slate");
 
 /**
  * Metres of `uv.x` a wall has to itself: its left end is at a multiple of this. A whole
@@ -56,6 +59,17 @@ const TIMBER = SURFACE_KINDS.indexOf("timber");
 export const WALL_STRIDE = 64.8;
 /** How many such stretches there are. More and a float32 cannot say where a pixel is in one. */
 const STRETCHES = 16;
+/**
+ * Metres of `uv.y` a board has to itself, one of its long edges at the foot of them, so the
+ * shader finds both: more than the widest board, and no divisor of the grain's own tile, so
+ * two boards seldom wear one stretch of it.
+ */
+export const BOARD_STRIDE = 0.62;
+/** How many such stretches there are. */
+const BOARD_STRETCHES = 60;
+/** The least a face of slate is, metres along and up, to be laid in courses; and how nearly level is a deck and no roof. */
+const LEAST_SLATED = [0.6, 0.4] as const;
+const LEVEL = 0.985;
 /** Metres past which a wall does not fit a stretch: it is laid in world metres, as any other face, and its ends are not looked for. */
 export const LONGEST_WALL = 60;
 
@@ -125,7 +139,7 @@ export function layPaint(parts: Iterable<Part>, kindOf: ArrayLike<number>): numb
       const kind = kindOf[Math.round(uvs2[lo * 2])] ?? 0;
       if (kind === 0) continue;
       laid += hi - lo + 1;
-      const plane = layRun(P, I, uv, first, t, lo, hi, kind);
+      const plane = layRun(P, I, uv, uvs2, first, t, lo, hi, kind);
       if (plane === null) continue;
       let s0 = Infinity;
       let s1 = -Infinity;
@@ -212,6 +226,7 @@ function layRun(
   P: ArrayLike<number>,
   I: ArrayLike<number>,
   uv: Float32Array,
+  uv2: WallFace["uv2"],
   first: number,
   end: number,
   lo: number,
@@ -314,7 +329,11 @@ function layRun(
 
   let s0 = 0;
   let r0 = 0;
-  if (board) {
+  /** What `uv2.y` says of it: a board's breadth, or a slated slope's. */
+  let broad = 0;
+  // A triangle is wound against the way it faces, so what looks up has `ny` under 0.
+  const slated = kind === SLATE && ny < 0.05 && ny > -LEVEL;
+  if (board || slated) {
     let minS = Infinity;
     let maxS = -Infinity;
     let minR = Infinity;
@@ -330,17 +349,27 @@ function layRun(
       if (r < minR) minR = r;
       if (r > maxR) maxR = r;
     }
-    const planked = Math.min(maxS - minS, maxR - minR) > WIDEST_BOARD;
+    if (slated) {
+      // Coursed from its own eave.
+      r0 = minR;
+      if (maxS - minS >= LEAST_SLATED[0] && maxR - minR >= LEAST_SLATED[1]) broad = maxS - minS;
+    }
+    const narrow = Math.min(maxS - minS, maxR - minR);
+    const planked = narrow > WIDEST_BOARD;
     // Boards stand up a wall; and a flat face of many triangles, which had no edge
     // to read, runs the longer way.
-    if (planked && Math.abs(ny) < 0.5 ? Math.abs(ry) > Math.abs(sy) : maxR - minR > maxS - minS) {
+    if (board && (planked && Math.abs(ny) < 0.5 ? Math.abs(ry) > Math.abs(sy) : maxR - minR > maxS - minS)) {
       [sx, sy, sz, rx, ry, rz] = [rx, ry, rz, sx, sy, sz];
       [minS, minR] = [minR, minS];
     }
     const [a, b, c] = [Math.round(minS * 10), Math.round(minR * 10), Math.round((nx + ny * 3 + nz * 9) * 8)];
-    s0 = minS - 40 * hash(a, b, c);
-    r0 = planked ? minR - PAINT_PLANKED : minR - 40 * hash(b, c, a);
+    if (board) {
+      s0 = minS - 40 * hash(a, b, c);
+      r0 = minR - (planked ? PAINT_PLANKED : BOARD_STRIDE * Math.floor(hash(b, c, a) * BOARD_STRETCHES));
+      broad = narrow;
+    }
   }
+  if (broad > 0) for (let v = lo; v <= hi; v++) uv2[v * 2 + 1] = broad;
   for (let v = lo; v <= hi; v++) {
     const x = P[v * 3];
     const y = P[v * 3 + 1];

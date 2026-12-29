@@ -40,6 +40,7 @@ export const PAINT_METRES: Record<PaintedKind, readonly [number, number]> = {
   metal: [1.6, 1.6],
   thatch: [1.6, 1.6],
   tile: [1.6, 1.6],
+  slate: [1.6, 1.6],
   bark: [1.2, 2.4],
   cloth: [0.8, 0.8],
   canvas: [0.64, 0.64],
@@ -54,7 +55,7 @@ export const PAINT_METRES: Record<PaintedKind, readonly [number, number]> = {
  * run on.
  */
 export const LOOSE_TILES: ReadonlySet<PaintedKind> = new Set([
-  "plaster", "stone", "mud", "clay", "metal", "tile", "cloth", "leather", "gunmetal", "polymer",
+  "plaster", "stone", "mud", "clay", "metal", "tile", "slate", "cloth", "leather", "gunmetal", "polymer",
 ] as const);
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -226,6 +227,19 @@ function mud(t: Tile): void {
   t.chip(x, y, 0.13, DARK, 1.6, 0.2);
   t.chip(x + 0.2, y - 0.09, 0.045, DARK, 1.4);
   t.pen([[x - 0.2, y + 0.04], [x - 0.1, y + 0.125], [x + 0.06, y + 0.14], [x + 0.2, y + 0.1]], 0.015);
+}
+
+/** Slate and fired tile: a face scaled off here, a corner gone there, lichen. */
+function scaled(t: Tile): void {
+  for (const [x, y] of places(t, 4, 5)) {
+    const ink = t.rnd() < 0.55 ? LIGHT : DARK;
+    t.chip(x, y, t.between(0.02, 0.05), ink, t.between(1.3, 2.2), t.between(-0.4, 0.4));
+    if (t.rnd() < 0.45) for (let i = 0; i < 3; i++) t.chip(x + t.between(-0.08, 0.08), y + t.between(-0.08, 0.08), t.between(0.007, 0.013), ink, 1.1);
+  }
+  for (let i = 0; i < 6; i++) {
+    const [x, y] = [t.between(0, t.w), t.between(0, t.h)];
+    t.pen([[x, y], [x + 0.05, y + t.between(-0.02, 0.02)], [x + t.between(0.09, 0.15), y + t.between(-0.04, 0.04)]], 0.0065);
+  }
 }
 
 const PAINTERS: Record<PaintedKind, (t: Tile) => void> = {
@@ -413,18 +427,8 @@ const PAINTERS: Record<PaintedKind, (t: Tile) => void> = {
     }
   },
 
-  // Slate and fired tile: a face scaled off here, a corner gone there, lichen.
-  tile(t) {
-    for (const [x, y] of places(t, 4, 5)) {
-      const ink = t.rnd() < 0.55 ? LIGHT : DARK;
-      t.chip(x, y, t.between(0.02, 0.05), ink, t.between(1.3, 2.2), t.between(-0.4, 0.4));
-      if (t.rnd() < 0.45) for (let i = 0; i < 3; i++) t.chip(x + t.between(-0.08, 0.08), y + t.between(-0.08, 0.08), t.between(0.007, 0.013), ink, 1.1);
-    }
-    for (let i = 0; i < 6; i++) {
-      const [x, y] = [t.between(0, t.w), t.between(0, t.h)];
-      t.pen([[x, y], [x + 0.05, y + t.between(-0.02, 0.02)], [x + t.between(0.09, 0.15), y + t.between(-0.04, 0.04)]], 0.0065);
-    }
-  },
+  tile: scaled,
+  slate: scaled,
 
   // Furrows up the trunk that open, close and fork, a ridge lit beside each.
   bark(t) {
