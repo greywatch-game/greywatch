@@ -1074,10 +1074,10 @@ src/
                         #   handguard to the hider, flared magwell ahead of
                         #   the guard, slim 9mm magazine, and SIG's long
                         #   minimalist folding stock (reference-media/smg.png)
-    DmrModel.ts         # Semi-auto marksman rifle, an HK G28 / M110A1 drawn
-                        #   from photos in the rifle's design language — long
-                        #   slotted handguard, exposed buffer tube, tall stock
-                        #   with a cheek flap, windowed straight magazine
+    DmrModel.ts         # Semi-auto marksman rifle, an HK G28 measured off
+                        #   the maker's side-on photos — long octagonal
+                        #   handguard with clip-on panels, shallow lower, black
+                        #   magazine, cheek saddle on a sliding stock
     SniperModel.ts      # Bolt-action sniper rifle, an Accuracy International
                         #   AXMC drawn from photos in the rifle's design
                         #   language — an action wrapped around the BORE, a

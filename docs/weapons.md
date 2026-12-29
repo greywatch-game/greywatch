@@ -126,7 +126,7 @@ fitted and moved is ["The hand"](#the-hand).
     | rifle, SCAR-H, 16" | 993 | 969 |
     | carbine, FAMAS F1 | 760 | 757 |
     | SMG, MPX, 8" | 649 | 654 |
-    | DMR, G28 | 1092 | 1082 |
+    | DMR, G28 | 994 | 965-1080, by the stock |
     | bolt gun, AXMC, .308, 24" | 1149 | 1168 |
     | LMG, M249 | 1034 | 1035 |
     | pistol, M45A1 | 220 | 216 |
@@ -1355,8 +1355,9 @@ and its magazine, before any optic. So the parts list a finish is handed is the
 weapon and nothing else: an optic on a rail is a separate piece of kit and
 stays black on a chrome carbine, the way one does. Two groups are out of scope
 for their own reasons: **BRASS** has no key in the table at all, because the
-LMG's exposed belt and the rounds seen through the DMR's magazine window are
-ammunition rather than weapon and stay cartridge-coloured under every scheme; and the emissive reticle never went through `collect` in the
+LMG's exposed belt is ammunition rather than weapon and stays
+cartridge-coloured under every scheme (the DMR's black magazine and bipod
+are a PAINTED group, which no finish reaches either); and the emissive reticle never went through `collect` in the
 first place.
 
 The repaint itself is a handful of material-pointer writes over shared cached
@@ -2511,8 +2512,9 @@ are bounded by the optics rather than the receiver: the scope's cone reaches the
 rail's ribs at about z = 0.61 and the holo's reaches the FOLDED front iron leaf at
 about z = 0.53, which is why the DMR's rail stops where it does and why its front
 iron station sits no further out than the rifle's despite a longer receiver. The
-extra sight radius a marksman rifle wants comes out of the rear station instead;
-`DmrModel.ts`'s `MOUNT` documents both.
+rear station has none to give either: the G28's receiver ends where it stands,
+so the two rifles have the same sight radius. `DmrModel.ts`'s `MOUNT` documents
+both.
 
 **The carbine is that constraint answered by the layout rather than paid for.**
 It is a FAMAS, drawn from photographs of the F1 and the G2, and a FAMAS carries
@@ -2599,8 +2601,8 @@ an aperture is meant to be the weapon.
 heights are.** An aperture's eye relief is over half a receiver's length, so the eye
 sits BEHIND the butt and everything on a stock stands in the one part of the picture
 there is no looking around. `optics.ts` exports `ironSightFloor` — the underside of
-the cone from the eye to the rear ring's bore — and `DmrModel` derives its comb from
-it, with the butt and spine hung off the comb. A cheek riser over that line does not
+the cone from the eye to the rear ring's bore — and `DmrModel` holds its cheek
+saddle under it. A cheek riser over that line does not
 clip the sight picture, it *is* the sight picture, which is what the DMR shipped
 with; a comb is adjustable precisely because irons and glass want different heights,
 and this is it at the bottom of its travel. Forward of the rear station the cone
@@ -2768,7 +2770,11 @@ under the dovetail's flare, so the helper stands separate teeth on a narrow
 spine, each gap a real depth step the ink draws. It faces any of four ways,
 so a weapon's side and bottom rails are the same call as its top one.
 
-Three habits make the difference and each is cheap. **Draw the side view
+Four habits make the difference and each is cheap. **Draw the END view too, for
+anything that runs the length of the gun**: a `slab` on a pivot turned a quarter
+about y is a section run along the bore (`DmrModel`'s `run`), and an octagon with
+its diagonals cut away puts eight long lines on a handguard that a chamfered slab
+gives two. **Draw the side view
 first**, the way a gun is drawn on paper — a profile point costs nothing and a
 slope is what a box cannot give. **State a grip by its two FACES**
 (`spanRing(y, w, front, back)`) rather than a centre and a depth, because a
@@ -2805,6 +2811,47 @@ its profile or the inset outline folds through itself, and every bevel is two
 crease strokes for `CelInk` — at the near band's weight that is a fine line
 inside the contour, which is the hand-drawn read; do not bevel parts so small
 the two strokes merge into a smudge.
+
+### The marksman rifle
+
+**It is a G28 measured off Heckler & Koch's own side-on photographs** (the
+product pictures of the G28E2, the G28 Patrol and the G28Z), and the measuring is
+the point. A photograph of a rifle with a Picatinny rail carries its own ruler:
+the slots are 10 mm apart, so counting pixels between them scales the whole
+picture. The three agree on the receiver to 2 mm (239, 241, 243), and the shortest
+the maker quotes for the rifle, 965 mm, is what the G28Z's photograph measures.
+
+The model before it was 1092 mm against a quoted 1082, and was wrong everywhere
+that number does not look:
+
+| | was | the photograph |
+| --- | --- | --- |
+| trigger to muzzle | 759 mm | 631 |
+| rail to the bottom of the grip | 255 mm | 197 |
+| the well, under the receiver's split | 102 mm | 55 at the front, 63 at the back |
+| the magazine below the well | 141 mm | 82 at the front, 89 at the back |
+| the magazine, front to back | 74 mm | 81 |
+| the rail, across | 43 mm | 21 |
+
+A gun drawn from memory hangs too DEEP under the bore, and that is what a player
+calls cartoony before they can say why. **Hold a weapon's heights to a
+photograph as well as its length**: rail to split, split to the well's mouth, the
+trigger's face, the heel of the grip, the magazine's floor.
+
+- **The stock is drawn out 30 mm** (`STOCK_OUT`), so the length above is a rifle
+  between its two quoted ones, and it is the first number to move if the hold ever
+  wants to.
+- **The rail is 24 mm across, not 21**, because the irons' and the optics' clamps
+  are 24 and overhang anything narrower. Its teeth are at the real 10 mm pitch.
+- **The magazine and the bipod are plain black on every finish**
+  (`WeaponBuild.paint`), and the magazine's detail is relief: a frame, a spine and grip ribs. HK's own is clear plastic, and
+  it was drawn that way with the rounds showing through; an opaque cel surface
+  cannot be seen into, so they read as brass bars painted on a box.
+- **Steel is kept off anything bigger than a trigger.** The buffer tube in
+  `METAL` was a bright pipe in the middle of the hip view, and black pins became
+  a scatter of white dots.
+- **Nothing on it stands above the rail forward of the optic**, the front cover
+  included: past z = 0.57 even the rail's own height is in the scope's cone.
 
 `RifleModel.buildRifle()` merges its static parts into one mesh per colour
 (BODY/POLYMER/METAL/RUBBER/BRASS) — that merge is what makes the outline pass draw
@@ -2891,8 +2938,8 @@ SHAPE** — the skeletonised stock, the chassis flank, the bare tube — and a
 finish is not the place to say it a second time.
 
 **A colour group is free where it is unused, which is why BRASS is one.** `merge`
-skips a group with nothing in it, so the LMG's exposed belt and the DMR's
-windowed rounds cost the weapons without any nothing at all — and brass has to
+skips a group with nothing in it, so the LMG's exposed belt costs the weapons
+without one nothing at all — and brass has to
 be its own group rather than METAL,
 because brass is the one thing on a weapon that is not part of the weapon and
 merged into the fittings it would come out steel-coloured and steel-glossy along
