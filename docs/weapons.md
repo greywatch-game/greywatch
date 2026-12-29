@@ -127,7 +127,7 @@ fitted and moved is ["The hand"](#the-hand).
     | carbine, FAMAS F1 | 760 | 757 |
     | SMG, MPX, 8" | 649 | 654 |
     | DMR, G28 | 994 | 965-1080, by the stock |
-    | bolt gun, AXMC, .308, 24" | 1149 | 1168 |
+    | bolt gun, AXMC, .308, 24" | 1137 | 1107-1174, by the butt |
     | LMG, M249 | 1034 | 1035 |
     | pistol, M45A1 | 220 | 216 |
     | launcher, RPG-7, unloaded | 950 | 950 |
@@ -2585,6 +2585,17 @@ the weapon — the barrel comes off a machine gun, and nothing that is lifted aw
 mid-fight may carry the optic — which is the same bargain the carbine's handle
 struck: the constraint answered by the layout instead of paid for.
 
+**A MUZZLE can break it too, and there the part is put away rather than moved.**
+The bolt gun's bore is 31 mm under its rail and its brake is 87 cm ahead of the
+eye, so the brake stands in the foot of the 3.5x, the 6x, the prism and the green
+dot. Every way out by shape is a lie about the rifle: a scope 12 mm higher, a bore
+12 mm lower, or a barrel 10 cm shorter with a thinner brake on it. But a real scope is focused so far past its own
+muzzle that it never shows one, so the brake is a joint of its own
+(`WeaponParts.muzzleDevice`) and `ViewModel` switches it off once the aim is
+`viewmodel.glassSettled` of the way up behind anything over `adsMagReference`. By
+then the tube's picture is the only place it was in. The irons, the holo and the
+reflex keep it: it is in neither window, and under a post it is the weapon.
+
 **Read from the optic's side, that is one constraint and `RAIL_REACH` is it: how
 high a sight is carried and how wide its picture is are ONE decision, not two.**
 A view cone spreads with distance and the longest rail here (the DMR's, to
@@ -2853,6 +2864,50 @@ trigger's face, the heel of the grip, the magazine's floor.
 - **Nothing on it stands above the rail forward of the optic**, the front cover
   included: past z = 0.57 even the rail's own height is in the scope's cone.
 
+### The sniper rifle
+
+**It is an AXMC in .308 with the 24 inch barrel, measured the same way**, off a
+square-on photograph of the Dutch army's AX338 (the same chassis, action and
+forend) and the maker's own pictures of the chassis. Levelled by 1.6 degrees and
+scaled off its rail slots, the photograph gives 183 mm from the rail to the heel
+of the grip where Accuracy International's datasheet says the rifle is 185 tall.
+The model is 182, and 102 across the bolt handle against a quoted 100. The barrel
+is the one part not in the picture: the photographed one is the 27 inch, so
+everything past the forend's nose is 76 mm nearer.
+
+The model before it was 1149 mm against a quoted 1168, and was the DMR's mistake
+again, only worse:
+
+| | was | the photograph |
+| --- | --- | --- |
+| rail to the bore | 49 mm | 31 |
+| rail to the bottom of the grip | 268 mm | 183 |
+| rail to the mouth of the well | 163 mm | 94 at the front, 114 at the back |
+| the magazine below the well | 59 mm | 43 at the front, 36 at the back |
+| the forend, top to bottom | 74 mm | 42 |
+| the barrel, across | 31-36 mm | 21 |
+| the rail, across | 41 mm | 21 |
+
+- **The rail starts at the back of the action and not over the bolt.** The old one
+  ran 9 cm further back on a bridge of its own; the real shroud stands in the open.
+  That puts the rear iron at -0.1, ahead of the bolt.
+- **The port is cut through the wall and the bolt lies in it**, on the bolt's own
+  joint, so a drawn bolt leaves the port empty. Nothing static may be drawn in it.
+- **The bolt turns 60 degrees, AI's own throw**, from 30 below the horizontal to 30
+  above (`BOLT_REST` and `cycle.liftTurn`, a pair). The handle was drawn at 20
+  below and oversized, because at 40 the knob was lost against a chassis too deep
+  and too wide; on the real section, at the real length, it stands clear.
+- **The support hand has the chassis's own forend grip in it.** Round the bare
+  octagon ahead of that the fingertips come up over the rail and into every scope.
+- **The magazine is held at 0.052** (`reload.styles.bolt.grip`), not the rifles'
+  0.066: so little of it shows that the palm was up inside the chassis. Any lower
+  and the thumb has nothing to lie on.
+- **The magazine, the bipod and the brake are black and the bolt is dark steel on
+  every finish.** In `METAL` the bolt was a white tube in the port on the kit
+  stage. The bipod is the DMR's, one builder for the two (`entities/bipod.ts`).
+- **The deck stops with the teeth at 0.565**, and the forend's own top flat carries
+  on, because even 7 mm under the rail it is close to a scope's cone.
+
 `RifleModel.buildRifle()` merges its static parts into one mesh per colour
 (BODY/POLYMER/METAL/RUBBER/BRASS) — that merge is what makes the outline pass draw
 one border per colour group instead of a black shell around every screw, and it is
@@ -2930,12 +2985,11 @@ kit. Photographed on the turntable in Voltage the chassis, handguard and stock
 clipped to white while the DMR standing beside it stayed teal. Nothing about
 the finishes was wrong; they were being asked to accent half a weapon.
 
-The four parts are `POLYMER` now, part for part as the DMR's
-`lower`/`handguard`/`stockTop`/`stockBottom`/`buttPlate`/`mag` are, which puts
-the sniper inside the kit's band on every group (BODY 39.7%, POLYMER 37.8%,
-METAL 17.3%, RUBBER 5.2%). **What is machined about that rifle is said in its
-SHAPE** — the skeletonised stock, the chassis flank, the bare tube — and a
-finish is not the place to say it a second time.
+The chassis, the forend and the stock are `POLYMER` now, and METAL is the rail's
+teeth, the trigger and the marking (BODY 17.2%, POLYMER 44.5%, METAL 3.4%, RUBBER
+17.9%; the other 17% is black or bolt steel on every finish). **What is machined about that rifle is said in its
+SHAPE** — the skeletonised stock, the sunk chassis panel, the drilled octagon — and
+a finish is not the place to say it a second time.
 
 **A colour group is free where it is unused, which is why BRASS is one.** `merge`
 skips a group with nothing in it, so the LMG's exposed belt costs the weapons

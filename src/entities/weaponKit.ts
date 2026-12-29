@@ -40,9 +40,9 @@
  *   faceted slab rings (`shell`) for exactly that reason.
  * - A colour absent from `SECTIONS` is silently never merged: anything handed
  *   to `collect` has to appear there, or have been named by `paint` first.
- *   `paint` is for what is no weapon's colour — an optic's housing, the DMR's
- *   black magazine and bipod — and a painted group is never a finish part, so no finish
- *   can reach it.
+ *   `paint` is for what is no weapon's colour — an optic's housing, a rifle's
+ *   black magazine and bipod — and a painted group is never a finish part, so no
+ *   finish can reach it.
  * - A colour group is also the unit a FINISH repaints, so `merge` records
  *   which group each merged mesh came from and `takeFinish` hands the list
  *   back at the seam between the weapon and its optics. What `collect`
@@ -90,6 +90,12 @@ export const RUBBER = "#15181d"; // the contact surfaces: butt pad, grip cap, fo
  * steel-glossy along with the rails.
  */
 export const BRASS = "#a8823a";
+/**
+ * What stays black whatever the rest of the weapon is finished in: a magazine, a
+ * folded bipod. NOT a colour group — a builder that uses it paints it first
+ * (`WeaponBuild.paint`), which is what keeps every finish off it.
+ */
+export const KIT_BLACK = "#181a1e";
 const RETICLE = "#ff3b30";
 
 /**
@@ -445,6 +451,15 @@ export interface WeaponParts {
    */
   slide?: Joint;
   /**
+   * The MUZZLE DEVICE, on a weapon whose barrel runs on into a magnified optic's
+   * cone: under a joint of its own, at identity, so `ViewModel` can put it away
+   * while the eye is settled behind the glass. A scope is focused a long way past
+   * its own muzzle and never shows it; drawn, it is a block standing at the foot
+   * of the picture. Nothing outside the tube can see it go, the sight's own body
+   * being in the way. Absent on every weapon whose rises already clear it.
+   */
+  muzzleDevice?: Joint;
+  /**
    * How this weapon is reloaded. Absent is a rifle's: held in the `rifle`
    * pose, with nothing done to the action — which is right for nothing in the
    * kit today and is the safe default for a weapon that has not said.
@@ -548,8 +563,8 @@ export class WeaponBuild {
    * Names a colour outside `SECTIONS` so `merge` will merge it, and returns the
    * colour so a builder can hold it as a constant. What it is FOR is what no
    * finish may repaint: the optics, each in a housing colour of its own so the
-   * kit's glass is not five tubes in the rifle's black, and the DMR's black
-   * magazine and bipod.
+   * kit's glass is not five tubes in the rifle's black, and what is black on a
+   * rifle of any colour (`KIT_BLACK`).
    *
    * A painted group is merged into one mesh per colour like any other, but it
    * is NOT a `FinishPart` — an optic is never repainted by a finish, and this

@@ -3347,3 +3347,21 @@ redraw forced every frame. If it is worth it, it is a rung over `high` and never
 For the sidestep, more turn is what is left (`legsTurn`, a crouch of its own), with the
 hips' yaw range (`RAGDOLL_LINKS`) as the bound. For the rest, a video from the front and the side of
 somebody doing each with a rifle's length in their hands.
+
+## 80. Aimed through a dot, the hand on the bolt is cut by the near plane
+
+**Status:** open. Found while the sniper was redrawn, and older than that.
+
+### What is measured
+
+An aimed cycle keeps the sight on the eye (`docs/weapons.md`, "The bolt cycle"), so the hand
+working the bolt passes beside the eye itself, nearer than `CameraSystem`'s 0.05 near plane, and
+is drawn open where it does. With the holo it is at the rear stop (phase 0.42), with the reflex,
+the green dot and the prism at the lift (0.2). The two scopes and the irons never show it. On
+the model before, the torn hand covered a third of the picture and part of the sight; the
+real handle is longer and lower, and what is left is a sliver in the bottom right corner.
+
+### How to settle it
+
+Switch the trigger arm off while its wrist is inside the near plane, or swing the elbow out over
+an aimed cycle. Either is a pop or a pose to be looked at in motion, at every sight.

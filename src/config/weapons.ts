@@ -978,7 +978,7 @@ export const weapons = {
     /** The slowest into the shoulder, a hair under the LMG's. */
     adsSpeedMult: 0.5,
     /** The butt in the shoulder (`rifle.hipZ`). */
-    hipZ: 0.03,
+    hipZ: 0.049,
     hipY: 0,
     hipYaw: 0,
     /**

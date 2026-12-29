@@ -1295,6 +1295,7 @@ export class ViewModel {
         rig.warhead.rotation.setAll(0);
         rig.warhead.enabled = true;
       }
+      if (rig.parts.muzzleDevice) rig.parts.muzzleDevice.enabled = true;
     }
     this.reloadPosed = false;
     this.wrote(this.body).rotation.setAll(0);
@@ -1512,6 +1513,8 @@ export class ViewModel {
     this.layerKick(p, t);
     this.layerAction(p, t);
     this.applyPose(t);
+    const device = rig.parts.muzzleDevice;
+    if (device) device.enabled = t < v.glassSettled || CONFIG.sights[this.sight.id].magnification <= v.adsMagReference;
     this.poseHands(dt, p, rig, throwing);
   }
 

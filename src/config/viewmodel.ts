@@ -50,6 +50,12 @@ export const viewmodel = {
    */
   adsNearest: 0.078,
   /**
+   * How far up the aim has to be before a weapon's muzzle device is put away
+   * behind a magnified optic (`WeaponParts.muzzleDevice`): the last sliver of the
+   * raise, by which time the tube's own picture is the only place it is in.
+   */
+  glassSettled: 0.97,
+  /**
    * The eye relief the additive pose (sway, bob, the kick) is authored for (m).
    * At a sight held nearer than this the same movement is a bigger angle, a
    * shift and a tilt alike, so both come down by the ratio
@@ -233,11 +239,14 @@ export const viewmodel = {
        * reach, and dry it is rolled back LEVEL to present that bolt — not past
        * it: rolled right-flank-up as far as the cycle rolls it, it swung from
        * one cant to the other across a quarter of a second, which read as the
-       * rifle being thrown rather than turned.
+       * rifle being thrown rather than turned. Its magazine shows
+       * barely 40 mm under the well, so it is held lower than a rifle's is, or
+       * the palm is up inside the chassis; any lower and the thumb has nothing
+       * to lie on.
        */
       bolt: {
         heft: 1.35,
-        grip: { up: 0.066, how: "round" },
+        grip: { up: 0.052, how: "round" },
         work: { pos: { x: -0.04, y: 0.03, z: -0.01 }, rot: { x: -0.03, y: -0.18, z: -0.5 } },
         sag: { pos: { x: 0, y: -0.012, z: 0 }, rot: { x: 0.06, y: 0.012, z: 0.05 } },
         meet: { pos: { x: -0.004, y: 0.008, z: 0.004 }, rot: { x: -0.04, y: -0.03, z: -0.07 } },
@@ -750,18 +759,16 @@ export const viewmodel = {
      * has to clear one, which is also why the model's shroud stands proud of
      * the tang far enough to still be visible at full travel.
      *
-     * `liftTurn` is 72 deg and it is the other half of a pair: `SniperModel`'s
-     * `BOLT_REST` hangs the handle 20 deg BELOW horizontal, so this takes it to
-     * 49 above — out of the chassis's outline at one end and clear of the
-     * scope's rings at the other, which is the arc that is actually visible on
-     * a rifle rolled right-flank-up for the cycle. Both numbers were moved
-     * together after a photograph: at the honest 45-degree rest angle the knob
-     * lives between the action's underside and the chassis's flank, and closed
-     * against open was a two-pixel difference on the one part of this weapon
-     * that exists to be watched moving.
+     * `liftTurn` is 60 deg, the throw Accuracy International cut the action for,
+     * and it is the other half of a pair: `SniperModel`'s `BOLT_REST` hangs the
+     * handle 30 deg BELOW horizontal, so this takes it to 30 above. Further up
+     * and the stem runs into the hood that carries the rail over it. The knob
+     * is far enough out from the bore to stand clear of the chassis at one end
+     * of that arc and of a scope's rings at the other, which is what makes the
+     * travel visible on a rifle rolled right-flank-up for the cycle.
      */
     draw: 0.09,
-    liftTurn: 1.25,
+    liftTurn: Math.PI / 3,
     /** The hand's trip back to the grip, once the handle is locked down. */
     handHome: [0.78, 0.93],
     /**
