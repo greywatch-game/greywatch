@@ -16,9 +16,9 @@
  * while the body was out of sight would leave that outcome to the camera.
  * Never: allocates per frame, or reads anything but what it is handed.
  */
-import { REST_POSE, type SoldierPose } from "./soldierPose";
+import { BLADE, REST_POSE, type SoldierPose } from "./soldierPose";
 import { PLAIN, type SoldierBuild } from "./soldierBuild";
-import { strideLength } from "./soldierGait";
+import { backing, legsTurn, strideLength } from "./soldierGait";
 
 /**
  * Rates, per second, for the exact-exponential smoothing below. Art constants
@@ -31,6 +31,10 @@ const READY_DOWN_RATE = 1.6;
 const CARRY_RATE = 7;
 /** How fast a body gets into a stride and out of one: a boot in the air when it stops comes down over a quarter of a second. */
 const GAIT_RATE = 11;
+/** How fast the legs come round to the way a body is going. */
+const TURN_RATE = 8;
+/** The furthest they go off the chest, radians, which is a rifle's blade off the look (`soldierPose.ts`): a back turns no further. */
+const TWIST_MOST = 1.3;
 /**
  * What a change of pace or direction does to a body, which is thrown the way it
  * is being PUSHED: forward into a start, back against a stop, into a turn. It is
@@ -90,6 +94,7 @@ export class SoldierMotion {
   private ready = 1;
   private carry = 0;
   private gait = 0;
+  private back = false;
 
   /** `build` is how this body moves that another does not: `PLAIN` for a simulation's. */
   constructor(private readonly build: SoldierBuild = PLAIN) {
@@ -105,7 +110,8 @@ export class SoldierMotion {
     this.vz = 0;
     this.heading = 0;
     this.fastX = this.fastZ = this.slowX = this.slowZ = 0;
-    this.pose.leanX = this.pose.leanZ = 0;
+    this.pose.leanX = this.pose.leanZ = this.pose.turn = 0;
+    this.back = false;
     this.shotAt = -1e9;
     this.shots = 0;
     this.reloadAt = -1e9;
@@ -157,7 +163,16 @@ export class SoldierMotion {
     const dist = Math.hypot(dx, dz);
     if (dist <= 0) return false;
     const was = Math.floor(this.phase / Math.PI);
-    this.phase += (2 * Math.PI * dist) / strideLength(this.speed, this.heading, this.pose.crouch, this.build.stride);
+    // Strides by the ground covered the way the legs are going. A body that
+    // reverses is braced against what it was doing until it has stopped doing
+    // it, and its eased pace goes through nothing on the way: counted then, the
+    // ground would spin its legs through strides a hand long.
+    const c = Math.cos(feetYaw);
+    const s = Math.sin(feetYaw);
+    const along = (this.vx * (dx * c - dz * s) + this.vz * (dx * s + dz * c)) / Math.max(this.speed * dist, 1e-9);
+    const strides = (dist * Math.max(0, Math.min(1, 2 * along)))
+      / strideLength(this.speed, this.heading - this.pose.turn, this.pose.crouch, this.build.stride);
+    this.phase += 2 * Math.PI * strides;
     return Math.floor(this.phase / Math.PI) !== was;
   }
 
@@ -245,6 +260,10 @@ export class SoldierMotion {
     p.moving = this.gait;
     p.speed = speed;
     p.heading = this.heading;
+    this.back = backing(this.heading, this.back);
+    const chest = twist + BLADE;
+    const turn = legsTurn(speed, this.heading, this.back) * this.gait;
+    p.turn += (Math.min(chest + TWIST_MOST, Math.max(chest - TWIST_MOST, turn)) - p.turn) * ease(TURN_RATE, dt);
     p.aim = aim;
     p.twist = twist;
     p.crouch = crouch;

@@ -1353,7 +1353,8 @@ src/
                         #   of eight speeds, on a soldier's leg
     soldierGait.ts      # Reading it: strideLength, and where both boots, the
                         #   hips and the pelvis are at a speed, a heading and a
-                        #   phase (strideAt); sideways, backward and crouched
+                        #   phase (strideAt); sideways, backward and crouched, and
+                        #   how far the legs turn to a heading (legsTurn)
     soldierBuild.ts     # How one soldier moves that the next does not: the
                         #   slot's build (buildOf), and PLAIN, a simulation's
     bootRoll.ts         # How a boot turns about its heel or its toe; no

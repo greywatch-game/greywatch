@@ -771,8 +771,8 @@ left the ground, hips that never turned, and a planted boot sliding at up to 0.9
 - **What is measured and what is not.** Walking (0.6 to 1.8 m/s) and running (2.5 to
   4.5) are averages over six walkers and six runners, 1,502 strides of the running. The sprint row is the
   3.5-to-4.5 change carried on to 7, at a sprinter's cadence and ground contact.
-  Backward is the forward row played in reverse, which is what walking backward is.
-  Sideways and crouched are made by hand (`evenly`, `LOW`). The recordings have no
+  Backward is the forward row played in reverse, which is what walking backward is,
+  shorter, lower and flatter. Sideways and crouched are made by hand (`evenly`, `LOW`). The recordings have no
   upper body in them: the chest's turn against the pelvis is a share of the pelvis's.
 
 **`FootPlant` (`footPlant.ts`) is the rest of it, and it is the page's alone.** The
@@ -792,10 +792,35 @@ and sway, is in the pose and replayed (`soldierMuzzleToRef`).
 
 **Measured** on the rig's own joints at 60 frames a second, a planted sole's speed over
 the ground: 0.01 to 0.07 m/s at the median from 0.8 m/s to 6.9 straight on, 0.05 in a 4 m
-circle at a jog, 0 turning on the spot. In a round on Harrowmead's hills 2,829 readings of
+circle at a jog, 0 turning on the spot, 0.03 backward and 0.21 to 0.26 straight sideways
+at a jog, 0.08 crouched. In a round on Harrowmead's hills 2,829 readings of
 a held boot were 0.1 cm off the ground at the median and 3.9 at the worst. Forty-eight
 bodies cost 0.15 ms a frame, posed and planted. What still slides is a CROUCHED
-sidestep (`FINDINGS.md` 79).
+sidestep, at 0.9 (`FINDINGS.md` 79).
+
+## Going a way the body is not facing
+
+**Nobody runs sideways: the LEGS turn, and the chest does not** (`legsTurn`). A body whose
+travel is off its feet turns its legs toward it, by up to 26 degrees at a creep and 60 at a
+run, and its hips most of the way with them (`SoldierJoints.bodyR`), so a strafe is mostly a
+run and only the rest of it a sidestep. The rifle stays on the look.
+
+- **Past 115 degrees it is backing up**, and the legs turn so that the travel is behind them.
+  It goes back to going forward at 97 and not at 115 (`backing`), or a body strafing on that
+  line would throw its legs from one side to the other.
+- **`torso` hangs off hips that have turned**, so its yaw has `bodyR` taken out of it, and
+  anything new that wants the chest's yaw off the feet adds the two.
+- **A leg is never more than `OFF_CHEST` from the chest**, planted boot and all, because the
+  hips' yaw in `RAGDOLL_LINKS` (1.35 rad) is measured off the chest and a body can die there.
+  Those ranges were 0.9, and a strafing bot whose feet lagged its look was already past them.
+- **The stride counts only ground covered the way the legs are going**
+  (`SoldierMotion.step`). A body thrown into reverse is braced until it has stopped; counted
+  whole, that ground was covered in strides a hand long and the legs spun.
+
+**A crouch that goes somewhere bends at the waist** (`STOOP`), which brings the hips up 5 cm
+and gives the legs room, with the head where `stanceEye` has it. Past that the rifle is at the
+belly. **A bore that lies across a bent chest is solved for and not subtracted**
+(`solveSoldier`): the plain sum was several degrees off the look, and more the further the back is bent.
 
 ## Weight, and one soldier from the next
 
@@ -811,7 +836,7 @@ and the same at 30 frames a second and 144. At a jog a start is 10 degrees.
   `stanceEye` says it is. Leaned over its feet, a body in a steady turn carried its helmet
   16 cm from there against 10. A change to either owes that measurement.
 - **A shouldered rifle holds the look through all of it**: the lean, the nod and a rolled
-  chest's tip are taken back out of `gunX`. Between rounds the bore is within 2.5 degrees.
+  chest's tip are taken back out of `gunX`. Between rounds the bore is within 2 degrees.
 - **What hangs off the hips is late.** The chest nods and a rifle that is not shouldered
   hangs back by how far the hips have come since a moment before (`StridePose.late`).
 - It is in the POSE, so a bot's muzzle is replayed with it, bit for bit the rig's.

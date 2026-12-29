@@ -30,6 +30,8 @@ export interface BootPose {
   lift: number;
   /** Toe up of the heel, radians. */
   pitch: number;
+  /** Which way it points off the body's feet, radians. */
+  yaw: number;
   /** On the ground, with weight on it. */
   down: boolean;
 }
@@ -49,7 +51,7 @@ export interface StridePose {
 }
 
 export function newBoot(): BootPose {
-  return { x: 0, z: 0, lift: 0, pitch: 0, down: true };
+  return { x: 0, z: 0, lift: 0, pitch: 0, yaw: 0, down: true };
 }
 
 export function newStridePose(): StridePose {
@@ -62,10 +64,13 @@ const LAST = GAIT[GAIT.length - 1];
 
 /** How much of a forward stride a sidestep and a step back are: neither can reach as far. */
 const SIDE = 0.68;
-const BACK = 0.78;
+const BACK = 0.72;
 /** How high a boot is carried, sideways and backward, of what it is forward: a run's heel kicks up behind it, and there is no behind to a sidestep. */
 const SIDE_LIFT = 0.12;
 const BACK_LIFT = 0.35;
+/** How much of a forward stride's rise and fall a step back has, and how far down the hips are for it, m: it is taken on bent knees. */
+const BACK_RISE = 0.55;
+const BACK_LOW = 0.03;
 /** …and the least it clears the ground by at the middle of it, m, which a forward boot needs none of for rolling off its toe. */
 const CLEAR = 0.045;
 /** How far apart, fore and aft, the boots pass each other in a sidestep, either side of the body's line, m. */
@@ -82,6 +87,30 @@ const LOW = { stride: 0.35, ahead: 0.14, roll: 0.3 } as const;
 const LATE = 0.07;
 /** Hip to ankle, m, as the hips' height for a sidestep wants it (`soldierPose.ts`'s, which reads this file). */
 const LEG = 0.81;
+
+/**
+ * How far the LEGS turn toward the way a body goes when that is not the way it
+ * faces, radians: at a creep, and at a run. Nobody runs sideways. They run, with
+ * their hips turned as far as the chest over them allows.
+ */
+const TURN_SLOW = 0.45;
+const TURN_FAST = 1.05;
+/** The headings past which a body backs up that was going forward, and goes forward that was backing. */
+const BACKING = 2;
+const FACING = 1.7;
+
+/** Whether a body going `heading` off its feet is backing up, given that it was. */
+export function backing(heading: number, was: boolean): boolean {
+  return Math.abs(heading) > (was ? FACING : BACKING);
+}
+
+/** How far the legs turn for a heading off the feet: toward it, or, backing up, so that it is behind them. */
+export function legsTurn(speed: number, heading: number, back: boolean): number {
+  const t = clamp((speed - 1) / 2, 0, 1);
+  const most = TURN_SLOW + (TURN_FAST - TURN_SLOW) * t * t * (3 - 2 * t);
+  const off = Math.abs(heading);
+  return Math.sign(heading) * (back ? -Math.min(Math.PI - off, most) : Math.min(off, most));
+}
 
 /** The two rows a speed is between, and how far from the first to the second. */
 let lo: GaitRow = FIRST;
@@ -205,8 +234,10 @@ export function strideAt(speed: number, heading: number, phase: number, crouch: 
   // to its ends.
   const wide = (ground * down) / 2 + 0.05;
   const low = Math.sqrt(LEG * LEG - wide * wide) - LEG - 0.01;
-  out.hip = curve("hip", t) * (1 - share) + low * share;
-  out.late = curve("hip", back > fwd ? t + LATE : t - LATE) * (1 - share) + low * share;
+  const rise = (fwd + BACK_RISE * back) / Math.max(fore, 1e-6);
+  const flat = low * share - (BACK_LOW * Math.min(1, speed) * back * (1 - share)) / Math.max(fore, 1e-6);
+  out.hip = curve("hip", t) * rise * (1 - share) + flat;
+  out.late = curve("hip", back > fwd ? t + LATE : t - LATE) * rise * (1 - share) + flat;
   out.sway = curve("sway", t) * (1 - share);
   out.yaw = -curve("yaw", t) * (1 - share) * small;
   out.list = curve("list", t) * (1 - 0.5 * share) * small;

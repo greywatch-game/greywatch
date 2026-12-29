@@ -567,20 +567,20 @@ export const RAGDOLL_LINKS: Readonly<Partial<Record<BoneJoint, BoneLink>>> = {
     z: [-0.1, 0.1],
   },
   // A hip is measured off the CHEST, so it takes the waist's share as well as
-  // its own: the chest bladed and turned over planted feet is its yaw, and a
+  // its own: a chest on its target over legs that run another way is its yaw, and a
   // body down on one knee leaning into its rifle is most of a fold.
   hipL: {
     parent: "torso",
     pivot: [-0.12, -0.12, 0],
     x: [-2.5, 1.1],
-    y: [-0.9, 0.9],
+    y: [-1.35, 1.35],
     z: [-0.45, 0.8],
   },
   hipR: {
     parent: "torso",
     pivot: [0.12, -0.12, 0],
     x: [-2.5, 1.1],
-    y: [-0.9, 0.9],
+    y: [-1.35, 1.35],
     z: [-0.8, 0.45],
   },
   // The knee is a HINGE and the only joint here with a one-way range: it folds
@@ -1773,7 +1773,7 @@ function poseSoldier(rig: SoldierRig, j: Readonly<SoldierJoints>): void {
   // body. Havok is required and the pool refuses nothing the player can see, so
   // the only bodies that reach a death without a solver are ones already past
   // the fog wall, and they are not drawn. See `Bot.update`'s dead branch.
-  rig.body.rotation.x = 0;
+  rig.body.rotation.set(0, j.bodyR, 0);
   poseLegs(rig, j);
   rig.body.position.x = j.bodyX;
   rig.body.position.z = j.bodyZ;

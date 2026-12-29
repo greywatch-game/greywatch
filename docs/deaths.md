@@ -449,7 +449,7 @@ FINDINGS #8's older 1.37 ms for four does not reproduce; see the note there.
   (strafe both ways, sprint carry, crouch run, mid-reload, aim up at full twist): no
   joint jumps further over the first six frames of the fall than a standing death's
   do. **A hip is measured off the CHEST, so its range holds the waist as well**: the
-  chest is bladed and twisted over planted feet (its yaw, 0.9) and a body on one
+  chest is bladed and twisted over legs that go another way (its yaw, 1.35) and a body on one
   knee leaning into its rifle is a fold of 2.3 rad. **Havok's 6DoF limits read in the
   rig's own sign**, a fold NEGATIVE: killed kneeling, the lead hip held its -2.02 and
   opened smoothly under [-2.5, 1.1], and jumped 1.3 rad in one frame under the mirror

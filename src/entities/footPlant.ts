@@ -48,6 +48,8 @@ const SINK_MOST = 0.12;
 /** The furthest a boot may be left behind, m and radians: past it the boot is dragged, for a leg goes no further. */
 const LEFT_BEHIND = 0.34;
 const TURNED = 0.5;
+/** The furthest a leg points off the chest, radians: inside the hips' range in `RAGDOLL_LINKS`, which a body can die at any point of. */
+const OFF_CHEST = 1.33;
 /** How far out of place a STANDING body's boot may be before it is picked up and put right, and how long that takes and how high it goes. */
 const RESTLESS = 0.11;
 const RESTLESS_TURN = 0.42;
@@ -131,8 +133,9 @@ export class FootPlant {
       const boot = j.boots[i];
       const x = root.position.x + boot.x * c + boot.z * s;
       const z = root.position.z - boot.x * s + boot.z * c;
-      this.hold(h, i === 0 ? b : a, x, z, yaw, boot.down && !h.aloft, going, dt);
-      if (ground) this.feel(h, boot.down, x + h.offX, z + h.offZ, yaw + h.offYaw, feet, dt, ground);
+      const way = yaw + boot.yaw;
+      this.hold(h, i === 0 ? b : a, x, z, way, boot.down && !h.aloft, going, dt);
+      if (ground) this.feel(h, boot.down, x + h.offX, z + h.offZ, way + h.offYaw, feet, dt, ground);
       else {
         h.ground = NaN;
         h.slope = 0;
@@ -168,7 +171,10 @@ export class FootPlant {
     _boot.z = boot.z + h.offX * s + h.offZ * c;
     _boot.lift = boot.lift + (h.step < 0 ? 0 : STEP_HIGH * Math.sin(Math.PI * h.step));
     _boot.pitch = boot.pitch;
+    _boot.yaw = boot.yaw;
     _boot.down = boot.down;
+    const chest = j.bodyR + j.torsoY - boot.yaw;
+    h.offYaw = clamp(h.offYaw, chest - OFF_CHEST, chest + OFF_CHEST);
     return h;
   }
 

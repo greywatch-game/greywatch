@@ -111,7 +111,7 @@ const CROUCH_LEAN = 0.3;
  * and both hands reach a rifle held out in front of the body. The rifle and
  * the head turn back by the same, so the bore and the visor hold the look.
  */
-const BLADE = 0.36;
+export const BLADE = 0.36;
 
 /** The rifle's joint in the torso's frame: the butt in the shoulder of a bladed chest. */
 export const GUN_AT: readonly [number, number, number] = [0.035, 0.43, 0.4];
@@ -157,6 +157,8 @@ export interface SoldierPose {
    * strafe and a backpedal.
    */
   heading: number;
+  /** How far the legs are turned toward it, off the feet's own yaw, radians (`legsTurn`). */
+  turn: number;
   /** Aim pitch, radians, positive UP — `EntityState.pitch`'s sign. */
   aim: number;
   /** Upper-body yaw off the feet, radians. */
@@ -187,6 +189,7 @@ export const REST_POSE: Readonly<SoldierPose> = {
   moving: 0,
   speed: 0,
   heading: 0,
+  turn: 0,
   aim: 0,
   twist: 0,
   leanX: 0,
@@ -211,6 +214,8 @@ export interface SoldierJoints {
   bodyX: number;
   bodyY: number;
   bodyZ: number;
+  /** `body.rotation.y`: the hips turned with the legs. The chest's yaw below is off it. */
+  bodyR: number;
   /** The pelvis over the feet: tipped forward, turned with the leg going forward, and tipped to the one off the ground. */
   pelvisX: number;
   pelvisY: number;
@@ -268,6 +273,7 @@ export function newSoldierJoints(): SoldierJoints {
     bodyX: 0,
     bodyY: 0,
     bodyZ: 0,
+    bodyR: 0,
     pelvisX: 0,
     pelvisY: 0,
     pelvisZ: 0,
@@ -339,9 +345,11 @@ export function smooth(t: number): number {
  * a positive aim pitched the spine DOWN.
  */
 export function solveSoldier(p: Readonly<SoldierPose>, out: SoldierJoints): SoldierJoints {
-  const lean = CROUCH_LEAN * p.crouch;
   const gait = p.moving;
-  solveLegs(crouchDrop(p.crouch), p, out);
+  // A crouch that goes somewhere is bent at the waist: the back goes over so
+  // that the hips can come up, and the head is where it was.
+  const stoop = STOOP * p.crouch * smooth(gait);
+  const lean = CROUCH_LEAN * p.crouch + stoop;
 
   const fwd = Math.cos(p.heading);
   const side = Math.sin(p.heading);
@@ -353,17 +361,19 @@ export function solveSoldier(p: Readonly<SoldierPose>, out: SoldierJoints): Sold
   // The blade opens out as the rifle comes down, and squares up for a sprint
   // and for the magazine change, whose hand works in front of the chest.
   const blade = BLADE * (1 - 0.45 * low) * (1 - carry) * (1 - 0.6 * reload);
+  solveLegs(crouchDrop(p.crouch, lean), stoop, p.twist + blade, p, out);
 
   // --- spine ---
   // Lean into the pace (forward only: nobody leans into a backpedal), take the
   // kick back through the chest, and pitch 55% of the aim here. Positive
   // `rotation.x` tips the spine FORWARD — it is the crouch's lean — so an aim
   // UP is a negative one.
-  const gaitLean = gait * (0.03 + 0.2 * run * Math.max(0, fwd)) + carry * 0.06 + p.build.hunch;
+  const gaitLean = gait * (0.03 + 0.2 * run * Math.max(0, fwd) + 0.06 * Math.max(0, -fwd)) + carry * 0.06 + p.build.hunch;
   // The shoulders turn against the pelvis, less than bare arms would turn them
   // for having a rifle across them, give a little of its tip back, and roll into
   // a sideways step, more at a run.
-  const counter = -0.7 * p.build.swing * out.pelvisY;
+  // A sprint has the rifle across the body and off the shoulder, and throws them.
+  const counter = -0.7 * p.build.swing * (1 + carry) * out.pelvisY;
   out.torsoY = p.twist + counter + blade;
   // What throws the body over throws it over its FEET, and the chest is turned
   // off them, so the lean is taken into the chest's own frame.
@@ -386,7 +396,7 @@ export function solveSoldier(p: Readonly<SoldierPose>, out: SoldierJoints): Sold
   out.headZ = -out.torsoZ * 0.7 - 0.16 * weld;
   // Clamped inside the ragdoll's neck range, which a body can die at any
   // point of (`RAGDOLL_LINKS`).
-  out.headX = clamp(-aim * 0.45 - lean * 0.6 - (gaitLean + thrown) * 0.8 - nod + 0.35 * reload + 0.12 * weld, -0.48, 0.48);
+  out.headX = clamp(-aim * 0.45 - lean * 0.6 - stoop * 0.4 - (gaitLean + thrown) * 0.8 - nod + 0.35 * reload + 0.12 * weld, -0.48, 0.48);
 
   // --- rifle, in the torso's frame ---
   // Rest is `GUN_AT` with the bore along the LOOK, the blade taken back, and a
@@ -396,17 +406,35 @@ export function solveSoldier(p: Readonly<SoldierPose>, out: SoldierJoints): Sold
   // across the chest at a sprint; the kick straight back down the stock with
   // the muzzle climbing; and dropped in front of the chest and canted over
   // toward the left hand for a reload.
-  out.gunY = -blade - counter * weld - low * 0.1 - carry * 0.85 - reload * 0.2;
-  // A chest that rolls tips a bore that lies across it, which a shouldered one
-  // is held against.
-  out.gunX = -aim * 0.45 - lean - gaitLean - thrown - nod * weld + 0.05 * p.kick
+  // The spine's leans are taken back WHOLE, for a bore that lies across the
+  // chest: bent over by a crouch, a chest carries one several degrees off the look
+  // if its lean is only subtracted.
+  const spine = lean + gaitLean + thrown + nod * weld;
+  const across = -blade - counter * weld;
+  const level = -Math.atan(Math.cos(across) * Math.tan(spine));
+  out.gunY = Math.asin(clamp(Math.sin(across) / Math.cos(level), -1, 1)) - low * 0.1 - carry * 0.85 - reload * 0.2;
+  // A chest that rolls tips it as well, which a shouldered one is held against.
+  out.gunX = -aim * 0.45 + level + 0.05 * p.kick
     + Math.sin(out.gunY) * out.torsoZ * weld
     + low * (0.5 + p.build.droop) + carry * 0.55 - p.kick * 0.2 + reload * -0.25;
-  out.gunZ = carry * 0.4 + reload * 0.5 + over * 0.6 * weld;
-  out.gunPX = GUN_AT[0] + low * 0.035 + carry * 0.06 + reload * 0.03;
+  // Carried at a sprint it goes with the arms that would be pumping.
+  const pump = carry * out.pelvisY;
+  out.gunZ = carry * 0.4 + reload * 0.5 + over * 0.6 * weld + pump * 1.1;
+  out.gunPX = GUN_AT[0] + low * 0.035 + carry * 0.06 + reload * 0.03 - pump * 0.3;
   out.gunPY = GUN_AT[1] - low * (0.13 + p.build.slack) - out.bounce * LAG * (1 - 0.7 * weld) - carry * 0.19 - reload * 0.11;
   out.gunPZ = GUN_AT[2] - p.kick * 0.045 - carry * 0.17 - low * 0.05 - reload * 0.08;
+  if (stoop > 0) {
+    // Held to the head and not to a chest going down away from it.
+    const c = Math.cos(stoop * RAISE);
+    const s = Math.sin(stoop * RAISE);
+    const up = out.gunPY - HEAD_ABOVE_TORSO;
+    const on = out.gunPZ;
+    out.gunPY = HEAD_ABOVE_TORSO + up * c + on * s;
+    out.gunPZ = on * c - up * s;
+  }
   out.reload = p.reload;
+  // The chest hangs off hips that turned with the legs, and is where it was.
+  out.torsoY -= out.bodyR;
   return out;
 }
 
@@ -415,17 +443,16 @@ const NOD = 0.9;
 const LAG = 0.55;
 
 /**
- * How far the HIPS drop for a given stance blend.
+ * How far the HIPS drop for a given stance blend, and the back's bend in it.
  *
  * Not the same as how far the eye drops, and the difference is the spine: the
  * head hangs `HEAD_ABOVE_TORSO` off the torso joint, so pitching that joint by
- * `CROUCH_LEAN * crouch` already lowers the helmet by
+ * `lean` already lowers the helmet by
  * `HEAD_ABOVE_TORSO * (1 - cos lean)` before a knee bends at all. Take that off
  * and the head lands exactly `CROUCH_DROP * crouch` down — which is exactly
  * where the eye and the centre of the hit sphere went.
  */
-function crouchDrop(crouch: number): number {
-  const lean = CROUCH_LEAN * crouch;
+function crouchDrop(crouch: number, lean: number): number {
   return CROUCH_DROP * crouch - HEAD_ABOVE_TORSO * (1 - Math.cos(lean));
 }
 
@@ -444,7 +471,7 @@ function crouchDrop(crouch: number): number {
  * short of its boot the leg is straight and the boot is short; a body that is
  * drawn brings its hips down for it, eased (`footPlant.ts`).
  */
-function solveLegs(drop: number, p: Readonly<SoldierPose>, out: SoldierJoints): void {
+function solveLegs(drop: number, stoop: number, chest: number, p: Readonly<SoldierPose>, out: SoldierJoints): void {
   const going = smooth(p.moving);
   const [left, right] = out.boots;
   // Standing still a body is not at attention: the left boot leads, both are
@@ -455,24 +482,33 @@ function solveLegs(drop: number, p: Readonly<SoldierPose>, out: SoldierJoints): 
   left.z = STANCE.lead * stand;
   right.x = HIP_AT[0] + apart * stand;
   right.z = -STANCE.trail * stand;
-  left.lift = right.lift = left.pitch = right.pitch = 0;
+  left.lift = right.lift = left.pitch = right.pitch = left.yaw = right.yaw = 0;
   left.down = right.down = true;
   let hips = -STANCE.soft * stand;
   out.bodyX = out.bodyZ = out.pelvisY = out.pelvisZ = out.bounce = 0;
+  // The hips go most of the way the legs do and no further off the chest than a
+  // back turns; what is left is the legs' own, out of the hip.
+  const turn = p.turn * going;
+  out.bodyR = clamp(turn * 0.65, chest - 0.95, chest + 0.95);
+  const ts = Math.sin(turn);
+  const tc = Math.cos(turn);
   if (going > 0) {
-    strideAt(p.speed, p.heading, p.phase, p.crouch, p.build.stride, _stride);
+    strideAt(p.speed, p.heading - p.turn, p.phase, p.crouch, p.build.stride, _stride);
     for (let i = 0; i < 2; i++) {
       const boot = out.boots[i];
       const to = _stride.boots[i];
-      boot.x += (to.x + (i === 0 ? -p.build.wide : p.build.wide) * 0.6 - boot.x) * going;
-      boot.z += (to.z - boot.z) * going;
+      const across = to.x + (i === 0 ? -p.build.wide : p.build.wide) * 0.6;
+      boot.x += (across * tc + to.z * ts - boot.x) * going;
+      boot.z += (to.z * tc - across * ts - boot.z) * going;
+      boot.yaw = turn;
       // A folded leg has less to lift a boot with.
       boot.lift = to.lift * going * (1 - 0.4 * p.crouch);
       boot.pitch = to.pitch * going;
       boot.down = to.down || boot.lift < 0.005;
     }
     hips += (_stride.hip - hips) * going;
-    out.bodyX = _stride.sway * going;
+    out.bodyX = _stride.sway * going * tc;
+    out.bodyZ = -_stride.sway * going * ts;
     out.pelvisY = _stride.yaw * going;
     out.pelvisZ = _stride.list * going;
     out.bounce = (_stride.hip - _stride.late) * going;
@@ -490,8 +526,23 @@ function solveLegs(drop: number, p: Readonly<SoldierPose>, out: SoldierJoints): 
     boot.z -= p.leanZ * TRAIL * under;
   }
   hips -= Math.hypot(p.leanX, p.leanZ) * GIVE * stand;
-  out.pelvisX = p.leanZ * 0.5;
-  out.pelvisZ -= p.leanX * 0.5;
+  const rs = Math.sin(out.bodyR);
+  const rc = Math.cos(out.bodyR);
+  out.pelvisX = (p.leanX * rs + p.leanZ * rc) * 0.5 + stoop * 0.5;
+  out.pelvisZ -= (p.leanX * rc - p.leanZ * rs) * 0.5;
+  if (stoop > 0) {
+    // The hips go back by what the back carries the head on, and the boots some of it.
+    const lean = CROUCH_LEAN * p.crouch;
+    const on = (HEAD_ABOVE_TORSO + 0.1) * (Math.sin(lean + stoop) - Math.sin(lean));
+    const x = Math.sin(chest) * on;
+    const z = Math.cos(chest) * on;
+    out.bodyX -= x;
+    out.bodyZ -= z;
+    for (const boot of out.boots) {
+      boot.x -= x * 0.7;
+      boot.z -= z * 0.7;
+    }
+  }
   out.going = going;
   out.bodyY = hips - drop;
   standLeg(0, out, left);
@@ -502,6 +553,10 @@ function solveLegs(drop: number, p: Readonly<SoldierPose>, out: SoldierJoints): 
   kneel(out);
 }
 
+/** How much further a crouch bends at the waist when it is going somewhere, radians: past this a shouldered rifle is at the belly. */
+const STOOP = 0.24;
+/** How much of that the rifle is held up against, which is as far as the arms reach. */
+const RAISE = 0.45;
 /** How far a lean leaves the boots and the hips behind it, and how far it brings the hips down, metres a radian. */
 const TRAIL = 0.8;
 const SWING = 0.4;
@@ -519,8 +574,10 @@ const ROLL_MOST = Math.sin(0.44);
 /** The highest `body` may stand for leg `i` to reach `boot`, on ground `ground` over the body's own. */
 export function hipLimit(i: number, j: Readonly<SoldierJoints>, boot: Readonly<BootPose>, yaw = 0, ground = 0): number {
   bootRoll(boot.pitch, _roll);
-  const x = boot.x + Math.sin(yaw) * _roll.ahead - (i === 0 ? -HIP_AT[0] : HIP_AT[0]) - j.bodyX;
-  const z = boot.z + Math.cos(yaw) * _roll.ahead - j.bodyZ;
+  const out = i === 0 ? -HIP_AT[0] : HIP_AT[0];
+  const way = boot.yaw + yaw;
+  const x = boot.x + Math.sin(way) * _roll.ahead - out * Math.cos(j.bodyR) - j.bodyX;
+  const z = boot.z + Math.cos(way) * _roll.ahead + out * Math.sin(j.bodyR) - j.bodyZ;
   const up = STRAIGHT * STRAIGHT - x * x - z * z;
   return ground + boot.lift + _roll.up + Math.sqrt(Math.max(0, up)) - HIP_REST;
 }
@@ -532,8 +589,9 @@ export function hipLimit(i: number, j: Readonly<SoldierJoints>, boot: Readonly<B
  * Exact, and in the order the joints compose (roll, then pitch, then yaw): the
  * knee is whatever length is wanted by the law of cosines, the roll carries the
  * boot out, the pitch carries it forward, and the ankle takes both back so the
- * sole is at the boot's own pitch. `yaw` turns the whole leg about its hip, so a
- * boot left behind by a body that has turned keeps its knee over it. `ground` is
+ * sole is at the boot's own pitch. The whole leg turns about its hip to the way
+ * the boot points, `yaw` further than the pose has it, so one left behind by a
+ * body that has turned keeps its knee over it. `ground` is
  * how far the ground under the boot is over the ground under the body, and
  * `slope` how far it runs up toward the toe, radians.
  */
@@ -546,10 +604,13 @@ export function standLeg(
   slope = 0,
 ): void {
   bootRoll(boot.pitch, _roll);
-  const s = Math.sin(yaw);
-  const c = Math.cos(yaw);
-  const tx = boot.x + s * _roll.ahead - (i === 0 ? -HIP_AT[0] : HIP_AT[0]) - j.bodyX;
-  const tz = boot.z + c * _roll.ahead - j.bodyZ;
+  // Off the hip, which hangs from a body turned `bodyR`, in the leg's own frame.
+  const way = boot.yaw + yaw;
+  const out = i === 0 ? -HIP_AT[0] : HIP_AT[0];
+  const s = Math.sin(way);
+  const c = Math.cos(way);
+  const tx = boot.x + s * _roll.ahead - out * Math.cos(j.bodyR) - j.bodyX;
+  const tz = boot.z + c * _roll.ahead + out * Math.sin(j.bodyR) - j.bodyZ;
   let x = tx * c - tz * s;
   let y = ground + boot.lift + _roll.up - HIP_REST - j.bodyY;
   let z = tx * s + tz * c;
@@ -571,9 +632,9 @@ export function standLeg(
     // No further out than the hip rolls, which is the less the more the knee
     // is folded: a boot wanted past that is short of there and on the ground,
     // not there and through it.
-    const out = down * ROLL_MOST;
-    if (Math.abs(x) <= out || turn === 3) break;
-    x = Math.sign(x) * out;
+    const most = down * ROLL_MOST;
+    if (Math.abs(x) <= most || turn === 3) break;
+    x = Math.sign(x) * most;
   }
   const behind = -SHIN * Math.sin(knee);
   const roll = Math.asin(clamp(x / down, -ROLL_MOST, ROLL_MOST));
@@ -584,14 +645,14 @@ export function standLeg(
   const flat = clamp(-ROLL_TO_X * roll * Math.cos(boot.pitch + pitch), -0.14, 0.14);
   if (i === 0) {
     j.hipLX = pitch;
-    j.hipLY = yaw;
+    j.hipLY = way - j.bodyR;
     j.hipLZ = ROLL_TO_X * roll;
     j.kneeL = knee;
     j.ankleL = ankle;
     j.ankleLZ = flat;
   } else {
     j.hipRX = pitch;
-    j.hipRY = yaw;
+    j.hipRY = way - j.bodyR;
     j.hipRZ = ROLL_TO_X * roll;
     j.kneeR = knee;
     j.ankleR = ankle;
@@ -679,7 +740,7 @@ function link(
  * then `local.multiplyToRef(parentWorld)`; the answer is the float32
  * translation row. No node in the chain has a pivot, a billboard, a
  * quaternion or a scale, and the ones whose channels no pose writes
- * (`body`'s rotation, `torso`'s x/z, the muzzle's rotation) are the
+ * (`body`'s pitch and roll, `torso`'s x/z, the muzzle's rotation) are the
  * zeros and offsets `buildSoldier` gave them.
  */
 export function soldierMuzzleToRef<T extends Vector3Ref>(
@@ -692,7 +753,7 @@ export function soldierMuzzleToRef<T extends Vector3Ref>(
 ): T {
   Quaternion.RotationYawPitchRollToRef(yaw, 0, 0, _q);
   Matrix.ComposeToRef(ONE, _q, _at.copyFromFloats(x, y, z), _root);
-  link(0, 0, 0, j.bodyX, j.bodyY, j.bodyZ, _root, _body);
+  link(j.bodyR, 0, 0, j.bodyX, j.bodyY, j.bodyZ, _root, _body);
   link(j.torsoY, j.torsoX, j.torsoZ, 0, TORSO_Y, 0, _body, _torso);
   link(j.gunY, j.gunX, j.gunZ, j.gunPX, j.gunPY, j.gunPZ, _torso, _gun);
   link(0, 0, 0, MUZZLE_AT[0], MUZZLE_AT[1], MUZZLE_AT[2], _gun, _muzzle);
