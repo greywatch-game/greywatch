@@ -152,6 +152,7 @@ fn celVertex() {
   #ifdef CEL_PAINT
   #ifndef CEL_OWN_MARKS
   vertexOutputs.vPaint = vertexInputs.uv;
+  vertexOutputs.vWall = vertexInputs.uv2.y;
   #endif
   #endif
   vertexOutputs.position = uniforms.viewProjection * worldPos;

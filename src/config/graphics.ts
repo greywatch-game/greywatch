@@ -1814,6 +1814,7 @@ export const graphics = {
       brick: { dark: 0.16, light: 0.14, line: 0.7 },
       concrete: { dark: 0.1, light: 0.08, line: 0.7 },
       mud: { dark: 0.07, light: 0.07, line: 0.7 },
+      clay: { dark: 0.07, light: 0.07, line: 0.7 },
       metal: { dark: 0.12, light: 0.24, line: 0.6 },
       thatch: { dark: 0.18, light: 0.2, line: 0.7 },
       tile: { dark: 0.14, light: 0.18, line: 0.7 },
@@ -1838,6 +1839,45 @@ export const graphics = {
      * of its kind's lighter brush that is.
      */
     worn: { width: 0.0024, perMetre: 0.006, strength: 1 },
+  },
+  /**
+   * What stands proud on a wall and what has gone from it (`shaders/wgsl/celWall.ts`;
+   * `docs/rendering.md`, "The walls' relief"). On with the painted detail and off with it.
+   */
+  wallRelief: {
+    /**
+     * Fired brick. `unit` is a brick and its joint, along and up, and is the painted
+     * tile's own, so the bricks it draws darker are these. `joint` and `arris` are
+     * metres; `tilt` is how far out of true a face may lie, as a slope, `shade` how far
+     * one brick's fire is from the next's, and `recess` what the joint loses.
+     */
+    brick: { unit: [0.225, 0.075], joint: 0.009, arris: 0.007, tilt: 0.3, shade: 0.2, recess: 0.34 },
+    /**
+     * Mud brick where the coat has gone: a course of 12 cm and a unit of 36 and its joint, the
+     * bond `kit/desert/adobe.ts` lays its own scars in. `tone` is its colour as a share
+     * of the coat's.
+     */
+    mud: { unit: [0.38, 0.12], joint: 0.013, arris: 0.012, tilt: 0.34, shade: 0.2, recess: 0.36, tone: [0.82, 0.79, 0.76] },
+    coat: {
+      /** Metres across of the three sizes it breaks in: a patch, a flake, a chip. */
+      patch: 1.5,
+      flake: 0.42,
+      chip: 0.12,
+      /** How thick it is, which is how far its edge throws a shade, and how wide that edge is. */
+      thick: 0.035,
+      lip: 0.02,
+      /**
+       * How readily it goes: anywhere at all, at a wall's two ends and how far in from
+       * them, at its foot, and between one house and the next, over `ageMetres`. Against a
+       * noise about a half: a fifth is a scar here and there and a half is a ruin.
+       */
+      gone: 0.17,
+      corner: 0.11,
+      cornerReach: 1.1,
+      foot: 0.09,
+      age: 0.3,
+      ageMetres: 23,
+    },
   },
   /**
    * Cobblestone bump: fake relief height (metres) of a sett dome at

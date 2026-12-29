@@ -1963,7 +1963,8 @@ src/
     paintTiles.ts       # Those marks: one tile a kind, painted with a brush and
                         #   a pen on a canvas
     paintLayout.ts      # Where each lies: every world vertex's place on its
-                        #   tile, in metres, written into `uv` after the merge
+                        #   tile, in metres, written into `uv` after the merge; and
+                        #   where a brick or mud WALL starts and how broad it is
     vertexShading.ts    # The world's baked vertex-colour buffer, written after
                         #   every merge and before the upload: AO in the ALPHA,
                         #   the world mark in the GREEN, the wind's sway weight
@@ -2885,7 +2886,7 @@ src/
     wgsl/
       chunks.ts         # The WGSL BODIES every surface shares, Babylon-free:
                         #   celBand, celCloud, celShadow, celGi, celProbe,
-                        #   celProbeBox, celDither, celHaze, celSurface, celVertex, as
+                        #   celProbeBox, celDither, celHaze, celSurface, celWall, celVertex, as
                         #   WGSL_CHUNKS —
                         #   the one table our renderer includes from. A body
                         #   declares NOTHING; the program states its own
@@ -2906,6 +2907,9 @@ src/
                         #   celSurface(): every term the cel material lights a
                         #   pixel with. Babylon-free; included by
                         #   src/render/. MAX_POINT_LIGHTS and MAX_PALETTE
+      celWall.ts        # celWall: the relief on a wall — brick laid in courses, a
+                        #   mud coat broken off the brick under it — as a normal,
+                        #   a tone and a shade for celSurface() to light
       celVertex.ts      # The cel VERTEX stage's body, celVertex(): the world
                         #   transform, the wind's ramp and rigged layers, the
                         #   varyings. Babylon-free; included by

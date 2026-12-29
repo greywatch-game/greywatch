@@ -5,7 +5,8 @@
  * `BABYLON_EXIT.md` X6.1c deleted the cel program's Babylon declarations.
  * Owns: `WGSL_CHUNKS`, the one table of shared shader text — `celBand`,
  * `celCloud`, `celShadow`, `celGi`, `celProbe`, `celProbeBox`, `celDither`,
- * `celSurface` (the fragment) and `celVertex` (the vertex stage) — and the
+ * `celSurface` (the fragment), `celWall` (the relief on a wall, the fragment's) and
+ * `celVertex` (the vertex stage) — and the
  * compile-time literals the bodies are written with.
  * Invariants: **a body DECLARES NOTHING** — no `uniform`, no `varying`, no
  * texture or sampler — because the PROGRAM declares, as data
@@ -32,6 +33,7 @@ import { CONFIG } from "../../config";
 import { DITHER_WGSL } from "../Dither";
 import { CEL_HAZE } from "./haze";
 import { CEL_SURFACE } from "./celSurface";
+import { CEL_WALL } from "./celWall";
 import { CEL_VERTEX } from "./celVertex";
 
 /**
@@ -887,6 +889,7 @@ export const WGSL_CHUNKS = {
   celDither: CEL_DITHER,
   celHaze: CEL_HAZE,
   celSurface: CEL_SURFACE,
+  celWall: CEL_WALL,
   celVertex: CEL_VERTEX,
 } as const satisfies Record<`cel${string}`, string>;
 

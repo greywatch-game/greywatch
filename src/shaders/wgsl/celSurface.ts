@@ -21,7 +21,7 @@
  * split); `CelShader.ts`'s header is the material's own.
  */
 import { CONFIG } from "../../config";
-import { PAINT_PLANKED, PAINT_WRAPPED } from "../../world/paintLayout";
+import { LONGEST_WALL, PAINT_PLANKED, PAINT_WRAPPED, WALL_STRIDE } from "../../world/paintLayout";
 import { LOOSE_TILES, PAINT_METRES } from "../../world/paintTiles";
 import { SURFACE_KINDS, type PaintedKind } from "../../world/surfaceKinds";
 
@@ -227,6 +227,11 @@ const PAINT_KINDS = array<vec4f, ${SURFACE_KINDS.length}>(${PAINT_TABLE});
 // Tiles a metre, along and up.
 const PAINT_SCALE = array<vec2f, ${SURFACE_KINDS.length}>(${PAINT_SCALES});
 
+// Metres of \`vPaint.x\` a wall has to itself, its left end at the foot of them.
+const WALL_STRIDE: f32 = ${WALL_STRIDE.toFixed(3)};
+// Metres past which it is not laid so, and has no ends to find.
+const LONGEST_WALL: f32 = ${LONGEST_WALL.toFixed(1)};
+
 // A plank's breadth and length, in metres, on a face that is boarded.
 const PLANK = vec2f(0.21, 3.1);
 
@@ -373,6 +378,12 @@ fn valueNoise(p: vec3f) -> f32 {
     mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
     f.z);
 }
+
+#ifdef CEL_PAINT
+#ifndef CEL_OWN_MARKS
+#include<celWall>
+#endif
+#endif
 
 #ifdef CEL_BUMP
 // Bump mapping for the world-XZ ground textures: perturbs the facet normal by
@@ -643,6 +654,19 @@ fn celSurface() -> vec4f {
   n = perturbNormal(n, groundUV, groundGX, groundGY);
   #endif
 
+  #ifdef CEL_PAINT
+  #ifndef CEL_OWN_MARKS
+  // A wall's relief, which every light term below sees and no shadow lookup above did, for
+  // the reason the ground's is not one's business either.
+  var wall = WallRelief(n, vec3f(1.0), 1.0, 1.0);
+  if (uniforms.paintParams.x > 0.0 && fragmentInputs.vWall > 0.0 && fragmentInputs.vPalette >= 0.5) {
+    wall = wallRelief(nFacet, u32(uniforms.celPalette[u32(fragmentInputs.vPalette + 0.5) - 1u].w + 0.5));
+    n = wall.n;
+    shadow *= wall.lit;
+  }
+  #endif
+  #endif
+
   // Baked ambient occlusion, and it multiplies the two AMBIENT terms only.
   //
   // Not the key light: the shadow map already owns what the moon can reach, and
@@ -886,8 +910,15 @@ fn celSurface() -> vec4f {
     let near = 1.0 - smoothstep(uniforms.paintParams.y, uniforms.paintParams.z,
       distance(fragmentInputs.vPosW, uniforms.camPos));
     if (kind > 0u && near > 0.0) {
+      #ifdef CEL_OWN_MARKS
       base = painted(base, nFacet, kind, near * uniforms.paintParams.x);
+      #else
+      base = painted(base, nFacet, kind, near * uniforms.paintParams.x * wall.marks);
+      #endif
     }
+    #ifndef CEL_OWN_MARKS
+    base *= wall.tone;
+    #endif
   }
   #endif
   #endif

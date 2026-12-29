@@ -77,6 +77,9 @@ export const CEL_VARYINGS: readonly Varying[] = [
   // Where on its kind's painted tile this vertex lies, metres, or which way a
   // round thing runs (`world/paintLayout.ts`).
   { name: "vPaint", type: "vec2f", when: ["CEL_PAINT", "!CEL_OWN_MARKS"] },
+  // The breadth of the wall it is on, metres, and 0 on what is no wall: flat over a
+  // face (`world/paintLayout.ts`), what `wgsl/celWall.ts` reads its ends off.
+  { name: "vWall", type: "f32", when: ["CEL_PAINT", "!CEL_OWN_MARKS"] },
   // Metres in from open ground on a carriageway (`TerrainField.ts`' `ROAD_RIM`).
   { name: "vRim", type: "f32", when: ["CEL_ROAD_EDGE"] },
   // Where a mark lies on what is no map's — a soldier up close, the weapon in hand. w is

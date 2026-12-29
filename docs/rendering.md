@@ -7298,6 +7298,57 @@ maps, on against off, interleaved); 54 to 140 ms of a map's build for the layout
 ~0.1 s once at boot for the tiles and the edges. It adds one texture, 15 of the 16 a
 stage may sample in the world's variant, and no draw. No phone has been measured.
 
+## The walls' relief: brick in courses, and a coat broken off it
+
+A mark changes a wall's colour and the light goes on treating it as one sheet, which
+beside a street of cobbles that each catch the sun reads as card. So a wall of **brick** or
+**mud** has relief (`shaders/wgsl/celWall.ts`, `CONFIG.graphics.wallRelief`): a brick leans
+a little out of true, its arris takes the light on one side and loses it on the other, and
+where a mud coat has gone there is a lip, the shade it throws, and mud brick behind. It is
+on with the Painted detail setting and off with it.
+
+- **It bends the normal before the light's bands are cut**, exactly as the ground's relief
+  does (`perturbNormal`), so what it draws is hard steps of the frame's own light. Every
+  shadow lookup keeps the geometry's facet: the relief is a fiction, and a lookup pushed
+  along it leaks light at its edges.
+- **What breaks has straight edges.** The coat's outline is a contour of `chipped`, a noise
+  on a lattice of triangles with a plane over each, so its contours are straight lines and
+  its slope is exact and one a triangle. A smooth noise's contours are round, and a wall of
+  them is a cheese.
+- **A coat goes where a coat goes**: at a wall's two ends, along its foot, and on some
+  houses sooner than others. Evenly scattered it is a pattern. How readily is `coat.gone`
+  and what is added to it; at a quarter with the rest on top a street is a bombed one.
+- **`world/paintLayout.ts` says where a wall ENDS.** A builder cuts a wall up round its
+  windows and the merge keeps nothing of it, so the faces of one plane that touch are
+  gathered back into one wall, laid from its own left end in a stretch of `uv.x` to itself
+  (`WALL_STRIDE`), with its breadth in `uv2.y` on every vertex. The stretch is a whole number
+  of tiles, so the painted bricks and the laid ones are the same bricks. 0 is no wall: a
+  round thing, a level face, a scrap under `WALL_KINDS`' least, and every surface that is
+  not the world's. A wall past 60 m does not fit a stretch: it is laid
+  in world metres and only its ends are not looked for.
+- **What is under a pixel goes to its MEAN**: a joint to its share of the course, a brick's
+  own tone and lean to none. A wall keeps its value down the whole street, and nothing in
+  it crawls. The lean goes first, because the bands make a step of it.
+- **It samples nothing.** The world's variant has one texture left and the bumped ground
+  none. Over most of a mud wall the widest noise alone says the coat is whole and the rest is
+  never asked.
+- **A colour is still what says what a wall is**, so a thing painted a wall's colour is laid
+  in courses. Earth that is one thing right through (a kura's, a rammed garden wall's,
+  laterite) is `clay` and has none, and a parked car takes a step off any colour the town is
+  built of (`kit/city/car.ts`' `coachwork`).
+
+**Does it crawl?** The camera crept 11 mm a frame over nine frames, 1080p, counting pixels
+that went up and back by more than 12 of 255: a brick gable at 25 m 0.24% (0.18% without
+relief or marks), a depot wall from 10 to 40 m 0.17% (0.13%), a row of mud houses 1.84%
+(0.71%), and the cobbles in that same shot 2.0 to 2.2%.
+
+**What it costs**, on the RTX box, the relief alone against the marks without it, one page,
+interleaved, lower quartiles: `gpu.frame` at 3840x2160 and render scale 1 rises 0.05 ms down
+a street of Sarab and 0.17 ms with a mud wall filling the frame (5.3 ms), and 0.10 ms with
+Coldharbour's brick doing so (7.8 ms). Gathering the walls is 0.1 s of Sarab's build
+and less elsewhere. No phone has been measured, and a finger's machine has it off by
+default with the marks.
+
 ## The rim of a road
 
 A carriageway is a sheet laid a centimetre over the floor, and its edge was a ruled

@@ -4,6 +4,7 @@
  */
 import type { CelMaterialFactory } from "../../../shaders/CelShader";
 import { mulberry32 } from "../../rng";
+import { SURFACE_KINDS, surfaceKindOf } from "../../surfaceKinds";
 import {
   Build,
   type BuildCtx,
@@ -21,6 +22,20 @@ import {
   rod,
   streetSeed,
 } from "../core";
+
+/**
+ * A car's paint as a colour of its own where the map's is one the town is built of. A colour
+ * says what it is a colour OF (`world/surfaceKinds.ts`), and an oxide red saloon in the
+ * shopfronts' own brick red is laid in courses. One step of blue is nothing to the eye.
+ */
+function coachwork(tint: string): string {
+  let hex = tint;
+  for (let k = 1; !PAINTABLE.has(surfaceKindOf(hex)); k++) {
+    hex = `${tint.slice(0, 5)}${((parseInt(tint.slice(5), 16) + k) & 255).toString(16).padStart(2, "0")}`;
+  }
+  return hex;
+}
+const PAINTABLE: ReadonlySet<number> = new Set([SURFACE_KINDS.indexOf("none"), SURFACE_KINDS.indexOf("metal")]);
 
 /**
  * A parked car, along its own local X, nose at +X: a three-box family saloon
@@ -107,7 +122,7 @@ export function buildCar(
   // --- the collider: the body, and nothing else -----------------------------
   b.block({ w: len, h: 1.1, d: wide, x: 0, y: 0.55, z: 0 });
 
-  const paint = p.tint ?? ENAMEL;
+  const paint = coachwork(p.tint ?? ENAMEL);
   const lay = new Lay();
   const sb = lay.sb;
   const rnd = mulberry32(streetSeed(len, wide, 1.54, ctx));

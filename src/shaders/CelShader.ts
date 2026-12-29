@@ -184,8 +184,9 @@ export function writePaletteIndex(buffer: GeometryBuffer, slot: number): void {
 /** `slot` in `uv2.x` of every one of `count` vertices, as a `Float32Array`. */
 function paletteIndexArray(count: number, slot: number): Float32Array {
   const uv2 = new Float32Array(count * 2);
-  // Only x is read. y is left at 0 rather than given a second meaning: the
-  // slot's whole value is that it is the ONE thing this attribute says.
+  // y is left at 0 here and is not the palette's: on the world's own surfaces it is
+  // how broad a wall a vertex is on (`world/paintLayout.ts`, written after the
+  // merge), and 0 is "no wall".
   for (let i = 0; i < count; i++) uv2[i * 2] = slot;
   return uv2;
 }

@@ -1,11 +1,12 @@
 /**
  * paintLayout.ts — Lays each surface's PAINT COORDINATES: where on its kind's
  * hand-painted tile every vertex is, in metres, written into `uv`.
- * Owns: `layPaint` and the encoding the shader reads back (`PAINT_WRAPPED`).
+ * Owns: `layPaint`, the encoding the shader reads back (`PAINT_WRAPPED`), and where
+ * a WALL is and how broad (`WALL_KINDS`, `WALL_STRIDE`), written into `uv2.y`.
  * Invariants: runs AFTER every merge, on world (or a scatter variant's own)
  * positions; writes `uv` whole, and never on a RIGGED sway layer, whose `uv` is
- * the wind's (`world/sway.ts`); changes no other attribute, no index and no
- * vertex count.
+ * the wind's (`world/sway.ts`); of `uv2` writes y alone, whose x is the palette's
+ * slot; changes no other attribute, no index and no vertex count.
  *
  * - **A board has its own grain.** A flat face of TIMBER is laid along its long
  *   side from its own corner and shifted by a hash of where it stands, so two
@@ -23,8 +24,13 @@
  *   anything a coordinate can be, and the shader takes the world position and the
  *   facet it is on (`PAINT_WRAPPED`).
  *
+ * - **A wall that has RELIEF knows its own ends** (`WALL_KINDS`). Its faces are
+ *   gathered back into the wall they were cut from — one plane, edge to edge — and
+ *   laid from that wall's left end, in a stretch of `uv.x` no other wall near it has, so
+ *   that what has broken off it is its own and starts at its corners.
+ *
  * Never: reads a material or a colour but through the kinds it is handed.
- * Contract: `docs/rendering.md`, "The paintwork".
+ * Contract: `docs/rendering.md`, "The paintwork" and "The walls' relief".
  */
 import type { Part } from "./parts";
 import { SURFACE_KINDS } from "./surfaceKinds";
@@ -43,6 +49,41 @@ const WIDEST_BOARD = 0.42;
 
 const TIMBER = SURFACE_KINDS.indexOf("timber");
 
+/**
+ * Metres of `uv.x` a wall has to itself: its left end is at a multiple of this. A whole
+ * number of every tile a wall kind is painted on, so its marks and its courses agree.
+ */
+export const WALL_STRIDE = 64.8;
+/** How many such stretches there are. More and a float32 cannot say where a pixel is in one. */
+const STRETCHES = 16;
+/** Metres past which a wall does not fit a stretch: it is laid in world metres, as any other face, and its ends are not looked for. */
+export const LONGEST_WALL = 60;
+
+/**
+ * The kinds whose walls have relief (`shaders/wgsl/celWall.ts`), and the least a face of
+ * each must be, metres along and up, to be one: any piece of brickwork bigger than a
+ * brick, and no scrap of mud too small to have been rendered.
+ */
+const WALL_KINDS: ReadonlyMap<number, readonly [number, number]> = new Map([
+  [SURFACE_KINDS.indexOf("brick"), [0.24, 0.15]],
+  [SURFACE_KINDS.indexOf("mud"), [1.2, 0.8]],
+]);
+
+/** An upright flat face of a wall kind: the vertices it holds, and where it lies in its plane. */
+interface WallFace {
+  readonly uv: Float32Array;
+  readonly uv2: Float32Array | Float64Array | number[];
+  readonly lo: number;
+  readonly hi: number;
+  readonly kind: number;
+  readonly s0: number;
+  readonly s1: number;
+  readonly r0: number;
+  readonly r1: number;
+  /** A face of the same wall that stands for it, or null while it stands for itself. */
+  of: WallFace | null;
+}
+
 /** A cheap hash of three integers to [0, 1). */
 function hash(a: number, b: number, c: number): number {
   let h = Math.imul(a, 0x27d4eb2d) ^ Math.imul(b, 0x165667b1) ^ Math.imul(c, 0x9e3779b1);
@@ -58,6 +99,7 @@ function hash(a: number, b: number, c: number): number {
  */
 export function layPaint(parts: Iterable<Part>, kindOf: ArrayLike<number>): number {
   let laid = 0;
+  const walls = new Map<number, WallFace[]>();
   for (const part of parts) {
     const { positions: P, indices: I, uvs2 } = part.geometry;
     if (!uvs2 || swayLayerOf(part) !== null) continue;
@@ -82,14 +124,89 @@ export function layPaint(parts: Iterable<Part>, kindOf: ArrayLike<number>): numb
       const kind = kindOf[Math.round(uvs2[lo * 2])] ?? 0;
       if (kind === 0) continue;
       laid += hi - lo + 1;
-      layRun(P, I, uv, first, t, lo, hi, kind);
+      const plane = layRun(P, I, uv, first, t, lo, hi, kind);
+      if (plane === null) continue;
+      let s0 = Infinity;
+      let s1 = -Infinity;
+      let r0 = Infinity;
+      let r1 = -Infinity;
+      for (let v = lo; v <= hi; v++) {
+        s0 = Math.min(s0, uv[v * 2]);
+        s1 = Math.max(s1, uv[v * 2]);
+        r0 = Math.min(r0, uv[v * 2 + 1]);
+        r1 = Math.max(r1, uv[v * 2 + 1]);
+      }
+      const face: WallFace = { uv, uv2: uvs2, lo, hi, kind, s0, s1, r0, r1, of: null };
+      const there = walls.get(plane);
+      if (there) there.push(face);
+      else walls.set(plane, [face]);
     }
     part.geometry.uvs = uv;
   }
+  for (const faces of walls.values()) layWalls(faces);
   return laid;
 }
 
-/** One run of triangles, `I[first, end)`, over the vertices `lo..hi`. */
+/** The wall a face belongs to, by the face that stands for it. */
+function wallOf(face: WallFace): WallFace {
+  let at = face;
+  while (at.of) {
+    if (at.of.of) at.of = at.of.of;
+    at = at.of;
+  }
+  return at;
+}
+
+/** Metres two faces of one wall may stand apart: a merge's rounding, and no real gap. */
+const TOUCHING = 0.012;
+
+/**
+ * The faces of one plane gathered into walls, each laid from its own left end, with
+ * its breadth on every vertex.
+ */
+function layWalls(faces: WallFace[]): void {
+  faces.sort((a, b) => a.s0 - b.s0);
+  let open: WallFace[] = [];
+  for (const face of faces) {
+    open = open.filter((o) => o.s1 >= face.s0 - TOUCHING);
+    for (const o of open) {
+      if (o.r0 > face.r1 + TOUCHING || o.r1 < face.r0 - TOUCHING) continue;
+      const [a, b] = [wallOf(o), wallOf(face)];
+      if (a !== b) a.of = b;
+    }
+    open.push(face);
+  }
+  const span = new Map<WallFace, [number, number, number, number]>();
+  for (const face of faces) {
+    const wall = wallOf(face);
+    const all = span.get(wall);
+    if (!all) {
+      span.set(wall, [face.s0, face.s1, face.r0, face.r1]);
+      continue;
+    }
+    all[0] = Math.min(all[0], face.s0);
+    all[1] = Math.max(all[1], face.s1);
+    all[2] = Math.min(all[2], face.r0);
+    all[3] = Math.max(all[3], face.r1);
+  }
+  for (const face of faces) {
+    const [s0, s1, r0, r1] = span.get(wallOf(face))!;
+    const least = WALL_KINDS.get(face.kind)!;
+    if (s1 - s0 < least[0] || r1 - r0 < least[1]) continue;
+    const stretch = Math.floor(hash(Math.round(s0 * 4), Math.round(r0 * 4), Math.round((s1 + r1) * 4)) * STRETCHES);
+    const shift = s1 - s0 > LONGEST_WALL ? 0 : stretch * WALL_STRIDE - s0;
+    for (let v = face.lo; v <= face.hi; v++) {
+      face.uv[v * 2] += shift;
+      face.uv2[v * 2 + 1] = s1 - s0;
+    }
+  }
+}
+
+/**
+ * One run of triangles, `I[first, end)`, over the vertices `lo..hi`. Hands back the plane of
+ * an upright face of a wall kind, as a key every other face in it has, and null for all
+ * the rest.
+ */
 function layRun(
   P: ArrayLike<number>,
   I: ArrayLike<number>,
@@ -99,7 +216,7 @@ function layRun(
   lo: number,
   hi: number,
   kind: number,
-): void {
+): number | null {
   // --- is it flat? ---
   let nx = 0;
   let ny = 0;
@@ -146,7 +263,7 @@ function layRun(
       }
     }
     for (let v = lo; v <= hi; v++) uv[v * 2] = -PAINT_WRAPPED * (1 + run);
-    return;
+    return null;
   }
 
   // --- the way it is laid: `s` along, `r` across ---
@@ -230,4 +347,11 @@ function layRun(
     uv[v * 2] = x * sx + y * sy + z * sz - s0;
     uv[v * 2 + 1] = x * rx + y * ry + z * rz - r0;
   }
+  if (!WALL_KINDS.has(kind) || Math.abs(ny) > 0.35) return null;
+  const off = P[lo * 3] * nx + P[lo * 3 + 1] * ny + P[lo * 3 + 2] * nz;
+  // Rounded off a whole centimetre, where a builder's own numbers put a wall; and packed
+  // into one whole number, exactly, a digit a figure: well under 2 ** 53.
+  let key = kind;
+  for (const n of [nx, ny, nz]) key = key * 256 + Math.round(n * 100 + 0.13) + 128;
+  return key * 2 ** 20 + Math.round(off * 50 + 0.13) + 2 ** 19;
 }
