@@ -79,6 +79,13 @@ const STORM_BLOCK = {
     { name: "nightDust", type: "vec4f" },
     // The crater a night is lit by, where one is.
     { name: "nightVent", type: "vec4f" },
+    // The northern lights (`wgsl/aurora.ts`): the colour at a ray's foot and how far the rays have slid, the body's and how
+    // strong it all is, the crown's; the way the bands run; and where each of their waves has got to.
+    { name: "auroraHem", type: "vec4f" },
+    { name: "auroraBody", type: "vec4f" },
+    { name: "auroraCrown", type: "vec4f" },
+    { name: "auroraWay", type: "vec4f" },
+    { name: "auroraPhase", type: "vec4f" },
     // The strokes (`wgsl/strokes.ts`): the way they run, and how far the wind has carried their banks and each coat.
     { name: "strokeAxis", type: "vec4f" },
     { name: "strokeSlideA", type: "vec4f" },
@@ -99,11 +106,12 @@ export function newStormLook(): StormLook {
   return Object.fromEntries(STORM_BLOCK.fields.map((f) => [f.name, new Float32Array(4)])) as StormLook;
 }
 
-export type SkyKind = "storm" | "night" | "eruption" | "fair";
+export type SkyKind = "storm" | "night" | "aurora" | "eruption" | "fair";
 /** What each is painted by: its text, and the function in it. */
 const SURFACES: Record<SkyKind, readonly [string, string]> = {
   storm: [STORM_SURFACE, "stormSurface"],
   night: [NIGHT_SURFACE, "nightSurface"],
+  aurora: [NIGHT_SURFACE, "nightSurface"],
   eruption: [NIGHT_SURFACE, "nightSurface"],
   fair: [FAIR_SURFACE, "fairSurface"],
 };
@@ -218,7 +226,7 @@ export class StormSkyDraw {
     this.whole = false;
     this.broken = false;
     const [body, surface] = SURFACES[kind];
-    const defines = [...(lite ? ["STORM_LITE"] : []), ...(kind === "storm" ? [] : ["STORM_OPEN"]), ...(kind === "eruption" ? ["STORM_VENT"] : [])];
+    const defines = [...(lite ? ["STORM_LITE"] : []), ...(kind === "storm" ? [] : ["STORM_OPEN"]), ...(kind === "eruption" ? ["STORM_VENT"] : []), ...(kind === "aurora" ? ["STORM_AURORA"] : [])];
     const varyings = [{ name: "vAt", type: "vec2f" }] as const;
     const ask = (name: string, body: string, surface: string, groups: readonly (readonly Binding[])[], targets: PassTargets, keep: (b: BuiltPipeline) => void): Promise<void> =>
       this.renderer.pipelines

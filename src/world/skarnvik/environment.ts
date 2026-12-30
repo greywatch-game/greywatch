@@ -2,9 +2,8 @@
  * skarnvik/environment.ts — What the mining town is seen under: a clear arctic
  * night over snow. Pairs with layout.ts in `world/maps.ts`.
  *
- * A PLACEHOLDER, built out of what the other maps already have: the sky is a
- * moonlit one with a green horizon standing in for the aurora. The decision here
- * that is the map's own is that the ground is LIGHTER than everything standing
+ * The sky is Hollowmere's kind of night with the northern lights hung in it and
+ * most of the cloud taken out. The decision everything else follows is that the ground is LIGHTER than everything standing
  * on it, so a body is a dark shape at range without a lamp on it; the bare ice
  * is the exception, and is dark, so a body there is seen against the drifts.
  */
@@ -52,13 +51,16 @@ export const SkarnvikEnvironment: EnvironmentSpec = {
     moonlit: {
       zenith: "#070e1e",
       high: "#0f2438",
-      low: "#2c5a58",
+      low: "#1f4650",
       halo: { color: "#9dbcf0", strength: 0.7 },
       moon: { color: "#f4f7ff", seas: "#b4bac6", radius: 2.2 },
       stars: { color: "#e4ecff", strength: 1.4 },
-      band: { color: "#6fd8a8", strength: 0.2 },
-      cloud: { heart: "#16283a", thin: "#3f6f72", silver: "#d3f3ea" },
-      shape: [-0.45, 1.5, 1.5],
+      band: { color: "#7f95c4", strength: 0.08 },
+      // Along the fjord, so the look up the mountain and the look out over the ice both face them.
+      aurora: { hem: "#d86fb0", body: "#4dffa8", crown: "#5a55d8", strength: 0.9, bearing: 78 },
+      // Little of it, and dark: a pale cloud in front of the lights is taken for them.
+      cloud: { heart: "#101d2e", thin: "#22384c", silver: "#b9d6e6" },
+      shape: [-0.75, 1.5, 1.5],
       strokes: 256,
       shaft: { color: "#a9e6d5", strength: 0.18 },
       haze: { color: "#2a4a58", strength: 1, high: "#ffffff" },

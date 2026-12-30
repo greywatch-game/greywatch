@@ -2966,6 +2966,7 @@ src/
                         #   beams' two fans; STORM_LITE is the phone's
       strokes.ts        # The brush strokes every such sky's cloud is painted in: the
                         #   compute bake of their tile, and how a sky reads it
+      aurora.ts         # The northern lights over a night: rays in bands of glowing air
       nightSky.ts       # The moonlit night: the stars, the moon and its seas, and
                         #   the storm's sheet in thin strokes in front of them; and
                         #   the night over a crater (STORM_VENT)

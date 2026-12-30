@@ -676,7 +676,7 @@ bake), so **a shader that hardcodes either value breaks a pass silently** — th
 EMISSIVE palette's **1** and the sky's are deliberate: do not "fix" them, nor the smoke's
 that fades into a painted sky (`wgsl/blast.ts`).
 **THE SKY IS DRAWN IN CODE, WHOLE, EVERY FRAME, AND IS IN NO BAKE AND NO MASK**
-(`systems/Sky.ts`, `render/StormSkyDraw.ts`): a STORM, a MOONLIT night, an ERUPTION or a
+(`systems/Sky.ts`, `render/StormSkyDraw.ts`): a STORM, a MOONLIT night (with the northern lights, where a map asks), an ERUPTION or a
 FAIR sky (`SkySpec`), one triangle at the far plane behind every opaque surface and ahead
 of everything blended. **Nothing on the floor writing NO depth is OPAQUE**. Its BEAMS are two
 sets: far ones on the sky alone, and near ones that stand on the map, the only ones drawn over

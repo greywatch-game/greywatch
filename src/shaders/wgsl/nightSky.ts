@@ -13,9 +13,11 @@
  * `STORM_VENT` is a night over a crater: no moon, the light at a place (`nightVent`), and the
  * cloud closed over it and down the wind in the ash's own colour, which is what the head of
  * the column goes to (`systems/Plume.ts`), so the one becomes the other.
+ * `STORM_AURORA` hangs the northern lights behind the cloud (`wgsl/aurora.ts`).
  * Never: declares a binding; reads a clock; makes a star twinkle.
  */
 import { CONFIG } from "../../config";
+import { AURORA_WGSL } from "./aurora";
 import { DECK } from "./stormSky";
 import { STROKES } from "./strokes";
 
@@ -45,6 +47,9 @@ export const NIGHT_SURFACE = /* wgsl */ `
 #include<celDither>
 ${DECK}
 ${STROKES}
+#ifdef STORM_AURORA
+${AURORA_WGSL}
+#endif
 
 fn hash4(p: vec3f) -> vec4f {
   var q = fract(vec4f(p.xyzx) * vec4f(0.1031, 0.1030, 0.0973, 0.1099));
@@ -149,6 +154,10 @@ fn nightSurface() -> vec4f {
 #endif
   col += uniforms.nightStar.rgb * stars * (uniforms.nightStar.a * clear);
   col += uniforms.skyHalo.rgb * (uniforms.skyHalo.a * glow) * (1.0 - col);
+
+#ifdef STORM_AURORA
+  col += auroraAt(ray, pixel) * (1.0 - col);
+#endif
 
 #ifndef STORM_VENT
   // The moon, square on to the eye and upright.

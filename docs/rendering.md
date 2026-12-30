@@ -8347,6 +8347,31 @@ mountain, about half of it the column's, and 0.45 ms facing away; the phone's, 0
 soldier stands a median 10.7 (Lab) from what is behind them, where the old sky gave 11.4: the
 difference is past 34 m, in the warm haze.
 
+### The northern lights: rays standing in a band of glowing air
+
+`MoonlitSpec.aurora` is Skarnvik's, hung behind the moonlit night's cloud and compiled in only
+there (`STORM_AURORA`, `shaders/wgsl/aurora.ts`, `CONFIG.sky.aurora`). A band winds along a line
+of three sines, its light standing from 90 km up to 300, and a ray of the eye is walked up
+through those heights and lit by what it goes through.
+
+- **A band is a VOLUME and never a surface**, by the user's word: the first was a thin sheet met
+  exactly, with a crisp coloured hem and folds that lay over one another, and it was cloth hung
+  in the sky. So a band is kilometres thick and soft, every ray in it has a foot of its own that
+  begins softly, there are gaps between them and stretches with none, and a wide faint glow
+  holds them together. **Nothing in it may be an edge that can be followed.**
+- **A step takes the thickness's INTEGRAL over it**, not its value at a point, and reads the rays
+  blurred by as much of the band's length as it goes through. **Where in the step it reads them is
+  one smooth curve** (`placeOf`), and a bend too short for a step to follow is straightened
+  (`offAt`'s `stride`); and each pixel sets out from its own place in a step, so what is left is
+  grain. Without them a band looked along is a ladder with a rung a
+  step; judge a change to it with the contrast turned up, since the rungs are faint and seen in play.
+- **The steps are spent only inside the widest bend**, and a line of sight that is never in it skips
+  the band, which is most of them. It costs about 0.2 ms with the sky filling the frame on the RTX box. A phone's has not
+  been read.
+- **Cloud in front of it is kept thin and dark**: a pale green one was taken for the lights.
+- Its waves and its slide are turned in `Sky`, in doubles, off the sky's one clock, so a match's
+  clients see one aurora. It lights nothing: the green on the ground is the map's own sky fill.
+
 ### The fair sky: broken cloud over open air, with the sun in it
 
 `SkySpec.fair` is Harrowmead's, a clear summer evening, Coldharbour's, an hour before dusk

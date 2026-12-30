@@ -122,7 +122,15 @@ export class Sky {
       paint(look.skyDisc, night.moon.color, (night.moon.radius * Math.PI) / 180);
       paint(look.nightSeas, night.moon.seas);
     }
-    this.raiseLayer(night, look, "vent" in night ? "eruption" : "night", env, mapSize);
+    const aurora = "vent" in night ? undefined : night.aurora;
+    if (aurora) {
+      paint(look.auroraHem, aurora.hem);
+      paint(look.auroraBody, aurora.body, aurora.strength);
+      paint(look.auroraCrown, aurora.crown);
+      const way = (aurora.bearing * Math.PI) / 180;
+      look.auroraWay.set([Math.sin(way), Math.cos(way)]);
+    }
+    this.raiseLayer(night, look, "vent" in night ? "eruption" : aurora ? "aurora" : "night", env, mapSize);
   }
 
   /** Stands a fair sky. */
@@ -155,7 +163,7 @@ export class Sky {
     const run = [Math.sin(bearing), Math.cos(bearing)] as const;
     look.strokeAxis.set(run);
     this.strokesRun = run;
-    this.stormSeconds = storm.opening ?? CONFIG.sky[kind === "night" ? "moonlit" : kind].opening;
+    this.stormSeconds = storm.opening ?? CONFIG.sky[kind === "night" || kind === "aurora" ? "moonlit" : kind].opening;
     const toLight = Vector3.FromArray(env.lighting.direction).normalize().negate();
     toLight.toArray(look.stormSun);
     look.stormSun[3] = env.fogStart;
@@ -198,6 +206,10 @@ export class Sky {
     slide(look.stormNear, 0, 1, 0.8192, 0.5736, cfg.near.slip, cfg.near.tile);
     slide(look.stormNear, 2, cfg.near.second, -0.4226, 0.9063, -cfg.near.slip * 0.6, cfg.near.tile);
     this.slideStrokes(this.strokesRun);
+    // Its turns are taken here for the slides' reason.
+    const lights = CONFIG.sky.aurora;
+    lights.waves.forEach((wave, i) => (look.auroraPhase[i] = (((seconds / wave.turn) % 1) * Math.PI * 2)));
+    look.auroraHem[3] = (seconds / lights.slide) % 1;
   }
 
   /** The same for its strokes: each coat, and the banks under them all, along and across the way they run. */

@@ -164,6 +164,11 @@ export interface NightSpec extends CloudLayerSpec {
 export interface MoonlitSpec extends NightSpec {
   /** The moon, its seas, and its radius in degrees. */
   moon: { color: string; seas: string; radius: number };
+  /**
+   * The northern lights: the blush at a bright ray's foot, the body and the top, how strong they are, and
+   * the compass bearing they run along. Absent is a night without them.
+   */
+  aurora?: { hem: string; body: string; crown: string; strength: number; bearing: number };
 }
 
 /** A fair sky with the sun in it, and broken cloud going by (`wgsl/fairSky.ts`). */
