@@ -50,7 +50,7 @@ export function oreBin(m: Boarding, s: Stand): void {
   }
   for (const y of [0.5, 1.8, 3.1]) sb.box(s.w + 0.07, 0.12, s.d + 0.07, s.x, s.floor + y, s.z, IRON);
   sb.box(1.1, 0.9, 0.12, s.x, s.floor + 1.05, s.z - s.d / 2 - 0.05, RUST);
-  sb.box(0.08, 0.9, 0.08, s.x + 0.35, s.floor + 1.6, s.z - s.d / 2 - 0.07, IRON);
+  sb.box(0.08, 0.9, 0.08, s.x + 0.35, s.floor + 1.6, s.z - s.d / 2 - 0.09, IRON);
   heap(m, s.x, s.floor + s.h - 0.15, s.z, s.w - 0.4, s.d - 0.4, 0.45, 34);
 }
 

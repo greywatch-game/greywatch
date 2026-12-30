@@ -14,7 +14,7 @@ import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef 
  * play, origin in the mill's hall, +Z uphill.
  *
  * ```
- *   +---------------------------------------------+  z 180, +38
+ *   +---------------------------------------------+  z 180, +37
  *   |  the mountain            [D] THE MINE +28   |
  *   |                                             |
  *   |  [B] THE CHURCH +18    bins                 |
@@ -26,9 +26,10 @@ import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef 
  * ```
  *
  * Both homes stand on the one terrace, so neither side climbs further than the
- * other, and each has one flag below it and one above. **A ROUGH**: the
- * mine's yard is other maps' buildings standing in, there are no vehicles and
- * no tramway. Terraces are walled, and climbed by the roads and the stairs.
+ * other, and each has one flag below it and one above. The mine's
+ * tramway runs down to the mill's top roof, the line from one flag to the
+ * next. There are no vehicles. Terraces are walled, and climbed by the roads
+ * and the stairs.
  */
 const placements: Placement[] = [
   // ===== The roads =================================================================

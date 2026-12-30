@@ -204,6 +204,23 @@ export function openWindow(m: Boarding, side: Side, plane: number, h: Hole): voi
   for (const y of [h.y0 + 0.03, h.y1 - 0.03]) sb.onFace(side, plane, (h.u0 + h.u1) / 2, y, h.u1 - h.u0, 0.06, 0.07, 0, TRIM);
 }
 
+/** A pair of boarded leaves folded back flat against the wall either side of a doorway. */
+export function swung(m: Boarding, side: Side, plane: number, h: Hole, paint: string): void {
+  const w = (h.u1 - h.u0) / 2;
+  const tall = h.y1 - h.y0 - 0.06;
+  const y = h.y0 + tall / 2 + 0.03;
+  for (const s of [-1, 1]) {
+    const u = (s > 0 ? h.u1 : h.u0) + s * (w / 2 + 0.08);
+    const n = Math.max(3, Math.round(w / 0.24));
+    for (let i = 0; i < n; i++) m.shell.sb.onFace(side, plane, u - w / 2 + (w * (i + 0.5)) / n, y, w / n - 0.012, tall, 0.06, 0.4, paint);
+    for (const v of [0.3, tall / 2, tall - 0.3]) m.shell.sb.onFace(side, plane, u, h.y0 + v, w - 0.06, 0.16, 0.05, 0.445, TRIM);
+    // A brace to each half, up from the hinges.
+    const [across, up] = [w - 0.24, tall / 2 - 0.5];
+    for (const v of [0.3 + tall / 2, tall * 1.5 - 0.3]) m.shell.sb.onFace(side, plane, u, h.y0 + v / 2, Math.hypot(across, up), 0.12, 0.04, 0.44, TRIM, s * Math.atan2(up, across));
+    for (const v of [0.3, tall - 0.3]) m.shell.sb.onFace(side, plane, u - s * (w / 2), h.y0 + v, 0.13, 0.1, 0.16, 0.34, IRON);
+  }
+}
+
 /** A door: its frame, the leaf run back along its rail to `slide`, a canopy to carry the snow, and a lamp. */
 export function slidingDoor(m: Boarding, side: Side, plane: number, h: Hole, slide: -1 | 1): void {
   const sb = m.shell.sb;
