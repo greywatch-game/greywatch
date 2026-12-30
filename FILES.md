@@ -1267,26 +1267,23 @@ src/
     tankKit.ts          # What it is painted in a side, and what each colour is
                         #   a coat of
     hullDrawing.ts      # `Drawing`: one segment's parts as they are gathered, and
-                        #   the shapes a vehicle is drawn with. The tank's and the
-                        #   helicopter's; names no vehicle
+                        #   the shapes a vehicle is drawn with. All three kinds';
+                        #   names no vehicle
     trackLoop.ts        # Any tracked vehicle's belt: the loop round its wheels
                         #   cut into whole links, and a link's boxes at each
-    TruckModel.ts       # The gun truck: a CLOSED armoured 4x4 drawn off the
-                        #   Oshkosh JLTV — arches cut out of an extruded body,
-                        #   a clamshell hood, a V belly over four independent
-                        #   corners, a framed split windscreen, a tarped bed —
-                        #   with a REMOTE weapon station on its roof (a sensor
-                        #   head and a chute; no pintle, no grips, nowhere to
-                        #   stand — there is no player model to put there),
-                        #   four wheels that TURN and two that STEER, two long
-                        #   whips on the bed's rear posts, and the same charred
-                        #   repaint. Nothing may stand on the roof inside the
-                        #   station's sweep; the muzzle clears it by 6.7 cm at
-                        #   full depression.
-                        #   NO main gun — `VehicleRig.gun`/`muzzle` are null,
-                        #   which is what `Vehicle.armed` reads. Its DETAIL
-                        #   list (X4.2c): the weapon station's yoke drops at
-                        #   range. Art only
+    TruckModel.ts       # The gun truck's RIG, an Oshkosh JLTV: its joints, the
+                        #   fourteen segments hung off them, which of those drop
+                        #   at range, and the four clearances the drawing owes.
+                        #   NO main gun: `VehicleRig.gun`/`muzzle` are null, which
+                        #   is what `Vehicle.armed` reads
+    truckKit.ts         # What it is painted in a side, the cab's section, and the
+                        #   words for laying a sheet or a bolt on its flank
+    truckCab.ts         # Its armoured cab: shell, doors, windows, windscreen, roof,
+                        #   steps, mirrors
+    truckBody.ts        # Its soft ends: hood, wings and bumper; bed, load and spare
+    truckGear.ts        # A wheel, the spare, and the four corners they are hung at
+    truckGun.ts         # Its weapon station: a REMOTE one, so nothing on it is for a
+                        #   hand — there is no player model to put there
     HeliModel.ts        # The helicopter's RIG, an AH-1Z Viper: its joints, the
                         #   thirteen segments hung off them, which of those drop
                         #   at range, and the five clearances the drawing owes.
@@ -1395,9 +1392,10 @@ src/
                         #   scene and no Babylon import. The far soldier and its rifle are cut
                         #   from the loft, the first-person rifle from both;
                         #   the slung launcher is still boxes
-    platework.ts        # Three more for a vehicle: a part TURNED on a lathe (a
+    platework.ts        # Four more for a vehicle: a part TURNED on a lathe (a
                         #   dished wheel, a dome), an oval SHELL (an engine's
-                        #   cowling, with its mouth) and a plate given as its CORNERS
+                        #   cowling, with its mouth), a plate given as its CORNERS,
+                        #   and `bent`, which sweeps a part already made
     NetSoldier.ts       # Somebody else, drawn from the wire: one rig, the
                         #   interpolation buffer behind it, the gait its boots
                         #   are heard off, the slung launcher the roster says
