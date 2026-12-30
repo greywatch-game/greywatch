@@ -61,8 +61,8 @@ import type { Hold } from "./hand";
 import { Vector3 } from "../math";
 import { CONFIG } from "../config";
 import { createBox, createCylinder } from "../geometry/primitives";
-import type { CelMaterialFactory } from "../shaders/CelShader";
-import { extrude, loft, type ProfilePoint, type Ring } from "./facet";
+import type { CelMaterialFactory, SpecSpec } from "../shaders/CelShader";
+import { extrude, knurled, lathe, loft, type ProfilePoint, type Ring, type TurnedPoint } from "./facet";
 import {
   bakePartTransform,
   detachPart,
@@ -516,9 +516,9 @@ export class WeaponBuild {
   private finish: FinishPart[] = [];
   /**
    * Colours outside `SECTIONS`, by hex, with the group name `merge` gives
-   * them and whether they take the fittings' gloss — see `paint`.
+   * them and the gloss they take, if any — see `paint`.
    */
-  private readonly paints = new Map<string, { name: string; glossy: boolean; surface: SurfaceKind }>();
+  private readonly paints = new Map<string, { name: string; spec: SpecSpec | null; surface: SurfaceKind }>();
 
   constructor(
     private readonly mats: CelMaterialFactory,
@@ -549,10 +549,8 @@ export class WeaponBuild {
     // The small metal parts are a weapon's only glossy surface — a hard moon
     // glint on the rails/fittings sells them as steel against the matte
     // receiver and polymer.
-    p.material =
-      color === METAL || this.paints.get(color)?.glossy
-        ? this.mats.getGlossy(color, CONFIG.graphics.spec.rifle)
-        : this.mats.get(color);
+    const spec = color === METAL ? CONFIG.graphics.spec.rifle : this.paints.get(color)?.spec;
+    p.material = spec ? this.mats.getGlossy(color, spec) : this.mats.get(color);
     const g = this.target.get(color);
     if (g) g.push(p);
     else this.target.set(color, [p]);
@@ -572,11 +570,13 @@ export class WeaponBuild {
    * called. A colour already in `SECTIONS` is ignored here, so it can never be
    * merged twice.
    *
-   * `surface` is what it is made of, for the marks painted on it up close
-   * (`world/surfaceKinds.ts`): a housing's gunmetal unless it says otherwise.
+   * `gloss` is a rung of the finishes' ladder (`CONFIG.graphics.spec`), `true` the
+   * fittings' own. `surface` is what it is made of, for the marks painted on it up
+   * close (`world/surfaceKinds.ts`): a housing's gunmetal unless it says otherwise.
    */
-  paint(name: string, color: string, glossy = false, surface: SurfaceKind = "gunmetal"): string {
-    if (!SECTIONS.some(([, c]) => c === color)) this.paints.set(color, { name, glossy, surface });
+  paint(name: string, color: string, gloss: boolean | SpecSpec = false, surface: SurfaceKind = "gunmetal"): string {
+    const spec = gloss === true ? CONFIG.graphics.spec.rifle : gloss || null;
+    if (!SECTIONS.some(([, c]) => c === color)) this.paints.set(color, { name, spec, surface });
     return color;
   }
 
@@ -660,6 +660,44 @@ export class WeaponBuild {
     holes: readonly (readonly ProfilePoint[])[] = [],
   ): Part {
     const p = extrude(`${this.prefix}_${name}`, profile, width, bevel, x, holes);
+    p.parent = parent;
+    return this.collect(color, p);
+  }
+
+  /**
+   * A section TURNED about an axis — `facet.lathe`, which says which way each
+   * step of it faces. The axis is parallel to the bore at (`x`, `y`), and the
+   * section's own z is measured from `z`; `parent` turns it onto another.
+   */
+  turned(
+    name: string,
+    color: string,
+    section: readonly TurnedPoint[],
+    sides: number,
+    x: number,
+    y: number,
+    z: number,
+    parent: PartNode = this.frame,
+  ): Part {
+    const p = lathe(`${this.prefix}_${name}`, section, sides);
+    p.parent = parent;
+    p.position.set(x, y, z);
+    return this.collect(color, p);
+  }
+
+  /** A knurled disc or ring from `z0` to `z1` along `parent`'s z — `facet.knurled`. */
+  knurl(
+    name: string,
+    color: string,
+    teeth: number,
+    rOut: number,
+    rIn: number,
+    z0: number,
+    z1: number,
+    parent: PartNode,
+    bore = 0,
+  ): Part {
+    const p = knurled(`${this.prefix}_${name}`, teeth, rOut, rIn, z0, z1, bore);
     p.parent = parent;
     return this.collect(color, p);
   }

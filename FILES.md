@@ -1109,10 +1109,15 @@ src/
                         #   blade are its own and are all it ever wears, on a
                         #   slide that is a joint of its own so a dry reload
                         #   can hold it back on the stop
+    opticKit.ts         # What the sights are built out of: the rail clamp, its
+                        #   bolts and lever, knurled caps, a lined bore, an
+                        #   eyecup, a one-faced lens, the folded back-up irons,
+                        #   and the colours a sight is painted in
     optics.ts           # Every optic assembly, built onto whichever weapon's
-                        #   OpticMount asked for them — segments our renderer
-                        #   draws, the two glasses among them (X4.3d: role
-                        #   "glass", their colour and alpha plain data on the
+                        #   OpticMount asked for them, and every number a sight
+                        #   PICTURE depends on — segments our renderer
+                        #   draws, the reflex's and the holo's glass among them
+                        #   (role "glass", colour and alpha plain data on the
                         #   segment, no material made). Past ~4x the
                         #   cone is bounded by the SCREEN rather than by the
                         #   rail, which inverts how a new one is solved
@@ -1394,7 +1399,9 @@ src/
     facet.ts            # The faceted LOFT (chamfered cross-sections joined;
                         #   `loftAlongZ` lays one down a fuselage), the
                         #   bevelled SLAB (a side profile extruded, concave
-                        #   allowed, holes cut through it), the convex SOLID between two faces and a
+                        #   allowed, holes cut through it), the LATHE (a section
+                        #   turned about the bore) and its KNURL, the convex
+                        #   SOLID between two faces and a
                         #   ROD laid at any angle, all shaded flat and merged
                         #   beside boxes; each a Part on a GeometryBuffer, no
                         #   scene and no Babylon import. The far soldier and its rifle are cut

@@ -2447,10 +2447,10 @@ which belongs to the weapon, goes with the weapon.
   | reflex | 30 | 40 | 37 | an RMR, 46 x 28 |
   | irons | 31 | — | 26 | a folding aperture, wide for its picture |
   | holo | 36 | 32 | 43 | a small tube dot |
-  | green dot | 40 | 69 | 46 | the prism, one size down |
+  | green dot | 40 | 71 | 46 | the prism, one size down |
   | prism | 47 | 71 | 49 | a Primary Arms SLx 2.5x |
   | scope | 47 | 139 | 50 | a Trijicon ACOG 3.5x35, 53 x 203 with its adjusters |
-  | long scope | 57 | 289 | 44 | a 6x42, 318 long |
+  | long scope | 58 | 289 | 44 | a 6x42, 318 long |
 
   **The order across is the order of the magnifications, and it is a rule**: a sight
   fatter than the next one up is what reads as wrong first. The one thing that
@@ -2500,14 +2500,15 @@ which belongs to the weapon, goes with the weapon.
   short rails.
 - **A straight tube is the worst shape to spend the cone on** — a cylinder wide
   enough not to clip at the objective is far wider than the cone needs at the
-  eyepiece, which is how the scope became a drainpipe. Both scopes are built in the
-  steps `SCOPE_STEPS` and `LONG_STEPS` list, each only as wide as the cone is at *its*
-  far rim, and the steps are the real sight's own diameters (an eyepiece, a body, a
-  bell) rather than an even staircase, which reads as a cone. Anything clamped to or
-  standing on the tube is sized by `outerAt`, which reports the section's radius
-  rather than the cone's. **The bore is LINED** (`OPTIC_LINING`): its walls run along
-  the line of sight, and the housing's painted brush marks on them are smears round
-  the picture.
+  eyepiece, which is how the scope became a drainpipe. Both scopes' BORES are cut in
+  the steps `SCOPE_STEPS` and `LONG_STEPS` list, each only as wide as the cone is at
+  *its* far rim, and the housing turned round them has the real sight's own diameters
+  (an eyepiece, a body, a bell) rather than an even taper, which reads as a cone. A
+  bore's step may only begin where the housing is already outside it, and anything
+  clamped to or standing on the tube is sized off the housing (`opticKit.ts`'s
+  `reach`) rather than off the cone. **The bore is LINED** (`OpticKit.lining`, of no
+  surface kind): its walls run along the line of sight, and the housing's painted
+  brush marks on them are smears round the picture.
 - **A reticle's mark is a SUBTENSE and is written as one** — radians at the eye times
   how far off it hangs (`DOT2_RET_AT`, `SCOPE_RET_AT`, `LONG_RET_AT`) — so an optic
   can change size and its reticle still covers the same of the world.
@@ -2540,13 +2541,15 @@ bolted to the tube is exactly that shape: the lever subtended a 45° wedge of
 the outer fifth of the radius, so it is invisible to any disc that samples the
 rim and the middle and nothing between. At 16 rings x 64 azimuths (1024) it
 reads **13 blocked on `longScope_metal` at the ocular**, and 0 once the lever
-is sized off `outerAt` like everything else on that tube. **Take this at 1024
+is sized off the housing like everything else on that tube. **Take this at 1024
 and read the MESH NAMES, never the count**: the honest floor is not zero —
 1024 rays find the reticle (52 on the 6x, 39 on the 3.5x's posts, 33 on the 2x's, which is what
 thinning the reticle moved and is the only place that shows up as a number) and
 a handful of rays of the outermost ring find the tube itself (6 on the 3.5x,
-6 on the prism, 10 on the 6x, and only ever on that ring), because a stepped tube
-circumscribes its own cone and touches it at every step's far rim. A count
+6 on the prism, 10 on the 6x, and only ever on that ring), because a stepped bore
+circumscribes its own cone and touches it at every step's far rim. **The disc must
+skip a triangle facing away from the eye, as the renderer does**, or it finds the
+front lens of every tube, a face only the front has, and reports no picture at all. A count
 compared against a remembered number would have called both of those a
 regression and the lever nothing at all.
 
@@ -2649,6 +2652,53 @@ the 0.082 is the aimed VIEW's bound: the riser's rear top corner has to sit unde
 the frustum's lower edge at the distance it stands from the eye, which the cone
 alone never asked. **A comb that stands closer than ~5 cm below the aimed eye owes
 a look through the sight in a round**, not only the ray cone.
+
+### What the sights are built of
+
+`optics.ts` holds the sights and every number a PICTURE depends on;
+`opticKit.ts` holds what they share. Each is measured by eye against a photograph
+of the real thing: the 3.5x an ACOG's side view, the holo an Aimpoint Micro, the
+reflex an RMR's and a Docter's swept hood, the irons a folding aperture.
+
+- **A housing is drawn on the LATHE** (`WeaponBuild.turned`, `facet.ts`'s `lathe`):
+  a section walked from point to point and turned about the bore, so a groove, a
+  bead and a flare are two more points rather than two more parts. It draws only
+  the faces it is given, each facing LEFT of the walk, so a tube seen from outside
+  has no inside to pay for. `lean` rakes a point, which is how the ACOG's hood is
+  cut on a slope. A cap's edge and a dial's are `WeaponBuild.knurl`, real teeth.
+- **Three counts of sides, and the PICTURE picks between them**: 48 round a scope's
+  bore and 40 round the other sights', because aimed the far rim is a circle most of
+  the frame high and at eighteen its corners could be counted; 28 round a housing,
+  which is a few dozen pixels across wherever it is seen.
+- **A LENS IS ONE FACE, looking forward** (`OpticKit.lens`). The renderer draws no
+  back faces, so there is glass in the front of a sight and nothing at all in the
+  way of the eye behind it. The reflex and the holo take their red coating (`COAT`)
+  the same way. A lens or a coating drawn double-sided blacks the picture out.
+- **What a lens is painted as is a dark disc with a crescent of its coating**: one
+  flat colour over all of it is a painted plate.
+- **Nothing on a sight may stand out past its EYEPIECE as the eye sees it.** The
+  near end is far closer than the rest, so a 5 mm cap well up the tube is hidden
+  behind it and a 7 mm one is a knob on the rim of the picture. Each dial's height
+  says what it was solved against.
+- **Every sight is one BLACK, and a satin one** (`opticKit.ts`' `BLACK`): a sight
+  stands on sixteen finishes it is never repainted to match, so what tells the seven
+  apart is shape. Matte, it was a hole in the kit screen's dark stage. Steel is for
+  what is small: bolts, trims, the iron post. The one hue is the ACOG's red fibre.
+- **A narrow ring is ROUNDED, in turns under 35 degrees** (the iron's aperture).
+  Anything sharper is an arris to `wornEdges.ts`, and on a band a few millimetres
+  wide the two edges' worn strokes meet and break up into a chain. For the same
+  reason a housing begins INSIDE its rubber eyecup: its back edge is worn too, and a
+  sliver of it past the throat is a pale ring round the picture.
+- **What stands under a sight is what is LEFT** (`pedestal`, `cradle`, the ACOG's
+  web): the rise is solved, so a riser shrinks in proportion on a short rail and goes
+  altogether when there is no room, windows first. Judge a mount on the carbine as
+  well as on the rifle.
+- **The folded irons are one pair, built once** (`OpticKit.foldedIrons`), and may
+  not stand higher than they do: the front leaf is the last thing a cone runs onto.
+
+They are 2.1k to 8.5k triangles apiece, 206k across the six weapons with a rail,
+where one weapon wears one. What that costs is memory and the time to build it, not
+a frame.
 
 ### The sidearm
 
@@ -2783,13 +2833,15 @@ already applied, so there is nothing for a confirm and a cancel to disagree abou
 that means.** What made the kit read as toys was never the box count but that
 every side of every part was parallel to its opposite — a receiver the same
 depth end to end, a grip as square at the toe as at the web, a magazine that is
-two bricks with a kink. Two primitives in `facet.ts`, both reached through
+two bricks with a kink. Four primitives in `facet.ts`, all reached through
 `WeaponBuild`, replace the box wherever a part has a character:
 
 | primitive | `WeaponBuild` | for |
 | --- | --- | --- |
 | the SLAB — a side profile extruded across x, every long edge bevelled (`extrude`) | `slab` | anything whose character is its OUTLINE from the side: receiver, deck, stock struts and butt, handguard, gas block, trigger guard (a U), trigger (a hook), vent slots |
 | the LOFT — chamfered sections stacked up a pivot (`loft`) | `upright` | anything a hand closes round or that CURVES along its length: grip, foregrip, magwell, magazine |
+| the LATHE — a section turned about the bore, only the faces given (`lathe`) | `turned` | a sight's housing, its bore, its bands and lenses; a cap's crown, a bolt's head |
+| the KNURL — a ring of real teeth (`knurled`) | `knurl` | whatever a thumb turns: a dial, a dioptre ring, a thumb nut |
 
 **A rail is `picatinny`, never a bar with ribs laid on it.** Ribs proud by a
 couple of millimetres over a bar as wide as they are read as a plank with a
@@ -3220,10 +3272,11 @@ with the rails.
 is `Mesh.MergeMeshes`' arithmetic) transforms normals *without* re-normalising them,
 and `renderOutline` extrudes each
 vertex along its own normal — so a squashed part grows an ink shell that is fat on
-the squashed axis. This is why the round shells (the optic housing, the muzzle cage)
-are built by `shell()`, a ring of slabs each turned to its own facet, rather than by
-stretching a torus. The primitives offer nothing else that would do: a capped
-cylinder has no bore, and an uncapped one is a single-sided shell whose far wall
+the squashed axis. This is why a round shell with an inside is built by `shell()`, a ring of slabs each
+turned to its own facet (the muzzle cage), or by `turned`, a section walked out
+along one wall and back along the other (a sight), rather than by
+stretching a torus. A capped cylinder has no bore, and an uncapped one is a
+single-sided shell whose far wall
 disappears exactly when you look through it. Facets cost nothing visually — the cel
 shader flat-shades from screen-space derivatives. `mergeByMaterial` documents one
 wrinkle: a colour group of **one** part
