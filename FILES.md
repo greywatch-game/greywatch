@@ -1095,8 +1095,8 @@ src/
                         #   and split rail, a vented shield over the barrel, a
                         #   belt of linked rounds out of a black pouch, the
                         #   carry handle and the bipod folded
-    PistolModel.ts      # Sidearm, a Colt M45A1 (the modern 1911) drawn from
-                        #   photos in the rifle's design language — the one
+    PistolModel.ts      # Sidearm, a Colt M45A1 (the modern 1911) measured off
+                        #   side-on photos of both its sides — the one
                         #   weapon that does not call optics.ts: its notch and
                         #   blade are its own and are all it ever wears, on a
                         #   slide that is a joint of its own so a dry reload
