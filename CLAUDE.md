@@ -203,6 +203,13 @@ npm run merge:hash # kit:hash's other half: builds every map in a real browser
                    #   change to how parts are built or merged moved nothing
                    #   (docs/build.md).
                    #   `-- --out f.json`, `--against f.json`, `--maps a,b`
+npm run zfight     # the Z-FIGHTING a player can see, and the two surfaces doing
+                   #   it: every map drawn from eye positions a player can reach,
+                   #   the near plane nudged, each pixel that moved cast back
+                   #   through the triangles. `-- --maps a,b`, `--kind townhouse`
+                   #   or `--at x,z` (each fight in its builder's own numbers),
+                   #   `--photos dir`. Needs a GPU. A SAMPLE and not a gate; owed
+                   #   by a change to a kit model's drawing
 npm run maps:check # every map's generator re-run into scratch (`--out`) and
                    #   its layout.ts and heights.ts held to the committed
                    #   files byte for byte, line endings aside — a BUILD GATE:

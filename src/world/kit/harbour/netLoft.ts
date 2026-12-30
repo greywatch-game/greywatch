@@ -353,7 +353,8 @@ export function buildNetLoft(
   // Bargeboards up each verge, a finial at each apex, and the purlins' ends
   // carrying the verge out past the gable.
   for (const sz of [-1, 1] as const) {
-    const z = sz * (d / 2 + overhang - 0.03);
+    // Proud of the slates' cut ends.
+    const z = sz * (d / 2 + overhang - 0.015);
     for (const s of [-1, 1] as const) bar(sb, [s * (run + 0.03), top - 0.01, z], [0, top + rise, z], 0.05, 0.24, TIMBER);
     sb.box(0.1, 0.55, 0.1, 0, top + rise + 0.2, z, TIMBER);
     for (const x of [-run * 0.5, 0, run * 0.5]) {

@@ -134,7 +134,7 @@ export function buildSmithy(mats: CelMaterialFactory): Structure {
       b.box(lx, JH - 0.014, t + 0.08, sx * (open + lx / 2 - 0.03), F + (i + 0.5) * JH, -d / 2, DARK_STONE);
     }
   }
-  b.box(2 * open + 0.9, 0.36, t + 0.1, 0, head + 0.18, -d / 2, TIMBER);
+  b.box(2 * open + 0.9, 0.38, t + 0.1, 0, head + 0.17, -d / 2, TIMBER);
 
   /** A shoe nailed up points-up, for luck: two heels and the toe between. */
   const horseshoe = (s: Side, plane: number, u: number, y: number): void => {

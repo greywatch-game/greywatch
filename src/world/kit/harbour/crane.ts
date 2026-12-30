@@ -590,9 +590,10 @@ export function buildHarbourCrane(
     sb.box(0.08, floor - 0.15 - (plinth + 0.12), 0.08, xs, (floor - 0.15 + plinth + 0.12) / 2, zp, IRON);
     sb.box(0.09, 0.07, 0.2, xs, plinth + 0.12, zp - 0.07, IRON);
   }
-  // Bargeboards up each verge and a finial at each apex.
+  // Bargeboards up each verge, proud of the slates' cut ends, and a finial at
+  // each apex.
   for (const sz of [-1, 1] as const) {
-    const z = hz + sz * (roofLen / 2 - 0.03);
+    const z = hz + sz * (roofLen / 2 - 0.015);
     for (const s of [-1, 1] as const) bar(sb, [s * (run + 0.03), top - 0.01, z], [0, top + rise, z], 0.05, 0.24, TIMBER);
     sb.box(0.1, 0.45, 0.1, 0, top + rise + 0.15, z, TIMBER);
   }

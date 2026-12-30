@@ -229,6 +229,11 @@ scripts/                      # Node tooling, run by hand or by `npm run build`,
                               #   every vertex as exact doubles, a surface's
                               #   box off boundsOf, with order-only changes
                               #   reported apart. Not a gate
+  find-zfights.mjs            # `npm run zfight`: draws every map from seeded eye
+                              #   positions a player can reach, nudges the near
+                              #   plane so only depth ROUNDING differs, and names
+                              #   the two faces under each pixel that changed
+                              #   (tie, far, marks, speckle). Not a gate
   merge-hash.mjs              # `npm run merge:hash`: kit:hash's other half —
                               #   builds every map in a real browser and hashes
                               #   every merged visual (its record; a build
@@ -408,6 +413,9 @@ scripts/                      # Node tooling, run by hand or by `npm run build`,
                               #   skill. MEASURED off the builder by
                               #   `npm run kit:hash -- --feet`, and an edit
                               #   re-seeds every map it moves
+  lib/triangleWorld.mjs       # TriangleWorld: a built map's drawn triangles in
+                              #   a grid, and every face a ray meets — what
+                              #   find-zfights names a pixel's surfaces with
   lib/frameAdapter.mjs        # The ONE frame adapter (window.__refFrame()):
                               #   every question a browser-driven script asks
                               #   of the page's frame — its draws, readiness,

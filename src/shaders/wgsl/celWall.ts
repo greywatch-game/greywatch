@@ -500,8 +500,8 @@ fn wallRelief(n: vec3f, kind: u32, backing: u32) -> WallRelief {
   let foot = vec2f(length(vec2f(gx.x, gy.x)), length(vec2f(gx.y, gy.y)));
   let reach = max(foot.x, foot.y);
   // The wall's own two ways in the world: along it, level, and up it.
-  let px = dpdx(fragmentInputs.vPosW);
-  let py = dpdy(fragmentInputs.vPosW);
+  let px = dpdx(fragmentInputs.vFromEye);
+  let py = dpdy(fragmentInputs.vFromEye);
   let level = normalize(vec3f(-n.z, 0.0, n.x) + vec3f(0.0, 0.0, 1e-6));
   let rise = cross(level, n);
   var along = level * select(-1.0, 1.0, dot(level, px) * gx.x + dot(level, py) * gy.x >= 0.0);

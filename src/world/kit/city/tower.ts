@@ -790,7 +790,7 @@ function drawTower(b: Build, t: TowerPlan): void {
       // a mistake; downlights under it, because a canopy is what lights a door.
       const proj = Math.min(2.1, recess + 0.7);
       const cy = openH + 0.46;
-      sb.box(openW + 1.7, 0.22, proj, ex, cy, zf + proj / 2 - 0.15, ALLOY);
+      sb.box(openW + 1.66, 0.22, proj, ex, cy, zf + proj / 2 - 0.15, ALLOY);
       sb.box(openW + 1.7, 0.42, 0.16, ex, cy - 0.06, zf + proj - 0.22, DARK_CONCRETE);
       sb.box(openW + 1.7, 0.08, 0.06, ex, cy + 0.19, zf + proj - 0.17, ALLOY);
       for (const s of [-1, 1]) sb.box(0.16, 0.42, proj - 0.16, ex + s * (openW / 2 + 0.77), cy - 0.06, zf + proj / 2 - 0.22, DARK_CONCRETE);
@@ -815,7 +815,7 @@ function drawTower(b: Build, t: TowerPlan): void {
           // strut rising to a point in mid-air off the canopy's outer edge,
           // which is the same three boxes and reads as a mistake.
           sb.box(0.07, len, 0.07, tx, cy + rise / 2, zt + reach / 2, ALLOY, { x: -Math.atan2(reach, rise) });
-          sb.box(0.22, 0.22, 0.04, tx, cy + rise, zt + 0.02, ALLOY);
+          sb.box(0.22, 0.22, 0.06, tx, cy + rise, zt + 0.03, ALLOY);
         }
       }
       // The name band on the fascia. A board either way; naming a colour is
@@ -1559,8 +1559,9 @@ function drawBrickStock(o: {
         // blind rather than a lamp the size of the window.
         const on = lit && towerRoll(bu, ym, c + r * 7, 3) < 0.16;
         const drop = on ? 0.35 : rnd() < 0.3 ? 0.2 + rnd() * 0.4 : 0;
-        // 2.5 cm off the glass, which is what survives the sheet's own bias.
-        if (drop > 0) lay(s, plane, bu, y1 - (oh * drop) / 2, ow - 0.08, oh * drop, 0.01, 0.065, BLIND);
+        // 2.5 cm off the glass, which is what survives the sheet's own bias, and
+        // a centimetre behind the bars' faces.
+        if (drop > 0) lay(s, plane, bu, y1 - (oh * drop) / 2, ow - 0.08, oh * drop, 0.01, 0.055, BLIND);
         if (on) {
           lensG.onFace(s, plane, bu, y0 + (oh * (1 - drop)) / 2, ow - 0.2, oh * (1 - drop) - 0.15, 0.01, 0.045, ROOM_GLOW);
         }

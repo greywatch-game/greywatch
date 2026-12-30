@@ -141,7 +141,7 @@ export function buildSmelter(mats: CelMaterialFactory): Structure {
     const x = hallX0 + 2.6 + i * ((HALL_W - 5.2) / 6);
     for (const sz of [-1, 1] as const) {
       const z = sz * (HALL_D / 2 - 0.08);
-      b.glow(1.8, 1.1, 0.16, x, floor + EAVES - 0.9, z, EMBER);
+      b.glow(1.8, 1.1, 0.2, x, floor + EAVES - 0.9, z, EMBER);
       b.box(2.2, 0.26, 0.42, x, floor + EAVES - 0.25, z, BASALT_PALE);
     }
   }

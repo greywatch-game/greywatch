@@ -220,7 +220,8 @@ export function buildMachiya(
 
   // --- the shop front: posts, the head beam and the kamoi ---------------------
   for (const sx of [-1, 1]) {
-    on("-z", sx * (w / 2 - 0.13), (PL + g) / 2, 0.26, g - PL, 0.2, 0.1, SUMI);
+    // Proud of the plinth's stones, whose tops lap its foot.
+    on("-z", sx * (w / 2 - 0.13), (PL + g) / 2, 0.26, g - PL, 0.22, 0.11, SUMI);
     on("-z", sx * (door / 2 + 0.08), (PL + g - 0.3) / 2, 0.16, g - 0.3 - PL, 0.16, 0.08, SUMI);
   }
   on("-z", 0, g - 0.15, w + 0.1, 0.3, 0.24, 0.12, SUMI);
@@ -319,7 +320,7 @@ export function buildMachiya(
   sb.box(door + 0.2, stepH, 0.4, 0, stepG + 0.15 - stepH / 2, F - 0.5, GRANITE);
   // The noren on its rod, with the house's mark on it.
   b.translucentBox(door + 0.2, 0.75, 0.04, 0, 1.95, F - 0.22, NOREN, TRANSLUCENCY.awning);
-  on("-z", 0, doorH + 0.03, door + 0.4, 0.04, 0.04, 0.22, SUMI);
+  on("-z", 0, doorH + 0.03, door + 0.4, 0.06, 0.06, 0.22, SUMI);
   for (const e of [-1, 1]) on("-z", e * (door / 2 + 0.12), doorH + 0.06, 0.04, 0.05, 0.12, 0.18, SUMI);
   for (const [du, dy, mw, mh] of mark) {
     on("-z", du * 0.45, 2.0 + dy * 0.45, mw * 0.45, mh * 0.45, 0.012, 0.247, PAPER);
@@ -479,8 +480,9 @@ export function buildMachiya(
   for (const e of [-1, 1]) sb.box(0.08, 0.1, 0.55, backDoorU + e * 0.55, 2.42, d / 2 + 0.275, SUMI);
   // The kitchen's window, on the other side.
   const bwU = -Math.sign(backDoorU) * (w / 2 - 1.3);
-  if (lit) glowOn("+z", bwU, 1.55, 0.9, 0.6, 0.05);
-  else on("+z", bwU, 1.55, 0.9, 0.6, 0.02, 0.05, PAPER);
+  // Over the boards' battens and under its own bars.
+  if (lit) glowOn("+z", bwU, 1.55, 0.9, 0.6, 0.06);
+  else on("+z", bwU, 1.55, 0.9, 0.6, 0.02, 0.06, PAPER);
   for (let k = 0; k <= 6; k++) on("+z", bwU - 0.45 + (k / 6) * 0.9, 1.55, k === 0 || k === 6 ? 0.07 : 0.03, 0.66, 0.04, 0.08, SUMI);
   for (const e of [-1, 1]) on("+z", bwU, 1.55 + e * 0.31, 0.97, 0.06, 0.05, 0.08, SUMI);
   mushiko("+z", 0, 0.9, 0.45, false);
@@ -579,8 +581,9 @@ export function buildMachiya(
     const off = door / 2 + side / 2;
     const lintel = g - doorH;
     b.box(w - 0.2, 0.2, d - 0.2, 0, 0.25, 0, CEDAR);
-    b.box(side, g, t, -off, g / 2, F + t / 2, HINOKI);
-    b.box(side, g, t, off, g / 2, F + t / 2, HINOKI);
+    // Short of the end walls' outer faces, which are plaster.
+    b.box(side - 0.02, g, t, 0.01 - off, g / 2, F + t / 2, HINOKI);
+    b.box(side - 0.02, g, t, off - 0.01, g / 2, F + t / 2, HINOKI);
     b.box(door, lintel, t, 0, g - lintel / 2, F + t / 2, HINOKI);
     b.box(w, g, t, 0, g / 2, d / 2 - t / 2, plaster);
     b.box(t, g, d, -w / 2 + t / 2, g / 2, 0, plaster);

@@ -194,12 +194,13 @@ export function buildStall(
           x: sz * PITCH_A,
         });
         // The valance: a band hung plumb from the eave, the width's own.
-        sheet(ww + 0.004, 0.075, 0.012, x, yEdge - 0.03, sz * zEdge, light);
+        // Laps a hair over its neighbour's, so every other one hangs proud.
+        sheet(ww + 0.004, 0.075, 0.012, x, yEdge - 0.03, sz * (zEdge + (i % 2) * 0.008), light);
       }
       // One dag cut below the band every stripe's width — a square turned on
       // its corner, half of it behind the band — its point 2.4 m up.
       for (let i = 0; i < DAGS; i++) {
-        sheet(0.07, 0.07, 0.012, -span / 2 + dw * (i + 0.5), yEdge - 0.068, sz * zEdge, striped && i % 2 === 1, {
+        sheet(0.07, 0.07, 0.012, -span / 2 + dw * (i + 0.5), yEdge - 0.068, sz * (zEdge + (striped ? (i % 2) * 0.008 : 0)), striped && i % 2 === 1, {
           z: Math.PI / 4,
         });
       }
@@ -211,7 +212,7 @@ export function buildStall(
   // the front and a hand's overhang at the ends; the posts come up through it.
   {
     const z0 = -0.81;
-    const z1 = 0.78;
+    const z1 = 0.8;
     const bw = (z1 - z0 - 0.02) / 3;
     for (let i = 0; i < 3; i++) {
       b.box(3.52 - (i % 2) * 0.03, 0.04, bw, (i - 1) * 0.008, TOP - 0.02, z0 + bw / 2 + i * (bw + 0.01), PLANK);

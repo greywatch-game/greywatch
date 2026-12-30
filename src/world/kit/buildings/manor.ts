@@ -548,13 +548,13 @@ function sash(
   onFace(b, s, plane, u, mid, gw, 0.07, 0.05, 0.045, TEAK);
   onFace(b, s, plane, u, mid, 0.04, gh, 0.04, 0.045, TEAK);
   for (const f of [0.25, 0.75]) onFace(b, s, plane, u, g0 + gh * f, gw, 0.035, 0.04, 0.045, TEAK);
-  // The architrave, the keystone and the sill.
+  // The architrave, proud of the sashes' frame, the keystone and the sill.
   for (const k of [-1, 1]) {
-    onFace(b, s, plane, u + k * (ww / 2 + 0.04), mid + 0.06, 0.16, wh + 0.12, 0.07, 0.035, STUCCO);
+    onFace(b, s, plane, u + k * (ww / 2 + 0.04), mid + 0.06, 0.16, wh + 0.12, 0.09, 0.045, STUCCO);
     onFace(b, s, plane, u + k * (ww / 2 + 0.02), sill - 0.19, 0.1, 0.18, 0.13, 0.065, STUCCO);
   }
-  if (o.head) onFace(b, s, plane, u, top + 0.07, ww + 0.24, 0.14, 0.07, 0.035, STUCCO);
-  onFace(b, s, plane, u, top + 0.06, 0.2, 0.3, 0.1, 0.05, STUCCO);
+  if (o.head) onFace(b, s, plane, u, top + 0.07, ww + 0.24, 0.14, 0.09, 0.045, STUCCO);
+  onFace(b, s, plane, u, top + 0.06, 0.2, 0.3, 0.12, 0.06, STUCCO);
   onFace(b, s, plane, u, sill - 0.05, ww + 0.36, 0.1, 0.2, 0.1, STONE);
   // The shutters, in the gallery's green.
   const lw = ww * LEAF;
@@ -679,7 +679,8 @@ function balustrade(
   const length = to - from;
   const mid = (from + to) / 2;
   put(length, 0.14, mid, surface + height + 0.04, -0.09, G + 0.09, TEAK);
-  put(length, 0.18, mid, surface + 0.09, -0.06, G + 0.06, TEAK);
+  // Its foot under the core's: outboard of the deck both are seen from below.
+  put(length, 0.2, mid, surface + 0.08, -0.06, G + 0.06, TEAK);
   const bays = Math.max(1, Math.round(length / 1.7));
   const bay = length / bays;
   for (let i = 0; i <= bays; i++) {

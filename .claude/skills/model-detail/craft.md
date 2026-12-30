@@ -97,6 +97,17 @@ most one saturated accent, spent where it means something.
   merge is per colour, so a shared top face is a per-pixel tie that strobes as
   the camera moves. Stand one proud (≥ 1 cm near, 2–3 cm for broad surfaces
   seen far). Coplanar faces of ONE colour are fine.
+- **It is not only tops, and it is nearly always a trim piece ENDING where the
+  mass behind it ends.** What `npm run zfight` found across the kit, all of it
+  one of these: a beam's foot at the foot of the storey on it (a soffit of two
+  colours), a floor slab run out to the wall's outer face (a band round the
+  house), a footing flush with the wall's inside, a lintel or a jamb flush with
+  the opening it frames, a canopy's slab as long as its fascia, slates cut at
+  the bargeboard's face, a riser as wide as its tread. Bed an end 2 cm inside
+  what covers it, or stand it 1–2 cm proud.
+- **Finish with `npm run zfight -- --maps <map> --kind <kind>`**, which looks at
+  the drawn frame and prints each fight in the builder's own coordinates. A
+  piece moved off one plane can land on another: run it again after a fix.
 - **The cel shader lights each TRIANGLE by its own facet** (`facetNormal` in
   `CelShader.ts`); the vertex normal only says which way it faces. So a
   curved surface built from twisted quads draws each quad as two triangles of

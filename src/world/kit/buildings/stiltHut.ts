@@ -449,7 +449,9 @@ export function buildStiltHut(
       const r0 = 0.08;
       const at = (f: number): [number, number] => [r0 + len * Math.sin(a) * f, y0 - len * Math.cos(a) * f];
       const [r1, y1] = at(1);
-      offFace(b, s, pl, u, ww + 0.1, y0, y1, r0, r1, 0.04, MATTING);
+      // The matting stops inside the frame's ends rather than flush with them.
+      const [rm, ym] = at(0.985);
+      offFace(b, s, pl, u, ww + 0.1, y0, ym, r0, rm, 0.04, MATTING);
       for (const k of [-1, 1]) offFace(b, s, pl, u + k * (ww / 2 + 0.03), 0.06, y0, y1, r0, r1, 0.07, TEAK);
       for (const [fa, fb] of [
         [0, 0.08],
@@ -812,8 +814,8 @@ export function buildStiltHut(
     const xg = sx * (fw / 2 + GUARD_THICKNESS / 2);
     const top = D + GUARD_HEIGHT;
     b.box(0.28, 0.08, fd + 0.12, xg, top + 0.04, 0, TEAK);
-    b.box(0.2, 0.08, fd, xg, top - 0.12, 0, TEAK);
-    b.box(0.22, 0.1, fd, xg, D + 0.12, 0, TEAK);
+    b.box(0.2, 0.08, fd + 0.04, xg, top - 0.12, 0, TEAK);
+    b.box(0.22, 0.1, fd + 0.04, xg, D + 0.12, 0, TEAK);
     const posts = [-1, -0.5, 0, 0.5, 1].map((f) => f * (fd / 2 - 0.1));
     for (const z of posts) b.box(0.22, top - D + 0.34, 0.16, xg, (top + D - 0.34) / 2, z, TEAK);
     const b0 = D + 0.17;

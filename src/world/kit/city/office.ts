@@ -552,7 +552,8 @@ function drawOffice(
    */
   const canopy = (s: Side, u: number, len: number, proj: number, ties: readonly number[]): void => {
     const cy = 3.23;
-    face(s, u, cy, len, 0.18, proj, proj / 2, ALLOY);
+    // Inside its fascia, at the front and at both ends.
+    face(s, u, cy, len - 0.04, 0.18, proj - 0.02, (proj - 0.02) / 2, ALLOY);
     face(s, u, cy - 0.06, len, 0.42, 0.14, proj - 0.07, DARK_CONCRETE);
     const lamps = Math.max(2, Math.round(len / 2.4));
     for (let i = 0; i < lamps; i++) {

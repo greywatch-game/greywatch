@@ -361,7 +361,8 @@ export function buildArchBridge(
     }
     for (const z of [-half, 0, half]) {
       const y = walked(z) - FASCIA / 2;
-      const px = sideX(sx) + sx * 0.05;
+      // Proud of the fascia's foot moulding, which passes under it.
+      const px = sideX(sx) + sx * 0.06;
       sb.box(0.02, FASCIA + 0.04, 0.36, px, y, z, BRONZE);
       for (const dy of [-0.16, 0, 0.16]) {
         for (const dz of [-0.12, 0.12]) sb.box(0.03, 0.035, 0.035, px + sx * 0.02, y + dy, z + dz, BRONZE);

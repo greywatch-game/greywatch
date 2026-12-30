@@ -163,7 +163,7 @@ export function buildMill(mats: CelMaterialFactory): Structure {
         b.box(lx, JH - 0.014, t + 0.08, sx * (gap / 2 + lx / 2 - 0.03), F + (i + 0.5) * JH, -d / 2, DARK_STONE);
       }
     }
-    b.box(gap + 0.9, 0.34, t + 0.1, 0, gapH + 0.17, -d / 2, TIMBER);
+    b.box(gap + 0.9, 0.36, t + 0.1, 0, gapH + 0.16, -d / 2, TIMBER);
     // A datestone over it.
     onFace(b, "-z", gz, 0, 3.35, 0.7, 0.45, 0.08, 0.02, DARK_STONE);
     // The threshold stands proud of the boards it meets — the tavern's note on

@@ -590,7 +590,7 @@ function exterior(lay: Lay, k: Khan, ground: (lx: number, lz: number) => number)
     const bw = len / nb;
     const pilaster = (u: number, wide: number): void => {
       lay.sb.onFace(s, plane, u, (PLINTH + capLo) / 2, wide, capLo - PLINTH, 0.14, 0.07, skin, 0, 0, back);
-      lay.sb.onFace(s, plane, u, PLINTH + 0.45, wide + 0.2, 0.9, 0.24, 0.12, MUDBRICK_DARK, 0, 0, back);
+      lay.sb.onFace(s, plane, u, PLINTH + 0.45, wide + 0.2, 0.9, 0.26, 0.13, MUDBRICK_DARK, 0, 0, back);
       lay.sb.onFace(s, plane, u, capLo + 0.07, wide + 0.1, 0.14, 0.22, 0.11, MUDBRICK_DARK, 0, 0, back);
     };
     for (let i = 1; i < nb; i++) {

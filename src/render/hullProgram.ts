@@ -119,8 +119,7 @@ function prelude(charredSlot: number): string {
   }
   vertexInputs.uv = vec2f(0.0);
   vertexInputs.uv2 = vec2f(select(f32(((word >> ${HULL_BASE_SHIFT}u) & 255u) + (part & ${(1 << HULL_KIND_SHIFT) - 1}u)), ${charredSlot.toFixed(1)}, charred), 0.0);
-  vertexInputs.color = vec4f(0.0, 0.0, soil, 1.0);
-  vertexOutputs.vFromEye = (instance.world * vec4f(vertexInputs.position, 1.0)).xyz - ${FRAME_BLOCK.var}.camPos;`;
+  vertexInputs.color = vec4f(0.0, 0.0, soil, 1.0);`;
 }
 
 /** The private block both stages' `uniforms.world` is routed to. */

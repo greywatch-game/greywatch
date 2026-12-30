@@ -333,7 +333,12 @@ export function buildAdobeHouse(
 
   // --- the masses, after what is laid on them ------------------------------------
   b.box(w + 0.5, PLINTH, d + 0.5, 0, PLINTH / 2, 0, MUDBRICK_DARK);
-  for (let k = 1; k < floors; k++) b.box(roofW, SLAB, d - 2 * T, roofX, ys[k] - SLAB / 2, 0, ROOF_MUD);
+  // A floor's ends are bedded in the end walls; flush with a wall's outer face
+  // they band it. The stair shaft's side is the floor's own edge.
+  const bed = T / 2;
+  const floorX0 = roofX - roofW / 2 + bed;
+  const floorX1 = roofX + roofW / 2 - (climbs ? 0 : bed);
+  for (let k = 1; k < floors; k++) b.box(floorX1 - floorX0, SLAB, d - 2 * T, (floorX0 + floorX1) / 2, ys[k] - SLAB / 2, 0, ROOF_MUD);
   if (enterable) {
     if (jamb > 0.05) {
       b.box(jamb, wallTop, T, 0 - off, mid, zF, skin);
@@ -349,11 +354,12 @@ export function buildAdobeHouse(
   else b.box(T, wallTop, sideD, (w - T) / 2, mid, 0, skin);
   // The string course at the wall head: a ring round the walls, never a plate
   // across the house, which would lid the stair shaft. A ruin's has lost its
-  // +X run with the wall under it.
-  const sc = T + 0.15;
-  for (const sz of [-1, 1] as const) b.box(w + 0.3, 0.16, sc, 0, wallTop - 0.08, sz * (d / 2 + 0.15 - sc / 2), MUDBRICK_DARK);
+  // +X run with the wall under it. Its back is inside the wall, not flush with
+  // the room's side of it, and its top a centimetre over the wall's.
+  const sc = T + 0.11;
+  for (const sz of [-1, 1] as const) b.box(w + 0.3, 0.17, sc, 0, wallTop - 0.075, sz * (d / 2 + 0.15 - sc / 2), MUDBRICK_DARK);
   for (const sx of ruined ? ([-1] as const) : ([-1, 1] as const)) {
-    b.box(sc, 0.16, d - 2 * T, sx * (w / 2 + 0.15 - sc / 2), wallTop - 0.08, 0, MUDBRICK_DARK);
+    b.box(sc, 0.17, d - 2 * T + 0.1, sx * (w / 2 + 0.15 - sc / 2), wallTop - 0.075, 0, MUDBRICK_DARK);
   }
   if (ruined) {
     b.box(kept, SLAB, d - 2 * T, kx, roofY - SLAB / 2, 0, ROOF_MUD);

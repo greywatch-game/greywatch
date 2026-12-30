@@ -112,8 +112,9 @@ export function buildTavern(mats: CelMaterialFactory): Structure {
   b.wall(t, g, d, -w / 2, g / 2, 0, STONE);
   b.wall(t, g, d, w / 2, g / 2, 0, STONE);
   b.wall(w + jut * 2, up, d + jut * 2, 0, g + up / 2, 0, PLASTER);
-  // The bressumer: the beam the oversailing storey stands on.
-  b.box(w + jut * 2 + 0.2, 0.36, d + jut * 2 + 0.2, 0, g + 0.18, 0, TIMBER);
+  // The bressumer: the beam the oversailing storey stands on, its foot under
+  // the storey's own, or the soffit is two colours on one plane.
+  b.box(w + jut * 2 + 0.2, 0.38, d + jut * 2 + 0.2, 0, g + 0.17, 0, TIMBER);
   // The roof's collider: exactly the slab `gableRoof` laid at the eaves when
   // it drew this roof, so the bake cannot tell the drawing moved.
   b.block({ w: w + jut * 2 + eaves * 2, h: 0.3, d: d + jut * 2 + eaves * 2, x: 0, y: h, z: 0 });
