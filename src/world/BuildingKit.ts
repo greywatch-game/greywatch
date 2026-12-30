@@ -96,7 +96,7 @@ import {
   buildToro,
   buildTorii,
 } from "./kit/japan";
-import { buildBarrack, buildChurchBell, buildMineChurch, buildMinerHouse, buildOreMill, buildTerraceWall } from "./kit/mining";
+import { buildBarrack, buildChurchBell, buildIcebreaker, buildMineChurch, buildMinerHouse, buildOreMill, buildTerraceWall } from "./kit/mining";
 import {
   buildSilo,
   buildWell,
@@ -229,6 +229,7 @@ export const BUILDERS = {
   barrack: buildBarrack,
   mineChurch: buildMineChurch,
   churchBell: buildChurchBell,
+  icebreaker: buildIcebreaker,
   terraceWall: buildTerraceWall,
 } as const;
 

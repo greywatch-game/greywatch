@@ -110,6 +110,8 @@ const TOWN = [
 const QUAY = { z0: -116, z1: -104, h: 3, walls: [[-36, 80, 0]] };
 /** The ice's height; `skarnvik/environment.ts` bares what is under a little more than this. */
 const ICE = -0.35;
+/** Where the icebreaker lies, her bow to the east. `PAD_Z` and `DECK` in `kit/mining/icebreaker.ts` are her pad's. */
+const SHIP = { x: -43, z: -141, pad: 27, deck: 6.4 };
 /** How far past a wall's end the step takes to ease back to the ramp. */
 const EASE = 8;
 /** Where the mill's hillside gives way to the town's, in metres off the centre line. */
@@ -133,10 +135,12 @@ function heightAt(x, z) {
   // What both share: the quay, the bank up to the town street, the mountain.
   const h = rise(QUAY, x, z) + 3 * ramp(z, -76, -64) + mill * (1 - t) + town * t + 10 * ramp(z, 148, 180);
   const drift = 0.5 * vnoise(x, z, 46, 21) + 0.25 * vnoise(x, z, 17, 22);
+  // She broke the ice she is in: level and swept round her, which her hold and her gangway stand on.
+  const swept = smooth(Math.max(Math.abs(x - SHIP.x) - 44, Math.abs(z - SHIP.z) - 16, 0) / 8);
   // The fjord is level ICE with snow drifted over part of it. The environment bares whatever
   // is down at that level (`EnvironmentSpec.snow`), so where the drifts are is decided here.
   const fjord = smooth((-114 - z) / 14);
-  return h + smooth((z - 150) / 20) * drift + fjord * (ICE + Math.max(0, 1.6 * (drift + 0.07)));
+  return h + smooth((z - 150) / 20) * drift + fjord * (ICE + swept * Math.max(0, 1.6 * (drift + 0.07)));
 }
 
 const vertex = (i, j) => Math.round(heightAt(-HALF + i * CELL, -HALF + j * CELL) * 100) / 100;
@@ -229,7 +233,7 @@ const must = makeMust(place, refused);
  * gallery over it: 12 m is the hall's half depth.
  */
 const FLAGS = [
-  { id: "A", name: "The Ship", x: -70, z: -134, r: 14, spawn: [-50, -113] },
+  { id: "A", name: "The Ship", x: SHIP.x - SHIP.pad, z: SHIP.z, r: 8, spawn: [-50, -118] },
   { id: "B", name: "The Church", x: -106, z: 48, r: 14, spawn: [-76, 54] },
   { id: "C", name: "The Mill", x: 0, z: 0, r: 12, spawn: [0, 62] },
   { id: "D", name: "The Mine", x: 80, z: 114, r: 15, spawn: [106, 96] },
@@ -246,7 +250,7 @@ must("oreMill", 0, 0, FACES.south, undefined, { flat: 99 });
 
 const box = (x, z, r) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r });
 for (const f of FLAGS) {
-  if (f.id !== "C") claim(box(f.x, f.z, 4), "low", `${f.name}'s flag`);
+  if (f.id !== "C" && f.id !== "A") claim(box(f.x, f.z, 4), "low", `${f.name}'s flag`);
   claim(box(f.spawn[0], f.spawn[1], 2.5), "low", `${f.name}'s spawn`);
 }
 for (const h of HOMES) claim(box(h.x, h.z, 9), "low", "a home yard");
@@ -281,12 +285,12 @@ for (const [x, z] of [[-9, -58], [10, -64], [-11, -73], [9, -80]]) must("crates"
 must("woodpile", 13, -55, FACES.south, { length: 5 });
 must("woodpile", -10, -83, FACES.south, { length: 5 });
 
-section(placements, "A — the ship, beset in the ice");
-must("careenedHull", -78, -134, FACES.south, { length: 15 }, { flat: 1 });
-must("crates", -63, -129, FACES.south);
-must("crates", -64, -141, FACES.west);
-must("woodpile", -71, -124, FACES.south, { length: 5 });
-must("careenedHull", -54, -146, FACES.west, { length: 11 }, { flat: 1 });
+section(placements, "A — the icebreaker, beset in the ice");
+must("icebreaker", SHIP.x, SHIP.z, FACES.east, undefined, { flat: 99 });
+must("crates", -66, -124, FACES.south);
+must("crates", -14, -120, FACES.west);
+must("crates", -58, -164, FACES.south);
+must("woodpile", -28, -168, FACES.south, { length: 5 });
 
 section(placements, "B — the church and its square");
 // Its door on the square, and its nave along the terrace rather than up the hill.
@@ -401,7 +405,8 @@ if (worst > MAX_GRADE) throw new Error(`terrain: a road or the mill's hillside a
 
 const at = (x, z) => `new Vector3(${n2(x)}, ${n2(floorAt(x, z))}, ${n2(z)})`;
 const points = FLAGS.map((f) => {
-  const pos = f.id === "C" ? `new Vector3(0, ${n2(MILL_BASE + 0.2)}, 0)` : at(f.x, f.z);
+  const pos =
+    f.id === "C" ? `new Vector3(0, ${n2(MILL_BASE + 0.2)}, 0)` : f.id === "A" ? `new Vector3(${n2(f.x)}, ${n2(floorAt(SHIP.x, SHIP.z) + SHIP.deck)}, ${n2(f.z)})` : at(f.x, f.z);
   return `  { id: "${f.id}", name: "${f.name}", pos: ${pos}, radius: ${f.r} },`;
 });
 const spawns = [];

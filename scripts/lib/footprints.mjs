@@ -179,6 +179,8 @@ export const FOOT = {
   barrack: () => [-5.6, 5.6, -9.6, 9.6],
   mineChurch: () => [-8.8, 8.8, -9.3, 8.8],
   churchBell: () => [-3, 3, -3, 3],
+  // The gangway (+X), the snow bank (-X), and the bow out over the ice (-Z).
+  icebreaker: () => [-17.5, 10.6, -41.6, 38.2],
   terraceWall: (p) => [-(p.length ?? 12) / 2, (p.length ?? 12) / 2, -0.36, 5],
 
   adobeHouse: (p) => [-(p.width ?? 10) / 2 - 0.25, (p.width ?? 10) / 2 + 0.25, -(p.depth ?? 9) / 2 - 0.35, (p.depth ?? 9) / 2 + 0.25],
