@@ -47,6 +47,7 @@ export const PAINT_METRES: Record<PaintedKind, readonly [number, number]> = {
   leather: [0.32, 0.32],
   gunmetal: [0.4, 0.4],
   polymer: [0.4, 0.4],
+  gunstock: [0.5, 0.25],
 };
 
 /**
@@ -537,6 +538,31 @@ const PAINTERS: Record<PaintedKind, (t: Tile) => void> = {
       if (what < 0.5) t.dab(x, y, t.between(0.014, 0.034), t.between(0.003, 0.007), a, LIGHT, t.between(-0.1, 0.1));
       else if (what < 0.8) t.dab(x, y, t.between(0.02, 0.05), t.between(0.005, 0.011), a, DARK);
       else t.pen([[x, y], [x + 0.008, y + 0.0015], [x + 0.017, y]], 0.0016);
+    }
+  },
+
+  // A stock's wood, along the gun: broad bands of figure, dark and light, that
+  // drift together the way a tree's rings do, and the fine dark grain between
+  // them. No knot and no split: nobody cuts a stock from that plank.
+  gunstock(t) {
+    // One drift for the whole tile, whole waves of it a tile, so it runs on.
+    const turn = (Math.PI * 2) / t.w;
+    const drift = (x: number, y: number): number =>
+      0.0075 * Math.sin(turn * x + 5 * Math.sin((y / t.h) * Math.PI * 2)) + 0.003 * Math.sin(turn * 2 * x + 2.1);
+    const run = (y: number, from: number, len: number): Point[] =>
+      Array.from({ length: 18 }, (_, k): Point => {
+        const x = from + (len * k) / 17;
+        return [x, y + drift(x, y)];
+      });
+    const bands = 9;
+    for (let i = 0; i < bands; i++) {
+      const y = ((i + t.between(0.15, 0.85)) / bands) * t.h;
+      t.pen(run(y, t.between(0, t.w), t.between(0.2, 0.44)), t.between(0.005, 0.011), i % 3 === 1 ? LIGHT : DARK);
+    }
+    const grain = 34;
+    for (let i = 0; i < grain; i++) {
+      const y = ((i + t.between(0.1, 0.9)) / grain) * t.h;
+      t.pen(run(y, t.between(0, t.w), t.between(0.05, 0.24)), t.between(0.0009, 0.0018), t.rnd() < 0.6 ? LINE : DARK);
     }
   },
 };

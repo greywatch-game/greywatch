@@ -1156,18 +1156,18 @@ export const graphics = {
      * rather than as a point of light on an edge. What a satin lacquer, a
      * parkerised grey or a dulled bronze wears.
      *
-     * The three weapon-finish entries here are a LADDER — matte (no spec at
-     * all), `rifleSatin`, `rifle`, `rifleChrome` — and that is the whole of
-     * the vocabulary `entities/finishes.ts` paints in. Adding a fourth rung
+     * The weapon-finish entries here are a LADDER — matte (no spec at all),
+     * `rifleSatin`, `rifle`, `rifleChrome`, `riflePlate` — and that is the
+     * whole of the vocabulary `entities/finishes.ts` paints in. Adding a rung
      * is fine; giving one finish a spec of its own is what is not, because
      * the point of a ladder is that two finishes claiming the same gloss
      * genuinely have it.
      */
     rifleSatin: { color: "#b7c2d2", intensity: 0.28, shininess: 12 },
     /**
-     * Plating: bright, tight and near-white, for a surface that is a
-     * MIRROR rather than a metal — chrome, gold plate, a black lacquer
-     * polished until it behaves like one. The intensity is what separates
+     * A POLISH: bright, tight and near-white, for a coat that is a MIRROR over
+     * the colour under it — a black lacquer, a clear one over dark wood. It
+     * wants a dark colour: see `riflePlate`. The intensity is what separates
      * it from `rifle` at a glance; the shininess keeps the highlight a
      * hard-edged streak instead of a wash across a receiver.
      */
@@ -1176,7 +1176,7 @@ export const graphics = {
       intensity: 0.95,
       shininess: 44,
       /**
-       * And the rung is the only one that is not a highlight at all: a
+       * And the rung is not a highlight at all, as `riflePlate`'s is not: a
        * MIRROR, which hands back the room rather than a point of light in it.
        *
        * A Blinn lobe is constant across a flat facet, so on a weapon built
@@ -1186,16 +1186,30 @@ export const graphics = {
        * paint. What separates chrome from steel is that every facet returns a
        * DIFFERENT part of the sky, and that is what this number buys: how
        * much of the environment the surface hands back face-on, with Schlick
-       * taking it to all of it at a graze. It is the one spec entry the
-       * shader's mirror block runs for, and the one surface in the game that
-       * catches the POINT lights.
+       * taking it to all of it at a graze. The two mirrors are what the
+       * shader's mirror block runs for, and the only surfaces in the game that
+       * catch the POINT lights.
        *
-       * 0.62 rather than 1: a plate that returns the whole sky face-on stops
-       * carrying its own colour, and sixteen finishes at the top rung would
-       * be one mirror wearing sixteen names. What is left of the albedo is
-       * what keeps gold plate gold.
+       * 0.62 rather than 1: a polish that returns the whole sky face-on stops
+       * showing the colour it was laid over.
        */
       mirror: 0.62,
+    },
+    /**
+     * And BARE METAL polished: nickel, gold plate, blued steel. `rifleChrome` is
+     * a polish over a colour, which a black lacquer is and a plate is not: a
+     * pale colour under the kit's lamps is nearly white already, so nickel drawn
+     * on that rung was a sheet of paper and gold was lemon paint. Here most of
+     * the surface's own shading is gone (`metal`), what is seen is what it hands
+     * back, and that is the metal's own hue. So its colour is stated as the metal
+     * is under a bright light, and it goes dark wherever the room is.
+     */
+    riflePlate: {
+      color: "#f4f1ea",
+      intensity: 0.9,
+      shininess: 44,
+      mirror: 0.72,
+      metal: 0.72,
     },
     /**
      * Wet cobblestone streets: broad, dim grazing sheen, so the road
@@ -1833,6 +1847,7 @@ export const graphics = {
       leather: { dark: 0.2, light: 0.3, line: 0.6 },
       gunmetal: { dark: 0.2, light: 0.45, line: 0.6 },
       polymer: { dark: 0.2, light: 0.34, line: 0.6 },
+      gunstock: { dark: 0.3, light: 0.2, line: 0.55 },
     },
     /** What a pen line leaves of the surface's own colour. */
     ink: 0.4,

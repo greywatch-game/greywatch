@@ -83,6 +83,11 @@ export const lighting = {
    * lamp: `col = albedo * light` in the cel shader, and a #2a-ish receiver
    * needs light well past 1 before it reads as metal rather than as a hole.
    *
+   * **And no brighter than a day is, because this is where a FINISH is chosen**:
+   * a gun has to come off this stage the colour it is then carried in. At twice
+   * these figures walnut was orange here and brown in the hand, and every pale
+   * finish was the same white. Judge a change against the same gun on Sarab.
+   *
    * Two of them — a warm key above the weapon and a dimmer cool fill from
    * beyond it and below — because a single light flattens the model into one
    * tone, and the hard bands the shader quantises the light into need
@@ -97,17 +102,17 @@ export const lighting = {
    * front of it — so with two lamps both beyond the weapon, every reflection
    * a chrome finish could return landed on the faces turned away from the
    * screen. Photographed on this stage at a 13-degree highlight and again at
-   * 60: nothing on any visible facet, which is why the gold plate read as tan
-   * paint on the one screen whose job is to sell it. This one sits back and
+   * 60: nothing on any visible facet, on the one screen whose job is to sell
+   * it. This one sits back and
    * off to the left of the eye, where the weapon's own faces bounce it
    * straight down the lens. It is dim and short-ranged because what it is for
-   * is the top rung of the gloss ladder (`graphics.spec.rifleChrome`'s
-   * `mirror`); on a matte finish it is a slight fill on the near faces and
+   * is the gloss ladder's two mirrors (`graphics.spec.rifleChrome` and
+   * `riflePlate`); on a matte finish it is a slight fill on the near faces and
    * nothing else.
    */
   kitLamps: [
-    { ahead: 1, side: 0, up: 0.62, color: "#ffe8c6", range: 3, intensity: 5.2 },
-    { ahead: 1.6, side: 0.75, up: -0.25, color: "#a6bfe0", range: 3, intensity: 2.2 },
-    { ahead: -0.3, side: -0.55, up: 0.3, color: "#dce8ff", range: 3, intensity: 2.6 },
+    { ahead: 1, side: 0, up: 0.62, color: "#fff0dc", range: 3, intensity: 2.5 },
+    { ahead: 1.6, side: 0.75, up: -0.25, color: "#a6bfe0", range: 3, intensity: 1.1 },
+    { ahead: -0.3, side: -0.55, up: 0.3, color: "#dce8ff", range: 3, intensity: 1.3 },
   ],
 } as const;

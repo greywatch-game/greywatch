@@ -1120,9 +1120,9 @@ src/
     throwables.ts       # ThrowableId (frag | molotov), the kit order, and the
                         #   pouch size every side asks — the throwable slot's
                         #   `equipment.ts`, with no WeaponSetup behind it
-    finishes.ts         # FinishId + the sixteen colour schemes, every one of
-                        #   them offered on every weapon, and the repaint over
-                        #   its colour groups. The one kit table that decides
+    finishes.ts         # FinishId + the sixteen finishes (real ones: coats,
+                        #   plates, woods), every one of them offered on every
+                        #   weapon, and the repaint over its colour groups. The one kit table that decides
                         #   nothing
     Combatant.ts        # Team + the shared shootable/shooter interface
     Vehicle.ts          # ONE hull of any KIND: the collider box as fields —

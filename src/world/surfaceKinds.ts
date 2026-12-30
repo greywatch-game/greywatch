@@ -40,6 +40,9 @@ export const SURFACE_KINDS = [
   // (`paintTiles`), so one put in among them repaints every kind after it.
   "clay",
   "slate",
+  // A gun's stock, which a finish says of furniture that is modelled for polymer
+  // (`entities/finishes.ts`): `timber` is a building's, its grain a hand apart.
+  "gunstock",
 ] as const;
 
 export type SurfaceKind = (typeof SURFACE_KINDS)[number];

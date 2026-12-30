@@ -56,6 +56,17 @@ export const CEL_MATERIAL_FIELDS = [
   // in the game) leaves the whole mirror block in celSurface unentered — a uniform
   // branch, which is the same shape the albedo weathering's mask already is.
   { name: "specMirror", type: "f32" },
+  // How much of that mirror is BARE METAL rather than a polish over a colour: its
+  // own shaded colour is dimmed by this much, and what is left to see is what it
+  // hands back, in the metal's own hue. Zero is a polish (`SpecSpec.metal`).
+  { name: "specMetal", type: "f32" },
+  // What a FINISH says about the marks on the weapon in hand, read under
+  // CEL_OWN_MARKS alone: another kind than the part's own (0 leaves it, below 0
+  // is no marks), and how light what is under the coat is where the coat has
+  // gone (0 is the kind's lighter brush). These three f32s lie in the padding
+  // before transColor, so no field after them moves.
+  { name: "markKind", type: "f32" },
+  { name: "markBare", type: "f32" },
   // Translucency: the key light coming THROUGH a thin surface rather than off
   // it — a canvas awning or a pine crown with the moon behind it. Premultiplied
   // by intensity — black (the default) is opaque.
