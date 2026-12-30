@@ -322,6 +322,11 @@ export function terrainPatches(
    * `BABYLON_EXIT.md` X5.3c).
    */
   blockSize: number,
+  /**
+   * The ground is DRIFTED: each corner carries the normal of the ground round it rather than of
+   * its own triangles, for a floor shaded off them (`isSoft`). The shape is the same to the bit.
+   */
+  soft = false,
 ): TerrainPatch[] {
   const f = terrain.field;
   const half = size / 2;
@@ -345,7 +350,9 @@ export function terrainPatches(
       const acc = new Accum();
 
       const level = uniformHeight(f, i0, j0, i1, j1);
-      if (level !== null) {
+      if (soft && !(level !== null && levelRound(terrain, i0, j0, i1, j1, level))) {
+        acc.drifted(terrain, i0, j0, i1, j1);
+      } else if (level !== null) {
         const a = terrain.vertexAt(i0, j0);
         const b = terrain.vertexAt(i1, j1);
         acc.flatQuad(a.x, a.z, b.x, b.z, level);
@@ -387,7 +394,8 @@ export function terrainPatches(
         // The play square's own blocks are the loop above's.
         if (i0 >= 0 && i1 <= f.size && j0 >= 0 && j1 <= f.size) continue;
         const acc = new Accum();
-        acc.field(terrain, i0, j0, i1, j1);
+        if (soft) acc.drifted(terrain, i0, j0, i1, j1);
+        else acc.field(terrain, i0, j0, i1, j1);
         out.push({ key: `b${i0},${j0}`, data: acc.finish() });
       }
     }
@@ -417,6 +425,23 @@ function latticeBands(
   cut(size, size + m);
   return out;
 }
+
+/** Whether the ground a cell past a level block is level with it, or its edge leans with what is beyond. */
+function levelRound(terrain: TerrainField, i0: number, j0: number, i1: number, j1: number, level: number): boolean {
+  for (let j = j0 - 1; j <= j1 + 1; j++) {
+    for (let i = i0 - 1; i <= i1 + 1; i++) {
+      const at = terrain.vertexAt(i, j);
+      if (terrain.heightAt(at.x, at.z) !== level) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * The cosines between which one triangle of drifted ground stops sharing its light with the next:
+ * a bank blends into its foot, and the ground at a retaining wall's head takes nothing from the drop.
+ */
+const DRIFT_CREASE = [Math.cos((50 * Math.PI) / 180), Math.cos((28 * Math.PI) / 180)] as const;
 
 /** The block's common height, or null when it is not level. */
 function uniformHeight(
@@ -950,11 +975,18 @@ export function terrainFan(
   return acc.finish(false);
 }
 
+/** The six triangles that meet at a lattice corner: the cell each is in, and which half of it. */
+const ROUND_A_CORNER: readonly (readonly [number, number, boolean])[] = [
+  [0, 0, false], [0, 0, true], [-1, 0, false], [-1, -1, false], [-1, -1, true], [0, -1, true],
+];
+
 /** Accumulates quads into one block's buffers. */
 class Accum {
   private readonly positions: number[] = [];
   private readonly uvs: number[] = [];
   private readonly indices: number[] = [];
+  /** Stated by `drifted` alone; every other shape's are its triangles'. */
+  private normals: number[] | null = null;
 
   /** One level quad spanning a whole region. */
   flatQuad(x0: number, z0: number, x1: number, z1: number, y: number): void {
@@ -1022,6 +1054,66 @@ class Accum {
       for (let i = 0; i < i1 - i0; i++) {
         const v = j * w + i;
         this.quad(v, v + 1, v + w + 1, v + w);
+      }
+    }
+  }
+
+  /**
+   * `field` with a normal of its own at every corner of every triangle: the mean of the triangles
+   * meeting there, less those past a crease from this one (`DRIFT_CREASE`). They are read off the
+   * lattice and not off this block, so two blocks agree along the edge between them; corners that
+   * come to the same normal are one vertex.
+   */
+  drifted(terrain: TerrainField, i0: number, j0: number, i1: number, j1: number): void {
+    const f = terrain.field;
+    const w = i1 - i0 + 3;
+    const high = new Float64Array(w * (j1 - j0 + 3));
+    for (let j = j0 - 1; j <= j1 + 1; j++) {
+      for (let i = i0 - 1; i <= i1 + 1; i++) {
+        const at = terrain.vertexAt(i, j);
+        const inside = f && i >= 0 && j >= 0 && i <= f.size && j <= f.size;
+        // Its own number where there is one, as `grid` takes it: interpolating at a vertex can round.
+        high[(j - j0 + 1) * w + i - i0 + 1] = inside ? f.heights[j * (f.size + 1) + i] : terrain.heightAt(at.x, at.z);
+      }
+    }
+    const h = (i: number, j: number): number => high[(j - j0 + 1) * w + i - i0 + 1];
+    const cell = terrain.vertexAt(1, 0).x - terrain.vertexAt(0, 0).x;
+    // A cell's two triangles, as `quad` cuts it: the slope of each, along X and along Z.
+    const slope = (i: number, j: number, upper: boolean): [number, number] =>
+      upper
+        ? [(h(i + 1, j + 1) - h(i, j + 1)) / cell, (h(i, j + 1) - h(i, j)) / cell]
+        : [(h(i + 1, j) - h(i, j)) / cell, (h(i + 1, j + 1) - h(i + 1, j)) / cell];
+    const normals = (this.normals ??= []);
+    const seen = new Map<string, number>();
+    const corner = (i: number, j: number, own: [number, number]): number => {
+      const length = Math.hypot(own[0], 1, own[1]);
+      let [nx, ny, nz] = [0, 0, 0];
+      for (const [di, dj, upper] of ROUND_A_CORNER) {
+        const [sx, sz] = slope(i + di, j + dj, upper);
+        const cos = (sx * own[0] + 1 + sz * own[1]) / (length * Math.hypot(sx, 1, sz));
+        const t = Math.max(0, Math.min(1, (cos - DRIFT_CREASE[0]) / (DRIFT_CREASE[1] - DRIFT_CREASE[0])));
+        const share = t * t * (3 - 2 * t);
+        nx -= sx * share;
+        ny += share;
+        nz -= sz * share;
+      }
+      const n = Math.hypot(nx, ny, nz);
+      const key = `${i},${j},${Math.round((nx / n) * 1e4)},${Math.round((nz / n) * 1e4)}`;
+      let v = seen.get(key);
+      if (v === undefined) {
+        const at = terrain.vertexAt(i, j);
+        v = this.vertex(at.x, h(i, j), at.z, at.x, at.z);
+        normals.push(nx / n, ny / n, nz / n);
+        seen.set(key, v);
+      }
+      return v;
+    };
+    for (let j = j0; j < j1; j++) {
+      for (let i = i0; i < i1; i++) {
+        const low = slope(i, j, false);
+        const up = slope(i, j, true);
+        this.indices.push(corner(i, j, low), corner(i + 1, j, low), corner(i + 1, j + 1, low));
+        this.indices.push(corner(i, j, up), corner(i + 1, j + 1, up), corner(i, j + 1, up));
       }
     }
   }
@@ -1095,7 +1187,7 @@ class Accum {
    * points sideways by design, so only the ground asserts it.
    */
   finish(facesUp = true): GeometryBuffer {
-    const normals = computeNormals(this.positions, this.indices);
+    const normals = this.normals ?? computeNormals(this.positions, this.indices);
     if (facesUp) assertFacesUp(normals);
     return new GeometryBuffer({ positions: this.positions, uvs: this.uvs, indices: this.indices, normals });
   }

@@ -288,6 +288,16 @@ comes out as marbling or speckle. Keep `-direction.y` near a half, three quarter
 never is covered**: both are textured ground, which the block leaves out. A hull is left out too, its blue channel
 being its own dirt.
 
+**A floor of snow is lit as DRIFT and not as facets** (`FloorSurface.soft`, `isSoft`): a facet
+per 4 m triangle put a lattice of diamonds over every bank, on a floor pale enough to show each
+one. The material reads the interpolated normal (`CEL_SMOOTH`) and `terrainPatches` states it: at
+each corner of each triangle the mean of those meeting there, **less any past a crease from its
+own** (`DRIFT_CREASE`), or the ground at a retaining wall's head takes the drop's normal and goes
+dark for a whole cell. They are read off the lattice and never off the block, so two blocks agree
+along their edge. **The shape does not move**: the positions and the triangles are the facets'
+own, so nothing that stands on the floor is told. The mountains round such a map take
+`getSmooth`, whose mesh already shares its corners. Every other floor keeps its facets.
+
 **The ice is wherever the floor is lower than `snow.ice.below`**, so the generator decides it
 by height: the fjord is dead level at one figure and what is raised over it is a drift. The
 edge between them wanders only upward from that figure, because level ice stands at it to the
@@ -8523,10 +8533,11 @@ DRAWING; the meter they annotate is `ConquestSystem`'s and is in
   the running one is RESAMPLED into, velocity and all, so the handover does not
   re-settle. The profiler files all of it under `zones`, and `pools.zones` (report
   version 31) counts the draws, which left `counters.drawCalls`.
-- **Cloth is the one thing shaded SMOOTH** (`getCloth`, `CEL_SMOOTH`): the cel
+- **Cloth is shaded SMOOTH** (`getCloth`, `CEL_SMOOTH`): the cel
   shader's facet normal on a grid that fine is a lattice of flickering diamonds, so a
   bending sheet takes the interpolated normal and the bands still cut hard along its
-  folds. Nothing else may use it — a coarse primitive's facets are the look.
+  folds. The player's hands, a soldier's figure and a floor of DRIFT ("Snow") share it, and
+  nothing else may — a coarse primitive's facets are the look.
 - **A pole never goes through a ceiling.** Many points are INDOORS (Hollowmere's
   chapel, barn and dock shed, a Greyfen house, three of Coldharbour's office floors),
   so `mount` casts up from the ring's own surface once at build and, if the 10 m pole

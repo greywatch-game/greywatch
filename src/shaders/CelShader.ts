@@ -231,6 +231,7 @@ const PLAIN_VARIANT: readonly string[] = [];
 const PALETTE_VARIANT: readonly string[] = ["CEL_PALETTE", "CEL_PAINT"];
 const GROUND_VARIANT: readonly string[] = ["CEL_GROUND_TEX"];
 const GROUND_BUMP_VARIANT: readonly string[] = ["CEL_GROUND_TEX", "CEL_BUMP"];
+const GROUND_SOFT_VARIANT: readonly string[] = [...GROUND_BUMP_VARIANT, "CEL_SMOOTH"];
 // A carriageway's rim: with soil trodden over it, and one that also crumbles. Two,
 // because a shader holding a discard writes its depth late whether it takes it or not.
 const ROAD_VARIANT: readonly string[] = ["CEL_GROUND_TEX", "CEL_BUMP", "CEL_ROAD_EDGE"];
@@ -1200,7 +1201,8 @@ export class CelMaterialFactory {
   /**
    * `get` shaded off the interpolated NORMAL (`CEL_SMOOTH`) rather than the
    * triangle's facet, for a round thing drawn from a fine grid: the player's own
-   * hands and sleeves, on the soldier figure's terms (`FIGURE_CEL_DEFINES`).
+   * hands and sleeves, on the soldier figure's terms (`FIGURE_CEL_DEFINES`), and
+   * the mountains round a map whose floor is drift (`isSoft`).
    */
   getSmooth(hex: string): MaterialKey {
     const cacheKey = `\0smooth-${hex}`;
@@ -1331,17 +1333,19 @@ export class CelMaterialFactory {
       depthUnits?: number;
       /** A carriageway's: how it ends (`CONFIG.graphics.roadRim`). Its mesh carries its rim in `uv.x`. */
       rim?: { readonly eat: number; readonly blocks: number; readonly dust: number };
+      /** Shaded off its normals and not its facets: a floor whose mesh carries the drift's (`terrainPatches`). Needs `bump`. */
+      soft?: boolean;
     } = {},
   ): MaterialKey {
     const { spec, bump } = opts;
     const depthUnits = opts.depthUnits ?? 0;
     const cacheKey =
-      `\0ground-${key}${spec ? "-spec" : ""}${bump ? "-bump" : ""}` +
+      `\0ground-${key}${spec ? "-spec" : ""}${bump ? "-bump" : ""}${opts.soft ? "-soft" : ""}` +
       (depthUnits === 0 ? "" : `-proud${depthUnits}`);
     let mat = this.cache.get(cacheKey);
     if (!mat) {
       if (opts.rim && !bump) throw new Error(`getGroundTextured: "${key}" is a road with no height map`);
-      const variant = opts.rim ? (opts.rim.eat > 0 ? ROAD_CUT_VARIANT : ROAD_VARIANT) : bump ? GROUND_BUMP_VARIANT : GROUND_VARIANT;
+      const variant = opts.rim ? (opts.rim.eat > 0 ? ROAD_CUT_VARIANT : ROAD_VARIANT) : bump ? (opts.soft ? GROUND_SOFT_VARIANT : GROUND_BUMP_VARIANT) : GROUND_VARIANT;
       mat = new MaterialKey(`cel-ground-${key}`, "cel", { zOffsetUnits: depthUnits });
       this.bear(mat, variant, depthUnits);
       this.ownTexture(mat, "baseColorTex", tex);

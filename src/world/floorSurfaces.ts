@@ -52,6 +52,8 @@ interface FloorSurface {
    * reference.
    */
   bumpScale: number;
+  /** Lit as DRIFT and not as facets: the mesh carries the normals and the material is shaded off them. */
+  soft?: boolean;
 }
 
 /**
@@ -65,7 +67,7 @@ const SURFACES: Record<FloorPatternId, FloorSurface> = {
   gravel: { metersPerTile: 2.5, bumpScale: 0.03 },
   sand: { metersPerTile: 5, bumpScale: 0.015 },
   // Under a centimetre, and it may not be more: see the pattern's own note on the light.
-  snow: { metersPerTile: 6, bumpScale: 0.008 },
+  snow: { metersPerTile: 6, bumpScale: 0.008, soft: true },
   turf: { metersPerTile: 4.5, bumpScale: 0.03 },
   // Settled clods ~46 cm across, carved ~4 cm deep between their crowns, and
   // moss pillowed over them. Deeper than `dirt` because a mound spends its
@@ -79,6 +81,11 @@ export type FloorSurfaceId = "flat" | FloorPatternId;
 
 /** The default: the plain cel colour the floor was before surfaces existed. */
 const DEFAULT_FLOOR_SURFACE: FloorSurfaceId = "flat";
+
+/** Whether a floor is lit as drift, which `terrainPatches` has to be told as well as the material. */
+export function isSoft(surface: FloorSurfaceId | undefined): boolean {
+  return surface !== undefined && surface !== "flat" && SURFACES[surface].soft === true;
+}
 
 /**
  * The material every terrain block wears.
@@ -108,6 +115,7 @@ export function floorMaterial(
     {
       bump: getFloorBumpTexture(mats, id),
       bumpScale: spec.bumpScale,
+      soft: spec.soft,
     },
   );
 }

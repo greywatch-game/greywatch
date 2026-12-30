@@ -115,7 +115,9 @@ const WEAR_UNSEEN: f32 = 1.0 / 1024.0;
 // CEL_SMOOTH is the one exception, and it is for CLOTH: a sheet that bends is
 // drawn from a fine grid, and a facet per triangle of it is a lattice of
 // flickering diamonds rather than a fold. There the interpolated normal is the
-// shape, and the bands still cut it hard — they just follow the folds.
+// shape, and the bands still cut it hard — they just follow the folds. A floor
+// under snow takes it too, off normals that stop at a crease (\`terrainPatches\`):
+// wind leaves no facets in a drift.
 //
 // CEL_LEAF is the other, and it is for a crown: a patch of leaf is lit as the
 // part of its CLUMP it lies on, by the one normal its builder gave it, so a

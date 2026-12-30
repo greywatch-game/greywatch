@@ -65,7 +65,7 @@ import type { AmbienceSystem } from "../systems/AmbienceSystem";
 import type { AmbienceId, AmbienceKind } from "../core/Sfx";
 import { BUILDERS, type BoxSpec, type Structure } from "./BuildingKit";
 import type { EnvironmentSpec } from "./environment";
-import { floorMaterial } from "./floorSurfaces";
+import { floorMaterial, isSoft } from "./floorSurfaces";
 import {
   isScatterRect,
   type Heightfield,
@@ -1373,7 +1373,7 @@ export class MapBuilder {
       env.floorSurface,
     );
     for (const patch of record("terrainPatches", () =>
-      terrainPatches(terrain, size, terrainBlock),
+      terrainPatches(terrain, size, terrainBlock, isSoft(env.floorSurface)),
     )) {
       // A surface of the world's record, minted before anything else so it is
       // handed over first, as its mesh was made first; the bake colours it
@@ -1440,9 +1440,9 @@ export class MapBuilder {
     for (const seg of ridgeSegments(ridge, extent, terrain)) {
       const part = new Part(`ridge-${seg.key}`, seg.data);
       if (seg.tone === "scree" || seg.tone === "rock") {
-        part.material = this.mats.get(
-          seg.tone === "scree" ? env.ridgeScreeColor : env.ridgeColor,
-        );
+        // Mountains under snow are lit as the floor they rise from is, off the same drift.
+        const hex = seg.tone === "scree" ? env.ridgeScreeColor : env.ridgeColor;
+        part.material = isSoft(env.floorSurface) ? this.mats.getSmooth(hex) : this.mats.get(hex);
       } else {
         // The woods on a rolling rim, in the near trees' own paint. They are
         // surfaces of the record like the rock, so the vertex bake gives them
