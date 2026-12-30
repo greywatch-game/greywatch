@@ -2124,6 +2124,9 @@ src/
                         #   millMachines.ts (bins, crushers, ball mills, tables);
                         #   minerHouse.ts, a solid company house with a porch;
                         #   barrack.ts, a mess room under a bunk room, enterable;
+                        #   mineChurch.ts, a wooden church with a gallery over its
+                        #   door, and churchBell.ts, its bell tower standing apart;
+                        #   walls.ts, a boarded wall declared and drawn in one;
                         #   terraceWall.ts, the retaining wall over a step the
                         #   floor makes
     kit/harbour/        #   the volcanic-coast set, and the only one in the kit

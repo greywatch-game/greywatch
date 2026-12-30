@@ -177,6 +177,8 @@ export const FOOT = {
   minerHouse: (p) => [-(p.width ?? 7) / 2 - 0.85, (p.width ?? 7) / 2 + 0.85, -(p.depth ?? 6) / 2 - 2.5, (p.depth ?? 6) / 2 + 0.85],
   // Its gable is its front (-Z); the side door's step is on -X.
   barrack: () => [-5.6, 5.6, -9.6, 9.6],
+  mineChurch: () => [-8.8, 8.8, -9.3, 8.8],
+  churchBell: () => [-3, 3, -3, 3],
   terraceWall: (p) => [-(p.length ?? 12) / 2, (p.length ?? 12) / 2, -0.36, 5],
 
   adobeHouse: (p) => [-(p.width ?? 10) / 2 - 0.25, (p.width ?? 10) / 2 + 0.25, -(p.depth ?? 9) / 2 - 0.35, (p.depth ?? 9) / 2 + 0.25],
@@ -254,6 +256,7 @@ export const DOOR_FACES = {
   mosque: ["-z", "-x", "+x"],
   qubba: ["-z"],
   minerHouse: ["-z"],
+  mineChurch: ["-z", "-x", "+x"],
 };
 
 /** Kinds with a front door: the ones a door check holds to somewhere a body can walk. */

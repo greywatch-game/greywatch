@@ -222,12 +222,14 @@ const must = makeMust(place, refused);
 // --- the flags -------------------------------------------------------------------
 
 /**
- * One low and one high a side, and the mill between them. The ring is a
+ * One low and one high a side, and the mill between them. How far A lies out
+ * from the middle is the balance: 30 m further, and the west kept it unfought and won six
+ * bot rounds in ten. The ring is a
  * column (`ConquestSystem.pointAt`), so C's is kept to its hall and the
  * gallery over it: 12 m is the hall's half depth.
  */
 const FLAGS = [
-  { id: "A", name: "The Ship", x: -100, z: -134, r: 14, spawn: [-78, -112] },
+  { id: "A", name: "The Ship", x: -70, z: -134, r: 14, spawn: [-50, -113] },
   { id: "B", name: "The Church", x: -106, z: 48, r: 14, spawn: [-76, 54] },
   { id: "C", name: "The Mill", x: 0, z: 0, r: 12, spawn: [0, 62] },
   { id: "D", name: "The Mine", x: 80, z: 114, r: 15, spawn: [106, 96] },
@@ -280,16 +282,16 @@ must("woodpile", 13, -55, FACES.south, { length: 5 });
 must("woodpile", -10, -83, FACES.south, { length: 5 });
 
 section(placements, "A — the ship, beset in the ice");
-must("careenedHull", -108, -134, FACES.south, { length: 15 }, { flat: 1 });
-must("crates", -93, -129, FACES.south);
-must("crates", -94, -141, FACES.west);
-must("woodpile", -101, -124, FACES.south, { length: 5 });
-must("careenedHull", -84, -146, FACES.west, { length: 11 }, { flat: 1 });
+must("careenedHull", -78, -134, FACES.south, { length: 15 }, { flat: 1 });
+must("crates", -63, -129, FACES.south);
+must("crates", -64, -141, FACES.west);
+must("woodpile", -71, -124, FACES.south, { length: 5 });
+must("careenedHull", -54, -146, FACES.west, { length: 11 }, { flat: 1 });
 
 section(placements, "B — the church and its square");
 // Its door on the square, and its nave along the terrace rather than up the hill.
-must("chapel", -134, 52, FACES.east, undefined, { flat: 1 });
-must("well", -112, 60, FACES.south);
+must("mineChurch", -132, 48, FACES.east, undefined, { flat: 1 });
+must("churchBell", -116, 57, FACES.south);
 must("crates", -114, 41, FACES.south);
 must("crates", -96, 45, FACES.west);
 
@@ -468,7 +470,7 @@ import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef 
  *
  * Both homes stand on the one terrace, so neither side climbs further than the
  * other, and each has one flag below it and one above. **A ROUGH**: the
- * church and the mine's yard are other maps' standing in, there are no vehicles and
+ * mine's yard and the ship are other maps' standing in, there are no vehicles and
  * no tramway. Terraces are walled, and climbed by the roads and the stairs.
  */
 const placements: Placement[] = [

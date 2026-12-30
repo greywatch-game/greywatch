@@ -27,7 +27,7 @@ import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef 
  *
  * Both homes stand on the one terrace, so neither side climbs further than the
  * other, and each has one flag below it and one above. **A ROUGH**: the
- * church and the mine's yard are other maps' standing in, there are no vehicles and
+ * mine's yard and the ship are other maps' standing in, there are no vehicles and
  * no tramway. Terraces are walled, and climbed by the roads and the stairs.
  */
 const placements: Placement[] = [
@@ -127,14 +127,14 @@ const placements: Placement[] = [
   { kind: "woodpile", x: 13, z: -55, params: { length: 5 } },
   { kind: "woodpile", x: -10, z: -83, params: { length: 5 } },
   // ===== A — the ship, beset in the ice ============================================
-  { kind: "careenedHull", x: -108, z: -134, params: { length: 15 } },
-  { kind: "crates", x: -93, z: -129 },
-  { kind: "crates", x: -94, z: -141, rotY: Math.PI / 2 },
-  { kind: "woodpile", x: -101, z: -124, params: { length: 5 } },
-  { kind: "careenedHull", x: -84, z: -146, rotY: Math.PI / 2, params: { length: 11 } },
+  { kind: "careenedHull", x: -78, z: -134, params: { length: 15 } },
+  { kind: "crates", x: -63, z: -129 },
+  { kind: "crates", x: -64, z: -141, rotY: Math.PI / 2 },
+  { kind: "woodpile", x: -71, z: -124, params: { length: 5 } },
+  { kind: "careenedHull", x: -54, z: -146, rotY: Math.PI / 2, params: { length: 11 } },
   // ===== B — the church and its square =============================================
-  { kind: "chapel", x: -134, z: 52, rotY: -Math.PI / 2 },
-  { kind: "well", x: -112, z: 60 },
+  { kind: "mineChurch", x: -132, z: 48, rotY: -Math.PI / 2 },
+  { kind: "churchBell", x: -116, z: 57 },
   { kind: "crates", x: -114, z: 41 },
   { kind: "crates", x: -96, z: 45, rotY: Math.PI / 2 },
   // ===== D — the mine's yard =======================================================
@@ -216,7 +216,6 @@ const placements: Placement[] = [
   { kind: "crates", x: -14.8, z: -139.8, rotY: Math.PI },
   { kind: "crates", x: 159.2, z: -136.7, rotY: Math.PI / 2 },
   { kind: "crates", x: 60.5, z: -156.5 },
-  { kind: "crates", x: -55.7, z: -146.2, rotY: Math.PI / 2 },
   { kind: "crates", x: -5.7, z: -158.1, rotY: Math.PI },
   { kind: "crates", x: -29.7, z: -137.4, rotY: Math.PI / 2 },
   { kind: "crates", x: 130.7, z: -136.6, rotY: -Math.PI / 2 },
@@ -227,7 +226,6 @@ const placements: Placement[] = [
 
 const scatter: ScatterSpec[] = [
   { prop: "boulder", x: -129.3, z: -155.9, radius: 4, count: 2, blocking: true },
-  { prop: "boulder", x: -48, z: -142.8, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: -9.2, z: -165.1, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: 68.5, z: -163.3, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: -8.5, z: -134.3, radius: 4, count: 2, blocking: true },
@@ -236,12 +234,11 @@ const scatter: ScatterSpec[] = [
   { prop: "boulder", x: -120.7, z: -158.1, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: 119.3, z: -150.8, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: 101.3, z: -151.5, radius: 4, count: 2, blocking: true },
-  { prop: "boulder", x: -70, z: -124.2, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: -19.7, z: -163.1, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: 119.4, z: -150.4, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: 119.2, z: -143.1, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: 151.5, z: -161.2, radius: 4, count: 2, blocking: true },
-  { prop: "boulder", x: -85.2, z: -123.1, radius: 4, count: 2, blocking: true },
+  { prop: "boulder", x: -98.7, z: -128.7, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: -147.1, z: -128.4, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: -32.9, z: -153.4, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: 74.1, z: -144.2, radius: 4, count: 2, blocking: true },
@@ -255,6 +252,7 @@ const scatter: ScatterSpec[] = [
   { prop: "boulder", x: -145.2, z: -155.1, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: 49.9, z: -120.6, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: -61.3, z: -158.3, radius: 4, count: 2, blocking: true },
+  { prop: "boulder", x: -108.6, z: -142.6, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: -91.3, z: -166.7, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: -137.8, z: -155.7, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: 119.2, z: -126.9, radius: 4, count: 2, blocking: true },
@@ -311,7 +309,7 @@ const scatter: ScatterSpec[] = [
 ];
 
 const controlPoints: ControlPointDef[] = [
-  { id: "A", name: "The Ship", pos: new Vector3(-100, -0.35, -134), radius: 14 },
+  { id: "A", name: "The Ship", pos: new Vector3(-70, -0.3, -134), radius: 14 },
   { id: "B", name: "The Church", pos: new Vector3(-106, 18, 48), radius: 14 },
   { id: "C", name: "The Mill", pos: new Vector3(0, 14.2, 0), radius: 12 },
   { id: "D", name: "The Mine", pos: new Vector3(80, 28, 114), radius: 15 },
@@ -325,7 +323,7 @@ const spawns: SpawnPointDef[] = [
   { team: 1, pos: new Vector3(162, 12, -5), yaw: -Math.PI / 2 },
   { team: 1, pos: new Vector3(162, 12, 0), yaw: -Math.PI / 2 },
   { team: 1, pos: new Vector3(162, 12, 5), yaw: -Math.PI / 2 },
-  { team: null, controlPoint: "A", pos: new Vector3(-78, 1, -112), yaw: -2.36 },
+  { team: null, controlPoint: "A", pos: new Vector3(-50, 0.74, -113), yaw: -2.38 },
   { team: null, controlPoint: "B", pos: new Vector3(-76, 18, 54), yaw: -1.77 },
   { team: null, controlPoint: "C", pos: new Vector3(0, 22, 62), yaw: 3.14 },
   { team: null, controlPoint: "D", pos: new Vector3(106, 28, 96), yaw: -0.97 },

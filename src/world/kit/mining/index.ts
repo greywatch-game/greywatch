@@ -8,6 +8,8 @@
  * the flag from out of sight.
  */
 export { buildBarrack } from "./barrack";
+export { buildChurchBell } from "./churchBell";
+export { buildMineChurch } from "./mineChurch";
 export { buildMinerHouse } from "./minerHouse";
 export { buildOreMill } from "./oreMill";
 export { buildTerraceWall } from "./terraceWall";

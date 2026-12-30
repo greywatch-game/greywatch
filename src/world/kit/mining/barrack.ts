@@ -17,11 +17,11 @@
 import { mulberry32 } from "../../rng";
 import type { CelMaterialFactory } from "../../../shaders/CelShader";
 import { Build, type BuildCtx, type BuildParams, type Hole, type Side, type Structure, guardSpec, streetSeed, ALLOY, BASALT, BASALT_PALE, IRON, PLANK, TEAK, TIMBER, WINDOW_LIGHT } from "../core";
-import { type Pane, LINING, TRIM, bar, boarded, boarding, chimney, corner, drift, handOver, icicles, mullioned, openWindow, railed, sheeted, slidingDoor, snowed } from "./boards";
+import { LINING, TRIM, bar, boarding, chimney, corner, drift, handOver, icicles, mullioned, railed, sheeted, snowed } from "./boards";
+import { type Door, WALL, hole, walled } from "./walls";
 
 const W = 9;
 const D = 17;
-const WALL = 0.4;
 const GROUND = 0.3;
 /** Floor to floor, and the bunk room's floor. */
 const STOREY = 3.1;
@@ -122,43 +122,18 @@ export function buildBarrack(mats: CelMaterialFactory, p: BuildParams = {}, ctx?
   }
 
   // --- the walls -----------------------------------------------------------------------
-  const hole = (u: number, w: number, y0: number, h: number): Hole => ({ u0: u - w / 2, u1: u + w / 2, y0, y1: y0 + h });
-  const elevation = (side: Side, half: number, floor: number, top: number, doors: readonly { h: Hole; slide: -1 | 1 }[], windows: readonly Hole[], panes: readonly Pane[] = []): void => {
-    const alongX = side === "-z" || side === "+z";
-    const out = side === "+x" || side === "+z" ? 1 : -1;
-    const plane = alongX ? D / 2 : W / 2;
-    const holes = [...doors.map((q) => q.h), ...windows].sort((q, r) => q.u0 - r.u0);
-    const piece = (u0: number, u1: number, y0: number, y1: number): void => {
-      if (u1 - u0 < 0.02 || y1 - y0 < 0.02) return;
-      const [u, y] = [(u0 + u1) / 2, (y0 + y1) / 2];
-      if (alongX) b.block({ w: u1 - u0, h: y1 - y0, d: WALL, x: u, y, z: out * plane });
-      else b.block({ w: WALL, h: y1 - y0, d: u1 - u0, x: out * plane, y, z: u });
-    };
-    let at = -half;
-    for (const h of holes) {
-      piece(at, h.u0, floor, top);
-      piece(h.u0, h.u1, floor, h.y0);
-      piece(h.u0, h.u1, h.y1, top);
-      at = h.u1;
-    }
-    piece(at, half, floor, top);
-    boarded(m, side, plane, -half, half, floor, top, holes, panes);
-    for (const w of windows) openWindow(m, side, plane, w);
-    for (const q of doors) slidingDoor(m, side, plane, q.h, q.slide);
-    for (const q of panes) mullioned(m, side, plane, q);
-  };
   const low = (u: number): Hole => hole(u, 1.5, GROUND + 1.05, 1.25);
   const high = (u: number): Hole => hole(u, 1.5, UPPER + 1.05, 1.25);
-  const door = (u: number, slide: -1 | 1): { h: Hole; slide: -1 | 1 } => ({ h: hole(u, 2, GROUND, 2.35), slide });
+  const door = (u: number, slide: -1 | 1): Door => ({ h: hole(u, 2, GROUND, 2.35), slide });
   const [hx, hz] = [W / 2, D / 2];
-  elevation("-z", hx, GROUND, UPPER, [door(-1, 1)], []);
-  elevation("-z", hx, UPPER, HEAD, [], [high(-2.2), high(1.2)]);
-  elevation("+z", hx, GROUND, UPPER, [door(-1, 1)], []);
-  elevation("+z", hx, UPPER, HEAD, [], [high(-1.2), high(2.6)]);
-  elevation("-x", hz, GROUND, UPPER, [door(2.2, -1)], [low(-6), low(5.8)]);
-  elevation("-x", hz, UPPER, HEAD, [], [high(-6), high(-2), high(2), high(6)]);
-  elevation("+x", hz, GROUND, UPPER, [], [low(-6.4)], [{ u: -2, y: 2, w: 1.5, h: 1.25 }, { u: 6.4, y: 2, w: 1.5, h: 1.25 }]);
-  elevation("+x", hz, UPPER, HEAD, [], [high(-5.8), high(6.4)], [{ u: -0.6, y: UPPER + 1.7, w: 1.5, h: 1.25 }, { u: 3, y: UPPER + 1.7, w: 1.5, h: 1.25 }]);
+  walled(b, m, "-z", hz, hx, GROUND, UPPER, { doors: [door(-1, 1)] });
+  walled(b, m, "-z", hz, hx, UPPER, HEAD, { windows: [high(-2.2), high(1.2)] });
+  walled(b, m, "+z", hz, hx, GROUND, UPPER, { doors: [door(-1, 1)] });
+  walled(b, m, "+z", hz, hx, UPPER, HEAD, { windows: [high(-1.2), high(2.6)] });
+  walled(b, m, "-x", hx, hz, GROUND, UPPER, { doors: [door(2.2, -1)], windows: [low(-6), low(5.8)] });
+  walled(b, m, "-x", hx, hz, UPPER, HEAD, { windows: [high(-6), high(-2), high(2), high(6)] });
+  walled(b, m, "+x", hx, hz, GROUND, UPPER, { windows: [low(-6.4)], panes: [{ u: -2, y: 2, w: 1.5, h: 1.25 }, { u: 6.4, y: 2, w: 1.5, h: 1.25 }] });
+  walled(b, m, "+x", hx, hz, UPPER, HEAD, { windows: [high(-5.8), high(6.4)], panes: [{ u: -0.6, y: UPPER + 1.7, w: 1.5, h: 1.25 }, { u: 3, y: UPPER + 1.7, w: 1.5, h: 1.25 }] });
   for (const a of [-1, 1]) for (const c of [-1, 1]) corner(m, a * hx, c * hz, GROUND, HEAD + 0.1);
 
   // Its foot, down to the ground, and a board round each floor's edge.
