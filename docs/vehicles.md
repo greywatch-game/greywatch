@@ -234,8 +234,8 @@ bolts, rails, hinges, latches, the belt's clamps and horns — which is gone bef
 bolt is a pixel (`DETAIL`, `CONFIG.graphics.culling.hullDetail`). So a part that only
 reads up close belongs in the fine call, and nothing the silhouette needs may. The
 list is DATA on the model, never a branch on the kind, and `segmentOf` refuses a name
-no call made. The truck's is its weapon station's yoke, and the helicopter's what is
-bolted on its skids, its body and its rotor.
+no call made. The truck's is what is bolted on its body and its gun, and the
+helicopter's what is bolted on its skids, its body and its rotor.
 
 **The tracks are a belt of whole links, and every wheel under them turns.** A belt
 climbs from the end road wheels to an idler and a sprocket that both stand clear of
@@ -303,105 +303,77 @@ the drawing's own extents (`CONFIG.vehicles.tank.hull`), and it came down from 2
 to 2.5 with the roof. So a tank is a smaller thing to hit, sees and shoots from lower
 (the bore from 2.46 m to 1.94), and its shell leaves 0.85 m further forward.
 
-### The TRUCK is a CLOSED body, and that is a fix rather than a restyle
+### The TRUCK is a JLTV at 0.98 of its size
 
-`entities/TruckModel.ts` is the same accounting on a smaller machine —
-**thirteen segments, eleven of which move** (four for the wheels, three for
-the weapon station, four for the two masts) — and it was an open-bedded pickup
-with a pintle gun standing on the bed until the thing that was wrong with it
-turned out to be something no number could reach.
+`entities/TruckModel.ts` is the rig — fourteen segments for fifty-five thousand
+vertices, eleven of them moving (four wheels, the gun's deck, the gun and what is
+bolted on it, two links a whip) and two dropping at range — and the drawing hung off
+it is four files, `truckCab.ts`, `truckBody.ts`, `truckGear.ts` and `truckGun.ts`, in
+the paints of `truckKit.ts`.
 
-**There is no player model in this game, so a gun that visibly needs a man
-behind it is a gun with nobody behind it.** A pintle, a shield and a pair of
-spade grips are three separate promises that somebody is standing there, and
-the empty bed under them is the floor that says nobody is — every frame, from
-every angle, on the one vehicle in the game a player spends whole minutes
-looking at from twelve metres back in the chase camera. It is the exact
-counterpart of the rule the soldier kit is written under: what a player reads
-off a body at range is its silhouette, and this silhouette was making a claim
-the game cannot honour.
+**Its proportions were solved out of photographs.** There is no square-on drawing of
+an Oshkosh JLTV to measure, but there are four good photographs of the same one, its
+tyres have their size on them (355/85 R20, so 1.08 m high with the truck standing on
+them) and its wheelbase is published (3.30 m). With those, and some forty corners
+picked out in more than one of the four, each camera's place and lens can be solved
+for, and then every corner is a place in metres: they agree to a couple of
+centimetres. Our axles stood 3.24 m apart already, which is 0.98 of the real ones, so
+everything else is drawn at that. What was wrong was wrong in one direction:
 
-A closed armoured body makes the same absence read correctly instead. The crew
-are INSIDE, behind small framed windows over 70 cm of plate — too shallow and
-too dark to resolve anybody through, which is the proportion that says
-"armoured" before any other detail on the vehicle has landed — and what is on
-the roof is a REMOTE station: a turntable, a yoke, a sensor head with two
-lenses, an ammunition chute and a barrel, with no pintle, no grips, no shield
-and nowhere for a body to stand. The gun traverses because the man at the
-screen below it traversed it. `Vehicle.aimMg`'s world-held angle did not move a
-line to get there — a station is exactly as much of a body-mounted ring as a
-pintle was.
+| | it was | it is |
+| --- | --- | --- |
+| the cab's roof | 1.96 m | 2.25 |
+| a tyre | 0.92 across | 1.06 |
+| the cab, at its belt and at its roof | 2.26, 2.26 | 1.90, 1.55 |
+| over the arches | 2.36, the wheels standing out of them | 2.50, the wheels under them |
 
-Three things fell out of it and none was the reason:
+**It is a narrow capsule standing between four big arches**, upright to the belt and
+leaning in from there to the roof. A cab the width of its wings, with flat sides, is
+an estate car's; that and the low roof on small wheels are why the old one read as a
+Land Rover with a gun on it, however many of a JLTV's fittings it had.
 
-- **The arc is 360 degrees by construction.** The pintle's whole geometry
-  problem was that it had to shoot over its own cab, which is what the 1.14 m
-  pedestal under it existed for and what made the ring's height the tightest
-  number in the old file. A station on the ROOF is above everything the vehicle
-  has. What is left is one clearance and it points DOWNWARD: at `mg.pitchMin`
-  the muzzle passes 6.7 cm over a roof at 1.96 — measured, not derived — and
-  that is now the number to re-derive if the roof, the ring height, the barrel
-  or that limit moves.
-- **Nothing may stand on the roof**, which is the pickup's bed rule moved up a
-  storey and tightened. The muzzle reaches 1.46 m past the trunnion and the
-  station turns a full circle, so a rack, a light bar or a rolled tarp anywhere
-  inside that radius and above the roof is something a traversing gun drives
-  through. The roof is therefore BARE. The cargo bed behind the cab is inside
-  the radius but LOWER — its canvas tops out at 1.87, where the brake's
-  underside is never below 1.96 — and the whips stand on the bed's rear
-  posts, 1.77 m and 1.89 m from the ring.
-- **A body riding on the hull stands 50 cm over the roof instead of 1.7 m over
-  the bed.** `Vehicle.deckAt` answers with the COLLIDER's top face, which is
-  2.5 m up on both designs, so a rider on the pickup floated well clear of the
-  floor he looked like he was standing on.
+**There is no player model in this game, so a gun that visibly needs a man behind it
+is a gun with nobody behind it.** A pintle, a shield and a pair of spade grips are
+three promises that somebody is standing there. So the body is closed, the glass is
+too dark to make anybody out through, and what is on the roof is a REMOTE station:
+the gun traverses because the man at the screen below it traversed it. Four things
+bound where that stands, and they are measured off the built drawing over every lay:
 
-**It is drawn off the Oshkosh JLTV (the M1278 heavy guns carrier), and what
-reads as one is the SHAPE rather than the parts.** The first closed version was
-an armoured estate — a slab tub, a slab roof and four boxes of arch flare —
-which is a shape every armoured car shares with a removal van. Three
-silhouettes replaced it, and each is a primitive from `facet.ts` rather than
-more boxes:
+- **The trunnion's height is the receiver's length.** At `mg.pitchMax` the back end of
+  a machine gun swings down and in, and at 0.48 m over the roof it passes the hatch's
+  bolts by 3 cm. The real mount hangs it at 0.6 for a gun that climbs further. A lower
+  one is a receiver through the roof.
+- **The muzzle clears the roof by 0.28 m at `mg.pitchMin`, and the frame round the bed
+  by 0.23**, on every bearing: that frame ends at 2.3 m.
+- **The aerials stand 1.8 m and more from it**, on the frame's rear corners, and the
+  muzzle reaches 1.1.
+- **The gunner's eye is ahead of the two plates the sensors look out between**
+  (`mgSightAt`), so nothing of the station is across his picture; looking aft and down
+  he sees the bed's rail along the foot of it.
 
-- **The wheel arches are CUT OUT of the body.** The lower body is one extruded
-  side profile with both arches in its outline, so the fender stands over the
-  wheel with daylight under it. The arches are tunnels across the whole width,
-  closed off by two dark WELLS — the front pair's 26 cm a side inside the tyres'
-  inner faces, which is what a steered tyre's swinging corners spend, the rear
-  pair's only 3.
-- **The hood is a CLAMSHELL** — a loft rising toward the cowl with its top
-  corners cut, narrower than the body so the fender tops show either side of it.
-- **The belly is a V** (`solidBetween`) and there is no ladder frame under it.
-  The running gear is four independent corners on `hull` — two A-arms as rods
-  from two pivots each, a knuckle, a coil-over in metal and a half-shaft — which
-  is what a player nosed into a ditch sees, and what makes the gap under the
-  body read as clearance rather than as a body floating over four discs.
+**The collider has not moved**: 5.4 by 2.5 by 2.5. The bumper, the arches and the
+spare wheel end inside it — the spare sunk between the bed's two corners to do it —
+and the mirrors do not. Its top is 0.25 m over the roof, so a body riding on the hull
+stands that far over it (`Vehicle.deckAt`), and the station's foot is in the box and
+the gun over it is not. A box tall enough for the gun would stop rounds in the air a
+metre over the hood.
 
-The greebles are then the ones a photograph of the vehicle is recognised by:
-the mesh grille with its bracket standing proud, the angular lamp pods with two
-round lamps each, the tow bar and the winch, the split raked windscreen with
-its wipers, the thick frames round small side windows, the air-intake canister
-up the offside A-pillar, the mirrors, the door plates with their hinges and
-handles, the steps, and the tarped bed with its straps, rolled flap and the two
-tall rear posts. **Everything that must read stands PROUD of its face by a few
-centimetres**, because the ink draws a line at a depth step and a detail
-painted flush is one nobody can see.
+**The gun fires from 2.73 m up**, where it was 2.26, and the gunner looks from 2.80:
+over a wall he used to look at the top of. That is the price of the true height, and
+it is his chair's whole trade: a body the same height above the ground is in plain
+sight of everybody.
 
-**The whole sprung body is ONE segment**, the tank's rule: six colours, six
-meshes, so every detail in a colour the body already wears is free. The four
-meshes more than the estate had are the second whip's two, the suspension's
-springs (a colour on `hull`) and the sensor head (a colour on the gun). The
-wheels grew two staggered rows of tread blocks, a dark beadlock ring with twelve
-bolts and eight studs round the hub, and cost nothing: the ring is the TYRE's
-colour for exactly that reason. 12.1 k vertices a hull against 4.8 k.
+**The wheels turn, and two of them steer**, so a wheel is what has to be SEEN turning:
+separate tread blocks for its edge and pale studs on a dark disc for its face, all in
+one segment. The front pair hang under a yaw joint each. The running gear is four
+corners on `hull` — two arms, an upright, a coil and a shaft to each — under a belly
+that is a keel, which is what a player nosed into a ditch sees. The arches' heads stand
+0.27 m over the tyres, and `heaveBump` is 0.19: a body that lands on its springs may
+not land on its own wheels.
 
 **The three numbers the physics reads off the drawing did not move.** `gauge`,
-`contactReach` and `wheelReach` are the pickup's to the centimetre, because the
-wheels are where they were: a redesign of the BODY has no business touching the
-axles, and leaving them alone is what makes this a redrawing rather than a
-retune of the suspension, the lean and the ten ground contacts. Neither did the
-collider, the muzzle, the mount or the gunner's eye — the sensor head was drawn
-round `mgSight` rather than the eye moved to it, on the GUN so the lens and the
-eye in front of it elevate together, and its bezels stand 8 cm short of it.
+`contactReach` and `wheelReach` were the real vehicle's at this scale already, so this
+is a redrawing and not a retune of the suspension, the lean or the ten ground contacts.
 
 ### The HELICOPTER is an AH-1Z Viper at 0.79 of its size
 
@@ -804,7 +776,7 @@ the whole reason two masts on one turret never swing in step, and a pair that
 did would read as one animation playing twice.
 
 **The truck's two are long, and they are the one thing on it that moves while
-it is parked.** 2.2 m and 1.8 m on the bed's rear posts, which is what the JLTV
+it is parked.** 2.2 m and 1.8 m on the frame round the bed, which is what the JLTV
 carries and what makes a whip READ at twelve metres — a mast is a line of three
 pixels, and a line has to be long for its bow to show. The spring is softer for
 it (`truck.antenna.stiffness` 150, ~1.9 Hz and ~2.9 Hz) and damped further than
@@ -954,12 +926,12 @@ went nowhere.
 
 **The gun truck had it from the day it existed and it was invisible until the
 body closed**, because what it looks like is a gun that works on some bearings.
-Measured on Sarab, both the open-bedded version and the armoured one: the
-station is 2.26 above the tracks and 0.79 behind the hull's centre inside a
-5.4 x 2.5 x 2.5 collider, so a round laid dead ahead died **2.03 m** out and one
-laid astern **0.33 m** (2.25 and 0.15 on the pickup) — while the same gun
-trained abeam worked perfectly, the muzzle swinging out to 1.46 in x against the
-box's 1.25. **The tank escapes it by geometry rather than by rule**, which is
+Measured on Sarab with a station whose muzzle was 2.26 above the ground and 0.79
+behind the hull's centre, inside a 5.4 x 2.5 x 2.5 collider: a round laid dead ahead
+died **2.03 m** out and one laid astern **0.33 m**, while the same gun trained abeam
+worked perfectly, the muzzle swinging out to 1.46 in x against the box's 1.25. It
+stands at 2.73 now, over the box, and a round laid DOWN from there still goes in
+through its lid. **The tank escapes it by geometry rather than by rule**, which is
 why nothing had ever caught it: its cupola gun is 2.97 up against a 2.5 m box,
 and its barrel reaches past the hull at every bearing the turret has.
 
@@ -2376,9 +2348,8 @@ over the magnification, and NOT the chase camera's `lookMult`, which exists only
 because that eye is twelve metres back).
 
 Two of the three heads were already drawn and already described as exactly this.
-The truck's is the sensor head on the gun's port side — "the one big pale shape
-above the roof line, so the eye finds it — and finding it is what tells a player
-where this gun is looking"; the gunship's is "the OPTIC, on the port cheek and in METAL,
+The truck's is the sensors' box on the gun's port side, three lenses between two
+plates, which is what tells a player where this gun is looking; the gunship's is "the OPTIC, on the port cheek and in METAL,
 which is the pale thing that says where the gun is looking". They now tell the
 gunner the same thing from in front of them. **The tank's cupola gun is the one
 that draws no such head and gets no new mesh either**: a pintle gun with spade

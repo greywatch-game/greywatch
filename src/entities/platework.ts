@@ -2,7 +2,8 @@
  * platework.ts — Three more faceted primitives beside `facet.ts`', for a vehicle:
  * a part TURNED on a lathe (`turned`: a dished road wheel, a ventilator's dome), an
  * oval SHELL (`ductOf`: an engine's cowling, with the hole in its front) and a plate
- * of armour given as its CORNERS (`plateOf`).
+ * of armour given as its CORNERS (`plateOf`); and `bent`, which leans or sweeps a part
+ * already made.
  * Owns: no mesh and no scene. Each returns a `Part` on a `GeometryBuffer`, as
  * `facet.ts`' do and on the same terms: a vertex set a face, flat normals, zero
  * uvs, every triangle wound by its face's own outward normal.
@@ -156,4 +157,43 @@ export function plateOf(name: string, corners: readonly Point3[]): Part {
     }
   }
   return out.part(name);
+}
+
+/**
+ * `part` with every corner moved by `to`: a wing whose face leans in as it climbs, a
+ * nose swept back to its corners. Each face keeps one flat normal of its own, so a move
+ * should take a flat face to one near enough flat; and it must not turn the part inside
+ * out.
+ */
+export function bent(part: Part, to: (p: Point3) => Point3): Part {
+  const { positions, normals, indices } = part.geometry;
+  for (let i = 0; i < positions.length; i += 3) {
+    const p = to([positions[i], positions[i + 1], positions[i + 2]]);
+    positions[i] = p[0];
+    positions[i + 1] = p[1];
+    positions[i + 2] = p[2];
+  }
+  // A face is the corners its triangles share: these primitives share none between two.
+  const face = Int32Array.from({ length: positions.length / 3 }, (_, i) => i);
+  const root = (i: number): number => {
+    while (face[i] !== i) i = face[i];
+    return i;
+  };
+  for (let t = 0; t < indices.length; t += 3) for (const k of [1, 2]) face[root(indices[t + k])] = root(indices[t]);
+  const at = (i: number): Vector3 => new Vector3(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
+  const sums = new Map<number, Vector3>();
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [at(indices[t]), at(indices[t + 1]), at(indices[t + 2])];
+    const n = Vector3.Cross(a.subtract(b), c.subtract(b));
+    const r = root(indices[t]);
+    const sum = sums.get(r);
+    if (sum) sum.addInPlace(n);
+    else sums.set(r, n);
+  }
+  for (const n of sums.values()) n.normalize();
+  for (let i = 0; i < face.length; i++) {
+    const n = sums.get(root(i));
+    if (n) normals!.set([n.x, n.y, n.z], i * 3);
+  }
+  return part;
 }

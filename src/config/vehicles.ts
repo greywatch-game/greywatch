@@ -2104,19 +2104,20 @@ export const vehicles = {
     /** Declared for the interface's sake and read by nothing — see the tank's note. */
     hitRadius: 2.4,
     /**
-     * A little over half the tank's volume: 5.4 m of wheelbase and body, 2.5
-     * wide, and 2.5 to the top of the weapon station. The height is the same
-     * kind of over-statement the tank's is and for the same reason — the
-     * station on the roof is INSIDE the box, so a round aimed at the gun marks
-     * the vehicle rather than passing over a collider that stopped at the roof.
+     * A little over half the tank's volume: 5.4 m from its bumper to its spare
+     * wheel, 2.5 over its arches, and 2.5 high, which is a quarter of a metre over
+     * the cab's roof. That much of the weapon station is in the box — its foot and
+     * the post it turns on — and the gun over it is not, as the tank's cupola gun is
+     * not: a box tall enough for it is one a round stops against in the air over a
+     * hood 1.8 m high.
      */
     hull: { length: 5.4, width: 2.5, height: 2.5 },
     /**
      * What bots test line of sight to and aim at, and on this vehicle that is
      * the WEAPON STATION rather than a man: the body is closed and the gun on
-     * the roof is remote, so 2.35 is the cradle and the shield — sitting on a
-     * roof at 1.96 with a trunnion at 2.24 (`TruckModel`), just inside the top
-     * of the collider box rather than just above it as the tank's is.
+     * the roof is remote, so 2.35 is the deck it turns on (`truckFrame.ts`'
+     * `DECK_Y`), over a roof at 2.25 and under a trunnion at 2.73: just inside the
+     * top of the collider box rather than just above it as the tank's is.
      *
      * It matters more here than it does on a tank, because a station standing
      * clear of a low roof is genuinely exposed where the tank's commander is a
@@ -2437,9 +2438,9 @@ export const vehicles = {
       settleTime: 0.035,
       /**
        * Depresses less and elevates nearly as far: a station on a low roof,
-       * aimed down streets. The depression is also a CLEARANCE — at -0.16 rad
-       * the muzzle passes 6.7 cm over the roof it is standing on, and
-       * `TruckModel`'s note on `mgMuzzle` is where that is measured.
+       * aimed down streets. The depression is also a CLEARANCE, over the roof and
+       * the frame round the bed, and the elevation one, of the receiver's back end
+       * over the hatch: `TruckModel.ts`' header is where both are measured.
        */
       pitchMin: -0.16,
       pitchMax: 0.7,

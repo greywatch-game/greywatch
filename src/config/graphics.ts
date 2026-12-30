@@ -1457,8 +1457,8 @@ export const graphics = {
      * projected DIAMETER, in CSS pixels as `minPixels` is, of a hull's whole
      * MEASURE (`vehicleRig.HullMeasure`, one sphere a hull) under which it
      * draws its REDUCED set — every segment its model's `DETAIL` list names
-     * left out (the tank's links, road wheels and cupola ring, the truck's
-     * weapon-station yoke, what is bolted on the helicopter). A SWAP, never a
+     * left out (what is bolted on: the bolts, rails and hinges of all three,
+     * the clamps on the tank's links, its cupola's ring). A SWAP, never a
      * drop: the hull stays, and the size gate above still answers per
      * segment for whatever is drawn (decided 2026-10-31). Off while the
      * warm-up stands, so the full set is the one it shows.
@@ -1523,7 +1523,7 @@ export const graphics = {
        * (`BABYLON_EXIT.md` X4.2d, every turret and cupola swept through its
        * whole traverse): the tank's main gun 7.68 m with its turret turned to
        * the rear, its cupola gun 3.54, the helicopter's chin gun 5.40 and the
-       * truck's station 2.37 — the farthest is the tank's, and 8 carries it. The floor's other term —
+       * truck's station 1.66 — the farthest is the tank's, and 8 carries it. The floor's other term —
        * how far a VIEWER's eye stands from what of him a round can hit, the
        * chase camera at its worst — is derived from the kinds' own numbers,
        * not stated here. **This one is not derived, so it is GUARDED**: a dev

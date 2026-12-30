@@ -204,14 +204,11 @@ export interface ShotOptions {
    * **A vehicle's guns are drawn on the vehicle, so a muzzle is regularly
    * inside the box the hull is answered by** — and `boxCast` hands a ray that
    * started inside a box the FAR face, so the round stopped on the thing that
-   * fired it. Measured on Sarab before this field existed: the gun truck's
-   * station is 2.26 above the tracks and 0.79 behind the hull's centre, inside
-   * a 5.4 x 2.5 x 2.5 collider, so a round laid dead ahead died 2.03 m out and
-   * one laid astern 0.33 m out, while the same gun trained abeam worked
-   * perfectly — the muzzle swings to 1.46 in x, which is outside the box's
-   * 1.25. The tank escapes it by geometry rather than by rule: its cupola gun
-   * is 2.97 up against a 2.5 m box and its barrel reaches past the hull at
-   * every bearing.
+   * fired it. The helicopter's chin gun is in its box on every bearing.
+   * A gun OVER its box is no better off, since a round laid down goes in
+   * through the lid: the truck's is 2.73 up against a 2.5 m box, and a gunner's
+   * every shot at a man near by is down. What it looks like without this is a gun
+   * that works on some bearings (`docs/vehicles.md`).
    *
    * **It is stated on the GUN and not at the trigger** for `shellShotFor`'s
    * reason — there are two triggers in two processes — and it is the reason

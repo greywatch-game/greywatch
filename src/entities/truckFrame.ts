@@ -10,7 +10,7 @@
  * and places its nodes FROM them, so the simulation's replay
  * (`entities/hullFrame.ts`) and the drawn station cannot drift apart. A number
  * here is a DRAWING decision the physics also needs; one only the drawing
- * needs stays in the model file.
+ * needs stays in the model's own files.
  * Never: imports a model file, or anything that draws.
  */
 import type { HullFrame } from "./hullFrame";
@@ -18,22 +18,12 @@ import type { HullFrame } from "./hullFrame";
 /**
  * Half the track — how far out from the centreline the wheels stand.
  *
- * The body is 2.36 wide over its panels and a tyre is 0.34, so the wheels are
- * proud of the sides at 1.05: a truck's wheels stick out and a tank's are
- * under its sponsons, which is one of the two silhouette cues that tell the
- * kinds apart from behind (the other is the station on the roof). The dark
- * arch lips are what make a wheel standing outside its own bodywork read as a
- * design rather than as a mistake.
+ * The real vehicle's 2.14 m at 0.98 of life. The tyres end 1.22 m out under arches
+ * that end at 1.25, and the cab between them is 0.95: it is the arches that stand out
+ * of this body, and not the wheels.
  */
 export const TRACK_X = 1.05;
-/**
- * How far fore and aft the axles stand — the wheelbase's half-length.
- *
- * Well inside the body's own half-length (2.7), which is what leaves an
- * overhang at each end: the nose and its bumper in front of the front wheels
- * and the cargo bed behind the back ones. A vehicle whose wheels are at its
- * corners is a go-kart.
- */
+/** How far fore and aft the axles stand: half the real one's 3.30 m wheelbase, at the same scale. */
 export const AXLE_Z = 1.62;
 /**
  * The gauge `Vehicle` splits one hull speed into two side speeds with. The
@@ -51,20 +41,20 @@ export const TRACK_GAUGE = TRACK_X * 2;
 export const CONTACT_REACH = AXLE_Z;
 
 /** The top of the cab roof. Everything above this is the weapon station. */
-export const ROOF_Y = 1.96;
+export const ROOF_Y = 2.25;
 
-/** The station's base ring: how big it is and how high it turns. */
-export const RING_R = 0.44;
-export const RING_Y = ROOF_Y + 0.04;
+/** Where the station stands: the middle of the cab, where the hatch is it closes. */
+export const RING_Z = -0.35;
+/** The deck that turns, and the trunnion over it. */
+export const DECK_Y = ROOF_Y + 0.1;
 /**
- * …and where it stands, which is over the second row — where the man working
- * it is sitting.
- *
- * It is also about as far back as the sweep allows: the muzzle reaches 1.46 m
- * and the cab roof runs to -1.56, so a station much further aft would swing
- * its barrel down over the cargo bed.
+ * How high the gun is hung, over the roof. A gun is hung this high by its own LENGTH:
+ * at `mg.pitchMax` the back of the receiver swings down and in, and passes the bolts of
+ * the hatch under it by 3 cm.
  */
-export const RING_Z = -0.85;
+export const TRUNNION = 0.48;
+/** Trunnion to muzzle, and a flash's width past it. */
+export const MG_REACH = 1.12;
 
 /**
  * This kind's joints as numbers (`entities/hullFrame.ts`), which `buildTruck`
@@ -82,9 +72,9 @@ export const TRUCK_FRAME: HullFrame = {
   wheelReach: AXLE_Z,
   turretAt: [0, 0, 0],
   gun: null,
-  mgMountAt: [0, RING_Y + 0.06, RING_Z],
-  mgGunAt: [0, 0.18, 0.06],
-  // **This 1.46 is the tightest number in the file** — see `mgMuzzle`.
-  mgMuzzleAt: [0, 0.02, 1.46],
-  mgSightAt: [-0.36, 0.12, 0.4],
+  mgMountAt: [0, DECK_Y, RING_Z],
+  mgGunAt: [0, ROOF_Y + TRUNNION - DECK_Y, 0],
+  mgMuzzleAt: [0, 0, MG_REACH],
+  // In front of the sensors' glass, and ahead of the two plates either side of them.
+  mgSightAt: [-0.36, 0.07, 0.52],
 };
