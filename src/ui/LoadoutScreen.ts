@@ -48,7 +48,7 @@
  * magnification is a field of view, a weapon is a rate against a magazine — and
  * a finish costs nothing, so it has no bar on any chart. All sixteen are offered
  * on every gun, which is what takes the NAMES off its options: a finish says
- * what it is with colour because "Verdigris" and "Oxblood" are words you would
+ * what it is with colour because "Tungsten" and "Rosewood" are words you would
  * otherwise try one at a time, so each option IS a swatch — three flat colours
  * in the order they sit on the weapon — and the name is the rail's caption, the
  * slot plate's and the intel's. Which one is lit is the carried gun's own

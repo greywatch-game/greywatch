@@ -1278,10 +1278,11 @@ Shading by facets that turn to the eye was tried and is worse than either: a pat
 hanging off a shoulder is seen from under by anybody on the ground, so half the lit
 side went dark.
 
-**The specular's top rung is a MIRROR, and it is a third thing rather than a
+**The specular's top two rungs are MIRRORS, and that is a third thing rather than a
 brighter highlight.** `SpecSpec.mirror` is what turns it on, `CONFIG.graphics.
-spec.rifleChrome` is the only entry that states one, and the weapon finishes are
-the only surfaces that wear it — the world never enters the block. What it adds
+spec.rifleChrome` and `riflePlate` are the only entries that state one, and the
+weapon finishes are the only surfaces that wear them — the world never enters the
+block. What it adds
 is the ROOM down the mirrored eye ray: a hard horizon between what the light is
 worth looking up and what it is worth looking down, the key light as a wide
 banded lobe on that ray, and every point light in range the same way, all tinted
@@ -1297,6 +1298,15 @@ it is **added** and never mixed toward, because a mix makes chrome darker than
 the paint it is supposed to outshine; and the horizon is **hard**, because a
 weapon is a box whose plates all reflect within a few degrees of the horizontal
 and any smooth gradient hands every one of them the same value.
+
+**`SpecSpec.metal` is what tells a PLATE from a polish**, and "added, never mixed"
+is the polish's rule alone. A lacquer's colour is lit and the room laid over it; a
+metal has no colour but in what it hands back. Drawn as a polish, a pale one is
+nearly white from its own shading before the reflection is added, and what clips
+next is one channel at a time, so gold ran to lemon and bronze to orange. So a
+plate's own shading goes by `metal`, the sum is held under the ceiling by its PEAK
+so its hue survives however bright it gets, and its highlight is the metal's
+colour too. At `metal` 0 all three are the identity, bit for bit.
 
 Unlike the glazing below it is a **uniform branch** and not a define — the same
 call the albedo weathering's mask makes. `specMirror` is constant across a draw,
@@ -7327,7 +7337,14 @@ off with one uniform; it is off by default where the pointer is a finger.
   35 degrees is an arris, and each corner carries its distance to its triangle's three
   sides, which interpolates to the exact distance at every pixel. The shader draws a
   broken line along it, no wider than a share of its distance from the eye
-  (`paintwork.worn`), or a raised stock is patched rather than worn. A finish repaints the colour under the wear and not the wear.
+  (`paintwork.worn`), or a raised stock is patched rather than worn.
+- **A weapon's FINISH may overrule the part's kind and say what is under its coat**
+  (`markKind`, `markBare`, set by `CelMaterialFactory.getFinish` and read under
+  `CEL_OWN_MARKS` alone): a stock modelled for polymer takes a wood's grain
+  (`gunstock`, a tile of its own, `timber`'s grain being a building's and a hand
+  apart), and a white coat wears through to dark metal where the rule above would
+  only have made it lighter. The three numbers a finish added to the material's
+  block lie in the padding before `transColor`, so no other material moved.
 
 **What it costs**, on the RTX box: 0.02 to 0.13 ms of `gpu.frame` at 3840x2160 (three
 maps, on against off, interleaved); 54 to 140 ms of a map's build for the layout, and

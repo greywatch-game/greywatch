@@ -337,9 +337,15 @@ fn painted(base: vec3f, n: vec3f, kind: u32, near: f32) -> vec3f {
   // Darker leans cool and lighter leans warm, as the frame's own shadow and key do.
   var out = base * (1.0 - mark.x * vec3f(1.06, 1.0, 0.9));
 #ifdef CEL_OWN_MARKS
-  // A share of a near-black receiver is nothing: a scratch shows what is under
-  // the finish, and dust is lighter than either.
-  out += mark.y * (out + ${CONFIG.graphics.paintwork.bare.toFixed(3)}) * vec3f(1.06, 1.0, 0.9);
+  // A coat over metal of another tone (a finish's \`markBare\`) shows that metal,
+  // whole, wherever the lighter brush went.
+  if (uniforms.markBare > 0.0) {
+    out = mix(out, vec3f(uniforms.markBare), min(mark.y / max(how.y, 0.001), 1.0));
+  } else {
+    // A share of a near-black receiver is nothing: a scratch shows what is under
+    // the finish, and dust is lighter than either.
+    out += mark.y * (out + ${CONFIG.graphics.paintwork.bare.toFixed(3)}) * vec3f(1.06, 1.0, 0.9);
+  }
 #else
   out *= 1.0 + mark.y * vec3f(1.06, 1.0, 0.9);
 #endif
@@ -899,7 +905,11 @@ fn celSurface() -> vec4f {
   // Each test is uniform over a draw or a surface and the fetch states its own
   // gradients, so the branch is free to diverge.
   #ifdef CEL_OWN_MARKS
-  let kind = u32(fragmentInputs.vMarks.w + 0.5) & 63u;
+  // The part's own kind, unless what it is finished in says another.
+  var kind = u32(fragmentInputs.vMarks.w + 0.5) & 63u;
+  if (uniforms.markKind != 0.0) {
+    kind = u32(max(uniforms.markKind, 0.0) + 0.5);
+  }
   if (uniforms.paintParams.x > 0.0) {
   #else
   if (uniforms.paintParams.x > 0.0 && fragmentInputs.vPalette >= 0.5) {
@@ -1132,7 +1142,8 @@ fn celSurface() -> vec4f {
   // holds; it is the map's own light rather than a constant, and it moves with
   // the weather and the hour for free.
   //
-  // **It is ADDED and not mixed toward, which is where this parts company with
+  // **On a POLISH it is ADDED and not mixed toward (bare metal is the other case,
+  // at the foot of the block), which is where this parts company with
   // what a mirror physically does** — a real one has no diffuse under the
   // reflection. Written as a mix it makes chrome DARKER than the paint it is
   // supposed to outshine, and not marginally: the kit stage's own lamps light a
@@ -1161,7 +1172,7 @@ fn celSurface() -> vec4f {
   // always, which is the all-or-nothing this term replaces.
   //
   // Tinted by the surface's own albedo, because a metal colours what it hands
-  // back: gold plate returns a gold room and quicksilver returns the room. That
+  // back: gold plate returns a gold room and nickel returns the room. That
   // is what keeps sixteen finishes distinguishable at the top rung instead of
   // collapsing them into one mirror wearing sixteen names.
   //
@@ -1208,7 +1219,16 @@ fn celSurface() -> vec4f {
     let reflectance = uniforms.specMirror
       + (1.0 - uniforms.specMirror)
       * pow(1.0 - max(dot(viewDir, n), 0.0), 5.0);
-    col += env * base * reflectance;
+    // A METAL is not a polish, and gold plate drawn as one was lemon paint: its
+    // colour lit by a lamp is most of the way to white before the room is laid
+    // on it. So its own shading goes by \`specMetal\`, and what it hands back is
+    // held under the ceiling by its PEAK and not by the channel, or the brightest
+    // channel clips first and gold runs to yellow, bronze to orange.
+    let room = env * base * reflectance;
+    let shown = col * (1.0 - uniforms.specMetal) + room;
+    let peak = max(max(shown.r, shown.g), max(shown.b, 0.001));
+    let held = min(peak, 0.75) + 0.25 * max(peak - 0.75, 0.0) / (1.0 + max(peak - 0.75, 0.0));
+    col = mix(col + room, shown * held / peak, step(0.001, uniforms.specMetal));
   }
 
   // Toon specular: Blinn half-vector against the key light, quantized into
@@ -1219,7 +1239,9 @@ fn celSurface() -> vec4f {
   // Matte materials carry specColor 0 and this contributes nothing.
   let h = normalize(viewDir - uniforms.lightDir);
   let spec = pow(max(dot(n, h), 0.0), uniforms.specShininess);
-  col += uniforms.specColor * band(spec, 2.0) * shadow;
+  // Off a metal it is the metal's own hue, as everything else it hands back is.
+  let glint = mix(vec3f(1.0), base / max(max(base.r, base.g), max(base.b, 0.001)), uniforms.specMetal);
+  col += uniforms.specColor * glint * band(spec, 2.0) * shadow;
 
   // Translucency: light that came through the surface instead of off it. Two
   // terms multiply. dot(viewDir, lightDir) is how close the eye is to

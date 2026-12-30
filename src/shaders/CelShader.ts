@@ -84,7 +84,7 @@ import {
 import type { OwnTexture } from "../render/HostBindGroup";
 import { anisotropic, type Picture, type TextureMaker } from "../render/TextureMaker";
 import { paintTiles } from "../world/paintTiles";
-import { BACKING_STEP } from "../world/surfaceKinds";
+import { BACKING_STEP, surfaceIndex, type SurfaceKind } from "../world/surfaceKinds";
 import { ShadowBindings } from "./ShadowBindings";
 // The two shader-sized numbers live with the fragment's body, which our own
 // renderer reads.
@@ -300,6 +300,26 @@ export interface SpecSpec {
    * does — both halves of that rule are in the fragment shader.
    */
   mirror?: number;
+  /**
+   * How much of a mirror is BARE METAL, 0..1, and not a polish over a colour.
+   * A polish (absent, zero) keeps the colour under it lit as any surface is and
+   * lays the room on top, which is a black lacquer and must not be a gold plate:
+   * a pale colour is most of the way to white before anything is laid on it. A
+   * metal has no colour of its own but in what it hands back, so this much of its
+   * shading goes, and what it reflects keeps the metal's hue however bright.
+   * Means nothing without `mirror`.
+   */
+  metal?: number;
+}
+
+/** What a weapon's finish says of a surface beyond its colour (`getFinish`). */
+export interface FinishSpec {
+  /** Absent is matte. */
+  spec?: SpecSpec;
+  /** The painted marks it carries, where they are not the part's own (a wooden stock on a part modelled for polymer). */
+  marks?: SurfaceKind;
+  /** How light the metal under the coat is where the coat has worn off, 0..1; absent, wear is only a lighter brush of the coat. */
+  bare?: number;
 }
 
 /**
@@ -1051,7 +1071,7 @@ export class CelMaterialFactory {
   getGlossy(hex: string, spec: SpecSpec): MaterialKey {
     const cacheKey =
       `\0gloss-${hex}-${spec.color}-${spec.intensity}-${spec.shininess}` +
-      `-${spec.mirror ?? 0}`;
+      `-${spec.mirror ?? 0}-${spec.metal ?? 0}`;
     let mat = this.cache.get(cacheKey);
     if (!mat) {
       mat = new MaterialKey(`cel-gloss-${hex}`, "cel");
@@ -1065,6 +1085,37 @@ export class CelMaterialFactory {
     return mat;
   }
 
+
+  /**
+   * What a weapon's FINISH paints a colour group in: `get`'s or `getGlossy`'s
+   * own material where it says nothing more than they do, so the standard finish
+   * hands a weapon back the very materials it was built in, and one of its own
+   * where it names other marks or what is under the coat. The two are uniforms,
+   * so no finish is a pipeline of its own.
+   */
+  getFinish(hex: string, finish: FinishSpec): MaterialKey {
+    const { spec, marks, bare } = finish;
+    if (marks === undefined && bare === undefined) {
+      return spec ? this.getGlossy(hex, spec) : this.get(hex);
+    }
+    const cacheKey =
+      `\0finish-${hex}-${marks ?? ""}-${bare ?? 0}-${spec?.color ?? ""}-${spec?.intensity ?? 0}` +
+      `-${spec?.shininess ?? 0}-${spec?.mirror ?? 0}-${spec?.metal ?? 0}`;
+    let mat = this.cache.get(cacheKey);
+    if (!mat) {
+      mat = new MaterialKey(`cel-finish-${hex}`, "cel");
+      this.bear(mat, PLAIN_VARIANT, 0);
+      this.own(mat, "baseColor", Color3.FromHexString(hex));
+      this.albedos.set(mat, Color3.FromHexString(hex));
+      this.applySpec(mat, spec ?? null);
+      this.applyTranslucency(mat, null);
+      // "none" is a finish with no mark on it, which is not a finish saying nothing.
+      this.own(mat, "markKind", marks === undefined ? 0 : surfaceIndex(marks) || -1);
+      this.own(mat, "markBare", bare ?? 0);
+      this.remember(cacheKey, mat);
+    }
+    return mat;
+  }
 
   /**
    * The same flat cel colour as get(), but with the translucency band enabled
@@ -1884,12 +1935,14 @@ export class CelMaterialFactory {
       // unwritten uniform on a re-used material is the previous map's answer,
       // and this one is the branch the mirror block is behind.
       this.own(mat, "specMirror", 0);
+      this.own(mat, "specMetal", 0);
       return;
     }
     this.specs.set(mat, spec);
     this.own(mat, "specColor", Color3.FromHexString(spec.color).scale(spec.intensity));
     this.own(mat, "specShininess", Math.max(1, spec.shininess));
     this.own(mat, "specMirror", Math.min(1, Math.max(0, spec.mirror ?? 0)));
+    this.own(mat, "specMetal", Math.min(1, Math.max(0, spec.metal ?? 0)));
   }
 
   /** What a ground material created from here on is built with. */

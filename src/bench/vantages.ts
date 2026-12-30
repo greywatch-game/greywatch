@@ -1083,8 +1083,9 @@ function reloadParams(reloadPhase: number, seconds: number, dry: boolean): Parti
 /**
  * What the ten rows above cannot see and `BABYLON_EXIT.md` X4.3b-d move: the
  * two optics they leave out, the three rigs with a sight of their own (the
- * pistol's notch at its own eye relief, the launcher's prism, the mine), one
- * finish on each rung of the gloss ladder above matte, and every gesture held
+ * pistol's notch at its own eye relief, the launcher's prism, the mine), a
+ * finish on each rung of the gloss ladder between matte and bare metal (which
+ * the phone's kit screen wears), and every gesture held
  * mid-phase — each a function of its phase (`Vantage.view`), so the frame is
  * the same every run. Appended after the ten rather than among them, so that
  * none of them is shot after a state it was not banked with.
@@ -1141,21 +1142,21 @@ function viewmodelRows(): Vantage[] {
     ),
     row(
       "finish-satin",
-      "the rifle with the iron sights in Oxblood, at the hip",
-      "the gloss ladder's SATIN rung on the body and the fittings (`spec.rifleSatin`) — a finish is a material write on the weapon's colour groups and nothing else (X4.3)",
-      { weapon: "rifle", sight: "iron", aimed: false, finish: "oxblood" },
+      "the rifle with the iron sights in Coyote, at the hip",
+      "the gloss ladder's SATIN rung on the fittings (`spec.rifleSatin`), under a matte body and furniture — a finish is a material write on the weapon's colour groups and nothing else",
+      { weapon: "rifle", sight: "iron", aimed: false, finish: "coyote" },
     ),
     row(
       "finish-glint",
-      "the rifle with the iron sights in Signal, at the hip",
-      "the gloss ladder's middle rung (`spec.rifle`) on the fittings, under a repainted body and furniture (X4.3)",
-      { weapon: "rifle", sight: "iron", aimed: false, finish: "signal" },
+      "the rifle with the iron sights in Stainless, at the hip",
+      "the gloss ladder's middle rung (`spec.rifle`) on the body and the fittings, over matte furniture",
+      { weapon: "rifle", sight: "iron", aimed: false, finish: "stainless" },
     ),
     row(
       "finish-mirror",
-      "the rifle with the iron sights in Quicksilver, at the hip",
-      "the gloss ladder's MIRROR rung (`spec.rifleChrome`), the top one, which reflects the room rather than adding a highlight (X4.3)",
-      { weapon: "rifle", sight: "iron", aimed: false, finish: "quicksilver" },
+      "the rifle with the iron sights in Obsidian, at the hip",
+      "the gloss ladder's POLISH (`spec.rifleChrome`), which lays a reflection of the room over a dark colour rather than adding a highlight",
+      { weapon: "rifle", sight: "iron", aimed: false, finish: "obsidian" },
     ),
     row(
       "reload-drop",
@@ -1223,10 +1224,10 @@ function kitRows(): Vantage[] {
       sight: "holo",
       bay: { x: -0.0104, y: -0.0617, width: 0.4549, height: 0.5346 },
     }),
-    row("phone", "the kit screen at a phone's bay: the SMG with the reflex in Bullion on the turntable, right of centre", {
+    row("phone", "the kit screen at a phone's bay: the SMG with the reflex in Blued Steel on the turntable, right of centre — the ladder's top rung, bare metal (`spec.riflePlate`), beside a stock with a wood's grain", {
       weapon: "smg",
       sight: "reflex",
-      finish: "bullion",
+      finish: "blued",
       bay: { x: 0.324, y: -0.0083, width: 0.608, height: 0.4761 },
     }),
   ];

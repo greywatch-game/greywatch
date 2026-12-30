@@ -1328,10 +1328,23 @@ weapon — and the argument for it was that a scheme is a reason to carry THAT
 gun. What that actually bought was twelve palettes a player could see on the
 kit screen and not have, which advertises another weapon rather than
 decorating this one; a finish decides nothing, so it is the one slot here with
-nothing to trade and no reason to be rationed. What survives the change is the
-grouping: the fifteen are still written in families of three (weathered, loud,
-painted, restrained, heavy) and the table's ORDER is the screen's, because the
-kit screen draws all sixteen at once as a grid.
+nothing to trade and no reason to be rationed.
+
+**Every one is a finish a real gun wears**: a coat, a plate, a dye or a wood
+somebody could ask a gunsmith for by name (the player's own word for the set
+before it was "arcadey"). The table's ORDER is the screen's, a grid eight
+across: the first row is what a weapon is issued and carried in, dull to satin —
+Standard, Coyote, Loam, Winter, Parkerized, Tungsten, Burnt Bronze, Stainless —
+and the second what one is shown off in: Blued Steel, Rosewood, Plum, Voltage,
+Competition, Obsidian, Black & Gold, Nickel. Standard, Coyote, Loam, Voltage and
+Obsidian are the player's five and their colours are not to be tuned with the
+rest. **A colour is stated DARKER than the thing's own swatch**, because a colour
+group is a big flat plate under a bright key: photographed at the shade of the
+real thing, walnut was orange, stainless was brighter than nickel and tungsten
+was beige.
+
+**An id that leaves the table leaves a row in `REPLACED`**, naming what took its
+place, so a gun remembered in it is not found stripped to the standard.
 
 **A blurb therefore describes the PAINT and never the gun under it.** Sixteen
 schemes across the primaries is near a hundred combinations, so a line claiming
@@ -1346,16 +1359,33 @@ carries the same `spec.rifle` that `WeaponBuild.collect` hands out, referenced
 rather than written out — so selecting it puts a weapon back to exactly what
 came off the builder, and moving a constant moves the default with it.
 
-**Gloss is a ladder with four rungs and a finish may not invent a fifth**: matte
-(no `spec` at all), `spec.rifleSatin`, `spec.rifle`, `spec.rifleChrome`. Two
-finishes that claim the same gloss have to genuinely have it. **The top rung is
-a different KIND of thing and not a brighter highlight**: `rifleChrome` states a
-`mirror`, which is the one spec in the game that reflects the room rather than
-glinting — see `docs/rendering.md`. It had to become one, because a Blinn lobe
-is constant across a flat facet and a weapon is a dozen flat plates, so the
-brightest highlight in the ladder either lit a whole plate or none of it and
-chrome read as paint; the gold finish came out tan. That ladder is
-also why `CelMaterialFactory.getGlossy` keys its cache on the SPEC as well as
+**Gloss is a ladder with five rungs and a finish may not invent a sixth**: matte
+(no `spec` at all), `spec.rifleSatin`, `spec.rifle`, `spec.rifleChrome`,
+`spec.riflePlate`. Two finishes that claim the same gloss have to genuinely have
+it. **The top two are a different KIND of thing and not a brighter highlight**:
+they state a `mirror`, which reflects the room rather than glinting — see
+`docs/rendering.md`. A Blinn lobe is constant across a flat facet and a weapon is
+a dozen flat plates, so a highlight alone either lights a whole plate or none of
+it.
+
+**And the two mirrors are two different things.** `rifleChrome` is a POLISH: the
+colour under it is lit as any surface is and the room is laid on top, which is a
+black lacquer and is why Obsidian is the finish the player likes the gloss of —
+the light has something dark to stand out against. A pale colour on it is most of
+the way to white before anything is laid on, so nickel was a sheet of paper and
+gold was lemon paint. `riflePlate` is BARE METAL (`SpecSpec.metal`): most of its
+own shading is gone, what is seen is what it hands back in the metal's own hue,
+and it goes dark where the room does. **So a pale or a coloured metal goes on the
+plate and a dark coat on the polish**, and Black & Gold wears one of each.
+
+**A finish may say what a group is MADE of and what is under it**
+(`FinishSpec`). The parts are modelled once and marked as polymer, so a wooden
+stock says `marks: "gunstock"` and gets a stock's grain; `bare` is how light the
+metal is where the coat has worn through, for a coat whose worn edges are darker
+than it is — Winter's white, gone back to dark steel along every arris. Both are
+uniforms (`CelMaterialFactory.getFinish`), so no finish is a pipeline of its own.
+
+The ladder is also why `CelMaterialFactory.getGlossy` keys its cache on the SPEC as well as
 the colour: the spec is a uniform rather than a define, so one hex asked for at
 two gloss levels is two materials that differ only in what was uploaded to
 them, and a colour-only key would have let whichever asked first answer for
@@ -3148,8 +3178,8 @@ about exactly that.** `POLYMER` is the FURNITURE — its own comment in
 `weaponKit.ts` lists what belongs to it and the list is roles: lower receiver,
 grip, magazine, handguard, stock. `METAL` is the ACCENT: rails, sights, the
 charging handle, small fittings. A finish is written against that reading —
-`finishes.ts` puts a scheme's brightest colour on `METAL` (Frostbite's steel,
-Voltage's cyan, Bullion's gold) because it expects to be lighting up rails and
+`finishes.ts` puts a scheme's brightest colour on `METAL` (Competition's red,
+Voltage's cyan, Black & Gold's gold) because it expects to be lighting up rails and
 pins, and `finishSwatch` reads the three groups as "furniture, receiver,
 fittings" in the eye's own order.
 
@@ -3164,9 +3194,9 @@ running 11.5-16.3%**, and left the furniture group at **5.2% against
 
 **The GLOSS is the half that made it read as a different gun rather than as a
 lighter one**, and it is the reason a group swap is the fix rather than a
-recolour. `METAL` is the rung the ladder's top lives on: six of the sixteen
-schemes state `rifleChrome` on it — blued, quicksilver, voltage, frostbite,
-obsidian, bullion — so under those six half this rifle was not merely the
+recolour. `METAL` is where the ladder's mirrors live: six of the sixteen
+schemes state one on it — blued, voltage, competition, obsidian, gilt, nickel —
+so under those six half this rifle was not merely the
 lightest colour in the scheme but the only MIRRORED surface at that size in the
 kit. Photographed on the turntable in Voltage the chassis, handguard and stock
 clipped to white while the DMR standing beside it stayed teal. Nothing about
