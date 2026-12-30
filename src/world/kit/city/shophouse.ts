@@ -188,10 +188,11 @@ export function buildShophouse(
   // Upper slabs, each one box, each missing the lane its flight climbed. The
   // slab is PLASTER rather than the city's concrete because its underside is
   // the ceiling of the room below — the parkade's deck argument, indoors — and
-  // the boards laid on top are what the room above walks on.
+  // the boards laid on top are what the room above walks on — the slab drawn
+  // 2 cm under them, or the floor is two colours on one plane.
   for (let s = 1; s < floors; s++) {
     const y = levelY(s);
-    b.box(slabW, SLAB, d, slabX(s), y - SLAB / 2, 0, PLASTER);
+    b.box(slabW, SLAB - 0.02, d, slabX(s), y - SLAB / 2 - 0.01, 0, PLASTER);
     b.block({ w: slabW, h: SLAB, d, x: slabX(s), y: y - SLAB / 2, z: 0 });
     b.box(slabW - 0.5, 0.06, d - 0.5, slabX(s), y - 0.03, 0, PLANK);
   }
@@ -927,7 +928,7 @@ function drawShophouse(b: Build, t: ShophousePlan): void {
     // the leaf glazed and standing open inside against the reveal, a step and
     // a tiled threshold.
     for (const e of [-1, 1]) sb.box(0.06, 2.3, 0.14, doorX + e * (DOORWAY / 2 - 0.03), g0 + 1.15, PZ - 0.09, paintShop);
-    lay(s, doorX, g0 + 2.34, DOORWAY, 0.08, 0.12, -0.04, paintShop, rail(s));
+    lay(s, doorX, g0 + 2.33, DOORWAY, 0.1, 0.12, -0.04, paintShop, rail(s));
     lay(s, doorX, (g0 + 2.38 + fasc0 - 0.14) / 2, DOORWAY - 0.12, fasc0 - 0.14 - g0 - 2.38, 0.02, 0.01, CASEMENT, hb);
     for (let i = 1; i < 4; i++) {
       lay(s, doorX - DOORWAY / 2 + (i * DOORWAY) / 4, (g0 + 2.38 + fasc0 - 0.14) / 2, 0.03, fasc0 - 0.14 - g0 - 2.38, 0.03, 0.025, paintShop, post(s));
@@ -1069,7 +1070,7 @@ function drawShophouse(b: Build, t: ShophousePlan): void {
   // bands rather than one is the whole difference between a terrace and a
   // stack of boxes: the cornice throws the one horizontal shadow the elevation
   // has.
-  b.box(w + 0.7, 0.3, d + 0.7, 0, top - 0.65, 0, CONCRETE);
+  b.box(w + 0.7, 0.32, d + 0.7, 0, top - 0.66, 0, CONCRETE);
   for (const sz of [-1, 1]) {
     b.box(w + 0.5, 0.8, 0.36, 0, top + 0.4, (sz * (d + 0.4)) / 2, skin);
     sb.box(w + 0.62, 0.08, 0.5, 0, top + 0.84, (sz * (d + 0.4)) / 2, CONCRETE);

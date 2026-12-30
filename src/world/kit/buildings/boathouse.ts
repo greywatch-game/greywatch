@@ -267,7 +267,7 @@ export function buildBoathouse(mats: CelMaterialFactory): Structure {
     // The reveal's lining, through the wall.
     b.box(0.06, OPEN - F, t + 0.02, kk * (gap / 2 - 0.03), (F + OPEN) / 2, -d / 2, PLANK);
   }
-  onFace(b, "-z", gz, 0, OPEN + 0.1, gap + 0.34, 0.2, 0.12, 0.08, WEATHERBOARD);
+  onFace(b, "-z", gz, 0, OPEN + 0.095, gap + 0.34, 0.21, 0.12, 0.08, WEATHERBOARD);
   b.box(gap + 0.8, 0.3, 0.2, 0, OPEN + 0.15, -iz + 0.1, TIMBER);
   b.box(gap, 0.05, t + 0.12, 0, F - 0.015, -d / 2, TIMBER);
   tar("-z", -gx, gx, atFoot, gableTop, front, [5, 19]);
@@ -299,7 +299,7 @@ export function buildBoathouse(mats: CelMaterialFactory): Structure {
     }
     onFace(b, "+z", gz, kk * (dw / 2 + 0.06), (F + OPEN) / 2, 0.12, OPEN - F, 0.12, 0.08, WEATHERBOARD);
     // The drop bar's keepers.
-    onFace(b, "-z", -iz, kk * (dw / 2 + 0.1), dMid, 0.12, 0.3, 0.2, 0.1, IRON);
+    onFace(b, "-z", -iz, kk * (dw / 2 + 0.1), dMid, 0.12, 0.3, 0.22, 0.11, IRON);
   }
   onFace(b, "+z", gz, 0, OPEN + 0.02, dw + 0.4, 0.2, 0.12, 0.08, WEATHERBOARD);
   onFace(b, "+z", gz, 0, F - 0.04, dw + 0.4, 0.12, 0.2, 0.1, TIMBER);
@@ -371,13 +371,13 @@ export function buildBoathouse(mats: CelMaterialFactory): Structure {
   // height.
   const plateH = 0.42;
   for (const sz of [-1, 1]) {
-    b.box(0.3, OPEN - F, 0.3, w / 2, (F + OPEN) / 2, (sz * d) / 2, TIMBER);
+    b.box(0.3, OPEN - F, 0.34, w / 2, (F + OPEN) / 2, (sz * d) / 2, TIMBER);
     const za = sz * (iz - 0.05);
     const zb = sz * (iz - 1.05);
     const ya = 2.85;
     onFace(b, "+x", w / 2, (za + zb) / 2, (ya + OPEN) / 2, Math.hypot(zb - za, OPEN - ya), 0.17, 0.15, 0, TIMBER, Math.atan2(OPEN - ya, zb - za));
   }
-  b.box(0.42, plateH, 2 * iz, w / 2 - 0.01, OPEN + plateH / 2, 0, TIMBER);
+  b.box(0.42, plateH + 0.02, 2 * iz, w / 2 - 0.01, OPEN + plateH / 2 - 0.01, 0, TIMBER);
   for (let z = -iz + 1.2; z < iz - 0.5; z += 1.75) {
     onFace(b, "+x", w / 2 + 0.2, z, OPEN + plateH / 2, 0.09, plateH + 0.02, 0.02, 0.01, IRON);
   }
@@ -409,7 +409,7 @@ export function buildBoathouse(mats: CelMaterialFactory): Structure {
     const vBot = OPEN - 0.12;
     b.box(0.06, vTop - vBot, 2 * cz + 0.04, x1 + 0.03, (vTop + vBot) / 2, 0, PITCH);
     for (let z = -cz + BP; z < cz - 0.1; z += BP) b.box(0.04, vTop - vBot - 0.06, 0.07, x1 + 0.08, (vTop + vBot) / 2, z, PITCH);
-    b.box(0.1, 0.07, 2 * cz + 0.1, x1 + 0.05, vTop - 0.03, 0, WEATHERBOARD);
+    b.box(0.11, 0.07, 2 * cz + 0.1, x1 + 0.055, vTop - 0.03, 0, WEATHERBOARD);
     b.box(0.08, 0.06, 2 * cz + 0.06, x1 + 0.07, vBot + 0.04, 0, WEATHERBOARD);
     for (const sz of [-1, 1]) {
       const end = (z: number): Point3[] => [
@@ -814,9 +814,10 @@ export function buildBoathouse(mats: CelMaterialFactory): Structure {
     onFace(b, "+z", -iz, cx + 0.15, 2.3, 0.04, 0.5, 0.03, 0.04, IRON);
     onFace(b, "+z", -iz, cx + 0.15, 2.3, 0.3, 0.04, 0.03, 0.05, IRON);
     onFace(b, "+z", -iz, cx + 0.7, 2.25, 0.05, 0.6, 0.04, 0.04, TIMBER);
-    onFace(b, "+z", -iz, cx + 0.7, 2.57, 0.2, 0.06, 0.08, 0.06, IRON);
-    b.cyl(0.08, 0.5, 0.5, 10, x1 - 0.2, 2.45, -iz + 0.06, SAILCLOTH, { x: Math.PI / 2 });
-    b.cyl(0.09, 0.22, 0.22, 8, x1 - 0.2, 2.45, -iz + 0.06, CASEMENT, { x: Math.PI / 2 });
+    // Proud of the wall's rail, which runs behind them.
+    onFace(b, "+z", -iz, cx + 0.7, 2.57, 0.2, 0.06, 0.1, 0.07, IRON);
+    b.cyl(0.1, 0.5, 0.5, 10, x1 - 0.2, 2.45, -iz + 0.07, SAILCLOTH, { x: Math.PI / 2 });
+    b.cyl(0.11, 0.22, 0.22, 8, x1 - 0.2, 2.45, -iz + 0.075, CASEMENT, { x: Math.PI / 2 });
   }
   // A rack of oars on the solid wall over the windows.
   for (const y of [3.4, 3.66]) {

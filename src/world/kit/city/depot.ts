@@ -686,7 +686,8 @@ function drawDepot(b: Build, t: DepotPlan): void {
       for (let k = 0; k < n; k++) face(s, u0 + k * 0.3, eaves - 0.49, 0.13, 0.14, 0.1, 0.05, CITY_BRICK, hb | HIDE_TOP);
     }
     face(s, 0, eaves - 0.36, 2 * (h + HW + 0.1), 0.12, 0.1, 0.05, CITY_BRICK, hb);
-    face(s, 0, eaves - 0.15, 2 * (h + HW + 0.22), 0.3, 0.62, 0.22 - 0.31, ASHLAR);
+    // Into the wall and not through it: flush with the inside it fights the brick.
+    face(s, 0, eaves - 0.15, 2 * (h + HW + 0.22), 0.3, 0.58, 0.22 - 0.29, ASHLAR);
   }
 
   // The corners: filled, and standing proud as piers. Above the eaves the
@@ -742,7 +743,7 @@ function drawDepot(b: Build, t: DepotPlan): void {
     const z = i === t.bays ? w / 2 - HW - 0.02 : px + t.pierW / 2 - 0.1;
     // Painted feet, for drivers: white, with two black bands.
     face("+z", (a + z) / 2, 0.6, z - a, 1.2, 0.012, 0.006, ROAD_PAINT, hbF | HIDE_UNDER);
-    for (const y of [0.45, 1.05]) face("+z", (a + z) / 2, y, z - a, 0.3, 0.018, 0.009, IRON, hbF);
+    for (const y of [0.45, 1.04]) face("+z", (a + z) / 2, y, z - a, 0.3, 0.018, 0.009, IRON, hbF);
     // A stone impost where the header springs.
     face("+z", (a + z) / 2, open - 0.1, z - a, 0.2, 0.12, 0.06, ASHLAR, hbF);
     // A gooseneck lamp on each pier between two bays — but not under the hoist.
@@ -761,7 +762,7 @@ function drawDepot(b: Build, t: DepotPlan): void {
     const bw = t.bayW;
     // The shutter box over every bay, its end plates, and its bay number,
     // counted from the left as the yard reads them.
-    sb.box(bw, 0.62, 0.5, x, open + 0.31, d / 2 + 0.2, ENAMEL);
+    sb.box(bw, 0.63, 0.5, x, open + 0.305, d / 2 + 0.2, ENAMEL);
     for (const e of [-1, 1]) sb.box(0.05, 0.68, 0.54, x + e * (bw / 2 + 0.02), open + 0.31, d / 2 + 0.2, IRON);
     stencil(sb, "+z", d / 2 + 0.45, x, open + 0.31, 0.06, String(t.bays - i), 0.012, 0.006, ROAD_PAINT, hbF);
     // The guides down each jamb, and the dock bumpers a lorry has been hitting.

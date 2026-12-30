@@ -298,7 +298,11 @@ export function buildWindTower(
 
   // --- the masses, after what is laid on them ------------------------------------
   b.box(w + 0.5, PLINTH, d + 0.5, 0, PLINTH / 2, 0, MUDBRICK_DARK);
-  for (let f = 1; f < floors; f++) b.box(roofW, SLAB, d - 2 * T, roofX, ys[f] - SLAB / 2, 0, ROOF_MUD);
+  // A floor's ends are bedded in the end walls (the adobe house's note).
+  const bed = T / 2;
+  const floorX0 = roofX - roofW / 2 + bed;
+  const floorX1 = roofX + roofW / 2 - (climbs ? 0 : bed);
+  for (let f = 1; f < floors; f++) b.box(floorX1 - floorX0, SLAB, d - 2 * T, (floorX0 + floorX1) / 2, ys[f] - SLAB / 2, 0, ROOF_MUD);
   if (enterable) {
     if (jamb > 0.05) {
       b.box(jamb, wallTop, T, 0 - off, mid, zF, skin);
@@ -312,9 +316,9 @@ export function buildWindTower(
   for (const sx of [-1, 1] as const) b.box(T, wallTop, sideD, (sx * (w - T)) / 2, mid, 0, skin);
   // The string course at the wall head: a ring round the walls, never a plate
   // across the house, which would lid the stair shaft.
-  const sc = T + 0.15;
-  for (const sz of [-1, 1] as const) b.box(w + 0.3, 0.16, sc, 0, wallTop - 0.08, sz * (d / 2 + 0.15 - sc / 2), MUDBRICK_DARK);
-  for (const sx of [-1, 1] as const) b.box(sc, 0.16, d - 2 * T, sx * (w / 2 + 0.15 - sc / 2), wallTop - 0.08, 0, MUDBRICK_DARK);
+  const sc = T + 0.11;
+  for (const sz of [-1, 1] as const) b.box(w + 0.3, 0.17, sc, 0, wallTop - 0.075, sz * (d / 2 + 0.15 - sc / 2), MUDBRICK_DARK);
+  for (const sx of [-1, 1] as const) b.box(sc, 0.17, d - 2 * T + 0.1, sx * (w / 2 + 0.15 - sc / 2), wallTop - 0.075, 0, MUDBRICK_DARK);
   b.box(roofW, SLAB, d, roofX, roofY - SLAB / 2, 0, ROOF_MUD);
   const cap = 0.14;
   if (climbs) {

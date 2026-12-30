@@ -145,15 +145,16 @@ export function buildBarn(mats: CelMaterialFactory): Structure {
 
   // Stone footing, cut at both cart doorways rather than run through them: a
   // cart drives in over that threshold, and a course laid across it draws a
-  // step the ground probe says is not there.
+  // step the ground probe says is not there. It stops 2 cm short of the walls'
+  // inside faces and of the doorways' cheeks: flush, it fights the boards.
   for (const sx of [-1, 1]) {
-    b.box(0.6, plinthH, d + 0.6, sx * (w / 2 + 0.1), plinthH / 2, 0, DARK_STONE);
+    b.box(0.58, plinthH, d + 0.6, sx * (w / 2 + 0.11), plinthH / 2, 0, DARK_STONE);
   }
-  const footing = (w + 0.6 - cartW) / 2;
+  const footing = (w + 0.6 - cartW) / 2 - 0.02;
   for (const sz of [-1, 1]) {
     for (const sx of [-1, 1]) {
-      const x = (sx * (cartW + footing)) / 2;
-      b.box(footing, plinthH, 0.6, x, plinthH / 2, sz * (d / 2 + 0.1), DARK_STONE);
+      const x = sx * (cartW / 2 + 0.02 + footing / 2);
+      b.box(footing, plinthH, 0.58, x, plinthH / 2, sz * (d / 2 + 0.11), DARK_STONE);
     }
   }
 
@@ -244,7 +245,7 @@ export function buildBarn(mats: CelMaterialFactory): Structure {
       b.box(0.08, 0.66, 1.1, sx * (faceX + 0.02), ventY, zc, IRON);
       for (const k of [-1, 1]) {
         b.box(0.18, 0.14, 1.36, sx * faceX, ventY + k * 0.42, zc, TIMBER);
-        b.box(0.14, 0.09, 1.1, sx * (faceX + 0.03), ventY + k * 0.17, zc, TIMBER);
+        b.box(0.14, 0.09, 1.14, sx * (faceX + 0.03), ventY + k * 0.17, zc, TIMBER);
       }
     }
   }
@@ -258,11 +259,11 @@ export function buildBarn(mats: CelMaterialFactory): Structure {
     const zf = sz * faceZ;
     // Heavy jambs round the doorway, and a corner post at each end.
     for (const sx of [-1, 1]) {
-      b.box(0.34, gapH + 0.3, frameT, sx * (cartW / 2 + 0.17), (gapH + 0.3) / 2, zf, TIMBER);
+      b.box(0.36, gapH + 0.3, frameT, sx * (cartW / 2 + 0.16), (gapH + 0.3) / 2, zf, TIMBER);
       const tall = h - plinthH;
-      b.box(0.34, tall, frameT, sx * (w / 2 - 0.17), plinthH + tall / 2, zf, TIMBER);
+      b.box(0.36, tall, frameT, sx * (w / 2 - 0.16), plinthH + tall / 2, zf, TIMBER);
     }
-    b.box(cartW + 0.68, 0.3, frameT, 0, gapH + 0.15, zf, TIMBER);
+    b.box(cartW + 0.68, 0.32, frameT, 0, gapH + 0.14, zf, TIMBER);
     // Sill and girt, in the two runs outboard of the opening.
     const run = w / 2 - cartW / 2;
     for (const sx of [-1, 1]) {
@@ -324,7 +325,7 @@ export function buildBarn(mats: CelMaterialFactory): Structure {
       b.box(1.24, 0.9, 0.1, 0, h + 1.5, sz * (d / 2 + 0.16), IRON);
       for (const k of [-1, 1]) {
         b.box(1.5, 0.14, 0.18, 0, h + 1.5 + k * 0.52, zg, TIMBER);
-        b.box(1.24, 0.09, 0.14, 0, h + 1.5 + k * 0.22, sz * (d / 2 + 0.18), TIMBER);
+        b.box(1.28, 0.09, 0.14, 0, h + 1.5 + k * 0.22, sz * (d / 2 + 0.18), TIMBER);
       }
     }
     for (let bx = -6.9; bx < 7.0; bx += 1.15) {

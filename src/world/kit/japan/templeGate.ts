@@ -501,7 +501,8 @@ export function buildTempleGate(
       if (sz === 0) b.cyl(h - PT - 0.42, 0.6, 0.64, 12, x, (PT + 0.42 + h) / 2, z, color);
       else b.cyl(h - PT - 0.3, 0.44, 0.44, 8, x, (PT + 0.3 + h) / 2, z, color, { y: Math.PI / 8 });
     }
-    b.box(wing, MB0 + 0.02, 0.5, sx * (opening / 2 + wing / 2), (MB0 + 0.02) / 2, 0, SHIKKUI);
+    // Short of the end post's far face, which caps it.
+    b.box(wing - 0.04, MB0 + 0.02, 0.5, sx * (opening / 2 + wing / 2 - 0.02), (MB0 + 0.02) / 2, 0, SHIKKUI);
   }
   b.box(2 * PX - 0.1, PT - 0.06 - foot, 2 * PZ - 0.1, 0, (PT - 0.06 + foot) / 2, 0, GRANITE_DARK);
 

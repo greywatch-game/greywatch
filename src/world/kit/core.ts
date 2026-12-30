@@ -1486,8 +1486,10 @@ export class Build implements Structure {
       // Nothing below the ground line: the overrun at the foot is buried.
       if (y < 0.12) continue;
       this.box(w - 0.08, 0.1, tread + 0.05, x, y - 0.03, zc, color);
+      // The riser a little narrower than the tread it stands under, or the
+      // flight's side is two colours on one plane.
       this.box(
-        w - 0.08,
+        w - 0.12,
         riser + 0.1,
         0.09,
         x,

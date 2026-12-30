@@ -110,8 +110,9 @@ export function buildTownhouse(
     b.box(w + jut * 2, up, d + jut * 2, 0, g + up / 2, 0, PLASTER);
     b.block({ w: w + jut * 2, h: up, d: d + jut * 2, x: 0, y: g + up / 2, z: 0 });
   }
-  // The bressumer: the beam the oversailing storey stands on.
-  b.box(w + jut * 2 + 0.2, 0.34, d + jut * 2 + 0.2, 0, g + 0.17, 0, TIMBER);
+  // The bressumer: the beam the oversailing storey stands on, its foot under
+  // the storey's own, or the soffit is two colours on one plane.
+  b.box(w + jut * 2 + 0.2, 0.36, d + jut * 2 + 0.2, 0, g + 0.16, 0, TIMBER);
   b.gableRoof(w + jut * 2, d + jut * 2, rise, 0, h, 0, SLATE, eaves);
   // Brick stack, kept inside the footprint so it needs no collider of its own.
   const ch = h + 2.6;
@@ -313,7 +314,7 @@ export function buildTownhouse(
         z: -sx * pitch,
       });
     }
-    b.box(0.14, 0.7, 0.14, 0, h + rise + 0.15, barge, TIMBER);
+    b.box(0.14, 0.7, 0.18, 0, h + rise + 0.15, barge, TIMBER);
   }
 
   // ---- the roof: clay ridge tiles, and the slate's courses as lines on its

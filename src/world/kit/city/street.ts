@@ -60,7 +60,9 @@ export function buildQuay(
 
   // The mass. Top face at y = 0, so it is the street continuing rather than a
   // step onto something; one collider, because a body only ever meets its top.
-  b.box(len, drop, deck, 0, -drop / 2, -deck / 2, CONCRETE);
+  // Drawn 12 mm over it: the ground is level with the deck where a run ends on
+  // land, and a capture ring's line is laid 18 mm over a floor.
+  b.box(len, drop + 0.012, deck, 0, 0.012 - (drop + 0.012) / 2, -deck / 2, CONCRETE);
   b.block({ w: len, h: drop, d: deck, x: 0, y: -drop / 2, z: -deck / 2 });
 
   // The parapet, standing outboard of the seaward face for `Build.guard`'s own
@@ -85,7 +87,7 @@ export function buildQuay(
     b.strut(0.3, 0.62, 0.3, x, 0.31, -deck + 1.5, ALLOY);
     b.cyl(0.17, 0.52, 0.38, 8, x, 0.7, -deck + 1.5, ALLOY);
   }
-  b.box(len, 0.06, 0.5, 0, 0.03, -0.25, KERB);
+  b.box(len, 0.06, 0.51, 0, 0.03, -0.245, KERB);
   return b;
 }
 

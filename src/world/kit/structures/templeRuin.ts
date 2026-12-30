@@ -994,12 +994,13 @@ export function buildTempleRuin(
       // The doorway: jambs through the wall, a threshold, and a lintel carved
       // with a face and the garlands swagging out of its mouth.
       for (const s of [-1, 1]) {
-        b.box(0.26, doorH, 0.62, s * (doorW / 2 + 0.13), y0 + doorH / 2, wallZ, SANDSTONE);
+        b.box(0.28, doorH, 0.62, s * (doorW / 2 + 0.12), y0 + doorH / 2, wallZ, SANDSTONE);
       }
       b.box(doorW + 0.52, 0.1, 0.66, 0, y0 + 0.05, wallZ, STONE);
       const lTop = y0 + sanctH - 0.3;
       const ly = (y0 + doorH + lTop) / 2;
-      b.box(LINTEL_HALF * 2, lTop - (y0 + doorH), 0.64, 0, ly, wallZ, SANDSTONE);
+      // Its foot 2 cm under the core's, which is the other half of the soffit.
+      b.box(LINTEL_HALF * 2, lTop - (y0 + doorH) + 0.02, 0.64, 0, ly - 0.01, wallZ, SANDSTONE);
       for (const sg of [-1, 1]) {
         const plane = sg < 0 ? zS - 0.07 : zN + 0.07;
         flat(b, true, plane, sg, 0, ly + 0.22, LINTEL_HALF * 2 - 0.1, 0.05, 0.03, 0.01, STONE);

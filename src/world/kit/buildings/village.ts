@@ -136,10 +136,12 @@ export function doorway(
 ): Hole {
   const foot = 0.3; // the plinth's top
   const top = foot + dh;
+  // The frame stands a centimetre into an open doorway, whose cheeks and head
+  // are the wall's own.
   for (const k of [-1, 1]) {
-    onFace(b, s, plane, u + k * (dw / 2 + 0.09), (foot + top + 0.2) / 2, 0.18, dh + 0.2, 0.18, 0.05, TIMBER);
+    onFace(b, s, plane, u + k * (dw / 2 + 0.085), (foot + top + 0.2) / 2, 0.19, dh + 0.2, 0.18, 0.05, TIMBER);
   }
-  onFace(b, s, plane, u, top + 0.1, dw + 0.46, 0.2, 0.18, 0.05, TIMBER);
+  onFace(b, s, plane, u, top + 0.095, dw + 0.46, 0.21, 0.18, 0.05, TIMBER);
   onFace(b, s, stepPlane, u, 0.08, dw + 0.5, 0.16, 0.4, 0.2, DARK_STONE);
   if (leaf) {
     const mid = foot + dh / 2;
