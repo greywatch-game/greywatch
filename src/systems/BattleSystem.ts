@@ -157,6 +157,13 @@ export class BattleSystem {
   /** Wired by `SimCore`: where should this bot deploy? */
   spawnPointFor: (bot: Bot) => { pos: Vector3Like; yaw: number } | null = () => null;
   /**
+   * Wired by `SimCore`: roughly where a side's next reinforcements come from,
+   * for planning a squad nobody is left alive in. Not `spawnPointFor`: that
+   * asks who can see the spot, and this is asked for every squad of the pool
+   * the map does not field, at every plan.
+   */
+  musterPoint: (team: Team) => Vector3Like | null = () => null;
+  /**
    * Wired by `SimCore`: orders for one team's squads, given each squad's centroid
    * and what it is currently doing. Resolved as a group so squads can be spread
    * (or deliberately stacked) relative to each other.
@@ -955,10 +962,9 @@ export class BattleSystem {
       for (let i = 0; i < centroids.length; i++) {
         if (counts[i] > 0) centroids[i].scaleInPlace(1 / counts[i]);
         else {
-          // Nobody left: plan from the home spawn, which is where they will
-          // come back from anyway.
-          const spawn = this.spawnPointFor(this.bots.find((b) => b.team === team)!);
-          if (spawn) centroids[i].copyFromFloats(spawn.pos.x, spawn.pos.y, spawn.pos.z);
+          // Nobody left: plan from where they will come back.
+          const at = this.musterPoint(team);
+          if (at) centroids[i].copyFromFloats(at.x, at.y, at.z);
         }
       }
       this.squadOrders[team] = this.planSquads(team, centroids, held);

@@ -754,11 +754,10 @@ for (const h of HOMES) {
 }
 
 /**
- * One spawn per objective, outside its ring, on the side of it that faces the
- * fight it feeds — each on the bearing the old map's spawn had from its flag,
- * because a flag's spawn is where every reinforcement for the NEXT flag starts.
- * C's is on the perpendicular bisector of the two homes, so the flag every
- * round turns on is the same walk back from both.
+ * One spawn per objective, outside its ring: what the deploy map marks and the
+ * fallback, a body coming back anywhere round the flag
+ * (`systems/SpawnGround.ts`). Each is on the bearing the old map's had from its
+ * flag, and C's on the perpendicular bisector of the two homes.
  */
 const FLAG_SPAWNS = [
   ["A", 10, -20, "0"],

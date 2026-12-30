@@ -112,7 +112,15 @@ relief it never had. Four things from it are general:
   classes one at a time found it, and a MORNING map keeps ten — the manor's, one
   camp drum, the camp look-out's basket, one sawmill kiln and the boathouse. A
   map adding lit dressing owes that measurement.
-- **A flag's own spawn is a balance lever as strong as the flags' positions.**
+- **Where a flag's reinforcements start is a balance lever as strong as the
+  flags' positions, and it is the GROUND round the flag now.** A body comes back
+  anywhere within `conquest.spawnArea.radius` of a flag that no enemy can see
+  (`systems/SpawnGround.ts`), so the authored spawn point no longer steers a
+  round: what does is how much walkable, hidden ground a flag has on each side.
+  Measured over 40 to 120 bot rounds a map, before against after: Hollowmere
+  came closer to even (side 0's share of flags held, 39% to 48%) and no other
+  map moved by more than about twice its batch's own spread. The lesson below was learned
+  while the point was where everybody appeared, and still says how to measure.
   The re-lay first ran 26-10 to Redline over 36 bot rounds against the old map's
   17-19, with every nav distance within 6 m of the old; lowering the manor's
   terrace, the temple's hill and adding cover each moved nothing. What moved it

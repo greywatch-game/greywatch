@@ -66,6 +66,12 @@ export interface SpawnPointDef {
   team: 0 | 1 | null;
   /** Set when this spawn belongs to a control point. */
   controlPoint?: string;
+  /**
+   * Where the deploy map marks it. A home spawn's bodies are scattered round
+   * this point; a flag's come back anywhere round the FLAG
+   * (`systems/SpawnGround.ts`), and this is only where they land if that has
+   * no ground to give.
+   */
   pos: Vector3;
   yaw: number;
 }

@@ -95,8 +95,8 @@ function positionBlurb(p: Position): string {
     return "The enemy is inside the zone and the meter is falling toward them. Deploying here puts you straight into its defence.";
   }
   return p.control < 0.999
-    ? "Held by your side and quiet, with the meter still climbing back. You come back on the flag itself."
-    : "Held by your side and quiet. You come back on the flag itself, a short run from wherever the fight has moved.";
+    ? "Held by your side and quiet, with the meter still climbing back. You come back somewhere round the flag, out of the enemy's sight where there is any."
+    : "Held by your side and quiet. You come back somewhere round the flag, out of the enemy's sight where there is any.";
 }
 
 /** A 1-based index as two digits: the title's counter. */

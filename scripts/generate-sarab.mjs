@@ -1616,9 +1616,10 @@ for (const f of FLAGS) claim(f.x, f.z, 26, 26, 0, true);
 
 /**
  * One spawn per objective, just outside its capture ring, so deploying onto a
- * flag you hold does not drop you on top of whoever is contesting it — and on
- * the side of it that faces the fight it feeds. Claimed here, with the flags,
- * so nothing is built on one.
+ * flag you hold does not drop you on top of whoever is contesting it. It is what
+ * the deploy map marks and the fallback: a body comes back anywhere round the
+ * flag (`systems/SpawnGround.ts`). Claimed here, with the flags, so nothing is
+ * built on one.
  */
 const FLAG_SPAWNS = [
   // On the summit, inside the citadel's east gate: A's reinforcements leave by

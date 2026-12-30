@@ -8306,15 +8306,13 @@ export class Game {
    * Puts the local body in the world, at `at` or at a spawn this team may use.
    *
    * **`at` is a POSITION and never a spawn POINT**, which is the difference
-   * between the two things this method is reached with. A point is a place —
-   * the whole of a team's reinforcement wave is sent to the same one — so the
-   * scatter that stops a squad arriving inside itself belongs to resolving it
-   * (`scatterSpawn`, inside the authority's `SimCore.spawnPointFor`), not to
-   * arriving. The authority's `spawn` is the case that makes the distinction
-   * load-bearing rather than tidy: the simulation scatters in its own
-   * `spawnPointFor` and then TELLS us where the body is,
-   * so a second helping applied here put the client's body up to a couple of
-   * metres from the position the authority holds for it. `validate.ts` absorbs
+   * between the two things this method is reached with. A point is a place the
+   * whole of a team's reinforcement wave may be sent to, so choosing where in it
+   * a body stands (`SpawnGround` round a flag, `scatterSpawn` at home) belongs
+   * to resolving it, inside the authority's `SimCore.spawnPointFor`, and not to
+   * arriving. That is load-bearing rather than tidy: the authority TELLS us
+   * where the body is, so a scatter applied here would put the client's body up
+   * to a few metres from the position the authority holds for it. `validate.ts` absorbs
    * that and the correction path would have covered the rest, but it is the
    * client having a second opinion about where somebody is, which is the one
    * thing `onDeploy`'s request exists to prevent.

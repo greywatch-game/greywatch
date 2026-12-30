@@ -1440,6 +1440,10 @@ src/
                         #   what a bot's flag means to it (`zoneFor`), and
                         #   `scatterSpawn` — the core asks all three.
                         #   Babylon-free; a scattered spawn is `src/math`'s
+    SpawnGround.ts      # Where round a flag a body comes back in: each
+                        #   flag's standable spots, found once a round, and
+                        #   the draw that refuses one an enemy can see. The
+                        #   core's alone; home spawns stay `scatterSpawn`'s
     ScoreBook.ts        # The round's board: points, kills and deaths, one row
                         #   per roster SLOT. A ledger, not a system — no update,
                         #   reaches nothing. ONE, held by SimCore offline and
