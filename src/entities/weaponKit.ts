@@ -647,7 +647,7 @@ export class WeaponBuild {
    * extruded `width` across the weapon about `x`, every long edge bevelled back
    * by `bevel` — `facet.extrude`, which carries the argument. This is the
    * primitive for anything whose character is its outline from the side: a
-   * receiver, a stock, a trigger guard.
+   * receiver, a stock, a trigger guard. `holes` are cut right through it.
    */
   slab(
     name: string,
@@ -657,8 +657,9 @@ export class WeaponBuild {
     bevel: number,
     x = 0,
     parent: PartNode = this.frame,
+    holes: readonly (readonly ProfilePoint[])[] = [],
   ): Part {
-    const p = extrude(`${this.prefix}_${name}`, profile, width, bevel, x);
+    const p = extrude(`${this.prefix}_${name}`, profile, width, bevel, x, holes);
     p.parent = parent;
     return this.collect(color, p);
   }

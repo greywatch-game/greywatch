@@ -125,7 +125,7 @@ fitted and moved is ["The hand"](#the-hand).
     | --- | --- | --- |
     | rifle, SCAR-H, 16" | 953 | 914-978, by the stock |
     | carbine, FAMAS F1 | 757 | 757 |
-    | SMG, MPX, 8" | 649 | 654 |
+    | SMG, MPX, 8" | 645 | 654 |
     | DMR, G28 | 994 | 965-1080, by the stock |
     | bolt gun, AXMC, .308, 24" | 1137 | 1107-1174, by the butt |
     | LMG, M249 | 1034 | 1035 |
@@ -2801,7 +2801,12 @@ block the size of a finger (a port, a lever, a floorplate) is the single
 quickest giveaway, and `METAL` is for thin repeated detail that catches light,
 not for slabs. Put the machining on the flat faces as dark inlays a hair
 proud of them (`RUBBER`, the charging-handle channel, the lightening slots,
-the port), which breaks a large plane without adding a silhouette. The
+the port), which breaks a large plane without adding a silhouette. **What goes
+right THROUGH a part is cut, not inlaid** (`slab`'s `holes`): a skeleton stock, a
+vented handguard and a trigger guard are recognised by the daylight in them, and an
+inlay is a plank with a picture of a hole on it the moment the weapon turns. A
+hole keeps two bevels of metal between it and anything else, or the insets cross
+and the face is filled wrong. The
 hand-drawn read survives all of it, because it comes from the flat bands and
 the ink, not from exaggeration. Boxes stay where a box is honest: rails and their
 ribs, pins, buttons, levers. A bevel must stay under half the thinnest wall in
@@ -2962,6 +2967,38 @@ height, where the others were only too deep:
   handguard's nose turned inside out under a 3 mm bevel, and the whole flank was
   filled wrong, with a wedge of daylight through it.
 
+### The submachine gun
+
+**It is a SIG MPX with the 8 inch barrel, measured off SIG's own square-on
+photograph of the K** (`reference-media/smg.png`), scaled by its rail slots. The K's
+barrel is 89 mm shorter and that is the only difference: everything behind the
+handguard is the photograph's, and the handguard is run on by two of its own slots.
+Its shape in the round, the hand stop and the controls on the left came off
+photographs on Wikimedia Commons.
+
+| | was | the real one |
+| --- | --- | --- |
+| bore to the top of the rail | 35 mm | 40 |
+| bore to the floor of the handguard | 34 mm | 25 |
+| bore to the mouth of the well | 97 mm | 90 |
+| bore to the bottom of the grip | 173 mm | 150 |
+| the grip, off vertical | 19 deg | 28 |
+| the magazine's foot, ahead of its mouth | 24 mm | 43 |
+
+- **It is a frame, and drawn solid it was a toy.** The stock is one plate cut through
+  five times, and the handguard is plates hung round a barrel with nothing else in
+  it: you see through the vents, under the barrel, and out of the other side. This is
+  the weapon `slab`'s `holes` were written for.
+- **The barrel is dark inside the handguard.** Bare steel shone as a bright bar in
+  every slot, and on a white finish the slots looked filled in.
+- **The magazine is drawn as its own curve**, one profile and not a stack of raked
+  rings: the ribs that ran straight down the last one stood off it in the air. It
+  leaves the well along the curve's line at the mouth (`MAG_RAKE`).
+- **Its windows are sunk in a black of their own** (`SUNK`), because `RUBBER` is a
+  finish's to repaint and they came out brown on the coyote.
+- **There is no foregrip.** The K has none, and a hand closes on a handguard this
+  slim the way it does on the rest of the kit's (`underHandguard`), behind SIG's stop.
+
 `RifleModel.buildRifle()` merges its static parts into one mesh per colour
 (BODY/POLYMER/METAL/RUBBER/BRASS) — that merge is what makes the outline pass draw
 one border per colour group instead of a black shell around every screw, and it is
@@ -2977,8 +3014,8 @@ that holds it, so the two hands' grips lean APART:
 
 | | sign | toe goes |
 | --- | --- | --- |
-| every `gripPivot` — the firing hand | **positive** (0.18-0.38) | back, the 10-22 deg off vertical a pistol grip stands at |
-| every `foregripPivot` — the support hand | **negative** (-0.16 to -0.45), or 0 for the rifle's vertical one | forward, which is what an angled foregrip is |
+| every `gripPivot` — the firing hand | **positive** (0.18-0.49) | back, the 10-28 deg off vertical a pistol grip stands at |
+| a foregrip — the support hand | **negative** (the launcher's -0.16), or 0 for the rifle's vertical one | forward, which is what an angled foregrip is |
 | a magazine (`MAG_RAKE`) | **negative**, or the pistol's own grip rake | forward, because a curved magazine feeds a receiver ahead of it — `magDropAxis` reads the same sign, so it leaves along its own body |
 
 Get a firing grip's sign wrong and the toe lies out over the trigger guard — a

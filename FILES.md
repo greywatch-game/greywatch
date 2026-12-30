@@ -1072,11 +1072,11 @@ src/
                         #   handle over an OPEN window, a notched handguard, a
                         #   folded bipod. Its BORE is not y = 0: the barrel is
                         #   screwed into the chamber the ejection port is cut in
-    SmgModel.ts         # The SMG, a SIG MPX drawn from photos in the
-                        #   rifle's design language — AR flat-top, M-LOK
-                        #   handguard to the hider, flared magwell ahead of
-                        #   the guard, slim 9mm magazine, and SIG's long
-                        #   minimalist folding stock (reference-media/smg.png)
+    SmgModel.ts         # The SMG, a SIG MPX measured off the maker's square-on
+                        #   photo (reference-media/smg.png) — a fluted upper,
+                        #   a handguard and a folding skeleton stock cut right
+                        #   through, a flared magwell ahead of an oval guard
+                        #   and a magazine curved hard forward
     DmrModel.ts         # Semi-auto marksman rifle, an HK G28 measured off
                         #   the maker's side-on photos — long octagonal
                         #   handguard with clip-on panels, shallow lower, black
@@ -1382,7 +1382,7 @@ src/
     facet.ts            # The faceted LOFT (chamfered cross-sections joined;
                         #   `loftAlongZ` lays one down a fuselage), the
                         #   bevelled SLAB (a side profile extruded, concave
-                        #   allowed), the convex SOLID between two faces and a
+                        #   allowed, holes cut through it), the convex SOLID between two faces and a
                         #   ROD laid at any angle, all shaded flat and merged
                         #   beside boxes; each a Part on a GeometryBuffer, no
                         #   scene and no Babylon import. The far soldier and its rifle are cut
