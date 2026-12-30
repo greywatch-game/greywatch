@@ -25,6 +25,7 @@ import {
   SLAG,
   TIMBER,
 } from "../core";
+import { coalBed } from "../coals";
 import { SHOPLIT, offFace, casement, ROOF_PITCH } from "./village";
 
 /**
@@ -372,20 +373,10 @@ export function buildSmithy(mats: CelMaterialFactory): Structure {
   for (const sx of [-1, 1]) b.box(0.2, 0.1, hd, sx * 1.05, Hh + 0.05, hzc, DARK_STONE);
   b.box(1.9, 0.05, hd - 0.15, 0, Hh + 0.025, hzc + 0.07, SLAG);
   // The coals sit *on* the forge bed rather than on its face: a glow plate
-  // hung off the front reads as a floating light box from the street. The
-  // flame is what stops the bed reading as a lamp, and the lumps banked round
-  // the glow are what make it a fire in a heap rather than a plate on a box.
-  b.glow(0.6, 0.06, 0.45, 0, Hh + 0.05, fz, EMBER);
-  for (const [x, z, s, r] of [
-    [-0.36, 3.0, 0.18, 0.4],
-    [0.37, 3.2, 0.16, 1.1],
-    [0.05, 3.4, 0.2, 0.7],
-    [-0.2, 2.82, 0.14, 1.4],
-    [0.28, 2.86, 0.15, 0.2],
-  ] as const) {
-    b.box(s, s * 0.6, s, x, Hh + 0.05, z, SLAG, { y: r });
-  }
-  b.flame(0.18, 0.42, 0, Hh + 0.06, fz, 3);
+  // hung off the front reads as a floating light box from the street. The heap
+  // is banked wide and black and burns at its middle, where the tuyere blows.
+  coalBed(b, { x: 0, y: Hh + 0.05, z: fz, rx: 0.52, rz: 0.4, heap: 0.13, round: true, alight: 0.62, lump: 0.095 });
+  b.flame(0.18, 0.42, 0, Hh + 0.14, fz, 3);
   b.box(0.9, 0.55, 0.05, 0, Hh + 0.3, iz - 0.03, IRON);
   // A bar left in the fire, its end out over the rim.
   b.box(1.0, 0.03, 0.03, 0.4, Hh + 0.12, 2.8, IRON, { y: 0.55 });

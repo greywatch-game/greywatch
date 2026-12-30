@@ -164,6 +164,7 @@ import {
   TEAK,
   VERDIGRIS,
 } from "../core";
+import { charredLog, coalBed } from "../coals";
 
 // --- the section everything else is measured from --------------------------
 
@@ -760,16 +761,21 @@ function fireplace(
   b.box(depth - openD, openH, openW, x + openD / 2, floor + openH / 2, z, DARK_STONE);
   const hearth = 0.5;
   b.box(depth * 0.7, hearth, w + 0.4, face - depth * 0.35, floor + 0.06 - hearth / 2, z, DARK_STONE);
-  b.box(openD * 0.7, 0.12, openW - 0.4, fireX, floor + 0.06, z, DARK_STONE);
+  // The firebox's own floor, wall to wall: short of them, the hall's boards ran under the fire.
+  b.box(openD, 0.12, openW, face + openD / 2, floor + 0.06, z, DARK_STONE);
   if (lit) {
     for (const s of [-1, 1]) {
-      b.box(openD * 0.55, 0.14, 0.14, fireX, floor + 0.16, z + s * 0.2, TEAK);
+      const lx = fireX + s * openD * 0.17;
+      charredLog(b, [lx, floor + 0.34, z - openW * 0.33], [lx + 0.03, floor + 0.34, z + openW * 0.32], 0.2, TEAK);
     }
-    b.glow(openD * 0.6, 0.16, openW - 0.5, fireX, floor + 0.2, z, EMBER);
-    // Two fires on the one bed, because the grate is wider than it is deep and
-    // a single round flame in a long firebox reads as a candle.
-    b.flame(openD * 0.32, openH * 0.55, fireX, floor + 0.2, z - openW * 0.17, 3);
-    b.flame(openD * 0.28, openH * 0.44, fireX, floor + 0.2, z + openW * 0.17, 3);
+    charredLog(b, [fireX - 0.05, floor + 0.5, z - openW * 0.2], [fireX + 0.06, floor + 0.47, z + openW * 0.26], 0.16, TEAK);
+    coalBed(b, { x: fireX, y: floor + 0.12, z, rx: openD * 0.36, rz: openW / 2 - 0.28, heap: 0.13, lump: 0.1 });
+    // Several fires on the one bed, because the grate is wider than it is deep
+    // and a single round flame in a long firebox reads as a candle.
+    b.flame(openD * 0.24, openH * 0.4, fireX, floor + 0.22, z - openW * 0.26, 1);
+    b.flame(openD * 0.3, openH * 0.58, fireX + 0.03, floor + 0.24, z - openW * 0.07, 2);
+    b.flame(openD * 0.28, openH * 0.5, fireX - 0.02, floor + 0.24, z + openW * 0.12, 2);
+    b.flame(openD * 0.22, openH * 0.34, fireX, floor + 0.22, z + openW * 0.28, 1);
     // In FRONT of the opening and above the bed, so the breast and the boards
     // are what the fire lights rather than the back of its own firebox. A
     // hearth is not a forge: at `buildSmithy`'s 2.3 it washed the hall's

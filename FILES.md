@@ -2031,6 +2031,8 @@ src/
                         #   GeometryBuffer, and the uv vocabulary
                         #   shaders/wgsl/flame.ts decodes (FirePatch's too).
                         #   flamePart for the kit's Build.flame
+    kit/coals.ts        # What a fire burns ON: coalBed (a heap of lumps, the
+                        #   heat between them) and charredLog. Drawing only
     parts.ts            # Part — what the kit, the props and the models
                         #   build: a GeometryBuffer, a transform, a material,
                         #   metadata, a parent (a Part or a PartNode, a build
