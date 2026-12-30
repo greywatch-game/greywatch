@@ -128,7 +128,7 @@ fitted and moved is ["The hand"](#the-hand).
     | SMG, MPX, 8" | 645 | 654 |
     | DMR, G28 | 994 | 965-1080, by the stock |
     | bolt gun, AXMC, .308, 24" | 1137 | 1107-1174, by the butt |
-    | LMG, M249 | 1034 | 1035 |
+    | LMG, M249 | 1050 | 1035-1040, by the maker's sheet |
     | pistol, M45A1 | 220 | 216 |
     | launcher, RPG-7, unloaded | 950 | 950 |
 
@@ -2564,9 +2564,9 @@ apart.** A belt-fed carries two things on top of the barrel that nothing else he
 does — a folding carry handle and a front sight standing well forward — and both
 are above `railTop` where a real one puts them, which is the middle of the scope's
 picture. So the handle is clamped to the barrel ahead of the receiver and folded
-down the LEFT flank, under the sight line — where a Minimi's folds anyway — and
+down the RIGHT flank, under the sight line — the left is the belt's — and
 the rail is split: it runs the length of the feed cover and stops with it, and
-what bridges the gap to the front iron station is a tower standing on the barrel
+what bridges the gap to the front iron station is a tower standing on the gas block
 whose top face IS `RAIL_TOP` and no higher. That split is also the honest read of
 the weapon — the barrel comes off a machine gun, and nothing that is lifted away
 mid-fight may carry the optic — which is the same bargain the carbine's handle
@@ -2999,6 +2999,40 @@ photographs on Wikimedia Commons.
 - **There is no foregrip.** The K has none, and a hand closes on a handguard this
   slim the way it does on the rest of the kit's (`underHandguard`), behind SIG's stop.
 
+### The light machine gun
+
+**It is an FN M249 with the fixed stock and the railed feed cover**, measured off
+FN's own side-on photograph of the Minimi and scaled by the slots of its rail. The
+ribbed handguard and the shield over the barrel came off the US services' pictures of
+theirs, and the belt, the pouch and the left flank off PEO Soldier's. All of them are
+on Wikimedia Commons. To the back of the butt pad it is 1045 mm, and the last 5 are the
+hook of the shoulder strap.
+
+| | was | the real one |
+| --- | --- | --- |
+| bore to the top of the rail | 54 mm | 52 |
+| bore to the foot of the receiver | 40 mm | 45 |
+| bore to the floor of the handguard | 60 mm | 72 |
+| bore to the toe of the butt | 123 mm | 115 |
+| the grip, off vertical | 20 deg | 26 |
+
+- **It is the one gun here whose middle was too SHALLOW**: the handguard hangs lower
+  than any other in the kit, and is cut away in front with the edge of the cut rolled
+  over.
+- **The receiver is a SECTION run along the bore** (`RECEIVER`): two rails pushed out
+  of pressed sheet with a channel between them. Drawn as a slab with ribs stuck on it,
+  it was a brick.
+- **The rounds lie ALONG the gun**, tips to the muzzle, a black link round each and
+  twelve millimetres apart. The pouch is narrow front to back and wide across for the
+  same reason.
+- **The stock WIDENS to the receiver**, so its wrist is a loft and not a slab. The eye
+  is behind it, and round a parallel wrist it looks straight into the receiver's open
+  back.
+- **The shield is dark inside**, or the vents show the barrel and the sky behind it.
+- **The pouch, the links, the bipod and the carry handle are black on every finish.**
+  The support hand is ahead of the pouch, with its elbow out in front of it
+  (`SUPPORT_ELBOW`): any further back and the forearm goes through the ammunition.
+
 `RifleModel.buildRifle()` merges its static parts into one mesh per colour
 (BODY/POLYMER/METAL/RUBBER/BRASS) — that merge is what makes the outline pass draw
 one border per colour group instead of a black shell around every screw, and it is
@@ -3033,10 +3067,10 @@ optics have always done and what the **magazine** now does. That node sits at
 identity, so the merged geometry lands where it was built and its
 `position`/`rotation` are pure offsets from seated. It costs one more merged mesh
 per colour the magazine uses, on a rig that is disabled unless it is the carried
-one. The LMG's `magazine` is its belt box **and the belt** — a belt is fed from
-the box it is coiled in, so swapping the container and leaving a run of brass
-hanging out of the feed would be a reload that loaded nothing — while `boxMount`
-stays with the weapon, since the fresh box needs a shelf to hang from. The
+one. The LMG's `magazine` is its pouch **and the belt** — a belt is fed from
+the pouch it is folded in, so swapping the container and leaving a run of brass
+hanging out of the feed would be a reload that loaded nothing — while `pouchRail`
+stays with the weapon, since the fresh one needs something to hang from. The
 pistol's is the only one built with geometry a seated magazine never shows: its
 magazine is up inside the grip, so the body is there to be seen on the way out
 and sized clear of the grip's walls on every face.

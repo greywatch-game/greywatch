@@ -1089,11 +1089,12 @@ src/
                         #   the brake in another so a scope never shows it
     bipod.ts            # The folded Harris under the DMR and the sniper,
                         #   black on every finish
-    LmgModel.ts         # Belt-fed light machine gun, an FN M249 / Minimi
-                        #   drawn from photos in the rifle's design language —
-                        #   stamped riveted receiver, feed cover and split
-                        #   rail, deep ribbed handguard, fixed humped stock,
-                        #   200-round box with the brass belt, folded handle
+    LmgModel.ts         # Belt-fed light machine gun, an FN M249 measured off
+                        #   FN's and the US services' side-on photos — a pressed
+                        #   receiver with a channel down each flank, feed cover
+                        #   and split rail, a vented shield over the barrel, a
+                        #   belt of linked rounds out of a black pouch, the
+                        #   carry handle and the bipod folded
     PistolModel.ts      # Sidearm, a Colt M45A1 (the modern 1911) drawn from
                         #   photos in the rifle's design language — the one
                         #   weapon that does not call optics.ts: its notch and

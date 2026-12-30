@@ -1137,7 +1137,7 @@ export const weapons = {
     /** The slowest thing here into the shoulder. */
     adsSpeedMult: 0.55,
     /** The butt in the shoulder (`rifle.hipZ`). */
-    hipZ: 0.04,
+    hipZ: 0.0635,
     hipY: 0,
     hipYaw: 0,
     /** Heavy, and carried low on a bipod's worth of nose weight. Steadier than
