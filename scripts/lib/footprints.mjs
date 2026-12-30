@@ -181,6 +181,8 @@ export const FOOT = {
   churchBell: () => [-3, 3, -3, 3],
   // The gangway (+X), the snow bank (-X), and the bow out over the ice (-Z).
   icebreaker: () => [-17.5, 10.6, -41.6, 38.2],
+  snowcat: () => [-1.1, 1.1, -3.7, 3.7],
+  sledge: () => [-0.8, 0.8, -2.9, 1.7],
   terraceWall: (p) => [-(p.length ?? 12) / 2, (p.length ?? 12) / 2, -0.36, 5],
 
   adobeHouse: (p) => [-(p.width ?? 10) / 2 - 0.25, (p.width ?? 10) / 2 + 0.25, -(p.depth ?? 9) / 2 - 0.35, (p.depth ?? 9) / 2 + 0.25],

@@ -10,6 +10,7 @@
 export { buildBarrack } from "./barrack";
 export { buildChurchBell } from "./churchBell";
 export { buildIcebreaker } from "./icebreaker";
+export { buildSledge, buildSnowcat } from "./snowcat";
 export { buildMineChurch } from "./mineChurch";
 export { buildMinerHouse } from "./minerHouse";
 export { buildOreMill } from "./oreMill";

@@ -128,9 +128,14 @@ const placements: Placement[] = [
   { kind: "woodpile", x: -10, z: -83, params: { length: 5 } },
   // ===== A — the icebreaker, beset in the ice ======================================
   { kind: "icebreaker", x: -43, z: -141, rotY: -Math.PI / 2 },
-  { kind: "crates", x: -66, z: -124 },
-  { kind: "crates", x: -14, z: -120, rotY: Math.PI / 2 },
-  { kind: "crates", x: -58, z: -164 },
+  { kind: "snowcat", x: -40, z: -123.5, rotY: -Math.PI / 2 },
+  { kind: "sledge", x: -48.6, z: -123.8, rotY: -Math.PI / 2 },
+  { kind: "sledge", x: -55, z: -123.4, rotY: -Math.PI / 2 },
+  { kind: "sledge", x: -76, z: -124 },
+  { kind: "snowcat", x: 6, z: -128, rotY: Math.PI / 2 },
+  { kind: "sledge", x: -13, z: -121 },
+  { kind: "sledge", x: -52, z: -167, rotY: Math.PI / 2 },
+  { kind: "crates", x: -66, z: -164 },
   { kind: "woodpile", x: -28, z: -168, params: { length: 5 } },
   // ===== B — the church and its square =============================================
   { kind: "mineChurch", x: -132, z: 48, rotY: -Math.PI / 2 },
@@ -218,7 +223,6 @@ const placements: Placement[] = [
   { kind: "crates", x: 130.7, z: -136.6, rotY: -Math.PI / 2 },
   { kind: "crates", x: 136.4, z: -160.6, rotY: -Math.PI / 2 },
   { kind: "crates", x: 56.7, z: -131.8 },
-  { kind: "crates", x: 14.9, z: -132, rotY: Math.PI },
 ];
 
 const scatter: ScatterSpec[] = [
@@ -229,6 +233,7 @@ const scatter: ScatterSpec[] = [
   { prop: "boulder", x: -120.7, z: -158.1, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: 119.3, z: -150.8, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: 101.3, z: -151.5, radius: 4, count: 2, blocking: true },
+  { prop: "boulder", x: -70, z: -124.2, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: -19.7, z: -163.1, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: 119.4, z: -150.4, radius: 4, count: 2, blocking: true },
   { prop: "boulder", x: 119.2, z: -143.1, radius: 4, count: 2, blocking: true },

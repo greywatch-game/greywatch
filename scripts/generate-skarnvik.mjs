@@ -287,9 +287,15 @@ must("woodpile", -10, -83, FACES.south, { length: 5 });
 
 section(placements, "A — the icebreaker, beset in the ice");
 must("icebreaker", SHIP.x, SHIP.z, FACES.east, undefined, { flat: 99 });
-must("crates", -66, -124, FACES.south);
-must("crates", -14, -120, FACES.west);
-must("crates", -58, -164, FACES.south);
+// A train of sledges stood off her gangway, and what came for them: the cover on the ice.
+must("snowcat", -40, -123.5, FACES.east);
+must("sledge", -48.6, -123.8, FACES.east);
+must("sledge", -55, -123.4, FACES.east);
+must("sledge", -76, -124, FACES.south);
+must("snowcat", 6, -128, FACES.west);
+must("sledge", -13, -121, FACES.south);
+must("sledge", -52, -167, FACES.west);
+must("crates", -66, -164, FACES.south);
 must("woodpile", -28, -168, FACES.south, { length: 5 });
 
 section(placements, "B — the church and its square");

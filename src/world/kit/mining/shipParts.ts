@@ -161,6 +161,24 @@ export function crate(m: Boarding, w: number, h: number, d: number, x: number, y
   sb.box(w - 0.22, 0.05, d - 0.22, x, y + h - 0.055, z, color);
 }
 
+/** Fuel drums on a pallet, roped. */
+export function drums(m: Boarding): (w: number, h: number, d: number, x: number, y: number, z: number) => void {
+  return (w, h, d, x, y, z) => {
+    m.lay.sb.box(w, 0.14, d, x, y + 0.07, z, LINING);
+    const n = 5;
+    for (let i = 0; i < n; i++) {
+      for (const e of [-1, 1]) {
+        const c: V3 = [x - w / 2 + (w * (i + 0.5)) / n, y + 0.14, z + e * d * 0.25];
+        const color = [RED, ENAMEL, SULPHUR][Math.floor(m.rnd() * 3)];
+        const at = (v: number, r: number, t: number): void => log(m.lay.m(color), [c[0], c[1] + v, c[2]], [c[0], c[1] + v + t, c[2]], r, 10);
+        at(0, 0.275, h - 0.2);
+        for (const v of [0.3, 0.66]) at(v, 0.292, 0.05);
+      }
+    }
+    m.lay.sb.box(w + 0.02, 0.07, d + 0.02, x, y + 0.85, z, IRON, undefined, 0b1100);
+  };
+}
+
 /** A shipping container, its doors to -Z. */
 export function container(m: Boarding, w: number, h: number, d: number, x: number, y: number, z: number, color: string): void {
   const sb = m.shell.sb;

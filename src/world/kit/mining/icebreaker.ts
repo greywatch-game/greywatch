@@ -31,10 +31,10 @@
  */
 import { mulberry32 } from "../../rng";
 import type { CelMaterialFactory } from "../../../shaders/CelShader";
-import { Build, type BuildParams, type Hole, type Structure, type V3, guardSpec, log, ALLOY, ENAMEL, IRON, PLANK, RUST, SULPHUR, WINDOW_LIGHT } from "../core";
+import { Build, type BuildParams, type Hole, type Structure, type V3, guardSpec, ALLOY, ENAMEL, IRON, PLANK, RUST, SULPHUR, WINDOW_LIGHT } from "../core";
 import { type Boarding, ICE, LINING, SNOW, bar, boarding, handOver, icicles } from "./boards";
 import { B, DECK, PANEL, RED, WHITE, beset, dressed, gash, halfWidth, hull } from "./shipHull";
-import { WALL, blind, container, counter, crane, crate, dodger, facet, festoon, flood, funnel, generator, hatchway, helm, ladder, lifeboat, light, lockers, mast, piped, plated, radome, bitts, buoy, wallful, windlass } from "./shipParts";
+import { WALL, blind, container, counter, crane, crate, dodger, drums, facet, festoon, flood, funnel, generator, hatchway, helm, ladder, lifeboat, light, lockers, mast, piped, plated, radome, bitts, buoy, wallful, windlass } from "./shipParts";
 
 /** The floors of the house over her deck. */
 const STOREY = 3.1;
@@ -420,6 +420,19 @@ export function buildIcebreaker(mats: CelMaterialFactory, _p: BuildParams = {}):
     const x0 = well ? holdWell.x1 : HOLD.x0;
     inside.box(HOLD.x1 - x0, 0.26, 0.14, (HOLD.x1 + x0) / 2, under - 0.13, z, IRON);
   }
+  // Her bulkheads fore and aft: stiffened, with a door dogged shut in each and pipes down beside it.
+  for (const [z, s, u] of [[HOLD.z0 + 0.06, 1, 1.4], [HOLD.z1 - 0.06, -1, 4.6]]) {
+    const at = (x: number, y: number, w: number, h: number, t: number, out: number, color: string): void => inside.box(w, h, t, x, y, z + s * out, color);
+    for (let x = HOLD.x0 + 1.1; x < HOLD.x1; x += 1.15) if (Math.abs(x - u) > 0.8) at(x, HOLD.floor + deep / 2, 0.1, deep, 0.16, 0.08, IRON);
+    for (const y of [2.1, 4.1]) for (const [a, c] of [[HOLD.x0, u - 0.7], [u + 0.7, HOLD.x1]]) at((a + c) / 2, HOLD.floor + y, c - a, 0.1, 0.1, 0.05, IRON);
+    at(u, HOLD.floor + 1.2, 1.24, 2.3, 0.08, 0.04, ALLOY);
+    at(u, HOLD.floor + 1.2, 1, 2.06, 0.08, 0.1, RED);
+    at(u, HOLD.floor + 1.2, 0.8, 0.12, 0.05, 0.16, RED);
+    for (const e of [-1, 1]) for (const y of [0.4, 1.2, 2]) at(u + e * 0.5, HOLD.floor + y, 0.26, 0.07, 0.07, 0.17, ALLOY);
+    at(u, HOLD.floor + 2.75, 0.9, 0.3, 0.03, 0.02, SULPHUR);
+    for (const [dx, color] of [[1.05, ALLOY], [1.3, RED]] as const) at(u + dx, HOLD.floor + deep / 2, 0.12, deep, 0.12, 0.24, color);
+    at(u + 1.3, HOLD.floor + 1.3, 0.36, 0.36, 0.05, 0.34, RED);
+  }
   piped(m, 5.6, under - 0.42, HOLD.z0 + 0.1, HOLD.z1 - 0.1, [ALLOY, RED, ALLOY]);
   // What has blown in through the tear.
   const blown = m.lay.m(SNOW);
@@ -537,24 +550,6 @@ function brow(m: Boarding): void {
 }
 
 type Drawing = (w: number, h: number, d: number, x: number, y: number, z: number) => void;
-
-/** Fuel drums on a pallet, roped. */
-function drums(m: Boarding): Drawing {
-  return (w, h, d, x, y, z) => {
-    m.lay.sb.box(w, 0.14, d, x, y + 0.07, z, LINING);
-    const n = 5;
-    for (let i = 0; i < n; i++) {
-      for (const e of [-1, 1]) {
-        const c: V3 = [x - w / 2 + (w * (i + 0.5)) / n, y + 0.14, z + e * d * 0.25];
-        const color = [RED, ENAMEL, SULPHUR][Math.floor(m.rnd() * 3)];
-        const at = (v: number, r: number, t: number): void => log(m.lay.m(color), [c[0], c[1] + v, c[2]], [c[0], c[1] + v + t, c[2]], r, 10);
-        at(0, 0.275, h - 0.2);
-        for (const v of [0.3, 0.66]) at(v, 0.292, 0.05);
-      }
-    }
-    m.lay.sb.box(w + 0.02, 0.07, d + 0.02, x, y + 0.85, z, IRON, undefined, 0b1100);
-  };
-}
 
 /** The cargo hatch: its coaming, its folding covers, and the cleats down its sides. */
 function hatch(m: Boarding): Drawing {

@@ -96,7 +96,7 @@ import {
   buildToro,
   buildTorii,
 } from "./kit/japan";
-import { buildBarrack, buildChurchBell, buildIcebreaker, buildMineChurch, buildMinerHouse, buildOreMill, buildTerraceWall } from "./kit/mining";
+import { buildBarrack, buildChurchBell, buildIcebreaker, buildMineChurch, buildMinerHouse, buildOreMill, buildSledge, buildSnowcat, buildTerraceWall } from "./kit/mining";
 import {
   buildSilo,
   buildWell,
@@ -230,6 +230,8 @@ export const BUILDERS = {
   mineChurch: buildMineChurch,
   churchBell: buildChurchBell,
   icebreaker: buildIcebreaker,
+  snowcat: buildSnowcat,
+  sledge: buildSledge,
   terraceWall: buildTerraceWall,
 } as const;
 
@@ -378,7 +380,8 @@ export type BuilderKind = keyof typeof BUILDERS;
  * its foot, its porch's and its drifts down to the ground. The barrack seeds
  * its sashes, its ice and its snow, and carries its foot and its drifts down.
  * The mine's church seeds its lit panes and its ice and the bell tower its ice,
- * and both carry their foot and their drifts down.
+ * and both carry their foot and their drifts down. A sledge seeds its load, and
+ * neither it nor a snowcat asks the ground anything.
  */
 export const CONFORMS_TO_TERRAIN: ReadonlySet<BuilderKind> = new Set([
   "road",
@@ -427,6 +430,8 @@ export const CONFORMS_TO_TERRAIN: ReadonlySet<BuilderKind> = new Set([
   "barrack",
   "mineChurch",
   "churchBell",
+  "snowcat",
+  "sledge",
   "tent",
   "caravanserai",
   "shellBlock",

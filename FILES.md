@@ -2130,6 +2130,8 @@ src/
                         #   icebreaker.ts, a research ship beset in the ice, a flag
                         #   on her helicopter pad, with shipHull.ts, her lines and
                         #   plating, and shipParts.ts, her fittings and furniture;
+                        #   snowcat.ts, a tracked carrier in two cars and the
+                        #   sledges it hauls;
                         #   terraceWall.ts, the retaining wall over a step the
                         #   floor makes
     kit/harbour/        #   the volcanic-coast set, and the only one in the kit
