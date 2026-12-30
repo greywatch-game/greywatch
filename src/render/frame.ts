@@ -120,6 +120,14 @@ export const FRAME_FIELDS = [
   { name: "wearColor", type: "vec3f" },
   // The map's soil (`floorColor`), which is what is trodden over its roads.
   { name: "soilColor", type: "vec3f" },
+  // A snowed-in map's snow (`EnvironmentSpec.snow`): x how much of it there is (0 is none),
+  // y the least a face may look up and hold any, z over how much more it fills, w how ragged
+  // its edge is. And its ice: x how much sky it hands back, y the height the floor is bare
+  // ice under, z over how many metres that gives way to snow.
+  { name: "snowColor", type: "vec3f" },
+  { name: "snowParams", type: "vec4f" },
+  { name: "iceColor", type: "vec3f" },
+  { name: "iceParams", type: "vec4f" },
   { name: "wearParams", type: "vec4f" },
   { name: "wearGrain", type: "vec3f" },
   // The Ground relief setting: 1 marches the depth and the self-shadow, 0 skips

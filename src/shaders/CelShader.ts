@@ -545,6 +545,8 @@ export class CelMaterialFactory {
   // lands.
   private wearColor = new Color3(0.1, 0.1, 0.1);
   private wearAmount = 0;
+  /** The map's snow and its ice (`EnvironmentSpec.snow`); an amount of 0 is a map with neither. */
+  private snow: SnowLook = NO_SNOW;
   /** The map's `floorColor`: what is trodden over its roads (`CEL_ROAD_EDGE`). */
   private soilColor = new Color3(0.2, 0.2, 0.2);
   private mistParams = new Vector2(2.2, 0.45);
@@ -1550,6 +1552,8 @@ export class CelMaterialFactory {
     wearColor: Color3;
     wearAmount: number;
     soilColor: Color3;
+    /** Absent: no snow and no ice. */
+    snow?: SnowLook;
   }): void {
     this.lightDir.copyFrom(env.lightDir).normalize();
     this.lightColor.copyFrom(env.lightColor);
@@ -1585,6 +1589,7 @@ export class CelMaterialFactory {
     this.wearColor = env.wearColor;
     this.wearAmount = env.wearAmount;
     this.soilColor = env.soilColor;
+    this.snow = env.snow ?? NO_SNOW;
   }
 
   /**
@@ -1689,6 +1694,13 @@ export class CelMaterialFactory {
     // straight line; see the fragment's WEAR block.
     this.wearColor.toArray(out.wearColor);
     this.soilColor.toArray(out.soilColor);
+    this.snow.color.toArray(out.snowColor);
+    out.snowParams[0] = this.snow.amount;
+    out.snowParams.set(look.snowLies, 1);
+    this.snow.iceColor.toArray(out.iceColor);
+    out.iceParams[0] = this.snow.iceBelow === null ? 0 : CONFIG.snow.ice.mirror;
+    out.iceParams[1] = this.snow.iceBelow ?? -1e6;
+    out.iceParams[2] = CONFIG.snow.ice.edge;
     out.wearParams[0] = this.wearAmount;
     out.wearParams[1] = look.wearVertical;
     out.wearParams[2] = look.wearFalloff;
@@ -2094,6 +2106,16 @@ const fogState = { color: new Color3(0.05, 0.06, 0.08), start: 24, end: 78 };
 const WORLD_CEL_NAME = "cel-world";
 
 
+/** A map's snow as the frame is filled with it. `iceBelow` null is a map with no ice. */
+interface SnowLook {
+  color: Color3;
+  amount: number;
+  iceColor: Color3;
+  iceBelow: number | null;
+}
+
+const NO_SNOW: SnowLook = { color: new Color3(1, 1, 1), amount: 0, iceColor: new Color3(0, 0, 0), iceBelow: null };
+
 const windBearing = new Vector2(
   CONFIG.wind.dir[0],
   CONFIG.wind.dir[1],
@@ -2135,6 +2157,7 @@ const surfaceLook = (() => {
     wearFalloff: w.falloff,
     wearEdgeBreak: w.edgeBreak,
     wearGrain: [1 / Math.max(0.001, w.metersPerCell), w.streak, w.contrast],
+    snowLies: [CONFIG.snow.level, CONFIG.snow.fill, CONFIG.snow.ragged],
   } as const;
 })();
 

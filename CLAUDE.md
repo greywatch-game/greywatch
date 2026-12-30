@@ -643,7 +643,9 @@ bake (`world/vertexShading.ts`) runs **after every merge, before the upload**.
 **A map's GRIME is the MAP's and its ramp is not** (`EnvironmentSpec.wear`
 against `CONFIG.wear`); absent is CLEAN. **It is only on the OUTSIDE, and the
 BAKE decides that** (`wear.shelterProbe`), so **a structure that overhangs
-further than a jettied townhouse owes that step a look**.
+further than a jettied townhouse owes that step a look**. **SNOW is the MAP's too**
+(`EnvironmentSpec.snow`): on what looks up with no roof over it, which is the blue
+channel's word on a LEVEL face of such a map (`world/snowMark.ts`), and on no road.
 
 **There is ONE wind and everything that leans in it leans the same way**
 (`CONFIG.wind`). **Anything a collider stands in for may never sway.** **A sway

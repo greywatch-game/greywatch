@@ -679,6 +679,8 @@ export class MapBuilder {
   private paletteSlots = new Map<string, number>();
   /** What each slot's colour is a colour OF (`surfaceKindOf`), by the 1-based slot. */
   private paletteKinds = new Uint8Array(MAX_PALETTE + 1);
+  /** This build's map has snow on it, which the shading bake has to know (`EnvironmentSpec.snow`). */
+  private snowed = false;
   /** Every wall with relief this build has laid paint on, the scatter's first (`world/wallRuns.ts`). */
   private wallBook = new WallBook();
   /** What is behind it where it is a wall's coat (`backingOf`), by the same slot. */
@@ -911,6 +913,7 @@ export class MapBuilder {
     // The rim and the ground plane's stand-ins are the floor as far as a
     // bounce is concerned, so the valley pass records its boxes in its colour.
     this.setAlbedoHint(Color3.FromHexString(env.floorColor));
+    this.snowed = env.snow !== undefined;
     // A body's standing room plus a trunk's own half-width, which is all this
     // has to guarantee: the SHAPE of a flag's surroundings is the layout's to
     // decide (Bravo is a bare bank and Echo is a thicket), and what cannot be
@@ -958,7 +961,7 @@ export class MapBuilder {
    * (`ao.strength` 0), which leaves every block whole.
    */
   private scatterField(palette: Palette, size: number, blockSize: number): ScatterField | null {
-    const ctx = shadingContext([], new TerrainField(undefined), size);
+    const ctx = shadingContext([], new TerrainField(undefined), size, this.snowed);
     if (!ctx || !this.variants) return null;
     const identity = Matrix.Identity().m;
     return this.variants.field(
@@ -1255,7 +1258,7 @@ export class MapBuilder {
     // the whole input besides the terrain. See `world/vertexShading.ts` for
     // what each channel of the colour buffer carries and why.
     const bakeStart = performance.now();
-    const shading = record("aoBake", () => shadingContext(this.boxes, terrain, size));
+    const shading = record("aoBake", () => shadingContext(this.boxes, terrain, size, this.snowed));
     const bakedVerts = record("aoBake", () => bakeVertexShading(surfaces.map((surface) => surface.part), shading));
     if (import.meta.env.DEV) {
       console.info(

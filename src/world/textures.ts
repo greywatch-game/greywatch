@@ -1351,6 +1351,32 @@ const FIELDS = {
     }
     return field;
   },
+
+  /**
+   * Settled snow: a fine crust and next to nothing else. **It has no shape big
+   * enough to see**, because the key light falls in hard bands: a ridge a few
+   * centimetres high tips the ground over a band's edge and back, and a gentle
+   * swell comes out as two-tone marbling that repeats every tile. What varies
+   * across a field of it is the ground's own drift, which has no period.
+   */
+  snow: (): Field => {
+    const field = blankField();
+    const { tone, height } = field;
+    const crust = octaves(0x5704, 3, 60);
+    const grain = octaves(0x5705, 2, 200);
+    for (let y = 0; y < SIZE; y++) {
+      const v = y / SIZE;
+      for (let x = 0; x < SIZE; x++) {
+        const u = x / SIZE;
+        const i = y * SIZE + x;
+        const c = fbmAt(crust, u, v);
+        const g = fbmAt(grain, u, v);
+        height[i] = clamp01(0.5 + (c - 0.5) * 0.6 + (g - 0.5) * 0.3);
+        tone[i] = 0.5 + (c - 0.5) * 0.35 + (g - 0.5) * 0.45;
+      }
+    }
+    return field;
+  },
 } as const;
 
 /**
@@ -1380,6 +1406,8 @@ const PALETTES: Record<FloorPatternId, (base: string) => Rgb[]> = {
   dirt: (base) => ramp(base, 6, 0.72, 1.26, -0.012, 0.03),
   gravel: (base) => ramp(base, 6, 0.58, 1.3),
   sand: (base) => ramp(base, 5, 0.86, 1.22, 0, 0.02),
+  // Blue in its hollows and hardly darker there.
+  snow: (base) => ramp(base, 5, 0.9, 1.1, -0.01, 0),
   turf: (base) => ramp(base, 6, 0.68, 1.24, 0.01, -0.05),
   // Soil, then moss (green up, blue down: olive, not teal), then litter
   // (red up, green and blue down: rust). Nine levels, banded by the field.

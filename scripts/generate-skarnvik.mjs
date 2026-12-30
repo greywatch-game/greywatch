@@ -108,6 +108,8 @@ const TOWN = [
 ];
 /** The quay over the ice, which both hillsides share. */
 const QUAY = { z0: -116, z1: -104, h: 3, walls: [[-36, 80, 0]] };
+/** The ice's height; `skarnvik/environment.ts` bares what is under a little more than this. */
+const ICE = -0.35;
 /** How far past a wall's end the step takes to ease back to the ramp. */
 const EASE = 8;
 /** Where the mill's hillside gives way to the town's, in metres off the centre line. */
@@ -130,9 +132,11 @@ function heightAt(x, z) {
   for (const r of TOWN) town += rise(r, x, z);
   // What both share: the quay, the bank up to the town street, the mountain.
   const h = rise(QUAY, x, z) + 3 * ramp(z, -76, -64) + mill * (1 - t) + town * t + 10 * ramp(z, 148, 180);
-  // Drift: only where nothing is built on it, on the ice and on the mountain.
-  const wild = Math.max(smooth((-112 - z) / 20), smooth((z - 150) / 20));
-  return h + wild * (0.5 * vnoise(x, z, 46, 21) + 0.25 * vnoise(x, z, 17, 22));
+  const drift = 0.5 * vnoise(x, z, 46, 21) + 0.25 * vnoise(x, z, 17, 22);
+  // The fjord is level ICE with snow drifted over part of it. The environment bares whatever
+  // is down at that level (`EnvironmentSpec.snow`), so where the drifts are is decided here.
+  const fjord = smooth((-114 - z) / 14);
+  return h + smooth((z - 150) / 20) * drift + fjord * (ICE + Math.max(0, 1.6 * (drift + 0.07)));
 }
 
 const vertex = (i, j) => Math.round(heightAt(-HALF + i * CELL, -HALF + j * CELL) * 100) / 100;

@@ -322,7 +322,7 @@ const scatter: ScatterSpec[] = [
 ];
 
 const controlPoints: ControlPointDef[] = [
-  { id: "A", name: "The Ship", pos: new Vector3(-100, -0.1, -134), radius: 14 },
+  { id: "A", name: "The Ship", pos: new Vector3(-100, -0.35, -134), radius: 14 },
   { id: "B", name: "The Church", pos: new Vector3(-106, 18, 48), radius: 14 },
   { id: "C", name: "The Mill", pos: new Vector3(0, 14.2, 0), radius: 12 },
   { id: "D", name: "The Mine", pos: new Vector3(80, 28, 114), radius: 15 },

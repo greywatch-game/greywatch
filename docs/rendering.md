@@ -262,6 +262,39 @@ arriving as one flat tone. It is keyed on position rather than on anything
 per-object because that survives the merge for free — and it is gated because a
 world-keyed term on a *moving* mesh makes it shimmer as it walks.
 
+### Snow, and the ice under it
+
+`EnvironmentSpec.snow` lays snow on everything that looks up and has no roof over it: roofs,
+wall heads, stairs, boulders and boughs. Three things have to be known and each is asked
+where it is cheap.
+
+- **Whether the sky can reach it is the BAKE's**, and it had a channel to say it in. The wear
+  ramp in the blue is only ever drawn on what is upright, so on a map with snow a face looking
+  up (`CONFIG.snow.level`) carries `SNOW_OPEN` or `SNOW_SHUT` instead (`world/snowMark.ts`).
+  Both are far under the ramp's zero, so the grime draws nothing there. **A roof is a box
+  broad both ways and 0.3 m or more over the face**: a wall standing on a roof's edge is over
+  that edge's corners, and counted as a roof it bared half of every tier of the ore mill. A
+  map with no snow bakes exactly what it did.
+- **How far it looks up is the fragment's**, off the TRUE facet and never a slate's relief,
+  with value noise breaking the edge, so a steep roof holds it in patches.
+- **The light is asked after the cover is**: under snow and on ice the normal goes back to the
+  facet's, or the slates' courses are lit through a hand of snow.
+
+The FLOOR is not covered, being snow already (`floorSurface: "snow"`). **That pattern has no
+shape big enough to see, and a snow map's moon owes it a height**: the key falls in bands whose
+edges are at an eighth, three, five and seven of the facet's cosine, a white floor shows which
+one every grain of it is in, and a ridge of a few centimetres or a level floor lying on an edge
+comes out as marbling or speckle. Keep `-direction.y` near a half, three quarters or one. And **a road
+never is covered**: both are textured ground, which the block leaves out. A hull is left out too, its blue channel
+being its own dirt.
+
+**The ice is wherever the floor is lower than `snow.ice.below`**, so the generator decides it
+by height: the fjord is dead level at one figure and what is raised over it is a drift. The
+edge between them wanders only upward from that figure, because level ice stands at it to the
+centimetre and a wander reaching it would speckle all of it. It is drawn dark with two sets of
+cracks and hands the sky back at a graze, unbanded for the glazing's reason. **It is a picture
+alone**: a body walks on it as on the rest.
+
 ### Frozen materials: the define set is pinned per submesh, per pass
 
 **RETIRED at `BABYLON_EXIT.md` X6.1c, and kept for its argument.** Since then

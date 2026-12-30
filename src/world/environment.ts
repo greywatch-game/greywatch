@@ -411,6 +411,22 @@ export interface WearSpec {
 }
 
 /**
+ * Snow on a map: it lies on everything that looks up and has no roof over it, out of the bake's
+ * word for that (`world/vertexShading.ts`), and never on a road. The floor is the map's own
+ * `floorColor` and `floorSurface`, so `color` wants to be that colour.
+ */
+export interface SnowSpec {
+  color: string;
+  /** 0 to 1. */
+  amount: number;
+  /**
+   * Bare ice wherever the FLOOR is lower than `below`, in world metres, so what rises through
+   * it is a drift lying on it. A picture and nothing else: a body walks on it as on the rest.
+   */
+  ice?: { color: string; below: number };
+}
+
+/**
  * An explosion's smoke in the colours of the sky it goes up into (`wgsl/blast.ts`), so the
  * two are one painting. Chosen by eye for each map: worked out from a sky's colours they
  * come out the sky's hue and not smoke's.
@@ -574,6 +590,8 @@ export interface EnvironmentSpec {
    * the exact criticism this term exists to answer.
    */
   wear?: WearSpec;
+  /** Snow on the roofs, the walls and the trees, and the ice. Absent is a map with none. */
+  snow?: SnowSpec;
   lighting: {
     color: string;
     intensity: number;
@@ -897,6 +915,12 @@ export function applyEnvironment(
     wearColor: Color3.FromHexString(env.wear?.color ?? "#000000"),
     wearAmount: env.wear?.amount ?? 0,
     soilColor: Color3.FromHexString(env.floorColor),
+    snow: env.snow && {
+      color: Color3.FromHexString(env.snow.color),
+      amount: env.snow.amount,
+      iceColor: Color3.FromHexString(env.snow.ice?.color ?? "#000000"),
+      iceBelow: env.snow.ice?.below ?? null,
+    },
   });
   // The ground's wet sheen is the map's weather, and it is tuned against the
   // key light's elevation — which this function has just changed. Pushed here

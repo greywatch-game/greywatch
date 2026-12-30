@@ -882,3 +882,26 @@ export const scatter = {
    */
   variants: 16,
 } as const;
+
+/**
+ * Snow lying on a map that has it (`EnvironmentSpec.snow`), and the ice under it. What it is
+ * the colour of and where the ice is are the map's; how snow lies is the same everywhere.
+ */
+export const snow = {
+  /**
+   * How far a face must look up to hold any, as its normal's height, and how much further
+   * before it is covered. A cottage's roof (24 degrees, 0.91) fills, the church's (55, 0.57)
+   * holds it in patches, and a wall none. The bake asks the first of these too
+   * (`world/vertexShading.ts`), so a vertex answers for cover exactly where a pixel asks.
+   */
+  level: 0.5,
+  fill: 0.28,
+  /** How far its edge wanders, as a share of the cover: under 1, or a level roof has holes in it. */
+  ragged: 0.6,
+  ice: {
+    /** How much of the sky bare ice hands back at a graze. */
+    mirror: 0.75,
+    /** Over how many metres of height it gives way to the drift on it. */
+    edge: 0.025,
+  },
+} as const;

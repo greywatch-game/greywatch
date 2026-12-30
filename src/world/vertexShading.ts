@@ -148,6 +148,7 @@
  * is the honest limit of the technique on geometry this coarse, and tessellating
  * the world to sharpen it would cost far more than the effect is worth.
  */
+import { SNOW_OPEN, SNOW_SHUT } from "./snowMark";
 import { CONFIG } from "../config";
 import { isCelMaterial, type MaterialKey } from "../shaders/MaterialKey";
 import { halfDepth, slabThickness, turnX, turnZ } from "./boxGeometry";
@@ -428,6 +429,29 @@ function shelteredAt(
   return false;
 }
 
+/** How far over a face a thing must be to be its roof, and how thick across to be one and not a wall. */
+const ROOF_OVER = 0.3;
+const ROOF_HALF = 0.5;
+
+/** Whether anything broad stands over a point. */
+function roofedAt(px: number, py: number, pz: number, index: Bucketed): boolean {
+  const list = boxesNear(index.index, px, pz);
+  if (!list) return false;
+  const geo = index.geo;
+  for (const i of list) {
+    const o = i * GEO;
+    if (geo[o + G_CY] - geo[o + G_HY] < py + ROOF_OVER) continue;
+    if (Math.min(geo[o + G_HX], geo[o + G_HZ]) < ROOF_HALF) continue;
+    const dx = px - geo[o + G_CX];
+    const dz = pz - geo[o + G_CZ];
+    const yawed = geo[o + G_YAWED] !== 0;
+    const lx = yawed ? turnX(geo[o + G_COS], geo[o + G_SIN], dx, dz) : dx;
+    const lz = yawed ? turnZ(geo[o + G_COS], geo[o + G_SIN], dx, dz) : dz;
+    if (Math.abs(lx) <= geo[o + G_HX] && Math.abs(lz) <= geo[o + G_HZ]) return true;
+  }
+  return false;
+}
+
 /**
  * Everything the bake reads besides one surface's own arrays: the occluders
  * bucketed ONCE for the whole map, the floor, and the config read once. Built
@@ -441,6 +465,8 @@ export interface ShadingContext {
   readonly wearHeight: number;
   readonly wearProbe: number;
   readonly wearCover: number;
+  /** The map has snow, so a face looking up says whether it is open to the sky. */
+  readonly snow: boolean;
 }
 
 /**
@@ -451,6 +477,7 @@ export function shadingContext(
   boxes: readonly WorldBox[],
   terrain: TerrainField,
   size: number,
+  snow = false,
 ): ShadingContext | null {
   const cfg = CONFIG.ao;
   const wearCfg = CONFIG.wear;
@@ -485,6 +512,7 @@ export function shadingContext(
     wearHeight,
     wearProbe,
     wearCover,
+    snow,
   };
 }
 
@@ -669,6 +697,11 @@ export function shadeVertices(
       shelteredAt(px, py, pz, nx, nz, index, terrain, wearProbe, wearCover)
         ? 0
         : line;
+    // On a map with snow a face looking up has another answer to give, and no use for the ramp,
+    // which is only ever drawn on what is upright.
+    if (ctx.snow && ny > CONFIG.snow.level) {
+      colors[i * 4 + 2] = roofedAt(px, py, pz, index) ? SNOW_SHUT : SNOW_OPEN;
+    }
     colors[i * 4 + 3] = ao;
   }
   return colors;

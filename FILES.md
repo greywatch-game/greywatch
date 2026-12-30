@@ -2021,6 +2021,8 @@ src/
                         #   and where soot goes up it, over a fire
     burning.ts          # Which of a structure's parts burn, by the colour they
                         #   are drawn in, for the soot above
+    snowMark.ts         # What the blue channel says of a level face on a map with
+                        #   snow: open to the sky, or roofed
     vertexShading.ts    # The world's baked vertex-colour buffer, written after
                         #   every merge and before the upload: AO in the ALPHA,
                         #   the world mark in the GREEN, the wind's sway weight

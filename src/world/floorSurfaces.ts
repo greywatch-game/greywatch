@@ -64,6 +64,8 @@ const SURFACES: Record<FloorPatternId, FloorSurface> = {
   dirt: { metersPerTile: 4, bumpScale: 0.05 },
   gravel: { metersPerTile: 2.5, bumpScale: 0.03 },
   sand: { metersPerTile: 5, bumpScale: 0.015 },
+  // Under a centimetre, and it may not be more: see the pattern's own note on the light.
+  snow: { metersPerTile: 6, bumpScale: 0.008 },
   turf: { metersPerTile: 4.5, bumpScale: 0.03 },
   // Settled clods ~46 cm across, carved ~4 cm deep between their crowns, and
   // moss pillowed over them. Deeper than `dirt` because a mound spends its
