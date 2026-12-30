@@ -17,7 +17,8 @@
 import { CONFIG } from "../config";
 import type { Point3 } from "./facet";
 import { DECK_Y } from "./tankFrame";
-import { both, type Drawing, type TankKit } from "./tankKit";
+import { both, type Drawing } from "./hullDrawing";
+import type { TankKit } from "./tankKit";
 
 /**
  * How far the tub's floor stands above the face the tracks stand on: this

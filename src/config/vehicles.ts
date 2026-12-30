@@ -79,6 +79,12 @@ export interface VehicleSpec {
     readonly airTiltRate: number;
     readonly tiltLimit: number;
     readonly collideRadius: number;
+    /**
+     * How far ahead of the hull's middle the collision sphere rides going AHEAD.
+     * Absent, it is as far as puts the sphere's front at the box's, which is right
+     * for a hull whose bulk is in its middle; a rotor stands where its mast does.
+     */
+    readonly collideFore?: number;
     readonly gravity: number;
     readonly climbHeight: number;
     readonly climbSlope: number;
@@ -2607,13 +2613,20 @@ export const vehicles = {
       tiltLimit: 0.6,
       /**
        * **The ROTOR DISC, and this is the one number the world reads off the
-       * drawing.** `ROTOR_R` in `HeliModel.ts` is 5.2, so the narrowest gap
+       * drawing.** `ROTOR_R` in `heliKit.ts` is this, so the narrowest gap
        * this fits through is 10.4 m — which closes Sarab's seven-metre alleys
        * to it without a rule being written anywhere, exactly as the truck's 3.2
        * opens them. It must stay under `hull.length / 2` or `aimCollider`'s arm
        * flips sign and the sphere rides the tail instead of the nose.
        */
       collideRadius: 5.2,
+      /**
+       * **The MAST**, which `heliKit.ts` stands the rotor on: 37% of the way back
+       * from the nose, as the real one is, and so well ahead of the box's middle.
+       * With the sphere anywhere else the blades reach into what the nose is flown
+       * up to. Going astern the sphere rides the tail end like any hull's.
+       */
+      collideFore: 1.45,
       /** The tank's, and it must be: `flight.climbAccel` is stated against it. */
       gravity: 22,
       /**
@@ -2692,8 +2705,8 @@ export const vehicles = {
        * About two revolutions a second, and it is a DRAWING number rather than
        * a physical one. Four blades at a realistic rate alias into a stopped or
        * backwards disc at 60 Hz, which is the one thing this model cannot
-       * afford — the rotor IS the silhouette. `HeliModel`'s tip-path ring is
-       * what makes this read as fast; see its header.
+       * afford — the rotor IS the silhouette. The pale tips of its
+       * blades are what this is read by (`heliPower.ts`).
        */
       rotorRate: 13,
       /** Below this the disc turns and lifts nothing, which is what a spool IS. */
@@ -2798,7 +2811,7 @@ export const vehicles = {
      * gunner is shooting at is underneath him.
      *
      * **`pitchMin` is the one figure here the DRAWING has an opinion about.**
-     * `HeliModel` puts the trunnion 60 cm over the pad and the muzzle 70 cm out
+     * `heliFrame.ts` puts the trunnion 60 cm over the pad and the muzzle 70 cm out
      * from it, so at -0.85 rad the muzzle clears a pad by 7 cm — measured — and
      * a deeper limit is a gun firing from inside the terrain on a hull that is
      * sitting on its skids. Moving it owes that file a re-measurement.

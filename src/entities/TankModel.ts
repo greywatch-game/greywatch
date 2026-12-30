@@ -33,11 +33,12 @@
 import { CONFIG } from "../config";
 import { viewTeam } from "../core/teamView";
 import type { Team } from "./Combatant";
+import { Drawing } from "./hullDrawing";
 import type { Joint } from "./rigJoints";
 import { TANK_FRAME, TANK_GUN } from "./tankFrame";
 import { drawGear, gearLinks } from "./tankGear";
 import { drawHull } from "./tankHull";
-import { Drawing, TANK_KITS, tankPaints } from "./tankKit";
+import { TANK_KITS, tankPaints } from "./tankKit";
 import { antennaFoot, drawGun, drawMg, drawMgRing, drawTurret } from "./tankTurret";
 import { paintRig, resetRigPose, rigTree, segmentOf, whip, type HullSegment, type VehicleRig, type Whip } from "./vehicleRig";
 

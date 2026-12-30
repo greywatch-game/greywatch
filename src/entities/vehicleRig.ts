@@ -655,8 +655,12 @@ export interface Segments {
    * different number of segment calls than the first did throws, and so does a
    * first build whose `detail` names a call the model never made, or a call that
    * made no segment (it hung no part) — each with its own message.
+   *
+   * `soil` is how many metres the map's dirt climbs this model, where it is not
+   * `CONFIG.graphics.paintwork.hull.soil`: that is a vehicle's that drives through
+   * it, and one that only stands in it is clean above its belly.
    */
-  kit(tree: JointTree, root: Joint): HullKit;
+  kit(tree: JointTree, root: Joint, soil?: number): HullKit;
 }
 
 /** What a model looks like, whoever it belongs to: `HullKit` without its colours. */
@@ -766,7 +770,7 @@ export function segmentOf(model: string, view: number, detail: readonly string[]
     segments.push(hung);
     return hung;
   };
-  const kit = (tree: JointTree, root: Joint): HullKit => {
+  const kit = (tree: JointTree, root: Joint, soil: number = CONFIG.graphics.paintwork.hull.soil): HullKit => {
     const had = kits.get(key);
     if (existing && call !== existing.calls.length) throw new Error(`[hull] ${key}: a build made fewer segment calls than its model's first`);
     if (had) return had;
@@ -779,7 +783,7 @@ export function segmentOf(model: string, view: number, detail: readonly string[]
         if (!called.has(name)) throw new Error(`[hull] ${key}: its detail names "${name}", but no segment call of the model has that name`);
         if (!built.some((seg) => seg.name === name)) throw new Error(`[hull] ${key}: its detail names "${name}", a segment call that made no segment (it hung no part)`);
       }
-      drawing = { segments: built, calls, measure: restMeasure(built, segments, tree, root), paints: coats };
+      drawing = { segments: built, calls, measure: restMeasure(built, segments, tree, root, soil), paints: coats };
       drawings.set(model, drawing);
     }
     const made: HullKit = { key, segments: drawing.segments, paints: coats.map((p) => p.hex), measure: drawing.measure };
@@ -852,7 +856,7 @@ function kitSegment(name: string, geometry: GeometryBuffer, detail: boolean): Hu
  *
  * And, since this is the one place a vertex's height over the ground is known,
  * how far each still one stands in the map's DIRT: 1 at the bottom of the running
- * gear, 0 at `CONFIG.graphics.paintwork.hull.soil` metres and under it above, the
+ * gear, 0 at `soil` metres and under it above, the
  * line a wall's footing has (`world/vertexShading.ts`). Once a model, at its
  * build; never on a frame.
  */
@@ -861,6 +865,7 @@ function restMeasure(
   segments: readonly HullSegment[],
   tree: JointTree,
   root: Joint,
+  soil: number,
 ): HullMeasure {
   tree.compute();
   const toRoot = root.world.invertToRef(new Matrix());
@@ -868,7 +873,6 @@ function restMeasure(
   const v = new Vector3();
   const min = new Vector3(Number.MAX_VALUE, Number.MAX_VALUE, Number.MAX_VALUE);
   const max = new Vector3(-Number.MAX_VALUE, -Number.MAX_VALUE, -Number.MAX_VALUE);
-  const reach = CONFIG.graphics.paintwork.hull.soil;
   for (let s = 0; s < kit.length; s++) {
     segments[s].joint.world.multiplyToRef(toRoot, m);
     const { positions: p, colors, uvs2 } = kit[s].geometry;
@@ -877,7 +881,7 @@ function restMeasure(
       min.minimizeInPlace(v);
       max.maximizeInPlace(v);
       const word = uvs2![(i / 3) * 2];
-      if (word >= 1 << HULL_KIND_SHIFT && word < 1 << HULL_DRIVE_SHIFT) colors![(i / 3) * 4 + 2] = 1 - v.y / reach;
+      if (word >= 1 << HULL_KIND_SHIFT && word < 1 << HULL_DRIVE_SHIFT) colors![(i / 3) * 4 + 2] = 1 - v.y / soil;
     }
   }
   const centre = max.addToRef(min, new Vector3()).scaleInPlace(0.5);

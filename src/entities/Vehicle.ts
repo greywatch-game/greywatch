@@ -2707,7 +2707,8 @@ export class Vehicle implements Combatant, RayHull {
     // the safe moment to change that is while the speed is passing through
     // zero — see `leadSign`.
     if (Math.abs(this.speed) > 1e-3) this.leadSign = this.speed > 0 ? 1 : -1;
-    const bias = (t.hull.length / 2 - t.drive.collideRadius) * this.leadSign;
+    const arm = t.hull.length / 2 - t.drive.collideRadius;
+    const bias = this.leadSign > 0 ? (t.drive.collideFore ?? arm) : -arm;
     this.ellipsoidOffset.set(
       Math.sin(this.yaw) * bias,
       t.drive.climbHeight / 2,

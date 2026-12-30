@@ -1264,8 +1264,11 @@ src/
     tankHull.ts         # Its hull: tub, skirts, glacis, engine deck, tail
     tankTurret.ts       # Its turret (the arrowhead, dischargers, baskets,
                         #   sights), main gun and cupola gun
-    tankKit.ts          # What it is painted in a side, what each colour is a
-                        #   coat of, and `Drawing`, the words the three share
+    tankKit.ts          # What it is painted in a side, and what each colour is
+                        #   a coat of
+    hullDrawing.ts      # `Drawing`: one segment's parts as they are gathered, and
+                        #   the shapes a vehicle is drawn with. The tank's and the
+                        #   helicopter's; names no vehicle
     trackLoop.ts        # Any tracked vehicle's belt: the loop round its wheels
                         #   cut into whole links, and a link's boxes at each
     TruckModel.ts       # The gun truck: a CLOSED armoured 4x4 drawn off the
@@ -1284,23 +1287,21 @@ src/
                         #   which is what `Vehicle.armed` reads. Its DETAIL
                         #   list (X4.2c): the weapon station's yoke drops at
                         #   range. Art only
-    HeliModel.ts        # The helicopter: a tandem attack helicopter on skids
-                        #   drawn off the AH-1Z Viper — a lofted fuselage, a
-                        #   framed stepped canopy, the nose sensor ball, the
-                        #   doghouse, two nacelles into IR suppressors, stub
-                        #   wings with a rocket pod and a Sidewinder each, and
-                        #   a CHIN turret rather than a door gun (the truck's
-                        #   rule — nothing may promise a body standing at it).
-                        #   Two whips on the boom are its one non-rigid part.
-                        #   `gun`/`muzzle` null and `turret` an INERT joint,
-                        #   so `aimMg` needs no branch. Both discs turn off
-                        #   `setRun`'s FOURTH argument, and the transmission's
-                        #   gear ratio lives here because it is a drawing
-                        #   decision. No tip-path ring: `inkRig` makes anything
-                        #   that thin nearly all ink, and a hoop round a parked
-                        #   aircraft reads as a cage. Its DETAIL list (X4.2c)
-                        #   is empty: every part is kept at every range. Art
-                        #   only
+    HeliModel.ts        # The helicopter's RIG, an AH-1Z Viper: its joints, the
+                        #   thirteen segments hung off them, which of those drop
+                        #   at range, and the five clearances the drawing owes.
+                        #   `gun`/`muzzle` null and `turret` an INERT joint, so
+                        #   `aimMg` needs no branch. Both rotors turn off
+                        #   `setRun`'s FOURTH argument
+    heliKit.ts          # What it is painted in a side, the sections its airframe
+                        #   is drawn through, where the mast stands, and the words
+                        #   for laying a door or a seam ON a section
+    heliHull.ts         # Its airframe: cockpit, fairing, sensor ball, canopy,
+                        #   boom, fin; and its skids
+    heliPower.ts        # Its pylon, engines and two rotors
+    heliArms.ts         # Its wings and what hangs under them, and the chin gun.
+                        #   A TURRET and not a door gun: nothing may promise a
+                        #   body standing at it
     callsigns.ts        # What to call an AI on the scoreboard: roster index ->
                         #   phonetic name, derived on both sides, never sent
     Bot.ts              # Bot FSM (advance/hunt/engage/takeCover/suppressed/
@@ -1394,8 +1395,9 @@ src/
                         #   scene and no Babylon import. The far soldier and its rifle are cut
                         #   from the loft, the first-person rifle from both;
                         #   the slung launcher is still boxes
-    platework.ts        # Two more for a vehicle: a part TURNED on a lathe (a
-                        #   dished wheel, a dome) and a plate given as its CORNERS
+    platework.ts        # Three more for a vehicle: a part TURNED on a lathe (a
+                        #   dished wheel, a dome), an oval SHELL (an engine's
+                        #   cowling, with its mouth) and a plate given as its CORNERS
     NetSoldier.ts       # Somebody else, drawn from the wire: one rig, the
                         #   interpolation buffer behind it, the gait its boots
                         #   are heard off, the slung launcher the roster says
