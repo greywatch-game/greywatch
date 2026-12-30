@@ -1,0 +1,10 @@
+/**
+ * kit/mining/index.ts — The mining-town set: what an arctic mine leaves on its
+ * mountainside. One file per builder, and this barrel. Part of the kit:
+ * follows the contract in kit/core.ts.
+ * Invariants: a building here that climbs a hill does it in TIERS that lie
+ * beside one another in plan, never stacked, because a flag's ring has no
+ * height (`ConquestSystem.pointAt`) and a floor over another floor would hold
+ * the flag from out of sight.
+ */
+export { buildOreMill } from "./oreMill";

@@ -231,6 +231,7 @@ npm run harrowmead   # `--probe`, `--refusals` every plot refused and why (a
 npm run hollowmere   #   road, the water, a slope, a door onto nothing)
 npm run greyfen      # `--at x0,z0,x1,z1` / `--point x,z` the floor, `--stands`
 npm run coldharbour  # `--probe`, `--refusals`
+npm run skarnvik     # `--probe`, `--refusals`
 ```
 
 No test suite but `corecheck`, no linter. `npm run typecheck` is the automated

@@ -2,7 +2,7 @@
  * BuildingKit.ts — Facade for the parametric structure builders. Re-exports
  * the shared types and the BUILDERS registry; the implementation lives in
  * kit/ (core.ts = Build accumulator + palette + contract, buildings/,
- * city/, desert/, harbour/, japan/, structures/,
+ * city/, desert/, harbour/, japan/, mining/, structures/,
  * terrain.ts).
  * Invariants: builders assemble AT THE ORIGIN, UNROTATED and NEVER make a
  * collider — they declare `BoxSpec`s, and MapBuilder owns the visual/collider
@@ -96,6 +96,7 @@ import {
   buildToro,
   buildTorii,
 } from "./kit/japan";
+import { buildOreMill } from "./kit/mining";
 import {
   buildSilo,
   buildWell,
@@ -221,6 +222,9 @@ export const BUILDERS = {
   stonePagoda: buildStonePagoda,
   gardenWall: buildGardenWall,
   archBridge: buildArchBridge,
+  // The mining town — see kit/mining/index.ts, whose header owns why a building
+  // that climbs a hill does it in tiers.
+  oreMill: buildOreMill,
 } as const;
 
 export type BuilderKind = keyof typeof BUILDERS;
