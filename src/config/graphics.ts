@@ -1458,7 +1458,7 @@ export const graphics = {
      * MEASURE (`vehicleRig.HullMeasure`, one sphere a hull) under which it
      * draws its REDUCED set — every segment its model's `DETAIL` list names
      * left out (the tank's links, road wheels and cupola ring, the truck's
-     * weapon-station yoke; nothing of the helicopter's). A SWAP, never a
+     * weapon-station yoke, what is bolted on the helicopter). A SWAP, never a
      * drop: the hull stays, and the size gate above still answers per
      * segment for whatever is drawn (decided 2026-10-31). Off while the
      * warm-up stands, so the full set is the one it shows.
@@ -1522,7 +1522,7 @@ export const graphics = {
        * own measure's centre, which is what the fade is measured to. Measured
        * (`BABYLON_EXIT.md` X4.2d, every turret and cupola swept through its
        * whole traverse): the tank's main gun 7.68 m with its turret turned to
-       * the rear, its cupola gun 3.54, the helicopter's chin gun 5.98 and the
+       * the rear, its cupola gun 3.54, the helicopter's chin gun 5.40 and the
        * truck's station 2.37 — the farthest is the tank's, and 8 carries it. The floor's other term —
        * how far a VIEWER's eye stands from what of him a round can hit, the
        * chase camera at its worst — is derived from the kinds' own numbers,

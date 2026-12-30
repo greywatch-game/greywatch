@@ -20,7 +20,8 @@
 import { CONFIG } from "../config";
 import type { Point3 } from "./facet";
 import { BARREL_END, TANK_FRAME, TURRET_Y } from "./tankFrame";
-import { both, type Drawing, type TankKit } from "./tankKit";
+import { both, type Drawing } from "./hullDrawing";
+import type { TankKit } from "./tankKit";
 
 /** The highest of the roof, in the turret's own frame: the top of the collider. */
 const ROOF = CONFIG.vehicles.tank.hull.height - TURRET_Y;

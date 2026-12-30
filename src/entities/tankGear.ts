@@ -18,7 +18,8 @@
  * Never: drives anything; reads a vehicle.
  */
 import { END_Z, TRACK_X, WHEEL_REACH } from "./tankFrame";
-import { type Drawing, type TankKit } from "./tankKit";
+import type { Drawing } from "./hullDrawing";
+import type { TankKit } from "./tankKit";
 import { plateOf, turned, type TurnedPoint } from "./platework";
 import { beltPart, trackLoop, type LinkBox } from "./trackLoop";
 import type { Point3 } from "./facet";

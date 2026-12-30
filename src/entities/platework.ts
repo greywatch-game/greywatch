@@ -1,7 +1,8 @@
 /**
- * platework.ts — Two more faceted primitives beside `facet.ts`', for a vehicle:
- * a part TURNED on a lathe (`turned`: a dished road wheel, a ventilator's dome)
- * and a plate of armour given as its CORNERS (`plateOf`).
+ * platework.ts — Three more faceted primitives beside `facet.ts`', for a vehicle:
+ * a part TURNED on a lathe (`turned`: a dished road wheel, a ventilator's dome), an
+ * oval SHELL (`ductOf`: an engine's cowling, with the hole in its front) and a plate
+ * of armour given as its CORNERS (`plateOf`).
  * Owns: no mesh and no scene. Each returns a `Part` on a `GeometryBuffer`, as
  * `facet.ts`' do and on the same terms: a vertex set a face, flat normals, zero
  * uvs, every triangle wound by its face's own outward normal.
@@ -67,6 +68,51 @@ export function turned(name: string, section: readonly TurnedPoint[], tess: numb
       const corners = r0 < 1e-6 ? [ring[0], ring[2], ring[3]] : r1 < 1e-6 ? [ring[0], ring[1], ring[2]] : ring;
       const up = (a1 - a0) / len;
       out.face(corners, at((r0 - r1) / len, Math.cos(mid) * up, Math.sin(mid) * up));
+    }
+  }
+  return out.part(name);
+}
+
+/** One oval of a shell lying along Z: its middle, how wide and high it is, and how square (2 is an ellipse, more a rounded box). */
+export interface DuctRing {
+  readonly z: number;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly square?: number;
+}
+
+/**
+ * A shell through `rings`, `sides` flats round. They are walked as `turned`'s
+ * section is: forward along the outside, in over a lip, and back down the inside,
+ * which is what says which side of each step is out — so one shell may be a cowling
+ * and the throat of its own intake. It is not closed at either end.
+ */
+export function ductOf(name: string, rings: readonly DuctRing[], sides: number): Part {
+  const out = new Facets();
+  const loops = rings.map((r) => {
+    const p = 2 / (r.square ?? 2);
+    return Array.from({ length: sides }, (_, i) => {
+      const a = ((i + 0.5) / sides) * Math.PI * 2;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      return new Vector3(r.x + (Math.sign(c) * Math.abs(c) ** p * r.w) / 2, r.y + (Math.sign(s) * Math.abs(s) ** p * r.h) / 2, r.z);
+    });
+  });
+  for (let i = 0; i + 1 < rings.length; i++) {
+    const [a, b] = [rings[i], rings[i + 1]];
+    for (let k = 0; k < sides; k++) {
+      const j = (k + 1) % sides;
+      const quad = [loops[i][k], loops[i][j], loops[i + 1][j], loops[i + 1][k]];
+      const n = Vector3.Cross(quad[2].subtract(quad[0]), quad[3].subtract(quad[1]));
+      if (n.lengthSquared() < 1e-14) continue;
+      n.normalize();
+      // Out from the middle on the way forward, ahead where the shell draws in.
+      const mid = ((k + 1) / sides) * Math.PI * 2;
+      const shrink = Math.abs(Math.cos(mid)) * (a.w - b.w) + Math.abs(Math.sin(mid)) * (a.h - b.h);
+      const side = new Vector3(Math.cos(mid) * (b.z - a.z), Math.sin(mid) * (b.z - a.z), shrink / 2);
+      if (Vector3.Dot(n, side) < 0) n.scaleInPlace(-1);
+      out.face(quad, n);
     }
   }
   return out.part(name);

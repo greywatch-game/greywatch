@@ -234,7 +234,8 @@ bolts, rails, hinges, latches, the belt's clamps and horns — which is gone bef
 bolt is a pixel (`DETAIL`, `CONFIG.graphics.culling.hullDetail`). So a part that only
 reads up close belongs in the fine call, and nothing the silhouette needs may. The
 list is DATA on the model, never a branch on the kind, and `segmentOf` refuses a name
-no call made. The truck's is its weapon station's yoke and the helicopter has none.
+no call made. The truck's is its weapon station's yoke, and the helicopter's what is
+bolted on its skids, its body and its rotor.
 
 **The tracks are a belt of whole links, and every wheel under them turns.** A belt
 climbs from the end road wheels to an idler and a sprocket that both stand clear of
@@ -402,113 +403,71 @@ collider, the muzzle, the mount or the gunner's eye — the sensor head was draw
 round `mgSight` rather than the eye moved to it, on the GUN so the lens and the
 eye in front of it elevate together, and its bezels stand 8 cm short of it.
 
-### The HELICOPTER is a GUNSHIP, and the DOORWAY was what was wrong with it
+### The HELICOPTER is an AH-1Z Viper at 0.79 of its size
 
-`entities/HeliModel.ts` is the same accounting a third time — **twelve segments,
-eight of which move** (two for the two discs, two for the chin turret, four
-for the two whips) — and it was a light utility hull with a small remote station let
-into the port sill until the thing that was wrong with it turned out to be the
-truck's own lesson, misapplied.
+`entities/HeliModel.ts` is the rig — thirteen segments for forty-four thousand
+vertices, nine of them moving (three for the two rotors, the chin gun's housing and
+its barrels, two links a whip) and three dropping at range — and the drawing hung off it
+is three files, `heliHull.ts`, `heliPower.ts` and `heliArms.ts`, in the paints and
+through the sections of `heliKit.ts`.
 
-**A doorway with a gun in it is a promise of a man however remote the mount
-is.** The station was built to the letter of the rule the pickup's pintle broke:
-a cradle, a shield and an optic head, no grips and nowhere to stand. It did not
-matter, because the part a player reads is not the mount — it is the OPENING. An
-aperture in the side of an aircraft at chest height with a weapon on its lip is
-a shape whose only filler is somebody leaning out of it, and the game has
-nobody to put there. The truck fixed the same absence by CLOSING the body; a
-helicopter with a cabin cannot be closed without becoming a box with no way in.
+**Its proportions come off a scale drawing, checked against a walk-round of one
+aircraft.** The real one is 14.1 m from its nose to its fin, which at 0.79 is the
+11.4 m the collider already was; so every length is the drawing's by 0.79, and a
+height the same and 0.17 m more, because it stands tall on its skids for the gun
+under it to swing. What was wrong before was where things stood and not how many there
+were: the mast in the middle where the real one is 37% of the way back, the roof
+0.2 m too high for the length, the skids 40% too wide apart, a fuselage 1.44 m across
+where one that seats a man behind a man is 0.84 with a fairing of 1.05 round its foot, and the
+tail rotor on the starboard side of a fin that carries it
+to PORT.
 
-An attack helicopter has no cabin to close. The fuselage is 1.44 m across
-against the utility version's 2.32 — two seats and no more — the crew sit one
-behind the other under a stepped canopy too dark to resolve anything through,
-and **the gun is a TURRET under the nose**, which is a fitting rather than a
-station and needs nobody in any reading of it. `Vehicle.aimMg` did not move a
-line to follow it down there: the bearing is held in the world exactly as it was
-on the sill, and the second seat is the same second seat.
+**The rotor is the one thing not to that scale**, at 0.71: its radius is
+`drive.collideRadius`, 5.2 m, which is the gaps in a town. It is a tenth short of
+what the airframe asks; drawn at the airframe's scale it would not fit the streets that
+are laid out for it.
 
-Four things fell out of it and one of them is a bug that predates the redesign:
+**A shape that needs a man at it is a shape with nobody at it**, since this game has
+no body to put there. So there is no door gun and no open door, the canopy is too dark
+to make anybody out through, and the gun is a TURRET. What says that dark shape is
+glass is its FRAME, in the skin's own colour, and a few bars of sky lying across the
+upright panes. A bar that crossed a bend in the glass came out as splinters, so none
+does.
 
-- **The gun clears its own airframe at nearly every bearing**, where the sill
-  gun swept its barrel through the cabin it was bolted to at every bearing to
-  starboard. A chin turret hangs BELOW everything, so a full traverse aft passes
-  the barrel under the belly in clear air.
-- **The tightest number in the file is measured against the GROUND**, which
-  neither other kind's is. The trunnion is 60 cm over the pad and `MG_REACH`
-  puts the muzzle 70 cm out from it, so at `mg.pitchMin` the muzzle measures
-  7.4 cm over a pad the skids put at 0 — and it has to clear, because a bot
-  gunner will lay this gun at full depression on a PARKED aircraft and a muzzle
-  under the pad is a round spawned inside the terrain.
-- **The nose has a CHIN because of `mg.pitchMax`.** Elevating while traversed
-  aft swings the muzzle up and back to y 0.904 at z 4.120 — measured — so the
-  underside forward of z 3.80 is stepped up 20 cm to 0.95 and the barrel passes
-  4.6 cm under it. At the belly's own 0.75 the gun drives through its own nose
-  at every aft bearing above about twelve degrees.
-- **The aerial was inside the rotor disc, and had been since the kind
-  existed.** The utility version stood a 1.15 m whip on the boom whose tip
-  reached 3.15 against a blade path at 3.06 — six centimetres through it, four
-  times a revolution. It is two short whips now, 0.66 m and 0.5 m, the long
-  one's tip measured at 2.95, and the disc is what bounds them. The same
-  clearance is what sets the fin's leading edge and the tail rotor's height:
-  the fin crosses the blade line 24 cm outside the tip,
-  and a tail rotor any higher or any further forward puts its own upper tip
-  inside the main disc's radius.
+**The gun turns all the way round, which the real one does not, and that is the one
+place the drawing leaves the aircraft.** On a Viper the housing is faired into the
+belly behind it and the gun has a stop either side. Here a gunner may fire aft, so:
 
-**The stub wings OVERHANG the collider by 40 cm a side, by decision — the
-second exception after the rotor disc.** Nothing drawn on a vehicle may promise
-mass outside its box, and the wing kept that rule until it was photographed:
-tips on the box's face read as stubs. Of the two ways out, widening the box
-would make the helicopter ~30% easier to hit from ahead, behind and above for
-the sake of a thin wing, where the overhang costs only that a round through the
-outer 40 cm of a wing, or the Sidewinder under its tip, flies on. So the tip is
-`hull.width / 2` plus `WING_OVERHANG` and nothing else goes out past the box;
-the pod — the store a player aims at — stays inside it. What fills the wing out
-besides its span is the DEPTH of what hangs under it.
+- the housing hangs clear under the nose, 0.4 m ahead of the real one's place, and
+  the belly behind it is cut up to 0.98 m for the barrels laid aft and high (they
+  reach 0.96 at 0.63 m from the trunnion);
+- the barrels are 0.7 m from the trunnion to the muzzle and no more, because the PAD
+  is what they must clear: at `mg.pitchMin` the muzzle is 7.4 cm over the ground a
+  parked aircraft stands on, a bot will lay it there, and a muzzle in the ground is a
+  round spawned in it;
+- they come out of a drum flush with the housing's face that climbs with them. A slot
+  for them to climb in is a black gap from every bearing, and the housing read as two
+  slabs.
 
-**That depth is the one thing here that was photographed rather than reasoned
-about**, and it generalises: the 58 cm of wing that stands clear of a 1.44 m
-fuselage reads as nothing at all, from any bearing, because a wing that short is
-inside its own body's silhouette from every angle a player is at. The first version hung the pod against the underside
-and it came back as a tank strapped to the flank. `WING_DROP` is the fix —
-wing, gap, pylon, store hanging under it — and the aircraft gains the silhouette
-the span could not buy. Two smaller lessons came out of the same browser: `ord`
-at #3f4038 read as more running gear rather than as stores against the skids'
-own #2b2a26, which is a colour bought for the one thing on this machine a
-player is meant to FIND and spent on nothing; and a 1 m avionics door beside the gunner's quarter pane merged with it
-into a single black mass down the whole forward fuselage, which is the opposite
-of what a panel is for.
+**The two wings do not carry the same thing**, as one is loaded: nineteen rockets to
+starboard, four missiles to port, an empty rack inside each, and a missile under each
+tip. **A wing's tip OVERHANGS the collider by 40 cm, by decision** (`WING_OVERHANG`),
+and nothing else of the airframe but the end of the tail's skid does. A box wide
+enough for it would make the aircraft a third easier to hit from ahead, behind and
+above for the sake of a thin wing; the overhang costs only that a round through the
+last of a wing flies on. The pod and the rack, which are what a player aims at, are
+inside.
 
-**Neither the collider nor the three numbers the physics reads off the drawing
-moved.** `gauge`, `contactReach` and `wheelReach` are the utility version's to
-the centimetre because the skids are where they were, and
-`CONFIG.vehicles.heli.hull` is what the model is built to — the box a round
-stops on is the box it always was. The one palette role that changed is `stow`
-becoming `ord`: a gunship carries ordnance where a taxi carries cargo, and a
-rolled net on the floor of an aircraft with no floor was a colour spent on
-nothing. **The inert `turret` node now draws nothing at all**, which is where
-the nineteenth mesh went — `spec.gun` is null so that node is a permanent local
-zero, the barbette welded to the airframe is therefore drawn in the body segment
-where it is free, and the node survives only because `mgMount` must have the
-same parent it has on a tank.
+**What stands under the disc ends at 3.0 m, and the blades turn at 3.25** — the
+aerials among it, of which there are two on the boom so that a parked aircraft is not
+a statue: a pair of different lengths answering at different rates reads as springs. A
+ring drawn at the blades' tips was tried and is a black hoop, since the ink draws a
+line wherever depth steps; the pale tips do its work.
 
-**It is drawn off the AH-1Z Viper, and only the DRAWING moved.** Everything the
-aircraft does was already the Viper's — tandem crew, four blades, a starboard
-tail rotor, skids, a three-barrelled chin gun, stub wings with a pod and a tip
-missile — and it was drawn as dark boxes on a square pipe. So every station the
-physics, the gun or the disc reads is where it was, and the Viper is laid over
-them at about seven tenths of its size. The fuselage, the canopy, the doghouse
-and the keel are LOFTS through chamfered sections (`facet.ts`'s `loftAlongZ`,
-whose rings may be cut differently above and below — a rounded belly under
-square shoulders), which is what retired the staircase the box version needed
-from nose to tail. Three things the browser taught on the way: a sensor ball
-narrower than the nose it sits on is only the nose's blunt end, so the nose
-tapers IN to meet a ball wider than itself; glazing reads as glazing only by its
-FRAME — four dark lofts with no bows were one black shape at any range; and the
-arched skid cross tubes rise to the belly over their own station, which is 18 cm
-higher aft than forward. The second whip is the only mesh the Viper bought, and
-it was bought for MOVING: two masts of different lengths answer at different
-rates, which is what reads as springs rather than as one animation — and it is
-what keeps a parked aircraft with its rotor stopped from being a statue.
+**Its dirt climbs 1.2 m and not the tank's 2.5** (`SOIL`, `segmentOf`'s `kit`). The
+map's dirt lies in patches a couple of metres across, and at the tank's height one of
+them was the whole nose: on Sarab the blue side's helicopter came at you sand-brown,
+which is the other side's colour.
 
 ## The hull LEANS, and it leans TWICE
 
@@ -1299,6 +1258,13 @@ collideRadius` along the hull's forward, signed by the direction of TRAVEL, so
 the sphere's leading edge is the hull's own nose. Measured: the nose now stops
 2 cm off the wall face, against 1.4 m inside it.
 
+**A rotor's is where its MAST is** (`drive.collideFore`, 1.45 m, which only the
+helicopter states and `heliKit.ts` stands the mast on). Its disc and its box are not
+about one point, and with the sphere led by the box's nose the blades reach 0.95 m
+into whatever the nose is flown up to. Measured flat out at a wall: the mast stops
+5.21–5.25 m from it, and the blades are 5.2. Going astern the sphere rides the tail
+end like any hull's.
+
 Three things about that offset, all of them load-bearing:
 
 - **It is world-space and the sweep does not rotate it**, so it is rebuilt every
@@ -1573,7 +1539,7 @@ branch count at nine instead of thirty:
 | the pedal linkage | `drive.steerRate`, through `steerTo` — including the LOOK steering below, which derives a pedal position and then goes through the ordinary linkage |
 | how far it may bank | `drive.tiltLimit` |
 | how fast the attitude answers | `drive.airTiltRate`, through `leanToGround` — the tank states 1.1 because nothing off the ground can change its attitude, the helicopter states 4.5 because its attitude IS the control |
-| the collision shape | `drive.collideRadius` = the ROTOR RADIUS, 5.2. So the narrowest gap it fits through is 10.4 m, and Sarab's seven-metre alleys are closed to it by the DRAWING rather than by a rule |
+| the collision shape | `drive.collideRadius` = the ROTOR RADIUS, 5.2, at the mast (`drive.collideFore`, the one number here of its own). So the narrowest gap it fits through is 10.4 m, and Sarab's seven-metre alleys are closed to it by the DRAWING rather than by a rule |
 | the skids' flex on touchdown | `flexHeave`, `flexSuspension` and `jolt`, unmodified |
 
 ### The nose follows the EYE, and A/D is the other axis of the cyclic
@@ -2434,11 +2400,11 @@ re-measurement elsewhere in this tree.** It must clear the 0.05 near plane
 against its own vehicle through the whole of `pitchMin`..`pitchMax`, and on a
 hull whose gun looks steeply down it must still be over the pad with the machine
 sitting on it — the same ground `MG_REACH` is measured against. On the gunship
-the second is the tight one and the figures are the model's own: the barbette is
-welded to the airframe and stands 0.26 forward of the trunnion, so `x` at -0.32
-passes 0.08 clear of its half-width at `pitchMax` and the corner it goes by is 58
-degrees off the sight line; at `pitchMin` the eye stands 0.460 over a pad the
-skids put at 0, beside a muzzle at 0.074.
+the second is the tight one and the figures are the model's own: `x` at -0.38 is
+0.1 m outside the housing it turns with, and 0.15 m from the nearest of the airframe
+at any lay; at `pitchMin` the eye stands 0.460 over a pad the skids put at 0, beside a
+muzzle at 0.074. Looking steeply up and AHEAD, the foot of the sensor ball is in the
+corner of the picture and off the reticle, which is why the eye is that far out.
 
 **Nothing on the wire moved.** A gunner's own gun is laid LOCALLY even in a
 match — `gunFor` answers with `this.gunOrder` and `remoteGunFor` carves the same

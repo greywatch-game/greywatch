@@ -5226,14 +5226,15 @@ header).
 **A colour may be a coat OF something, and that is the whole of a vehicle's paint**
 (`HullPaint`): a `kind` lays that surface's painted marks on it and lets the map's
 dirt climb it, `worn` finds its arrises ("The paintwork"), and a colour that says
-neither is a flat fill, which is what the truck's and the helicopter's say. The
+neither is a flat fill, which is what the truck's say. The
 bodies' eight storage arrays are the ceiling and a hull had two standing empty, so it
 is packed: `uv2.x` is the colour, the kind and the drive in one word, `uv` and
 `uv2.y` the three distances to a worn edge, `color.z` how deep it stands in the dirt.
 The variant says `CEL_HULL`, and four things are the hull's own
 (`CONFIG.graphics.paintwork.hull`): its worn edge is a fixed centimetre or so and not
 a share of the distance, its marks last twice as far, its dirt is laid where the
-pixel is on the PART (in world space it crawls over a moving hull), and plate of kind
+pixel is on the PART (in world space it crawls over a moving hull) and climbs as high
+as its model says (`soil`, or less for one that only stands in it), and plate of kind
 `armour` is CAMOUFLAGED — two tones of its own colour, cut as hard as a band of light.
 
 **Two kinds of part move without a joint** (`HullDrive`, `docs/vehicles.md`): a
@@ -5275,8 +5276,8 @@ census row of an armour map that frames none.
 **A far hull draws its REDUCED set: the detail tier** (`BABYLON_EXIT.md`
 X4.2c, `PERF_PLAN.md` A3). Each model names the `segment` calls that drop at
 range — its `DETAIL` list: what is bolted on the tank's hull, turret and running
-gear and its cupola gun's ring, the truck's weapon-station yoke, nothing of
-the helicopter's — and `segmentOf` flags every
+gear and its cupola gun's ring, the truck's weapon-station yoke, what is bolted on
+the helicopter's skids, body and rotor — and `segmentOf` flags every
 segment those calls make (`HullKitSegment.detail`). The question is asked
 ONCE a hull, of a whole-hull MEASURE this step added for it and nothing else:
 one sphere a kit, the bounding sphere of its every vertex at rest in the root
