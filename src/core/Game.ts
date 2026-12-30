@@ -6239,8 +6239,8 @@ export class Game {
    * the ROUND's bodies are what the grass bends round — the pushers the last
    * world frame filled, held with the world in the page's own match and
    * refilled by `updateRoundBehind` in a server's — so the bodies and hulls are
-   * drawn and cast by the round's own draws. No player: no blob shadows and no
-   * carried lamp are placed (the lamp stays where it was).
+   * drawn and cast by the round's own draws. No player: no carried lamp is
+   * placed (it stays where it was).
    */
   private updateViewer(dt: number): void {
     const viewer = this.viewer;
@@ -9353,9 +9353,9 @@ export class Game {
    * Everything `updateCameraAndLighting` does for a body on foot, minus the two
    * things a driver has neither of: the aim assist (the turret is the assist —
    * a rotation added on top of an angle the gun is still walking toward would
-   * be an assist the gun cannot follow) and the blob shadow and carried lamp,
-   * which `updateSceneForCamera` gates on a `player` and is therefore passed
-   * null for.
+   * be an assist the gun cannot follow) and the carried lamp, which
+   * `updateSceneForCamera` gates on a `player` and is therefore passed null
+   * for. Every OTHER body still owes its blob shadow, moved under it.
    */
   private frameVehicleCamera(dt: number, tank: Vehicle): void {
     // Asked AGAIN rather than carried over from `updateDriver`, and for this
@@ -11702,16 +11702,8 @@ export class Game {
       this.aimBench(cue.yaw, cue.pitch);
       this.shadowFocus.copyFrom(this.benchLook);
     }
-    // The tail a played frame runs, with no body of the player's in it: the
-    // blobs are placed here because `updateSceneForCamera` places them only
-    // for a player it is handed, and handing it this one would hang the
+    // The tail a played frame runs, handed no player: this one would hang the
     // carried lamp over a body nobody is standing in.
-    this.shadows.updateBlobs(
-      this.player,
-      this.mapBodies(),
-      this.cameraSys.camera.position,
-      this.player.floorY,
-    );
     this.updateSceneForCamera(dt, this.shadowFocus, null, this.pushers);
     this.prof.end(P.camera);
     this.prof.begin(P.zones);
@@ -11980,9 +11972,11 @@ export class Game {
    * and audio agreeing about where the eye is.
    *
    * The order here is the load-bearing part of the sequence above and must not
-   * be rearranged. `player` is null in those: it gates exactly the two
-   * steps that need a body — blob shadows and the carried shoulder lamp — and
-   * gating them in place is what keeps every caller on one ordering.
+   * be rearranged. `player` is null in those: it gates exactly the one step
+   * that needs a body — the carried shoulder lamp — and gating it in place is
+   * what keeps every caller on one ordering. **The blob shadows are never
+   * gated on it**: they are every body's, and a tail that skips them leaves
+   * each disc lying where its soldier last stood.
    *
    * The shader's own eye is deliberately NOT here. It is the one thing in this
    * list a state that simulates nothing still owes, so `tick` pushes it for
@@ -12013,14 +12007,12 @@ export class Game {
       bodies,
       this.vehicles.hulls,
     );
-    if (player) {
-      this.shadows.updateBlobs(
-        player,
-        this.mapBodies(),
-        this.cameraSys.camera.position,
-        player.floorY,
-      );
-    }
+    this.shadows.updateBlobs(
+      this.player,
+      this.mapBodies(),
+      this.cameraSys.camera.position,
+      this.driving ? null : this.player.floorY,
+    );
     if (player) {
       const lc = CONFIG.lighting;
       // The map decides whether the player carries a lamp at all. A carried

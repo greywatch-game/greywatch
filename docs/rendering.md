@@ -2303,6 +2303,11 @@ analytic now and the field survives it: two callers re-deriving the floor are tw
 opinions about where it is, however cheap each one is. Anything wanting the floor
 under the player reads that field rather than probing again.
 
+**Every camera tail places every body's blob, a driver's included**
+(`Game.updateSceneForCamera`): a tail that skips them leaves each disc lying where its
+soldier last stood. Only a body that is DRAWN has one (`rig.enabled`), so a crewman in a
+hull and a body past the draw distance have none, and nor does a player in a hull.
+
 ### The shadow rungs: one setting, five maps
 
 **`Shadows` is one setting over all five shadow maps** — the moon's world map

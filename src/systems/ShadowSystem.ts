@@ -88,6 +88,7 @@ import { CONFIG } from "../config";
 import { BLOB, Fade, fadeKit, type FadeKit } from "../entities/fades";
 import { createDisc } from "../geometry/primitives";
 import { Matrix, Vector3, type Vector3Like } from "../math";
+import type { ShadowBody } from "../core/proxyBoxes";
 import type { OwnTexture } from "../render/HostBindGroup";
 import { type MadeTexture, newCanvas, SAMPLING, type TextureMaker } from "../render/TextureMaker";
 import {
@@ -712,16 +713,22 @@ export class ShadowSystem {
    * "where is the floor under this body" is two answers, and a blob under the
    * feet is exactly where the shadow has to be.
    *
+   * Null is a player with no floor to mark, which is one inside a hull.
+   *
+   * **Only a body that is DRAWN is marked** (`rig.enabled`, the bodies' shadow
+   * map's own test): a crewman is alive at his hull's position and hidden, and
+   * a disc for him would hang in the air under a helicopter.
+   *
    * Blobs fade out toward the fog wall.
    */
   updateBlobs(
     player: Combatant,
-    bots: readonly Combatant[],
+    bots: readonly (Combatant & ShadowBody)[],
     camPos: Vector3Like,
-    playerGroundY: number,
+    playerGroundY: number | null,
   ): void {
     this.updateBlob(player, camPos, playerGroundY);
-    for (const bot of bots) this.updateBlob(bot, camPos, bot.position.y);
+    for (const bot of bots) this.updateBlob(bot, camPos, bot.rig.enabled ? bot.position.y : null);
   }
 
   /**
@@ -734,8 +741,12 @@ export class ShadowSystem {
     for (const blob of this.blobFades) blob.node.visible = false;
   }
 
-  private updateBlob(cbt: Combatant, camPos: Vector3Like, groundY: number): void {
+  private updateBlob(cbt: Combatant, camPos: Vector3Like, groundY: number | null): void {
     const blob = this.blobFor(cbt);
+    if (groundY === null) {
+      blob.node.visible = false;
+      return;
+    }
     // A dead combatant normally has no shadow, and for the 0.9 s the collapse
     // tween takes that was never visible enough to matter. A ragdoll lies
     // there for six seconds, and a body with nothing under it reads as a
