@@ -116,6 +116,7 @@ import {
   type ControlPoint,
   type SpawnPick,
 } from "../systems/ConquestSystem";
+import { SpawnGround } from "../systems/SpawnGround";
 import { GlassSystem } from "../systems/GlassSystem";
 import { RoundRandom, UNDRAWN } from "../systems/RoundRandom";
 import { GrenadeSystem } from "../systems/GrenadeSystem";
@@ -347,6 +348,12 @@ export class SimCore {
   readonly crew: VehicleCrew;
 
   /**
+   * Where round a flag a body comes back in. Built with the round's world and
+   * asked by `spawnPointFor` alone.
+   */
+  readonly spawnGround: SpawnGround;
+
+  /**
    * Rockets in the air and mines on the ground. Here for the reason the
    * grenades are: where a rocket goes and what it kills is a rule.
    *
@@ -499,6 +506,11 @@ export class SimCore {
       fireShell: (tank, by) => this.resolveShell(tank, by),
       fireMg: (tank, by) => this.resolveMg(tank, by),
     }, this.random);
+    this.spawnGround = new SpawnGround({
+      hostiles: (team) => this.battle.hittablesAgainst(team),
+      hulls: () => this.vehicles.hulls,
+      visible: (from, to, skip) => this.battle.losBetween(from, to, skip),
+    });
     this.hullRules = {
       ledger: this.ledger,
       combat: this.combat,
@@ -690,6 +702,7 @@ export class SimCore {
       player.leash.setMap(this.map.size, this.map.margin);
     }
     this.conquest.start(this.map);
+    this.spawnGround.build(this.map);
     // **Everybody is put back on their feet before the fleet under them is
     // thrown away**, which is `Game.teardownMap`'s own first line — "the seat,
     // because the hull it belongs to is about to stop existing" — arriving on
@@ -1245,6 +1258,7 @@ export class SimCore {
     this.battle.onBotStepped = (bot) =>
       emitSlot(this.events, EV.botStep, this.tick, this.battle.bots.indexOf(bot));
     this.battle.spawnPointFor = (bot) => this.spawnPointFor(bot.team);
+    this.battle.musterPoint = (team) => this.conquest.spawnFor(team)?.pos ?? null;
     this.battle.planSquads = (team, centroids, previous) =>
       this.conquest.planSquads(team, centroids, previous);
     this.battle.zoneFor = (bot) => this.conquest.zoneFor(bot);
@@ -2397,10 +2411,11 @@ export class SimCore {
   /**
    * Where a combatant of `team` deploys.
    *
-   * The spawn pick, including the scatter (`scatterSpawn`) — a whole squad
-   * landing on one point is as bad for people as for bots. The core decides
-   * where people appear and tells them (`spawned`), offline as in a match, so
-   * there is nothing for a page to reproduce.
+   * Two questions: WHICH spawn, and where in it. A flag's is an area with
+   * enemies looking at some of it (`SpawnGround`), a home one a point with a
+   * scatter (`scatterSpawn`), so a squad does not land on itself at either.
+   * The core decides where people appear and tells them (`spawned`), offline
+   * as in a match, so there is nothing for a page to reproduce.
    *
    * `requested` is a person's pick off their deploy screen, and it is the only
    * thing here a client has any say in. It is not trusted: `deployAt` answers
@@ -2418,7 +2433,12 @@ export class SimCore {
     const pick =
       (requested != null ? this.conquest.deployAt(team, requested) : null) ??
       this.conquest.spawnFor(team);
-    return pick ? scatterSpawn(pick, this.conquest.spawnRand) : null;
+    if (!pick) return null;
+    const rand = this.conquest.spawnRand;
+    const area = pick.controlPoint
+      ? this.spawnGround.pick(pick.controlPoint, team, rand)
+      : null;
+    return area ?? scatterSpawn(pick, rand);
   }
 }
 

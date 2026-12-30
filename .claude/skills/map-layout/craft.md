@@ -111,12 +111,14 @@ before any building so nothing is built on it; home spawns on the village side
 of the gatehouse barricades, off the road through the arch. A blocking scatter
 prop is held off flags and spawns by `MapBuilder.keepClear`.
 
-**A flag's spawn is a balance lever as strong as the flag.** It is where
-every reinforcement for the NEXT flag starts, so moving one 11 m away from
-the contested middle took Greyfen's re-lay from 18-18 to 26-10 on nav
-distances that were all within 6 m of the old map's. Keep each spawn on the
-side of its flag that faces the fight it feeds, and when re-laying, start
-from the OLD spawns' bearings rather than from a fresh guess.
+**The ground round a flag is where every reinforcement for the NEXT flag
+starts**, so it is a balance lever as strong as the flag. A body comes back
+anywhere within 35 m of the flag that no enemy can see
+(`systems/SpawnGround.ts`); the layout's own spawn point is only what the
+deploy map marks and the fallback. So give every flag walkable, dry ground
+with cover on it on the side that faces the fight it feeds: a flag ringed by
+open field, water or buildings nobody can enter has nowhere to hide its
+reinforcements. `npm run corecheck` fails under 500 spots at any flag.
 
 **Read the sim per FLAG, not per round.** Batches of twelve on identical
 files swing from 9-3 to 1-11; each flag's share of the round held by each

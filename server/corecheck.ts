@@ -47,6 +47,10 @@
  * predicted hull, the offline page's included — and the shell asked between the
  * step and the next report leaves the reported pose's muzzle.
  *
+ * Where a body comes back in at a flag is checked twice: `flagGround` asks
+ * every map whether each flag has ground to give, and `flagSpawns` asks the
+ * person's own deploy, then puts an enemy on the flag.
+ *
  * And `crashCalibration` (`sarab/crash`, FINDINGS.md 60), on botless Sarab:
  * scripted flights of the person's helicopter — hard, firm, under the
  * threshold, gentle, a late flare, a landing at speed, a low cruise with a
@@ -113,7 +117,7 @@ import { Connection } from "../src/net/Connection";
 import { LocalMatch } from "../src/net/LocalMatch";
 import type { Advanced } from "../src/net/localWire";
 import type { Bot } from "../src/entities/Bot";
-import type { Team } from "../src/entities/Combatant";
+import type { Combatant, Team } from "../src/entities/Combatant";
 import type { DriveInput, Vehicle } from "../src/entities/Vehicle";
 import { DRIVER, GUNNER, type CrewSeat } from "../src/entities/hullSeats";
 import { DEFAULT_WEAPON, PRIMARY_SLOT, weaponSetup } from "../src/entities/weapons";
@@ -122,8 +126,10 @@ import { DEFAULT_THROWABLE, throwableCarried } from "../src/entities/throwables"
 import { perTeamOf } from "../src/world/layout";
 import { crushSweep, type HullRules } from "../src/systems/hullRules";
 import type { ControlPoint } from "../src/systems/ConquestSystem";
+import { SpawnGround } from "../src/systems/SpawnGround";
 import { MAPS, type MapDef } from "../src/world/maps";
 import type { MapCollision } from "../src/world/collision";
+import { mulberry32 } from "../src/world/rng";
 import type { Heightfield } from "../src/world/layout";
 import { SimCore, type RoundSpec, type SimCoreOptions } from "../src/sim/SimCore";
 import type { KitCommand } from "../src/sim/commands";
@@ -140,7 +146,7 @@ import { Match, type PeerHandlers, type PeerTransport, type RoundChoice } from "
 import { FightHash } from "../src/bench/fightHash";
 import { claimedDir } from "./claimGates";
 import { serveLocalMatch } from "./localMatch";
-import { loadSimWorld } from "./world";
+import { buildServerWorld, loadSimWorld } from "./world";
 
 const SEED = 777;
 const DT = 1 / TICK_HZ;
@@ -1002,6 +1008,135 @@ async function coldharbour(h: Host, c: Checks): Promise<void> {
       );
     }
   }
+}
+
+/**
+ * Where a body comes back in at a flag (`SpawnGround`), on every map in the
+ * tree: the ground each flag offers is somewhere a body can stand and walk to
+ * the flag from, outside every ring and out of the water, and there is enough
+ * of it that nobody can aim at where the next one appears.
+ */
+async function flagGround(c: Checks): Promise<void> {
+  const area = CONFIG.conquest.spawnArea;
+  await Promise.all(
+    MAPS.map(async (def) => {
+      const m = await buildServerWorld(def);
+      const ground = new SpawnGround({ hostiles: () => [], hulls: () => [], visible: () => false });
+      ground.build(m);
+      const rand = mulberry32(SEED);
+      const out = new Vector3();
+      const bad: string[] = [];
+      let least = Infinity;
+      let walled = 0;
+      for (const cp of m.controlPoints) {
+        least = Math.min(least, ground.count(cp.id));
+        const seen = new Set<string>();
+        for (let i = 0; i < 300; i++) {
+          const to = ground.pick(cp.id, 0, rand);
+          if (!to) {
+            bad.push(`${cp.id} gave nothing`);
+            break;
+          }
+          const at = to.pos;
+          seen.add(`${at.x},${at.z}`);
+          const s = m.nav.surfaceAt(at.x, at.y, at.z);
+          const wet = m.water.some(
+            (w) => Math.abs(at.x - w.x) < w.width / 2 && Math.abs(at.z - w.z) < w.depth / 2 &&
+              at.y < (w.y ?? CONFIG.water.surfaceY),
+          );
+          if (Math.hypot(at.x - cp.pos.x, at.z - cp.pos.z) > area.radius) bad.push(`${cp.id} too far`);
+          if (m.controlPoints.some((p) => Math.hypot(at.x - p.pos.x, at.z - p.pos.z) <= p.radius)) bad.push(`${cp.id} in a ring`);
+          if (s < 0 || Math.abs(m.nav.heightOf(s) - at.y) > 0.01) bad.push(`${cp.id} not standable`);
+          if (!m.nav.reachable(m.nav.field(cp.id)!, at)) bad.push(`${cp.id} cut off`);
+          if (m.obstacles.resolve(at.x, at.y, at.z, CONFIG.player.radius, out)) bad.push(`${cp.id} in a wall`);
+          if (wet) bad.push(`${cp.id} in water`);
+          // An arm's length down its nose, level with the eye. A few look
+          // over a wall whose top is just there, up a slope, and that is a
+          // view; more than a few is bodies facing stone.
+          const eye = new Vector3(at.x, at.y + CONFIG.camera.eyeHeight, at.z);
+          const ahead = new Vector3(at.x + Math.sin(to.yaw) * 1.4, eye.y, at.z + Math.cos(to.yaw) * 1.4);
+          if (m.rays.blocked(eye, ahead)) walled++;
+        }
+        if (seen.size < 200) bad.push(`${cp.id} drew only ${seen.size} different spots in 300`);
+      }
+      c.that(
+        `${def.id}: every flag has ground to come back on, dry, clear and on foot from it (at least ${least} spots)`,
+        bad.length === 0 && least >= 500,
+        `${[...new Set(bad)].join(", ")}; least ${least}`,
+      );
+      c.that(
+        `${def.id}: a body comes back looking down its way to the flag, not at a wall (${walled} of ${300 * m.controlPoints.length} walled)`,
+        walled <= 3 * m.controlPoints.length,
+      );
+      m.dispose();
+    }),
+  );
+}
+
+/**
+ * The same through the person's own door, and what an enemy does to it. The
+ * core is an owner's (`hostHoldsRespawn`), so each death is followed by a
+ * deploy at once with no step between: nobody moves, and the flag stays ours.
+ */
+function flagSpawns(world: World, c: Checks): void {
+  const area = CONFIG.conquest.spawnArea;
+  const h = new CoreHost({ hostHoldsRespawn: true });
+  h.start(world);
+  h.step();
+  const flag = h.core.conquest.points[0];
+  flag.owner = PERSON_TEAM;
+  flag.meter = -1;
+  const index = map(h).spawns.findIndex((s) => s.controlPoint === flag.def.id);
+  const spots: Vec3[] = [];
+  for (let i = 0; i < 12; i++) {
+    const mark = h.log.events.length;
+    void h.deploy(index);
+    for (const e of since(h, mark)) if (e.type === "spawned" && e.slot === PERSON_SLOT) spots.push(e.pos);
+    h.player().takeDamage(h.player().health);
+    h.flush();
+  }
+  const off = spots.map((p) => Math.hypot(p[0] - flag.def.pos.x, p[2] - flag.def.pos.z));
+  c.that(
+    "flag spawn: twelve deploys to one flag, twelve places round it and none in its ring",
+    spots.length === 12 && new Set(spots.map((p) => `${p[0]},${p[2]}`)).size >= 11 &&
+      off.every((d) => d > flag.def.radius && d <= area.radius),
+    `${spots.length} spawned at ${off.map((d) => d.toFixed(1)).join(", ")} m`,
+  );
+
+  // An enemy standing on the flag: nobody comes back where they can see.
+  const m = map(h);
+  const eye = new Vector3(flag.def.pos.x, groundY(h, flag.def.pos.x, flag.def.pos.z) + CONFIG.camera.eyeHeight, flag.def.pos.z);
+  const foe = { armoured: false, position: new Vector3(eye.x, eye.y - CONFIG.camera.eyeHeight, eye.z), eyePos: eye } as unknown as Combatant;
+  let sees = (from: Vector3Like, to: Vector3Like) => !m.rays.blocked(from, to);
+  const ground = new SpawnGround({
+    hostiles: (team) => (team === PERSON_TEAM ? [foe] : []),
+    hulls: () => [],
+    visible: (from, to) => sees(from, to),
+  });
+  ground.build(m);
+  const rand = mulberry32(SEED);
+  let watched = 0;
+  for (let i = 0; i < 300; i++) {
+    const at = ground.pick(flag.def.id, PERSON_TEAM, rand)!.pos;
+    const head = new Vector3(at.x, at.y + CONFIG.camera.eyeHeight, at.z);
+    if (sees(eye, head) || Vector3.Distance(eye, head) < area.enemyClear) watched++;
+  }
+  c.that("flag spawn: an enemy on the flag sees none of 300 bodies come back", watched === 0, `${watched} in view`);
+
+  // …and one who sees everything still cannot keep a side from coming back:
+  // it gets the farthest of what was drawn.
+  sees = () => true;
+  let near = Infinity;
+  for (let i = 0; i < 300; i++) {
+    const at = ground.pick(flag.def.id, PERSON_TEAM, rand)?.pos;
+    near = Math.min(near, at ? Math.hypot(at.x - eye.x, at.z - eye.z) : 0);
+  }
+  c.that(
+    "flag spawn: ground watched everywhere still places a body, out at the edge",
+    near > area.radius * 0.8,
+    `nearest ${near.toFixed(1)} m`,
+  );
+  h.core.dispose();
 }
 
 /**
@@ -2750,6 +2885,9 @@ async function main(): Promise<void> {
       const checks = new Checks("greyfen/held");
       holdsRespawn(world, checks);
       for (const r of checks.results) report(checks.tag, r);
+      const spawns = new Checks("greyfen/spawns");
+      flagSpawns(world, spawns);
+      for (const r of spawns.results) report(spawns.tag, r);
       const owned = new Checks("greyfen/owned");
       const benchHex = await ownedMatch(world, owned);
       for (const r of owned.results) report(owned.tag, r);
@@ -2765,6 +2903,12 @@ async function main(): Promise<void> {
       reportedHull(world, checks);
       for (const r of checks.results) report(checks.tag, r);
     }
+  }
+
+  {
+    const checks = new Checks("spawn ground");
+    await flagGround(checks);
+    for (const r of checks.results) report(checks.tag, r);
   }
 
   // A person's helicopter, on the one map that has them in the corecheck's

@@ -169,6 +169,7 @@ const SIMULATIONS = [
   "src/entities/Player.ts",
   "src/entities/Momentum.ts",
   "src/systems/ConquestSystem.ts",
+  "src/systems/SpawnGround.ts",
   // Not a simulation but held as one: the raw Havok dialect every physics
   // client shares, whose whole point is that it is not Babylon.
   "src/systems/havok.ts",
