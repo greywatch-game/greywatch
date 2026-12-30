@@ -303,7 +303,8 @@ export const viewmodel = {
      * The spent magazine on a DRY reload: dropped, never handled. It leaves
      * the catch already moving at `eject` — the magazine's own spring against
      * the follower, and the flick of the wrist every dry reload is done with —
-     * slides `slide` out of the well along its own axis at `grip` of gravity,
+     * slides out of the well along its own axis (`slide`, or as far as the
+     * weapon's well is deep: `wellDepth`) at `grip` of gravity,
      * the well's friction still on it, and then FALLS, at 9.81 m/s² along the
      * WORLD's down converted into the weapon's frame each frame, so it drops
      * the way the ground says rather than the way the weapon happens to be

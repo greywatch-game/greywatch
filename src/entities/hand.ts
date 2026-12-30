@@ -48,8 +48,11 @@ export interface Hold {
    * `touch` of it lies on — the flat of the palm, or the first finger's hook.
    */
   readonly pose?: { readonly angles: HandAngles; readonly touch: "palm" | "hook" };
-  /** The thumb lies `forward` along the thing rather than round it. */
-  readonly thumb?: "wrap" | "forward";
+  /**
+   * The thumb lies `forward` along the thing rather than round it, or flat up the
+   * near `side` of one too deep to go round.
+   */
+  readonly thumb?: "wrap" | "forward" | "side";
   /** The way the thumb points, where it is not straight ahead. */
   readonly thumbAlong?: Triple;
 }

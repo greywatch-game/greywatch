@@ -515,15 +515,16 @@ export class ReloadGesture {
     // Off the catch already moving, out of the well at a fraction of g with
     // the well's friction still on it, and then free: carrying the speed it
     // left with, plus a shove, plus the world's gravity.
+    const slide = Math.max(s.slide, rig.magDepth);
     const a = Math.max(1e-3, inp.fall.length() * s.grip);
     const v0 = s.eject;
-    const t1 = (Math.sqrt(v0 * v0 + 2 * a * s.slide) - v0) / a;
+    const t1 = (Math.sqrt(v0 * v0 + 2 * a * slide) - v0) / a;
     if (tau < t1) {
       o.spentPos.copyFrom(rig.magDrop).scaleInPlace(v0 * tau + 0.5 * a * tau * tau);
       return;
     }
     const u = tau - t1;
-    o.spentPos.copyFrom(rig.magDrop).scaleInPlace(s.slide + (v0 + a * t1) * u);
+    o.spentPos.copyFrom(rig.magDrop).scaleInPlace(slide + (v0 + a * t1) * u);
     addXYZ(o.spentPos, s.shove, u);
     o.spentPos.addInPlace(this.c.copyFrom(inp.fall).scaleInPlace(0.5 * u * u));
     put(o.spentRot, s.spin, u);

@@ -1066,13 +1066,12 @@ src/
                         #   along the bore, bevelled profile slabs and
                         #   contoured lofts, its hardware and its magazine
                         #   black on every finish
-    CarbineModel.ts     # Bullpup burst carbine, a FAMAS drawn from photos
-                        #   in the rifle's design language — magazine behind
-                        #   the grip, the rail on top of the carry handle over
-                        #   an OPEN window, a scalloped handguard, a grenade-
-                        #   sleeve muzzle. The second model whose BORE is not
-                        #   y = 0: the barrel is screwed into the chamber the
-                        #   ejection port is cut in
+    CarbineModel.ts     # Bullpup burst carbine, a FAMAS F1 measured off a
+                        #   scale drawing and photographs — magazine behind
+                        #   the grip, a rail between the two walls of the carry
+                        #   handle over an OPEN window, a notched handguard, a
+                        #   folded bipod. Its BORE is not y = 0: the barrel is
+                        #   screwed into the chamber the ejection port is cut in
     SmgModel.ts         # The SMG, a SIG MPX drawn from photos in the
                         #   rifle's design language — AR flat-top, M-LOK
                         #   handguard to the hider, flared magwell ahead of

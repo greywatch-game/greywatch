@@ -491,7 +491,7 @@ export function handSolver(K, coarse) {
       this.angles.set(best.a, 0);
     }
 
-    /** The thumb: `forward` laid along `want`, or wrapped the other way round from the fingers. */
+    /** The thumb: `forward` or up the `side`, laid along `want`; or wrapped the other way round from the fingers. */
     thumb(style, want, over = 0) {
       const L = K.THUMB_LIMITS;
       const w = [dot(want, this.axes[0]) * (this.right ? 1 : -1), dot(want, this.axes[1]), dot(want, this.axes[2])];
@@ -514,24 +514,29 @@ export function handSolver(K, coarse) {
         const [root, d, l] = bones[last - J.thumb];
         // Round the thing and not beside it: out past its middle from the palm.
         if (style === "wrap") c += 40 * max(0, over - root[2] - d[2] * l * 0.6);
-        c += (style === "forward" ? 1.1 : 0.45) * (1 - dot(d, w));
+        c += (style === "wrap" ? 0.45 : 1.1) * (1 - dot(d, w));
         return c + (s < 0 ? 0.45 : 0.09) * s * s + 0.09 * r * r + 0.11 * (t - 0.1) ** 2 + 0.14 * (k - 0.2) ** 2 + 0.1 * (e - 0.3) ** 2
           // Its end bends about as far as its middle does, and not hard down over it.
           + 0.9 * max(0, e - 0.75) ** 2 + 0.5 * max(0, k + e - 1.15) ** 2;
       };
       let best = null;
+      let flat = null;
       // On a thing the hand goes round the back of (`over`), flat along its side is
       // at the end of the thumb's travel, with the thing itself between there and
       // everywhere else. Two thumbs along a pistol's frame are not that: started
       // from there, the support hand's drops off the gun.
-      const raises = style === "forward" && over ? [-0.7, -0.4, 0, 0.3, 0.55] : [-0.4, 0, 0.3, 0.55];
+      const raises = style !== "wrap" && over ? [-0.7, -0.4, 0, 0.3, 0.55] : [-0.4, 0, 0.3, 0.55];
       for (const s of [-0.1, 0.25, 0.6]) for (const r of raises) for (const t of [-0.1, 0.4]) for (const k of [0.1, 0.5]) {
         [s, r, t, k, k + 0.1].forEach((v, i) => (this.angles[ids[i]] = v));
         const c = cost();
+        if (style === "side" && r < -0.5 && (!flat || c < flat.c)) flat = { c, a: ids.map((id) => this.angles[id]) };
         if (!best || c < best[0].c || best.length < 5) {
           best = [...(best ?? []), { c, a: ids.map((id) => this.angles[id]) }].sort((x, y) => x.c - y.c).slice(0, 5);
         }
       }
+      // Up the side, that one is followed down whatever it starts at: a few
+      // millimetres into the thing, it is dearer than a thumb stood in the air.
+      if (flat) best.push(flat);
       let won = null;
       for (const { a } of best) {
         a.forEach((v, i) => (this.angles[ids[i]] = v));
