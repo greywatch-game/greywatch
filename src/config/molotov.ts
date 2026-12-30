@@ -119,17 +119,20 @@ export const molotov = {
   fires: 6,
 
   /**
-   * How the fire is DRAWN: `flames` of the world's one fire material
-   * (`FlameMaterial`, over `world/flame.ts`'s geometry) spread over the disc,
-   * each a fire in its own right and sized off `flameRadius`/`flameHeight`
-   * with a per-flame spread. Ten is what it took for the EDGE of the disc to
-   * read as burning — at seven, photographed from twenty metres, the patch
-   * was a cluster in the middle and the rim that decides where a player may
-   * walk was not drawn at all.
+   * How the fire is DRAWN (`systems/FirePatch.ts`): burning ground out to
+   * `fire.radius`, and flames standing on it in three bands — the `heart`, the
+   * `body` round it and the broken low line of the `rim`, which is what tells a
+   * player where they may walk. `from`/`to` are shares of the radius, `height`
+   * metres, each flame varied about it, and its width follows (`SLENDER`). The
+   * heart stands about as high as a standing eye and no higher, because a fire
+   * is no cover: the rays go through it.
    */
-  flames: 10,
-  flameRadius: 0.6,
-  flameHeight: 1.15,
+  flames: {
+    heart: { count: 8, from: 0.03, to: 0.3, height: 1.5 },
+    body: { count: 26, from: 0.32, to: 0.76, height: 1.2 },
+    rim: { count: 40, from: 0.8, to: 0.96, height: 0.7 },
+    embers: 14,
+  },
 
   /**
    * The ignition, as a share of the one blast in the game (`blastAt`'s

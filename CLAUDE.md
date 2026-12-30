@@ -479,7 +479,8 @@ molotov is the same pool, the same arc and the same ray** — thrown on the frag
 `throwSpeed`/`throwLift`/`gravity`, which the bots' measured band depends on —
 and it BREAKS on first contact into a FIRE: a second pool in `GrenadeSystem`
 that burns the thrower's target list on a tick, skips hulls, and is drawn by our
-`FlameDraw` on the world's one `FlameMaterial`. Three rules reach outside it.
+`FlameDraw` on the world's one `FlameMaterial`, as burning ground whose drawn
+edge IS the burn's (`systems/FirePatch.ts`). Three rules reach outside it.
 **A burn is `DamageKind` `"fire"`, which DROPS a body** — `RagdollSystem`'s test
 is "not a bullet or a burn". **A fire's held-open sound is keyed NEGATIVE**
 (`Game.fireSoundKey`), because `AmbienceSystem` spends 0 and up and an emitter's

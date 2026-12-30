@@ -219,6 +219,7 @@ export function buildSimWorld(
     // was already held back when the client's bake was taken — but the same
     // rule applies: a `GameMap` that disagrees with the client's about what
     // the map contains is a trap for whoever next writes something that does.
+    smokes: [],
     roads: roadNetwork(def.layout.placements).footprint,
     terrain,
     // Nothing to release: every structure above is plain arrays the collector

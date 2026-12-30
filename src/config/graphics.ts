@@ -126,32 +126,44 @@ export const graphics = {
    */
   flame: {
     fps: 12,
-    /** How far a tongue's tip writhes about its own axis. */
-    writhe: 0.13,
-    /** How far the tip leans downwind, along `CONFIG.wind.dir`. */
+    /** How far a flame's top leans downwind, along `CONFIG.wind.dir`. */
     lean: 0.12,
-    /** How far a tongue's tip stretches up at the top of a lick. */
-    lick: 0.22,
-    /**
-     * How far the last quarter of a tongue curls over — the HOOK a drawn
-     * flame's tip is finished with, turning slowly so the curl reads as a
-     * gesture rather than as a wobble.
-     */
-    hook: 0.12,
-    /** How much the noise eats the tongues (0 = clean cones, ~1 = shreds). */
-    ragged: 1.25,
-    /**
-     * How hard the silhouette is bitten toward the tip, so a tongue narrows to
-     * a brush POINT through the noise rather than ending on its polygon.
-     */
-    bite: 1.1,
-    /** How fast the eating climbs, in noise cells a second. */
-    climb: 2.6,
+    /** How far the draught bends a flame into an S at its top, in its half-widths. */
+    sway: 1.7,
+    /** How far the finer tear wanders along its edge, in the same. */
+    tear: 0.55,
+    /** How fast that draught climbs, in noise cells a second. */
+    climb: 1.9,
+    /** Tips each of a flame's two loops tears off a second. */
+    rate: 1.15,
     /**
      * `rise` and `drift` are shares of the height too; `radius` is metres, and
      * `stretch` is how far a spark is drawn out along its climb into a stroke.
      */
     embers: { rise: 2.0, rate: 0.55, drift: 0.22, radius: 0.016, stretch: 2.6 },
+  },
+  /**
+   * The smoke over a fire while it burns (`systems/FireSmoke.ts`), in a blast's
+   * billows. `every` seconds one is born, over a disc of `spread` metres and
+   * `clear` metres above the fire's floor — over a standing head, and no smoke
+   * may be lower, because it stops no round. It climbs at `rise` (m/s), grows
+   * `from` `to` over `tau`, leans down the wind by `lean` (m/s^2, halved), and
+   * breaks into wisps from `fade` of its `life`, being `torn` that much from
+   * birth. Each is drawn `long` times its breadth along its path and they all
+   * wind by `curl` (m) on ONE line, overlapping: apart, they are floating balls. `warm` is the fire on its
+   * underside, for `warmFor` seconds.
+   */
+  fireSmoke: {
+    /** The most smoking barrels a map may hold: what the draw's buffers do. */
+    barrels: 12,
+    molotov: {
+      every: 0.17, life: 3.6, spread: 0.4, clear: 1.85, rise: 1.9, from: 0.09, to: 0.62, tau: 0.9,
+      long: 1.7, curl: 0.2, torn: 0.22, lean: 0.16, fade: 0.3, warm: 0.45, warmFor: 0.5,
+    },
+    barrel: {
+      every: 0.2, life: 3.2, spread: 0.03, clear: 2.1, rise: 1.05, from: 0.035, to: 0.2, tau: 1.2,
+      long: 2.3, curl: 0.12, torn: 0.2, lean: 0.12, fade: 0.3, warm: 0, warmFor: 1,
+    },
   },
   /**
    * How a blast's BILLOWS are drawn (`BlastShader`): every fire, smoke and dust

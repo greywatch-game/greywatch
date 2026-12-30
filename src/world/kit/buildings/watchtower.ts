@@ -31,6 +31,7 @@ import {
   STONE,
   TIMBER,
 } from "../core";
+import { coalBed } from "../coals";
 
 /**
  * A timber LOOKOUT TOWER: a railed platform 4.75 m up, reached by an external
@@ -445,7 +446,7 @@ export function buildWatchtower(
     const m = a + Math.PI / 8;
     b.box(0.37, 0.03, 0.03, fx + Math.cos(m) * 0.425, deckTop + 0.87, fz + Math.sin(m) * 0.425, IRON, { y: -m + Math.PI / 2 });
   }
-  b.glow(0.56, 0.08, 0.56, fx, deckTop + 0.84, fz, EMBER);
+  coalBed(b, { x: fx, y: deckTop + 0.78, z: fz, rx: 0.36, rz: 0.36, heap: 0.09, round: true });
   b.flame(0.3, 0.85, fx, deckTop + 0.82, fz);
   b.light(EMBER, 22, 2.0, 0.4, fx, deckTop + 0.95, fz);
   b.sound("fire", fx, deckTop + 0.9, fz);

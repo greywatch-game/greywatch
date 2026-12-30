@@ -30,6 +30,7 @@ import {
   TIMBER,
   VERDIGRIS,
 } from "../core";
+import { charredLog, coalBed } from "../coals";
 import { LAMPLIT, SHOPLIT, offFace, casement, doorway, framing, ROOF_PITCH } from "./village";
 
 /**
@@ -510,11 +511,18 @@ export function buildTavern(mats: CelMaterialFactory): Structure {
       b.box(0.5, 0.06, 0.06, fx, bed + 0.12, kk * 0.36, IRON);
       b.box(0.06, 0.34, 0.06, sx * (face + 0.08), bed + 0.17, kk * 0.36, IRON);
     }
-    b.cyl(1.0, 0.15, 0.17, 6, fx - sx * 0.08, bed + 0.23, 0, TEAK, { x: Math.PI / 2 });
-    b.cyl(0.9, 0.13, 0.14, 6, fx + sx * 0.1, bed + 0.32, 0.05, PLANK, { x: Math.PI / 2 });
-    b.glow(0.45, 0.1, oW - 0.5, fx, bed + 0.06, 0, EMBER);
-    b.flame(0.2, 0.7, fx, bed + 0.12, -0.25, 3);
-    b.flame(0.17, 0.55, fx, bed + 0.12, 0.28, 3);
+    coalBed(b, { x: fx, y: bed, z: 0, rx: 0.25, rz: oW / 2 - 0.2, heap: 0.1 });
+    // Two on the dogs and one burnt through and fallen across them.
+    charredLog(b, [fx - sx * 0.1, bed + 0.22, -0.52], [fx - sx * 0.07, bed + 0.22, 0.5], 0.17, TEAK);
+    charredLog(b, [fx + sx * 0.12, bed + 0.21, -0.46], [fx + sx * 0.1, bed + 0.21, 0.54], 0.15, PLANK);
+    charredLog(b, [fx - sx * 0.02, bed + 0.36, -0.3], [fx + sx * 0.06, bed + 0.33, 0.42], 0.13, TEAK);
+    // Several small fires rather than two: in front of the logs, between them and
+    // behind, so the wood is IN the fire and not under it.
+    b.flame(0.17, 0.5, fx - sx * 0.02, bed + 0.1, -0.4, 1);
+    b.flame(0.2, 0.74, fx + sx * 0.04, bed + 0.12, -0.12, 2);
+    b.flame(0.2, 0.66, fx, bed + 0.12, 0.17, 2);
+    b.flame(0.16, 0.42, fx + sx * 0.03, bed + 0.1, 0.42, 1);
+    b.flame(0.12, 0.26, fx - sx * 0.2, bed + 0.08, 0.05, 1);
     b.light(EMBER, 12, 1.3, 0.5, sx * (face - 0.4), F + oH * 0.6, 0);
     b.sound("fire", fx, bed + 0.35, 0);
   }

@@ -1,57 +1,36 @@
 /**
- * render/FlameDraw.ts — The FIRES as OUR renderer draws them
- * (`BABYLON_EXIT.md` X4.4d): every world fire — a block's merge of
- * `world/flame.ts` surfaces, the fire drums and hearths and candles among
- * them — and every flame of a burning molotov, each drawn as one instance of
- * its surface under its matrix, into the frame's main pass by the fire's
- * program and again into the glow's mask by its twin
- * (`render/flameProgram.ts`) — what a Babylon mesh on `FlameShader.ts`'s
- * material drew until X4.4d, one draw a mesh.
- * Owns: `FlameDraw` — the fire surfaces' arrays on the GPU (the molotov's
- * flame, the session's, first, then the standing map's world fires — their
- * positions, normals and uvs end to end, their indices rebased onto them, and
- * each surface's index range), rebuilt by `setWorld` and let go by
- * `clearWorld`; the draws' matrices and blooms on the GPU and the staging
- * arrays a frame writes them into (`matrices`, `glow`), this frame's DRAWS
- * — a surface each, by its index in that list (`drawShape`), in the main
- * pass's order (`draws`) and the mask's order of them (`maskOrder`,
- * `masks`) — the fire's block (copied from its recipe every frame it draws:
- * the clock moves every frame), both pipelines, the main-pass draw, the mask
- * draw, the prepare that pulls and uploads a frame, the refusal listeners it
- * holds while installed (and whether it is, `installed`), and what it drew
- * last (`stats`); `FlameShapeArrays`, `FlamePull`.
- * Invariants: it DECIDES NOTHING — which fires are drawn, in what order,
- * which into the mask, each one's matrix and bloom are its caller's
- * (`Game.drawFires` and `Game.flamePull`: the flames `GrenadeFx` posed and
- * the fires the handover took, the cull's cells, Babylon's frustum test of
- * each one's sphere, the opaque queue's front-to-back order, the active
- * list's order for the mask, `GlowRules`), pulled once a frame inside the
- * render (`pull`, in the prepare, off the camera the render placed), and
- * drawn on that frame, nothing else; a draw is ONE instance of ONE surface —
- * `pass.draw(its surface's index count, 1, its first index, the draw's
- * index)` — so the draws go down in the order pulled, as Babylon's queue drew
- * the meshes; the main pass's draws are at `"beforeAlphaTest"`, where
- * Babylon's opaque queue — the fires' meshes among it until X4.4d — had
- * already drawn, installed AHEAD of the blasts, the pools' pieces, the hulls,
- * the bodies and the world; the mask's into that pass after the palette's,
- * the visors', the pieces' and the billows' (`installMask`, asked after
- * theirs), as Babylon's mask drew the fires after all of ours — by the same
- * vertex module, no depth written, LEQUAL against the depth the main pass
- * wrote — which puts them, with ours at the mask's open, AHEAD of every mesh
- * Babylon's mask still drew (the sparks, the dust discs), where
- * its queue drew them among those: with no depth written and LEQUAL against
- * the frame's, only an exact tie could differ, and the blended sparks and
- * discs went down after the opaque fires before X4.4d and since; the arrays are uploaded as Babylon uploaded a mesh's (float32, a
- * double rounded as Babylon's `Float32Array` of it is); a frame with a
- * pipeline unbuilt, a frame texture unpublished or no world set draws no fire,
- * as a Babylon material not ready drew none; a pipeline that FAILS is the
- * round's failure (`install`'s), told every round after it too, and so is a
- * refused main pass or mask while it is installed — never inside the
- * render's commands (the caller defers it, `Game.worldFailed`); nothing here
- * allocates on a frame.
+ * render/FlameDraw.ts — The FIRES as OUR renderer draws them: every world
+ * fire — a block's merge of `world/flame.ts` surfaces, the fire drums, hearths
+ * and candles among them — and every burning molotov (`systems/FirePatch.ts`),
+ * each one draw of its surface under its matrix, into the frame's main pass by
+ * the fire's program and again into the glow's mask by its twin
+ * (`render/flameProgram.ts`).
+ * Owns: the fire surfaces' arrays on the GPU (the molotovs' patches, the
+ * session's, first, then the standing map's world fires — positions and uvs
+ * end to end, indices rebased onto them, each surface's index range), rebuilt
+ * by `setWorld` and let go by `clearWorld`, a patch written over whenever it is
+ * LAID again; the draws' matrices, blooms and burns, on the GPU and in the
+ * staging arrays a frame writes; this frame's DRAWS (`drawShape`, `draws`) and
+ * the mask's order of them (`maskOrder`, `masks`); the fire's block (copied from
+ * its recipe every frame it draws: the clock moves every frame); both
+ * pipelines, both draws, the prepare, the refusal listeners it holds while
+ * installed, and what it drew last (`stats`).
+ * Invariants: it DECIDES NOTHING — which fires are drawn, in what order, which
+ * into the mask, each one's matrix, bloom and burn are its caller's
+ * (`Game.drawFires`, `Game.flamePull`), pulled once a frame inside the render;
+ * a draw is ONE instance of ONE surface, in the order pulled; the main pass's
+ * are at `"beforeAlphaTest"`, installed AHEAD of the blasts, the pools' pieces,
+ * the hulls, the bodies and the world; the mask's go down after every other
+ * draw of ours (`installMask`) by the same vertex module, no depth written,
+ * LEQUAL against the depth the main pass wrote; a frame with a pipeline
+ * unbuilt, a frame texture unpublished or no world set draws no fire; a
+ * pipeline that FAILS is the round's failure (`install`'s), told every round
+ * after it too, and so is a refused main pass or mask while it is installed —
+ * never inside the render's commands (the caller defers it,
+ * `Game.worldFailed`); nothing here allocates on a frame.
  * Never: imports Babylon; reads a node, a mesh or a material; draws while not
  * installed (the menu).
- * Contract: `docs/rendering.md`, "The fire".
+ * Contract: `docs/rendering.md`, "Fire".
  */
 import { FLAME_BLOCK, FLAME_GEOMETRY, flamePrograms, type FlameRecipe } from "./flameProgram";
 import type { PassTargets } from "./frameHost";
@@ -62,12 +41,18 @@ import { FRAME_TARGETS, GLOW_TARGETS } from "./targets";
 import { UniformBlockBuffer } from "./UniformBlockBuffer";
 import type { AssembledModule, AssembledVertex } from "./wgsl/assemble";
 
-/** One fire surface, as its mesh was handed it: xyz positions and normals, uv pairs, triangles. */
+/** One fire surface: xyz positions, uv pairs, triangles. */
 export interface FlameShapeArrays {
   readonly positions: ArrayLike<number>;
-  readonly normals: ArrayLike<number>;
   readonly uvs: ArrayLike<number>;
   readonly indices: ArrayLike<number>;
+}
+
+/** A surface that is LAID AGAIN in play (`systems/FirePatch.ts`): uploaded whenever `laid` has moved. */
+export interface LaidFlames extends FlameShapeArrays {
+  readonly positions: Float32Array;
+  readonly uvs: Float32Array;
+  readonly laid: number;
 }
 
 /**
@@ -85,20 +70,28 @@ interface WorldBuffers {
   readonly owned: GPUBuffer[];
   readonly matrixBuffer: GPUBuffer;
   readonly glowBuffer: GPUBuffer;
+  readonly burnBuffer: GPUBuffer;
+  readonly positionBuffer: GPUBuffer;
+  readonly uvBuffer: GPUBuffer;
+  /** Each molotov's patch: its first vertex, and the `laid` it was last uploaded at. */
+  readonly patchAt: Uint32Array;
+  readonly patchLaid: Int32Array;
   readonly geometry: HostBindGroup;
-  /** Each surface's first index and index count, the molotov's flame first. */
+  /** Each surface's first index and index count, the molotovs' patches first. */
   readonly first: Uint32Array;
   readonly count: Uint32Array;
 }
 
 export class FlameDraw {
-  /** The most draws one frame may make: every surface once — the molotov's flames, then the world's fires. */
+  /** The most draws one frame may make: every surface once — the molotovs' patches, then the world's fires. */
   capacity = 0;
   /** This frame's draws' matrices, `Matrix.m`'s layout, 16 floats a draw. */
   matrices = new Float32Array(0);
   /** Their bloom (rgb, alpha), 4 floats a draw — written only on a frame `glowOn`. */
   glow = new Float32Array(0);
-  /** Each draw's surface: 0 the molotov's flame, `1 + k` world fire `k` (`setWorld`'s order). */
+  /** How far each has caught and how much is left of it (x, y; 1 is full), 4 floats a draw. */
+  burn = new Float32Array(0);
+  /** Each draw's surface: a molotov's patch by its slot, then the world's fires after them (`setWorld`'s order). */
   drawShape = new Uint32Array(0);
   /** How many draws this frame (the pull's). */
   draws = 0;
@@ -136,10 +129,8 @@ export class FlameDraw {
 
   constructor(
     private readonly renderer: Renderer,
-    /** The molotov's flame: every flame of every fire is an instance of it. */
-    private readonly flame: FlameShapeArrays,
-    /** How many flames the molotov's pool holds — what a frame may draw of it. */
-    private readonly flames: number,
+    /** The molotovs' fires, one a slot of the pool. */
+    private readonly patches: readonly LaidFlames[],
     private readonly recipe: FlameRecipe,
     private readonly pull: FlamePull,
   ) {
@@ -178,24 +169,25 @@ export class FlameDraw {
           },
         );
     this.ready = Promise.all([
-      // Back faces culled and depth written, LEQUAL — `FlameMaterial`'s.
-      ask(programs.main, FRAME_TARGETS, undefined, (b) => (this.main = b)),
+      // Depth written, LEQUAL, and neither face culled: a sheet has no back,
+      // and a merge that mirrors its prop turns its winding over.
+      ask(programs.main, FRAME_TARGETS, { cullMode: "none" }, (b) => (this.main = b)),
       // No depth written: every pixel's depth is the main pass's, which the
       // fire wrote by this same vertex module (`FlameMaskMaterial`'s state).
-      ask(programs.mask, GLOW_TARGETS, { depthWrite: false }, (b) => (this.mask = b)),
+      ask(programs.mask, GLOW_TARGETS, { depthWrite: false, cullMode: "none" }, (b) => (this.mask = b)),
     ]).then((oks) => oks.every(Boolean));
   }
 
   /**
    * The standing map's world fires (`BlockHandover`, in the order its pull
-   * names them: world fire `k` is surface `1 + k`), uploaded beside the
-   * molotov's flame, and the staging arrays sized to every surface once —
+   * names them, each after the molotovs' patches), uploaded beside those, and the staging arrays sized to every surface once —
    * replacing any map set before. Their arrays are read here and never kept.
    */
   setWorld(fires: readonly FlameShapeArrays[]): void {
     this.clearWorld();
     const device = this.device;
-    const shapes = [this.flame, ...fires];
+    const shapes: FlameShapeArrays[] = [...this.patches, ...fires];
+    const patchAt = new Uint32Array(this.patches.length);
     let vertices = 0;
     let indexTotal = 0;
     for (const s of shapes) {
@@ -203,7 +195,6 @@ export class FlameDraw {
       indexTotal += s.indices.length;
     }
     const positions = new Float32Array(Math.max(1, vertices) * 3);
-    const normals = new Float32Array(Math.max(1, vertices) * 3);
     const uvs = new Float32Array(Math.max(1, vertices) * 2);
     const indices = new Uint32Array(Math.max(1, indexTotal));
     const first = new Uint32Array(shapes.length);
@@ -214,8 +205,8 @@ export class FlameDraw {
       // `set` rounds a double to float32 as Babylon's `Float32Array` of the
       // same numbers did.
       positions.set(s.positions, v * 3);
-      normals.set(s.normals, v * 3);
       uvs.set(s.uvs, v * 2);
+      if (k < patchAt.length) patchAt[k] = v;
       first[k] = at;
       count[k] = s.indices.length;
       for (let j = 0; j < s.indices.length; j++) indices[at++] = s.indices[j] + v;
@@ -227,7 +218,7 @@ export class FlameDraw {
       const buffer = device.createBuffer({
         label: `fires: ${label}`,
         size: Math.max(16, Math.ceil(data.byteLength / 4) * 4),
-        usage: GPUBufferUsage.STORAGE,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
         mappedAtCreation: true,
       });
       new Uint8Array(buffer.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
@@ -235,7 +226,7 @@ export class FlameDraw {
       owned.push(buffer);
       return buffer;
     };
-    const capacity = this.flames + fires.length;
+    const capacity = shapes.length;
     const frameBuffer = (label: string, bytes: number): GPUBuffer => {
       const buffer = device.createBuffer({
         label: `fires: ${label}`,
@@ -248,21 +239,28 @@ export class FlameDraw {
     this.capacity = capacity;
     this.matrices = new Float32Array(capacity * 16);
     this.glow = new Float32Array(capacity * 4);
+    this.burn = new Float32Array(capacity * 4);
     this.drawShape = new Uint32Array(capacity);
     this.maskOrder = new Uint32Array(capacity);
     const matrixBuffer = frameBuffer("matrices", this.matrices.byteLength);
     const glowBuffer = frameBuffer("bloom", this.glow.byteLength);
+    const burnBuffer = frameBuffer("burn", this.burn.byteLength);
+    const positionBuffer = storage("positions", positions);
+    const uvBuffer = storage("uvs", uvs);
     const geometry = new HostBindGroup(device, "fires: geometry", FLAME_GEOMETRY, [], {
-      positionData: storage("positions", positions),
-      normalData: storage("normals", normals),
-      uvData: storage("uvs", uvs),
+      positionData: positionBuffer,
+      uvData: uvBuffer,
       indexData: storage("indices", indices),
       flameMatrices: matrixBuffer,
       flameGlow: glowBuffer,
+      flameBurn: burnBuffer,
     });
     // No textures: resolved once, whole for good.
     geometry.refresh({});
-    this.world = { owned, matrixBuffer, glowBuffer, geometry, first, count };
+    const patchLaid = Int32Array.from(this.patches, (p) => p.laid);
+    this.world = {
+      owned, matrixBuffer, glowBuffer, burnBuffer, positionBuffer, uvBuffer, patchAt, patchLaid, geometry, first, count,
+    };
   }
 
   /** The map is going: its surfaces off the GPU, and nothing drawn until the next `setWorld`. */
@@ -379,6 +377,14 @@ export class FlameDraw {
     if (n === 0) return;
     this.ours = true;
     const queue = this.device.queue;
+    for (let k = 0; k < this.patches.length; k++) {
+      const p = this.patches[k];
+      if (p.laid === world.patchLaid[k]) continue;
+      world.patchLaid[k] = p.laid;
+      queue.writeBuffer(world.positionBuffer, world.patchAt[k] * 12, p.positions as Float32Array<ArrayBuffer>);
+      queue.writeBuffer(world.uvBuffer, world.patchAt[k] * 8, p.uvs as Float32Array<ArrayBuffer>);
+    }
+    queue.writeBuffer(world.burnBuffer, 0, this.burn, 0, n * 4);
     queue.writeBuffer(world.matrixBuffer, 0, this.matrices, 0, n * 16);
     if (this.glowOn && this.masks > 0) queue.writeBuffer(world.glowBuffer, 0, this.glow, 0, n * 4);
     // The clock moves every frame, so the block is copied every frame drawn.

@@ -17,7 +17,7 @@
  * `MapBuilder.ts` (`collider()`) or in
  * `merge.ts` (`PaneBlocks`), never beside the shape.
  */
-import type { Vector3 } from "../math";
+import type { Vector3, Vector3Like } from "../math";
 import type { WaterAmbienceId } from "../core/Sfx";
 import type { VehicleKind } from "../entities/vehicleKinds";
 import type { CollisionField } from "./CollisionField";
@@ -575,6 +575,8 @@ export interface GameMap {
    * bends.
    */
   roads: RoadFootprint;
+  /** The base of every burn barrel standing in the open: what `systems/FireSmoke.ts` smokes over. A picture's, so no bake carries it. */
+  smokes: readonly Vector3Like[];
   /**
    * The floor's height, for everything that used to assume zero. Flat when the
    * layout declares no terrain, which is the whole of the old behaviour.

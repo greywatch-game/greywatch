@@ -1011,8 +1011,7 @@ src/
                         #   mesh was, bit for bit, and writePieceDrawing — the
                         #   cel parts gated on THIS frame's sphere, as a
                         #   hull's segments are; worldSphere, shared with the
-                        #   posed debris (poseView), and composeNode, with the
-                        #   molotov's flames (X4.4d). No Babylon
+                        #   posed debris (poseView), and composeNode. No Babylon
     HealthRegen.ts      # A person's regen: the lock after a hit and the curve
                         #   back to full. One held by Player (predicting) and
                         #   one by src/sim/SimPlayer (authoritative), so the two
@@ -1503,13 +1502,18 @@ src/
                         #   game and `drawBlast` the one place one is drawn
                         #   (it raises `onBlast`). Babylon-free; positions are
                         #   plain `pos`/`at` fields
+    FirePatch.ts        # One molotov's fire as a picture: burning ground to
+                        #   the burn's own edge, laid on the real floor and
+                        #   ended at walls, and the flames on it. Client only
+    FireSmoke.ts        # The smoke over a fire while it burns, a molotov's
+                        #   and a barrel's: a closed form of the clock, over
+                        #   head height, in the blasts' billows. Client only
     GrenadeFx.ts        # The grenades' PICTURE: a `GrenadeBody` per slot
                         #   (tumble, pip — two pieces of the frag's and the
                         #   bottle's kits, which it builds, drawn by our
-                        #   renderer, X4.4b), a fire's flames on their own
-                        #   floor probe (a PieceNode each of one flame shape,
-                        #   drawn by render/FlameDraw.ts, X4.4d — no mesh),
-                        #   and the BlastFx. Reads
+                        #   renderer, X4.4b), a FirePatch per fire slot
+                        #   (drawn by render/FlameDraw.ts), and the
+                        #   BlastFx. Reads
                         #   `flights`/`fireSlots`, fed
                         #   `onBlast`/`onIgnited`/`onBurntOut`. Client only
     BlastFx.ts          # Six of a blast's eight layers, DRAWN: flash,
@@ -2022,10 +2026,13 @@ src/
                         #   walk over the record's parts (bakeVertexShading)
     sway.ts             # Which foliage the wind moves and how much of it moves
                         #   at a given height. Marks, layers, the weight ramp
-    flame.ts            # An open fire's geometry — outer tongues wound inside
-                        #   out, a core, embers, a bounds marker — in one
-                        #   GeometryBuffer whose UVs FlameShader decodes.
+    flame.ts            # An open fire's geometry — sheets stood on their
+                        #   roots, embers, a bounds marker — in one
+                        #   GeometryBuffer, and the uv vocabulary
+                        #   shaders/wgsl/flame.ts decodes (FirePatch's too).
                         #   flamePart for the kit's Build.flame
+    kit/coals.ts        # What a fire burns ON: coalBed (a heap of lumps, the
+                        #   heat between them) and charredLog. Drawing only
     parts.ts            # Part — what the kit, the props and the models
                         #   build: a GeometryBuffer, a transform, a material,
                         #   metadata, a parent (a Part or a PartNode, a build
@@ -2985,13 +2992,12 @@ src/
                         #   over the floor, its patches stitched edge to edge
                         #   (`TURF_LODS`). One lighting function for both.
                         #   Babylon-free: render/grassProgram.ts assembles it
-      flame.ts          # The FIRE as plain strings our renderer assembles
-                        #   (X4.4d): the noise and drawn clock, the vertex
-                        #   stage (tongue, ember, bounds marker) and the
-                        #   banded pixel, its bloom under GLOW_MASK (off the
-                        #   instance). Babylon-free: render/flameProgram.ts
-                        #   declares them (FlameShader's Babylon stages did
-                        #   too, until X5.3d; their arm went at X6.1c)
+      flame.ts          # The FIRE as plain strings our renderer assembles:
+                        #   the noise and drawn clock, how hot a point of a
+                        #   flame or of a burning pool is, the vertex stage
+                        #   (a sheet turned to the eye, an ember, the pool)
+                        #   and the banded pixel, its bloom under GLOW_MASK.
+                        #   Babylon-free: render/flameProgram.ts declares them
       blast.ts          # The blast's BILLOW as plain strings (X4.4c): the
                         #   noise, the lumped vertex stage and the pixel — fire,
                         #   lit smoke, dissolve — and its bloom under GLOW_MASK,
@@ -3057,7 +3063,7 @@ src/
                         #   character for character; VolumetricRung, the
                         #   bindings and the 320-byte block. Babylon-free:
                         #   volumetricStages declares them
-    FlameShader.ts      # THE FIRE: every open flame's one material. Tongues
+    FlameShader.ts      # THE FIRE: every open flame's one material. Flames
                         #   that boil on twos in hard bands, embers on the
                         #   smooth clock. A recipe key (a MaterialKey since
                         #   X6.1c; no Babylon stage since X5.3d): its `values` are what
@@ -3315,17 +3321,15 @@ src/
                         #   pipelines asked once a session, a failure the
                         #   round's; installed for a round. A second one is the
                         #   ash over a crater (systems/Plume.ts)
-    FlameDraw.ts        # The FIRES as OUR renderer draws them (X4.4d): the
-                        #   molotov's one flame and each map's world fires
-                        #   on the GPU (setWorld/clearWorld), a fire one draw
-                        #   of one instance in the order Game.flamePull hands
-                        #   (the cell offered, Babylon's sphere frustum test,
-                        #   group 0's front to back, scene order the
-                        #   tie-break) and again into the glow's mask after
-                        #   the billows'; installed FIRST of all ours at
-                        #   beforeAlphaTest; its two pipelines asked once a
-                        #   session, a failure the round's; installed for a
-                        #   round; in no bake
+    FlameDraw.ts        # The FIRES as OUR renderer draws them: the
+                        #   molotovs' patches and each map's world fires on
+                        #   the GPU (setWorld/clearWorld; a patch written over
+                        #   when it is laid again), a fire one draw of one
+                        #   instance in the order Game.flamePull hands, and
+                        #   again into the glow's mask after the billows';
+                        #   installed FIRST of all ours at beforeAlphaTest;
+                        #   its two pipelines asked once a session, a failure
+                        #   the round's; installed for a round; in no bake
     flameProgram.ts     # The fire's program (X4.4d): its block, its geometry
                         #   (every fire surface's arrays, each draw's matrix
                         #   and bloom), FlameRecipe, and the main pass's and

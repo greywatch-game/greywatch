@@ -7,9 +7,9 @@
  * Babylon until X4.4d, over the same bodies (`shaders/wgsl/flame.ts`, which
  * `FlameShader`'s Babylon stages assembled too until X5.3d deleted them).
  * Owns: `FLAME_BLOCK` (group 1: the fire's own values — the clock, the
- * motion, the curl, the embers, the boil and the five inks), `FLAME_GEOMETRY`
- * (group 2: every fire surface's positions, normals and uvs end to end, their
- * indices rebased onto them, and each instance's matrix and bloom),
+ * motion, the licks, the embers, the spread and the five inks), `FLAME_GEOMETRY`
+ * (group 2: every fire surface's positions and uvs end to end, their indices
+ * rebased onto them, and each instance's matrix, bloom and burn),
  * `FLAME_VARYINGS`, `FlameRecipe` (what a fire is drawn WITH, as plain data)
  * and `flamePrograms`, the two pipelines' modules.
  * Invariants: the vertex stage is ONE module for the main pass and the mask —
@@ -30,7 +30,7 @@
  * Contract: `docs/rendering.md`, "The fire", and `docs/grenades.md`.
  */
 import { WGSL_CHUNKS } from "../shaders/wgsl/chunks";
-import { FLAME_SHARED, FLAME_SURFACE, FLAME_VERTEX } from "../shaders/wgsl/flame";
+import { FLAME_FIELD, FLAME_SHARED, FLAME_SURFACE, FLAME_VERTEX } from "../shaders/wgsl/flame";
 import { FRAME_BLOCK, FRAME_TEXTURES } from "./frame";
 import { FRAME_TARGETS, GLOW_TARGETS } from "./targets";
 import {
@@ -54,9 +54,9 @@ export const FLAME_BLOCK = {
   fields: [
     { name: "motion", type: "vec4f" },
     { name: "embers", type: "vec4f" },
-    { name: "boil", type: "vec3f" },
+    { name: "licks", type: "vec3f" },
     { name: "time", type: "f32" },
-    { name: "curl", type: "vec2f" },
+    { name: "spread", type: "f32" },
     { name: "charColor", type: "vec3f" },
     { name: "deepColor", type: "vec3f" },
     { name: "midColor", type: "vec3f" },
@@ -69,27 +69,28 @@ export const FLAME_BLOCK = {
 export type FlameField = (typeof FLAME_BLOCK.fields)[number]["name"];
 
 /**
- * Group 2, the vertex stage's: every fire surface's positions, normals and
- * uvs end to end, and their indices (rebased onto them); per instance — one
- * fire surface drawn — its matrix (four `vec4f` columns, `Matrix.m`'s layout)
- * and its bloom (rgb, alpha).
+ * Group 2, the vertex stage's: every fire surface's positions and uvs end to
+ * end, and their indices (rebased onto them); per instance — one fire surface
+ * drawn — its matrix (four `vec4f` columns, `Matrix.m`'s layout), its bloom
+ * (rgb, alpha) and its BURN: how far it has caught (x) and how much is left
+ * of it (y), each full at 1 and a world fire's always full.
  */
 export const FLAME_GEOMETRY = [
   { kind: "storage", name: "positionData", type: "array<f32>" },
-  { kind: "storage", name: "normalData", type: "array<f32>" },
   { kind: "storage", name: "uvData", type: "array<vec2f>" },
   { kind: "storage", name: "indexData", type: "array<u32>" },
   { kind: "storage", name: "flameMatrices", type: "array<vec4f>" },
   { kind: "storage", name: "flameGlow", type: "array<vec4f>" },
+  { kind: "storage", name: "flameBurn", type: "array<vec4f>" },
 ] as const satisfies readonly Binding[];
 
-/** What the vertex stage hands the pixel: the material's five, then the instance's bloom. */
+/** What the vertex stage hands the pixel: where it is, the drawing's own coordinates, then what is one to a surface. */
 export const FLAME_VARYINGS = [
   { name: "vPosW", type: "vec3f" },
-  { name: "vNormalW", type: "vec3f" },
-  { name: "vT", type: "f32" },
-  { name: "vLayer", type: "f32" },
-  { name: "vField", type: "vec3f" },
+  { name: "vDraw", type: "vec2f" },
+  { name: "vFloor", type: "vec3f" },
+  { name: "vKind", type: "vec2f", interpolate: "flat" },
+  { name: "vBurn", type: "vec2f", interpolate: "flat" },
   { name: "vGlow", type: "vec4f", interpolate: "flat" },
 ] as const;
 
@@ -134,19 +135,19 @@ export function flamePrograms(): FlamePrograms {
       groups: [[FRAME_BLOCK], [FLAME_BLOCK], FLAME_GEOMETRY],
       attributes: [
         { name: "position", type: "vec3f", from: "positionData" },
-        { name: "normal", type: "vec3f", from: "normalData" },
         { name: "uv", type: "vec2f", from: "uvData" },
       ],
       varyings: FLAME_VARYINGS,
       includes: {},
       body: `${FLAME_SHARED}\n${FLAME_VERTEX}`,
       entry: "flameVertex",
-      privates: [{ var: "flameInstance", struct: "FlameInstance", fields: [{ name: "world", type: "mat4x4f" }] }],
+      privates: [{ var: "flameInstance", struct: "FlameInstance", fields: [{ name: "world", type: "mat4x4f" }, { name: "burn", type: "vec4f" }] }],
       instanced: true,
       pull: { vertex: "vertex", decode: "  let vertex = indexData[vertexIndex];" },
       prelude: [
         "  let at = instanceIndex * 4u;",
         "  flameInstance.world = mat4x4f(flameMatrices[at], flameMatrices[at + 1u], flameMatrices[at + 2u], flameMatrices[at + 3u]);",
+        "  flameInstance.burn = flameBurn[instanceIndex];",
         // The body writes every output but this one, which is the instance's.
         "  vertexOutputs.vGlow = flameGlow[instanceIndex];",
       ].join("\n"),
@@ -161,7 +162,7 @@ export function flamePrograms(): FlamePrograms {
         groups: [[FRAME_BLOCK, ...FRAME_TEXTURES], [FLAME_BLOCK]],
         varyings: FLAME_VARYINGS,
         includes: WGSL_CHUNKS,
-        body: `${FLAME_SHARED}\n${FLAME_SURFACE}`,
+        body: `${FLAME_SHARED}\n${FLAME_FIELD}\n${FLAME_SURFACE}`,
         surface: "flameSurface",
       },
       glow ? GLOW_DEFINES : DEFINES,
