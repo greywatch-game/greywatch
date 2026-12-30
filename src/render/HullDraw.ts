@@ -41,10 +41,10 @@
  * `"beforeAlphaTest"`, where Babylon's opaque queue — the hulls' meshes among
  * it until X4.2b — had already drawn, AHEAD of the bodies' draw and the
  * world's (installed before both), as that queue was; the arrays are
- * uploaded as Babylon uploaded a mesh's (float32; `color`, which no hull
- * carries, reading what Babylon's one-float empty vertex buffer read,
- * widened: (0, 0, 0, 1); `uv` read as (0, 0), which the cel stage reads only
- * under a rigged sway a hull's zero `color` never asks for); the material's
+ * uploaded once a DRAWING, which every kit of one kind shares, a kit being that
+ * and where its colours begin in the palette; what a vertex carries in `color`,
+ * `uv` and `uv2` is the model's to say (`vehicleRig.ts`) and the program's to
+ * read (`hullProgram.ts`); the material's
  * block is re-copied from its recipe only when the caller's epoch moves; a
  * frame with the pipeline unbuilt or a texture unpublished draws no hull, as
  * a Babylon material not ready drew none; a pipeline that FAILS is the
@@ -58,27 +58,35 @@
  */
 import { CEL_MATERIAL_BLOCK, CEL_MATERIAL_TEXTURES, type CelRecipe } from "./celMaterial";
 import { BODY_FADE, BODY_GEOMETRY } from "./bodyProgram";
-import { HULL_CEL_DEFINES, hullPrograms } from "./hullProgram";
-import { HostBindGroup } from "./HostBindGroup";
+import { HULL_BASE_SHIFT, HULL_CEL_DEFINES, HULL_CHARRED, hullPrograms } from "./hullProgram";
+import { HostBindGroup, type OwnTexture } from "./HostBindGroup";
 import type { BuiltPipeline } from "./PipelineCache";
 import type { FrameContext, Renderer } from "./Renderer";
 import { FRAME_TARGETS } from "./targets";
 import { UniformBlockBuffer } from "./UniformBlockBuffer";
 import type { AssembledModule, AssembledVertex } from "./wgsl/assemble";
 
-/** One segment of a kit: one mesh of the hull it was until X4.2b, in its own frame. */
+/** One segment of a drawing, in its joint's frame; what a vertex carries is `vehicleRig.ts`' `HullKitSegment`. */
 export interface HullDrawSegment {
-  /** xyz a vertex. */
-  readonly positions: ArrayLike<number>;
-  readonly normals: ArrayLike<number> | null;
-  /** The livery's palette slot in x, every vertex the segment's one colour. */
-  readonly uvs2: ArrayLike<number>;
-  readonly indices: ArrayLike<number>;
+  readonly geometry: {
+    /** xyz a vertex. */
+    readonly positions: ArrayLike<number>;
+    readonly normals: ArrayLike<number> | null;
+    readonly uvs: ArrayLike<number> | null;
+    readonly uvs2: ArrayLike<number> | null;
+    readonly colors: ArrayLike<number> | null;
+    readonly indices: ArrayLike<number>;
+  };
 }
 
-/** One kind's kit in one view's colours: its segments, in the order a hull's matrices are written. */
+/**
+ * One kind's kit in one view's colours: its segments, in the order a hull's
+ * matrices are written, and the palette slot its first colour is at. Two views of
+ * a kind hand over the SAME list of segments, which is uploaded once.
+ */
 export interface HullDrawKit {
   readonly segments: readonly HullDrawSegment[];
+  readonly base: number;
 }
 
 /**
@@ -125,8 +133,12 @@ export class HullDraw {
   readonly stats = { drawn: 0, instances: 0 };
 
   private readonly device: GPUDevice;
-  /** Each kit's index count a segment, kit-major: what a rank's span is the longest of. */
+  /** Each drawing's index count a segment, drawing-major: what a rank's span is the longest of. */
   private readonly counts: Uint32Array;
+  /** Each kit as an instance's word says it: its drawing, and where its colours begin. */
+  private readonly kitWords: Uint32Array;
+  /** The painted marks' tiles, which the material binds. */
+  private readonly handles: { readonly paintTiles: OwnTexture };
   /** The widest range any kit draws: the program's span, which each rank's `firstVertex` steps by. */
   private readonly span: number;
   private readonly owned: GPUBuffer[] = [];
@@ -170,11 +182,14 @@ export class HullDraw {
     private readonly material: CelRecipe,
     /** The charred paint's slot in the material's palette. */
     charredSlot: number,
+    /** The painted marks' tiles. */
+    tiles: OwnTexture,
     capacity: number,
     private readonly pull: HullPull,
   ) {
     const device = renderer.device;
     this.device = device;
+    this.handles = { paintTiles: tiles };
     let segments = 0;
     for (const kit of kits) segments = Math.max(segments, kit.segments.length);
     this.segments = segments;
@@ -187,45 +202,50 @@ export class HullDraw {
     this.rankSpan = new Uint32Array(segments);
     this.rankSpanFaded = new Uint32Array(segments);
 
-    // The kits' arrays, end to end, and `indexData`: each kit's ranges —
-    // (first, count) a segment, kit-major, a kit narrower than the widest
-    // padded with empty ones — and after them every segment's indices
-    // rebased onto the arrays.
+    // The drawings' arrays, end to end — one drawing for however many kits share
+    // it — and `indexData`: each drawing's ranges — (first, count) a segment,
+    // drawing-major, one narrower than the widest padded with empty ones — and
+    // after them every segment's indices rebased onto the arrays.
+    const drawings = [...new Set(kits.map((kit) => kit.segments))];
+    if (drawings.length > 1 << HULL_BASE_SHIFT) throw new Error(`HullDraw: ${drawings.length} drawings, past what an instance's word counts`);
+    this.kitWords = Uint32Array.from(kits, (kit) => drawings.indexOf(kit.segments) | (kit.base << HULL_BASE_SHIFT));
     let vertices = 0;
     let indexTotal = 0;
-    for (const kit of kits) {
-      for (const s of kit.segments) {
-        vertices += s.positions.length / 3;
-        indexTotal += s.indices.length;
+    for (const drawing of drawings) {
+      for (const { geometry } of drawing) {
+        vertices += geometry.positions.length / 3;
+        indexTotal += geometry.indices.length;
       }
     }
     const positions = new Float32Array(vertices * 3);
     const normals = new Float32Array(vertices * 3);
+    const colors = new Float32Array(vertices * 4);
+    const uvs = new Float32Array(vertices * 2);
     const uvs2 = new Float32Array(vertices * 2);
-    const table = kits.length * segments * 2;
+    const table = drawings.length * segments * 2;
     const indices = new Uint32Array(table + indexTotal);
-    this.counts = new Uint32Array(kits.length * segments);
+    this.counts = new Uint32Array(drawings.length * segments);
     let v = 0;
     let at = table;
     let span = 0;
-    kits.forEach((kit, k) => {
-      kit.segments.forEach((s, i) => {
-        const n = s.positions.length / 3;
-        // `Float32Array.set` rounds a double to nearest, as Babylon's
-        // upload of a mesh's `number[]` did.
-        positions.set(s.positions, v * 3);
-        if (s.normals) normals.set(s.normals, v * 3);
-        uvs2.set(s.uvs2, v * 2);
+    drawings.forEach((drawing, k) => {
+      drawing.forEach(({ geometry: g }, i) => {
+        const n = g.positions.length / 3;
+        positions.set(g.positions, v * 3);
+        if (g.normals) normals.set(g.normals, v * 3);
+        colors.set(g.colors!, v * 4);
+        uvs.set(g.uvs!, v * 2);
+        uvs2.set(g.uvs2!, v * 2);
         const r = (k * segments + i) * 2;
         indices[r] = at;
-        indices[r + 1] = s.indices.length;
-        this.counts[k * segments + i] = s.indices.length;
-        span = Math.max(span, s.indices.length);
-        for (let j = 0; j < s.indices.length; j++) indices[at++] = s.indices[j] + v;
+        indices[r + 1] = g.indices.length;
+        this.counts[k * segments + i] = g.indices.length;
+        span = Math.max(span, g.indices.length);
+        for (let j = 0; j < g.indices.length; j++) indices[at++] = g.indices[j] + v;
         v += n;
       });
-      // A padded segment's range: (its kit's end, 0), drawn as nothing.
-      for (let i = kit.segments.length; i < segments; i++) indices[(k * segments + i) * 2] = at;
+      // A padded segment's range: (its drawing's end, 0), drawn as nothing.
+      for (let i = drawing.length; i < segments; i++) indices[(k * segments + i) * 2] = at;
     });
     this.span = Math.max(1, span);
 
@@ -250,22 +270,15 @@ export class HullDraw {
       this.owned.push(buffer);
       return buffer;
     };
-    // `color` and `uv`, which no hull mesh carried a buffer of or read, as
-    // the bodies' (`BodyDraw`): Babylon's one-float empty vertex buffer,
-    // which WebGPU widens to (0, 0, 0, 1) — the baked occlusion in its alpha
-    // UNoccluded, the sway's red weight 0 — and `uv` (0, 0), which the cel
-    // stage reads only under a rigged sway that a zero red never asks for.
-    const absentColour = new Float32Array(vertices * 4);
-    for (let i = 3; i < absentColour.length; i += 4) absentColour[i] = 1;
     this.orderBuffer = frameBuffer("orders", this.upload.byteLength);
     this.matrixBuffer = frameBuffer("matrices", this.matrices.byteLength);
     this.fadeBuffer = frameBuffer("fades", this.fades.byteLength);
     const shared = {
       positionData: storage("positions", positions),
       normalData: storage("normals", normals),
-      colorData: storage("absent colour", absentColour),
-      uvData: storage("absent uv", new Float32Array(vertices * 2)),
-      uv2Data: storage("slots", uvs2),
+      colorData: storage("drives and dirt", colors),
+      uvData: storage("worn edges", uvs),
+      uv2Data: storage("words", uvs2),
       indexData: storage("ranges and indices", indices),
       bodyOrder: this.orderBuffer,
       bodyMatrices: this.matrixBuffer,
@@ -282,8 +295,6 @@ export class HullDraw {
       HULL_CEL_DEFINES,
       { [CEL_MATERIAL_BLOCK.var]: this.celBlock.buffer },
     );
-    // The variant binds no texture of its own.
-    this.celGroup.refresh({});
     this.fadeGroup = new HostBindGroup(device, "hulls: fades", BODY_FADE, [], { bodyFade: this.fadeBuffer });
     this.fadeGroup.refresh({});
 
@@ -403,6 +414,7 @@ export class HullDraw {
     const n = this.instances;
     this.ours = pending && n > 0 && this.cel !== null && this.celFaded !== null;
     if (!this.ours) return;
+    this.celGroup.refresh(this.handles);
     const segments = this.segments;
     const order = this.order;
     this.pull(order, this.matrices, n);
@@ -419,7 +431,7 @@ export class HullDraw {
     this.rankSpan.fill(0);
     this.rankSpanFaded.fill(0);
     for (let i = 0; i < n; i++) {
-      const base = (words[i] & KIT_MASK) * segments;
+      const base = (this.kitWords[words[i] & KIT_MASK] & DRAWING_MASK) * segments;
       const spans = i < whole ? this.rankSpan : this.rankSpanFaded;
       for (let r = 0; r < segments; r++) {
         const s = order[i * segments + r];
@@ -430,7 +442,7 @@ export class HullDraw {
     const upload = this.upload;
     for (let i = 0; i < n; i++) {
       const u = i * (segments + 1);
-      upload[u] = words[i];
+      upload[u] = this.kitWords[words[i] & KIT_MASK] | (words[i] & HULL_CHARRED);
       for (let r = 0; r < segments; r++) upload[u + 1 + r] = order[i * segments + r];
     }
     const queue = this.device.queue;
@@ -504,8 +516,10 @@ export class HullDraw {
   };
 }
 
-/** The kit word's kit: every bit but `HULL_CHARRED`. */
+/** The caller's word's kit: every bit but `HULL_CHARRED`. */
 const KIT_MASK = 0x7fffffff;
+/** An uploaded word's drawing. */
+const DRAWING_MASK = (1 << HULL_BASE_SHIFT) - 1;
 
 /** A failure with nobody to tell: not installed. */
 function ignore(): void {}

@@ -14,7 +14,8 @@
  * the program's own `main` writes it; the variant defines it reads are exactly
  * `CEL_SMOOTH`, `CEL_LEAF`, `CEL_GROUND_TEX`, `CEL_BUMP`, `CEL_PALETTE`, `CEL_GLASS`,
  * `CEL_GLASS_BACKED`, and the painted marks' three: `CEL_PAINT`,
- * `CEL_OWN_MARKS` and `CEL_WORN_EDGES`, and a carriageway's `CEL_ROAD_EDGE` and `CEL_ROAD_CUT`.
+ * `CEL_OWN_MARKS` and `CEL_WORN_EDGES`, a carriageway's `CEL_ROAD_EDGE` and `CEL_ROAD_CUT`, and
+ * a vehicle's `CEL_HULL`.
  * Never: imports Babylon; declares what it reads — a declaration is the
  * program's (`render/celFragment.ts`), never the body's.
  * Contract: `docs/rendering.md` (the look, and "Hand-written WGSL" for the
@@ -30,6 +31,7 @@ const PAINT_TABLE = SURFACE_KINDS.map((kind) => {
   const { dark, light, line } = CONFIG.graphics.paintwork.kinds[kind];
   return `vec4f(${[dark, light, line, LOOSE_TILES.has(kind) ? 1 : 0].map((v) => v.toFixed(3)).join(", ")})`;
 }).join(", ");
+const HULL = CONFIG.graphics.paintwork.hull;
 const PAINT_SCALES = SURFACE_KINDS.map((kind) =>
   kind === "none" ? "vec2f(1.0)" : `vec2f(${PAINT_METRES[kind as PaintedKind].map((m) => (1 / m).toFixed(6)).join(", ")})`,
 ).join(", ");
@@ -288,15 +290,38 @@ fn paintCoord(n: vec3f, kind: u32) -> vec2f {
 fn worn() -> f32 {
   let d = min(fragmentInputs.vEdges.x, min(fragmentInputs.vEdges.y, fragmentInputs.vEdges.z));
   let foot = max(fwidth(d), 1e-6);
+  #ifdef CEL_HULL
+  let widest = ${HULL.worn.toFixed(4)};
+  #else
   // Narrower as it nears the eye: raised to it, a stock is a wall.
   let widest = min(${CONFIG.graphics.paintwork.worn.width.toFixed(5)}, length(fragmentInputs.vFromEye) * ${CONFIG.graphics.paintwork.worn.perMetre.toFixed(5)});
+  #endif
   if (d > widest + foot) {
     return 0.0;
   }
+  #ifdef CEL_HULL
+  let p = fragmentInputs.vMarks.xyz * 0.14;
+  #else
   let p = fragmentInputs.vMarks.xyz;
+  #endif
   let rubbed = valueNoise(p * 21.0) * 0.6 + valueNoise(p * 130.0) * 0.4;
   let width = widest * smoothstep(0.4, 0.75, rubbed);
   return (1.0 - smoothstep(width - foot * 0.5, width + foot * 0.5, d)) * smoothstep(0.0, foot * 0.7, width);
+}
+#endif
+
+#ifdef CEL_HULL
+// Sprayed on in blots with a wandering edge, two tones over the one the plate is
+// painted, each cut as hard as a band of light. By where it is on the PART, so it
+// runs round a corner and goes with the vehicle.
+fn camouflaged(base: vec3f, at: vec3f) -> vec3f {
+  let q = at / ${HULL.camo.cell.toFixed(3)};
+  let stray = vec3f(valueNoise(q * 1.9 + 5.3), valueNoise(q * 1.9 + 17.1), valueNoise(q * 1.9 + 41.7)) - 0.5;
+  let a = valueNoise(q + stray * 1.1);
+  let b = valueNoise(q * 1.13 + stray * 1.1 + vec3f(23.7, 9.2, 31.4));
+  let dark = smoothstep(-0.5, 0.5, (a - ${HULL.camo.dark[0].toFixed(3)}) / max(fwidth(a), 1e-5));
+  let light = smoothstep(-0.5, 0.5, (b - ${HULL.camo.light[0].toFixed(3)}) / max(fwidth(b), 1e-5));
+  return base * mix(mix(1.0, ${HULL.camo.light[1].toFixed(3)}, light), ${HULL.camo.dark[1].toFixed(3)}, dark);
 }
 #endif
 
@@ -910,13 +935,22 @@ fn celSurface() -> vec4f {
   if (uniforms.markKind != 0.0) {
     kind = u32(max(uniforms.markKind, 0.0) + 0.5);
   }
+  #ifdef CEL_HULL
+  if (kind == ${SURFACE_KINDS.indexOf("armour")}u) {
+    base = camouflaged(base, fragmentInputs.vMarks.xyz);
+  }
+  #endif
   if (uniforms.paintParams.x > 0.0) {
   #else
   if (uniforms.paintParams.x > 0.0 && fragmentInputs.vPalette >= 0.5) {
     let kind = u32(uniforms.celPalette[u32(fragmentInputs.vPalette + 0.5) - 1u].w + 0.5) % ${BACKING_STEP}u;
   #endif
-    let near = 1.0 - smoothstep(uniforms.paintParams.y, uniforms.paintParams.z,
-      distance(fragmentInputs.vPosW, uniforms.camPos));
+    #ifdef CEL_HULL
+    let far = uniforms.paintParams.yz * ${HULL.reach.toFixed(2)};
+    #else
+    let far = uniforms.paintParams.yz;
+    #endif
+    let near = 1.0 - smoothstep(far.x, far.y, distance(fragmentInputs.vPosW, uniforms.camPos));
     if (kind > 0u && near > 0.0) {
       #ifdef CEL_OWN_MARKS
       base = painted(base, nFacet, kind, near * uniforms.paintParams.x);
@@ -1005,7 +1039,18 @@ fn celSurface() -> vec4f {
   // the mix could move a channel at full light is a quarter of one step of the
   // 8-bit target the scene draws into. Both are per pixel and neither guards a
   // texture read, so the branch is free to diverge.
-  if (uniforms.wearParams.x > 0.0 && fragmentInputs.vBaked.y > 0.5) {
+  //
+  // A VEHICLE says for itself how deep in it each of its parts stands, and has it
+  // laid by where the pixel is on the PART: grain in world space would crawl over
+  // a hull as it drove.
+  #ifdef CEL_HULL
+  let soiled = true;
+  let grainAt = fragmentInputs.vMarks.xyz;
+  #else
+  let soiled = fragmentInputs.vBaked.y > 0.5;
+  let grainAt = fragmentInputs.vPosW;
+  #endif
+  if (uniforms.wearParams.x > 0.0 && soiled) {
     // Full at vertical, none at level, smooth between. \`abs\` because an
     // UNDERSIDE is as level as a floor and collects no splash either — a
     // soffit, a deck's belly, the underside of an arch.
@@ -1017,10 +1062,7 @@ fn celSurface() -> vec4f {
       // a second pair of uniforms, because what these two are FOR is one
       // blotch field with runs in it and the interesting knob is the pair's
       // scale.
-      let gp = vec3f(
-        fragmentInputs.vPosW.x,
-        fragmentInputs.vPosW.y * uniforms.wearGrain.y,
-        fragmentInputs.vPosW.z) * uniforms.wearGrain.x;
+      let gp = vec3f(grainAt.x, grainAt.y * uniforms.wearGrain.y, grainAt.z) * uniforms.wearGrain.x;
       let octaves = mix(
         valueNoise(gp),
         valueNoise(vec3f(gp.x, gp.y * 0.5, gp.z) * 3.4 + vec3f(19.3, 7.1, 41.7)),

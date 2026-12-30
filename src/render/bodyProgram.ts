@@ -167,32 +167,35 @@ function fadedGroups(fragmentGroups: readonly (readonly Binding[])[]): readonly 
   return groups;
 }
 
-/** See `fadedCelFragment`. */
-let celFaded: AssembledModule | null = null;
+/** See `fadedCelFragment`, by its variant. */
+const celFaded = new Map<readonly string[], AssembledModule>();
 
 /**
- * The cel material's pixel behind the screen door, under the kit palette
- * (`BODY_CEL_DEFINES`), its instance's fade read through `vBody` in group 3
- * (`BODY_FADE`) — assembled once, and the ONE module both a fading body's
- * matte segments (X4.1e) and a fading hull (X4.2d, `hullProgram.ts`) are
- * drawn with: neither restates the cel pixel or the door. It reads no
- * geometry, so no kit's shape is in it.
+ * The cel material's pixel behind the screen door, for a variant that carries a
+ * kit palette of its own, its instance's fade read through `vBody` in group 3
+ * (`BODY_FADE`) — assembled once a variant: a fading body's matte segments
+ * (`BODY_CEL_DEFINES`) and a fading hull's (`hullProgram.ts`) are drawn with it,
+ * and neither restates the cel pixel or the door. It reads no geometry, so no
+ * kit's shape is in it.
  */
-export function fadedCelFragment(): AssembledModule {
-  celFaded ??= assembleFragment(
+export function fadedCelFragment(defines: readonly string[]): AssembledModule {
+  let module = celFaded.get(defines);
+  if (module) return module;
+  module = assembleFragment(
     {
       ...CEL_FRAGMENT,
-      label: "body-cel-faded",
+      label: "cel-faded",
       groups: fadedGroups(CEL_FRAGMENT.groups),
       varyings: CEL_FADED_VARYINGS,
       body: `${CEL_FRAGMENT.body}
 ${doored(CEL_FRAGMENT.surface)}`,
       surface: `${CEL_FRAGMENT.surface}Doored`,
     },
-    BODY_CEL_DEFINES,
+    defines,
     FRAME_TARGETS,
   );
-  return celFaded;
+  celFaded.set(defines, module);
+  return module;
 }
 
 /**
@@ -341,7 +344,7 @@ export function bodyPrograms(
           BODY_CEL_DEFINES,
           FRAME_TARGETS,
         ),
-        fragment: fadedCelFragment(),
+        fragment: fadedCelFragment(BODY_CEL_DEFINES),
       },
       visor: {
         vertex: visorVertex,

@@ -1073,8 +1073,12 @@ export const vehicles = {
        * marking it reads as a miss that happened to work. The box is a little
        * generous around the turret's shoulders as a result, which is the
        * cheaper error.
+       *
+       * 2.5 is the real vehicle's own 2.64 to the roof, at the scale its length
+       * is drawn (`entities/tankFrame.ts`): the deck under it is at 1.6, a
+       * standing man's chin.
        */
-      height: 2.9,
+      height: 2.5,
     },
     /**
      * Where the commander stands, above the hull's floor. Bots test line of
@@ -1082,7 +1086,7 @@ export const vehicles = {
      * so it has to be somewhere a round arriving at it would plausibly have
      * crossed the hull, which is why it is the cupola and not the roof line.
      */
-    cupolaHeight: 2.95,
+    cupolaHeight: 2.55,
     drive: {
       /**
        * 11 m/s is 40 km/h — a main battle tank's road speed, and about 2.4x an
@@ -1363,7 +1367,7 @@ export const vehicles = {
        * Radians of nose-down per m/s^2 of deceleration along the hull.
        *
        * **Sized so that the STOPS are reached by events and not by driving.**
-       * The travel budget allows about 3.3 deg of tilt (see `heaveBump`), and
+       * The travel budget allows about 3.1 deg of tilt (see `heaveBump`), and
        * a full brake at `drive.brake` asks for 3.0 of it once the spring's own
        * overshoot is counted — so hard braking very nearly bottoms the front
        * stations and a RAM, which arrives clamped at `accelLimit`, goes
@@ -1425,8 +1429,8 @@ export const vehicles = {
        * what `flexHeave` has left of ONE budget, so a hull already sitting on
        * its bump stops cannot also dive — which is what bottoming out is.
        *
-       * What that works out to on the drawn tank is ~3.3 deg of pitch over
-       * `TankModel.WHEEL_REACH` (2.11 m) and ~5.2 deg of roll over the narrower
+       * What that works out to on the drawn tank is ~3.1 deg of pitch over
+       * `tankFrame.ts`' `WHEEL_REACH` (2.24 m) and ~5.2 deg of roll over the narrower
        * half-gauge (1.31 m) — within a couple of tenths of the pair of authored
        * limits they replace, which is the point: the look was right and the
        * REASON was missing. Retuning the travel now retunes the tilt, as it
@@ -1454,7 +1458,7 @@ export const vehicles = {
        * **It is the one input sized to reach the stop and it is the only one**,
        * which is what keeps the gun at the top of this vehicle's vocabulary now
        * that the tilt is bounded by real travel rather than by an authored
-       * angle: the impulse asks for about 3.8 deg against a budget of 3.3, so
+       * angle: the impulse asks for about 3.8 deg against a budget of 3.1, so
        * firing bottoms the rear stations for a moment and rings off them. A
        * brake stops just short of that and everything else is well inside it.
        *
@@ -1543,7 +1547,7 @@ export const vehicles = {
        *
        * It is short of a real MBT's ~25 cm of bump and deliberately so: what
        * bounds it here is the impulse path rather than the geometry, and
-       * `TankModel.BELLY` (34 cm) is sized to clear this plus the tilt the
+       * `tankHull.ts`' `BELLY` (44 cm) is sized to clear this plus the tilt the
        * same budget allows, with room over. It is still more than TWICE the
        * 7 cm it replaced, which was a belly clearance mistaken for a spring.
        *

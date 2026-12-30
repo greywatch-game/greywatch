@@ -145,16 +145,10 @@
  *
  * ## The budget
  *
- * **Twenty meshes, twelve of which move** — counted off `rig.segments` in the
- * browser, not off the segments below. Cost is COLOURS PER SEGMENT and a part
- * in a colour its segment already carries is free, so the lofts, the wings,
- * the pylons, the nacelles, the suppressors, the sensor ball, the canopy
- * frames and the stabiliser are all free; the two meshes the Viper cost over
- * the eighteen before it are the second whip's two links, which is the one
- * thing here bought for MOVING. `ord` is the one colour on this aircraft a
- * player is meant to find, and it is spent on the rocket pods alone. (A
- * "mesh" here is a SEGMENT of this kind's kit since `BABYLON_EXIT.md` X4.2b,
- * drawn by our renderer as a rank — `TankModel.ts`' header.)
+ * **Twelve segments, eight of which move**: the two rotors, the chin gun's ring and
+ * gun, and the two whips' four links. A segment is bought for moving and a colour
+ * costs nothing (`vehicleRig.ts`). `ord` is the one colour on this aircraft a
+ * player is meant to find, and it is spent on the rocket pods alone.
  *
  * **The inert `turret` joint draws nothing at all.** `spec.gun` is null, so
  * `Vehicle` holds `turretYaw` equal to the hull's own yaw and that joint is a
@@ -516,7 +510,7 @@ export function buildHeli(team: Team): VehicleRig {
 
   // The drawing is this model's KIT in this view's colours, built by the
   // first rig of the pair and hung by every later one (`segmentOf`).
-  const { segments, segment, kit: drawingOf } = segmentOf("heli", view, DETAIL);
+  const { segments, segment, kit: drawingOf } = segmentOf("heli", view, DETAIL, { ...kit });
 
   /** A round member from `a` to `b`; `d` at `a` and `dTop` at `b`. */
   const rod = (a: Point3, b: Point3, d: number, color: string, tess = 8, dTop = d): Shape => [

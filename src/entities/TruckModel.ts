@@ -62,31 +62,18 @@
  * windows, the air-intake canister up the offside A-pillar, the big mirrors,
  * the door steps, and a tarped cargo bed behind the cab with its straps.
  *
- * ## Twenty-six meshes, and seventeen of them move
+ * ## Thirteen segments, and eleven of them move
  *
- * A tank is twenty-five because it has two belts, two masts and a cupola gun on
- * its own ring. This is the same accounting on a smaller machine: **eight for
- * the four wheels, five for the station and four for the two masts cannot
- * merge with anything, because a mesh is bought here for exactly one reason
- * and it is never a colour — something that MOVES differently from everything
- * around it cannot merge with any of it.** The rest is one per colour per
- * segment, exactly as over there: the whole sprung body is ONE segment in six
- * colours, so every detail above that is in a colour the body already pays for
- * is free, and the suspension is two (its frame and its springs). It was 22
- * as an estate; the four more are the second whip's two and a colour each on
- * the suspension (the springs) and the station (the sensor head). (A "mesh"
- * here is a SEGMENT of this kind's kit since `BABYLON_EXIT.md` X4.2b, drawn by
- * our renderer as a rank — the unit `TankModel.ts`' header restates the rule
- * in.)
+ * **Four for the wheels, three for the station and four for the two masts**: a
+ * segment is bought for exactly one reason, which is that something MOVES
+ * differently from what is round it (`vehicleRig.ts`). The other two are the whole
+ * sprung body and the suspension under it. A colour costs nothing.
  *
  * ## The wheels are the whole difference, and there are two halves to it
  *
- * A tank's running gear is a belt, which cannot be one mesh and is drawn as a
- * scrolling strip of links. A truck's is four discs, which CAN be one mesh
- * each — and a disc rotating about its own axis is famously indistinguishable
- * from a disc at rest, which is the argument that got the tank's road wheels
- * no joints at all. So the tyre alone would be a wasted mesh, and what earns it
- * is what is drawn ON it: **two staggered rows of tread blocks standing proud
+ * A tank's running gear is a belt. A truck's is four discs, and a disc rotating
+ * about its own axis is famously indistinguishable from a disc at rest. So the
+ * tyre alone would be a wasted joint, and what earns it is what is drawn ON it: **two staggered rows of tread blocks standing proud
  * of the carcass, and a pale rim inside a dark beadlock ring with a circle of
  * bolts on it and eight studs round the hub**, which is a pattern with an
  * orientation twice over — at the silhouette, where a wheel is an edge, and at
@@ -388,7 +375,7 @@ export function buildTruck(team: Team): VehicleRig {
 
   // The drawing is this model's KIT in this view's colours, built by the
   // first rig of the pair and hung by every later one (`segmentOf`).
-  const { segments, segment, kit: drawingOf } = segmentOf("truck", view, DETAIL);
+  const { segments, segment, kit: drawingOf } = segmentOf("truck", view, DETAIL, { ...kit });
 
   /** A round member from `a` to `b` — an arm, a spring, a wiper, a strap, a chute. */
   const rod = (a: Point3, b: Point3, d: number, color: string, tess = 6, dTop = d): Shape => [

@@ -1229,15 +1229,16 @@ src/
                         #   rotor, for the reason its third is the steer: a
                         #   tracked hull's powerplant is already in the first
                         #   two figures and a rotor is not. Plus `Box`/`Cyl`,
-                        #   the per-colour merge and the outline pass every
+                        #   the merge every
                         #   model draws with, the one whip builder (`whip`)
                         #   and the one `reset` (`resetRigPose`) all three
                         #   kinds share. A hull is `Part`s until `segment`
-                        #   merges it (`mergeParts`) into SEGMENTS, one a
-                        #   colour a call, in the scene order the old meshes
-                        #   had — its kind's KIT, built once a model and a view
-                        #   (`segmentOf`; X4.2b: no hull is a mesh)
-                        #   — and one palette over every kit (`hullPalette`).
+                        #   merges it into ONE segment a call, whatever colours
+                        #   are in it: a KIND's drawing, built once, and a side a
+                        #   table of colours over it (`segmentOf`, `HullKit`),
+                        #   one palette over every kit (`hullPalette`). What a
+                        #   colour is a coat of (`HullPaint`) and what runs or
+                        #   turns without a joint (`HullDrive`) are said here.
                         #   The joints are OURS (a `JointTree`, its first joint
                         #   the collider box's frame; BABYLON_EXIT.md X4.2a),
                         #   the drawing composed and written for our renderer
@@ -1252,17 +1253,21 @@ src/
                         #   (X4.2c, the detail tier; the size gate stays per
                         #   segment under it) — the measure the draw
                         #   distance's fade is asked of too (X4.2d). No numbers
-    TankModel.ts        # ~180 boxes and cylinders merged to twenty-five, with
-                        #   a SPRUNG body over running gear that is not, a
-                        #   turret and a gun that turn, a CUPOLA gun on a ring
-                        #   that turns independently of both, two link strips
-                        #   and a toothed sprocket a side that RUN, two whip
-                        #   antennae that BOW, and the charred repaint a wreck
-                        #   takes.
-                        #   Art only — the extents that are RULES are CONFIG's,
-                        #   and the joints the simulation reads `tankFrame.ts`'s.
-                        #   Its DETAIL list (X4.2c): the link strips, the road
-                        #   wheels and the cupola gun's ring drop at range
+    TankModel.ts        # The tank's RIG, a Leopard 2A6: its joints, the
+                        #   fifteen segments hung off them, and which of those
+                        #   drop at range (its DETAIL list). The drawing is the
+                        #   three below, the joints the simulation reads
+                        #   `tankFrame.ts`'s, the extents that are RULES CONFIG's
+    tankGear.ts         # Its running gear: a belt of links a side over seven
+                        #   road wheels, an idler, a sprocket and rollers, all
+                        #   driven by how far the track has run
+    tankHull.ts         # Its hull: tub, skirts, glacis, engine deck, tail
+    tankTurret.ts       # Its turret (the arrowhead, dischargers, baskets,
+                        #   sights), main gun and cupola gun
+    tankKit.ts          # What it is painted in a side, what each colour is a
+                        #   coat of, and `Drawing`, the words the three share
+    trackLoop.ts        # Any tracked vehicle's belt: the loop round its wheels
+                        #   cut into whole links, and a link's boxes at each
     TruckModel.ts       # The gun truck: a CLOSED armoured 4x4 drawn off the
                         #   Oshkosh JLTV — arches cut out of an extruded body,
                         #   a clamshell hood, a V belly over four independent
@@ -1320,7 +1325,7 @@ src/
     soldierFigure.ts    # The NEAR soldier: each side's figure as one skinned
                         #   mesh, clothes, gear and lenses, on the same rig —
                         #   FIGURE_JOINTS, buildFigure
-    wornEdges.ts        # Which edges of a weapon's parts are worn: every
+    wornEdges.ts        # Which edges of a weapon's or a tank's parts are worn: every
                         #   corner's distance to each sharp side of its triangle
     soldierRifles.ts    # The two rifles a near soldier holds: a carbine and a
                         #   wood-stocked assault rifle, pictures only
@@ -1389,6 +1394,8 @@ src/
                         #   scene and no Babylon import. The far soldier and its rifle are cut
                         #   from the loft, the first-person rifle from both;
                         #   the slung launcher is still boxes
+    platework.ts        # Two more for a vehicle: a part TURNED on a lathe (a
+                        #   dished wheel, a dome) and a plate given as its CORNERS
     NetSoldier.ts       # Somebody else, drawn from the wire: one rig, the
                         #   interpolation buffer behind it, the gait its boots
                         #   are heard off, the slung launcher the roster says

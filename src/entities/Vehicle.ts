@@ -2994,7 +2994,7 @@ export class Vehicle implements Combatant, RayHull {
    * `hitRadius` is the same shape a round is tested against, so a tank kills
    * whom it visibly hits and the man half a stride outside the tracks lives.
    * But the sphere cannot answer the vertical question: a body's is 1.5 m tall
-   * against a 2.9 m box, so a man CROUCHING on the deck still has his chest
+   * against a 2.5 m box, so a man CROUCHING on the deck still has his chest
    * inside it and would be run over by the hull he is standing on. The feet
    * cannot be anywhere but on top of it or under it, so they are what is
    * asked: below the deck is under the tracks, on it is riding, and riding on

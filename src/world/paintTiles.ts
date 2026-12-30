@@ -48,6 +48,9 @@ export const PAINT_METRES: Record<PaintedKind, readonly [number, number]> = {
   gunmetal: [0.4, 0.4],
   polymer: [0.4, 0.4],
   gunstock: [0.5, 0.25],
+  armour: [2.4, 2.4],
+  steel: [1.2, 1.2],
+  rubber: [1.2, 1.2],
 };
 
 /**
@@ -57,6 +60,7 @@ export const PAINT_METRES: Record<PaintedKind, readonly [number, number]> = {
  */
 export const LOOSE_TILES: ReadonlySet<PaintedKind> = new Set([
   "plaster", "stone", "mud", "clay", "metal", "tile", "slate", "cloth", "leather", "gunmetal", "polymer",
+  "armour", "steel", "rubber",
 ] as const);
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -564,6 +568,59 @@ const PAINTERS: Record<PaintedKind, (t: Tile) => void> = {
       const y = ((i + t.between(0.1, 0.9)) / grain) * t.h;
       t.pen(run(y, t.between(0, t.w), t.between(0.05, 0.24)), t.between(0.0009, 0.0018), t.rnd() < 0.6 ? LINE : DARK);
     }
+  },
+
+  // A painted plate that has been driven through hedges and climbed on: rain that
+  // ran down from a joint and dried, a scrape along the way it was going, paint
+  // gone in a scatter of chips round a knock, and boots.
+  armour(t) {
+    for (const [x, y] of places(t, 5, 2)) {
+      const len = t.between(0.3, 0.85);
+      const wide = t.between(0.014, 0.034);
+      const ink = t.rnd() < 0.7 ? DARK : LIGHT;
+      t.dab(x, y, len, wide, Math.PI / 2, ink);
+      if (t.rnd() < 0.6) t.dab(x + t.between(0.03, 0.06), y + len * 0.2, len * t.between(0.3, 0.6), wide * 0.6, Math.PI / 2, ink);
+    }
+    for (const [x, y] of places(t, 3, 4)) {
+      const a = t.between(-0.14, 0.14) + (t.rnd() < 0.2 ? t.between(-0.7, 0.7) : 0);
+      const n = 1 + Math.floor(t.rnd() * 3);
+      for (let i = 0; i < n; i++) {
+        const l = t.between(0.09, 0.42);
+        const [ox, oy] = [x + t.between(-0.06, 0.06), y + i * t.between(0.018, 0.034)];
+        t.pen([[ox, oy], [ox + Math.cos(a) * l * 0.5, oy + Math.sin(a) * l * 0.5 + t.between(-0.006, 0.006)], [ox + Math.cos(a) * l, oy + Math.sin(a) * l]], t.between(0.006, 0.011), LIGHT);
+      }
+    }
+    for (const [x, y] of places(t, 3, 2)) {
+      t.chip(x, y, t.between(0.018, 0.034), LIGHT, 1.7);
+      for (let i = 0; i < 5; i++) t.chip(x + t.between(-0.13, 0.13), y + t.between(-0.09, 0.09), t.between(0.005, 0.012), LIGHT, 1.4);
+    }
+    for (let i = 0; i < 5; i++) t.dab(t.between(0.2, t.w - 0.2), t.between(0.1, t.h - 0.1), t.between(0.12, 0.26), t.between(0.04, 0.08), t.between(-0.5, 0.5), DARK, t.between(-0.15, 0.15));
+  },
+
+  // Steel with nothing on it, or what was on it gone: rust in blots that have
+  // joined up, and bright where another part rubs it.
+  steel(t) {
+    for (const [x, y] of places(t, 4, 5)) {
+      const r = t.between(0.018, 0.05);
+      t.chip(x, y, r, DARK, 1.5);
+      t.chip(x + r * 1.1, y - r * 0.5, r * 0.6, DARK, 1.3);
+      if (t.rnd() < 0.5) t.dab(x, y - 0.09, t.between(0.06, 0.15), t.between(0.008, 0.016), Math.PI / 2, DARK);
+    }
+    for (const [x, y] of places(t, 4, 4)) {
+      const a = t.between(-0.2, 0.2);
+      const l = t.between(0.05, 0.16);
+      t.pen([[x, y], [x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l * 0.5], [x + Math.cos(a) * l, y + Math.sin(a) * l]], t.between(0.004, 0.009), LIGHT);
+    }
+  },
+
+  // Rubber gone grey: scuffed along the way it rolls, cut by stones, cracked.
+  rubber(t) {
+    for (const [x, y] of places(t, 3, 5)) {
+      const a = t.between(-0.3, 0.3);
+      t.dab(x, y, t.between(0.06, 0.18), t.between(0.012, 0.032), a, t.rnd() < 0.7 ? LIGHT : DARK, t.between(-0.1, 0.1));
+      if (t.rnd() < 0.4) t.chip(x + 0.05, y + 0.05, t.between(0.007, 0.014), DARK, 1.8);
+    }
+    for (let i = 0; i < 6; i++) t.crack(t.between(0.1, 1), t.between(0.1, 1), t.between(0.04, 0.1), t.between(0, 3), 0.005, 0);
   },
 };
 

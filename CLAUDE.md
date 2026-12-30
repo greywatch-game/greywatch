@@ -648,7 +648,8 @@ everything else `uv` is the PAINTWORK's.**
 (`world/surfaceKinds.ts`, `paintTiles.ts`, `paintLayout.ts`): a new world hex
 owes a row in that table or stays flat, and two materials sharing a hex share
 its marks. What is carried says its own kind (`KIT_SURFACES`,
-`ViewSegment.surface`, or a weapon's FINISH over it), and **the accent never has marks**. **Brick, mud,
+`ViewSegment.surface`, or a weapon's FINISH over it), a vehicle's colour what it is a coat of
+(`HullPaint`), and **the accent never has marks**. **Brick, mud,
 plaster, timber, slate, flat stone and concrete have RELIEF, and depth** (`wgsl/celWall.ts`), carved INTO the sheet and never proud
 of it, and **a wall's colour also says what it is BUILT of** (`BACKINGS`): a new plaster hex
 owes a row there or never breaks, and **a stone gets one only if its builder models no joints**. `paintLayout` writes each wall's NUMBER, or a board's breadth, into
