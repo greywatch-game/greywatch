@@ -1848,6 +1848,9 @@ export const graphics = {
       gunmetal: { dark: 0.2, light: 0.45, line: 0.6 },
       polymer: { dark: 0.2, light: 0.34, line: 0.6 },
       gunstock: { dark: 0.3, light: 0.2, line: 0.55 },
+      armour: { dark: 0.2, light: 0.26, line: 0.55 },
+      steel: { dark: 0.3, light: 0.4, line: 0.6 },
+      rubber: { dark: 0.25, light: 0.3, line: 0.6 },
     },
     /** What a pen line leaves of the surface's own colour. */
     ink: 0.4,
@@ -1863,6 +1866,28 @@ export const graphics = {
      * of its kind's lighter brush that is.
      */
     worn: { width: 0.0024, perMetre: 0.006, strength: 1 },
+    /**
+     * What a VEHICLE has of its own (`docs/rendering.md`, "The hulls, ours").
+     */
+    hull: {
+      /** Metres in from an edge the paint is gone, `worn.width` at seven metres long. */
+      worn: 0.013,
+      /** How many times `from` and `to` its marks last: they are a hand long, and it is looked at from its chase camera. */
+      reach: 2,
+      /**
+       * Metres the map's dirt climbs (`EnvironmentSpec.wear`), and how deep in it the
+       * running gear stands: 1 is a wall's footing.
+       */
+      soil: 2.5,
+      gear: 0.85,
+      /**
+       * Camouflage, sprayed on in blots about `cell` metres across: the share of the
+       * plate each of its two other tones is let have, as a cut against a noise about
+       * a half, and what each is of the colour under it. VALUES and never hues, since
+       * a side is told by its hue (`tankKit.ts`' `TANK_KITS`).
+       */
+      camo: { cell: 1.05, dark: [0.56, 0.6], light: [0.57, 1.3] },
+    },
   },
   /**
    * What stands proud on a wall and what has gone from it (`shaders/wgsl/celWall.ts`;

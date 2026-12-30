@@ -366,10 +366,9 @@ export class HullSprings {
    * `heaveBump`, so a real landing still arrives on the stop and rings off it.
    *
    * **The two stops are not the same number, they are not this axis' alone,
-   * and `heaveBump` is not a taste**: it is two thirds of `TankModel.BELLY`,
-   * so a body compressing much further would put the hull through the road it
-   * is driving on — and the third that is left over is what `flexSuspension`
-   * is allowed to tilt into. Reaching a stop kills the travel dead and the
+   * and `heaveBump` is not a taste**: it comes out of `tankHull.ts`' `BELLY`,
+   * the daylight between the hull and the road it is driving on — and what is
+   * left over is what `flexSuspension` is allowed to tilt into. Reaching a stop kills the travel dead and the
    * spring pushes back out, which is what bottoming out is, and a hull that
    * has reached one has no dive left in it either.
    *

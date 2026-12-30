@@ -212,80 +212,59 @@ tank, the truck and the helicopter each stand one a side.
 
 ## What it is drawn as, and the tracks that RUN
 
-`entities/TankModel.ts` is drawn as a **Leopard 2A6** — ~600 boxes, cylinders,
-rods and faceted solids (`entities/facet.ts`: the hull and the turret are
-extruded PROFILES, the turret's arrowhead is two `solidBetween` wedges) — and
-**twenty-five meshes**, and the number that matters is the second one: a mesh
-is a draw call, so a tank's cost is COLOURS PER MOVING PART and not parts. A
-greeble in a colour its node already carries is free; a new colour on the hull
-is one more draw call on every hull on the field. That is the whole budget
-rule, and it is why the whole sprung hull is ONE segment and the whole turret
-another — split into several segments on one node, a colour pays once per
-segment — and why the tyres ride in the BELT's segment, being its colour.
-Geometry is not what a mesh costs: the rework took a hull from 7.2 k vertices
-to 23.6 k with the mesh count unchanged, and Coldharbour's frame rate at the
-hardstanding did not move outside the run-to-run spread.
+The tank is a **Leopard 2A6 at 0.94 of its size** — what a hull 7.2 m long is of
+one 7.7 — and its proportions were taken off two square-on photographs, scaled by
+the road wheels (0.70 m) and the turret roof (2.64): the deck at 1.6 m, the bore at
+1.94, the roof at 2.5, the turret 0.55 m ahead of the hull's middle, which is what
+puts three metres of barrel out past the nose. `tankFrame.ts` holds the numbers the
+simulation reads; `TankModel.ts` is the rig, and the drawing hung off it is three
+files, `tankGear.ts`, `tankHull.ts` and `tankTurret.ts`, in the paints of
+`tankKit.ts`. **Its heights matter more than its detail.** Drawn 0.4 m too tall, with
+its turret 0.85 m too far back, it read as a toy however many bolts were on it.
 
-**Since `BABYLON_EXIT.md` X4.2b a mesh is a SEGMENT of its kind's KIT, and
-what it costs moved with it.** No hull is a mesh: every hull is
-an instance of its kind's kit in its side's colours (`render/HullDraw.ts`),
-and a draw is one RANK of every hull — each hull's `r`th segment nearest the
-eye — so a segment is at most ONE draw a frame for the whole fleet rather than
-one a hull, and the draw count is capped by the widest kit (the truck's 26)
-whatever the fleet. The price is vertex work: a rank's draw runs to the
-longest segment any hull draws there, times the hulls, the surplus corners
-exiting early. So the rule above stands in a new unit — a segment is still a
-colour per moving part, and a new colour on the hull is one more rank — and a
-LONGER segment is paid at every rank it lands on.
+**What a hull costs is its MOVING PARTS** (`docs/rendering.md`, "The hulls, ours"):
+a segment is a joint, a draw is one RANK of every hull, and any number of colours
+are in one segment for nothing. The tank is fifteen segments for ninety-one thousand
+vertices. The price is vertex work: a rank runs to the longest segment any hull draws
+there, times the hulls.
 
-**Since X4.2c a model names its DETAIL segments, and a far hull draws without
-them** (`docs/rendering.md`, "The hulls, ours"; `PERF_PLAN.md` A3). Each model
-file states a `DETAIL` list of its `segment` calls — the tank's four link
-strips, its road wheels and its cupola gun's ring, the truck's weapon-station
-yoke, nothing of the helicopter's (the user's set, 2026-10-31) — and a hull
-whose whole MEASURE (one sphere a kit, `vehicleRig.HullMeasure`) projects
-under `CONFIG.graphics.culling.hullDetail` draws its REDUCED set. So a part
-that only reads up close belongs in a detail call of its own, never merged
-into a silhouette segment's colour: a detail segment is chosen by its CALL,
-and a call that mixes the silhouette with fittings cannot be swapped without
-the silhouette going too. The list is DATA on the model, never a branch on
-the kind, and `segmentOf` refuses a name no call made.
+**A model names its DETAIL segments, and a far hull draws without them.** Each big
+joint of the tank has two: its masses, and a FINE one of what is bolted on them —
+bolts, rails, hinges, latches, the belt's clamps and horns — which is gone before a
+bolt is a pixel (`DETAIL`, `CONFIG.graphics.culling.hullDetail`). So a part that only
+reads up close belongs in the fine call, and nothing the silhouette needs may. The
+list is DATA on the model, never a branch on the kind, and `segmentOf` refuses a name
+no call made. The truck's is its weapon station's yoke and the helicopter has none.
 
-**A mesh is bought here for exactly one reason and it is never a colour:
-something that MOVES differently from everything around it cannot merge with any
-of it.** Twelve of the twenty-five are that — six for the tracks, four for the
-two antennae and two for the commander's gun on its own ring — and nothing else
-in the model has earned one.
-
-**Six of the twenty-five move, and between them they are the tracks.** A belt cannot
-be one mesh: the links go round a loop and a rigid mesh only slides. So the band
-is static and a strip of raised LINKS is laid along each run and slid by how far
-that track has run, modulo the link pitch — which is exactly a scroll, because
-the pattern repeats at the pitch. Two strips a side, because the ground run goes
-backwards under a hull driving forwards and the return run goes forwards, and
-that opposition is most of what makes it read as a belt rather than as a texture
-sliding along a box. The sixth and seventh are the drive sprockets, which turn
-at `run / END_R` — **the only wheels that turn, because they are the only ones
-whose turning can be SEEN**. A road wheel is a disc, and a disc rotating about
-its own axis is indistinguishable from a disc at rest; giving each one a node
-would be twelve more meshes to animate nothing.
+**The tracks are a belt of whole links, and every wheel under them turns.** A belt
+climbs from the end road wheels to an idler and a sprocket that both stand clear of
+the ground, and no rigid strip can be slid round that corner. So each link is drawn
+where it lies on the loop and carries the way to the NEXT link's place
+(`entities/trackLoop.ts`, `HullDrive`), and the vertex stage moves it a share of that
+way. When it has gone the whole of it the belt is where it began, so there is no seam
+to hide, and the marks on a link are laid in the link's own frame or they would jump.
+A wheel is turned about its axle by the same figure, how many links have gone by
+(`HullSegment.run`), so **each wheel's radius is a whole number of links round**: road
+wheels 12, sprocket 11, idler 10, rollers 4. Anything else slips on the belt, and the
+figure is wrapped at a number all four go into (`RUN_WRAP`). Neither costs a joint or
+a draw.
 
 **Two figures go in and they are per TRACK, not per hull.** The hull's view
 (`VehicleView`) keeps `trackRun[2]`, adds `speed ± yawRate * TRACK_GAUGE / 2`
 to them each step the hull tells it about (`HullPicture.rolled`) and hands both
-to `setTrackRun`. That is what makes a neutral-steer pivot — which
+to the rig's `setRun`. That is what makes a neutral-steer pivot — which
 this vehicle can do at a standstill — come out as the two tracks running
 opposite ways, and it is derived rather than decided: the drive is still one
 speed and one yaw rate. Nothing in the game may read it back. A track that has
 run further than the hull has moved is a track slipping against a wall, not a
 faster tank.
 
-**The seam is hidden rather than solved.** A strip carries one link past each
-end of its run and is slid at most one pitch, so the link that overshoots is
-inside the sprocket's or the idler's own silhouette — which is why those two
-wheels are exactly loop-sized and the road wheels are not. Widen `LINK_PITCH`
-or shrink an end wheel and links start appearing out of the air at the ends of
-the tracks.
+**Its plate is painted, chipped and dirty, and its camouflage is VALUES.** What each
+colour is a coat of is a word beside it (`tankPaints`, `HullPaint`). A second HUE on
+the armour would be a second answer to whose tank it is, so the blots are two tones
+of the side's own colour, and the accent has nothing painted over it: it is a framed
+recognition panel, bolted on, on both flanks of the turret and the hull, at the nose,
+at the tail and on the roof.
 
 Four things the model may not do, each of which has already been done once:
 
@@ -301,39 +280,32 @@ Four things the model may not do, each of which has already been done once:
   editor's was the last pick, and it built no hulls; gone at X5.3c). A pickable visual would put the hitscan's wall ray, the bots' LOS and the
   ground probe on sixty triangles of track link.
 - **Nothing above the deck inside the turret's sweep.** The ring is at the deck
-  and the turret's underside is 11 cm above it, so a raised engine deck, a
-  louvre or a stowed drum within reach of the ring is something a traversing
-  turret drives through. What is drawn back there sits behind `z = -2.5`, which
-  is past the corner of the turret box.
-- **Nothing below the track line at the nose or the tail.** The box version
-  had to build the glacis UP to its slope as a staircase, because a box cannot
-  have a corner taken off it: a thin raked plate over a square hull left a
-  wedge of open air that read as a triangular hole in the front of the tank,
-  and a thicker plate filling it reached down through the idler. The hull is
-  an extruded side PROFILE now, which has no such wedge — but its underside
-  still stops at `LOOP`, because armour drawn through a road wheel is worse
-  than any hole.
+  and the turret's underside is 8 cm above it, its bustle's 26, so a raised engine
+  deck or a stowed drum within reach of the ring is something a traversing
+  turret drives through. The fans' domes stand 16 cm up, under the bustle and
+  behind everything lower.
+- **Nothing on the turret's roof inside the cupola gun's sweep**: 1.1 m from its
+  mount, above its ring. The gunner's sight and the commander's are placed by it.
 
-The FLANK is the SKIRTS: three thick bolted armour panels at the front and five
-thin ones behind, hung outboard of the road wheels' hubs, and **a tapered band
-rather than a board** — they stop 45 cm under the deck edge, their two ends are
-raked back as the nose and the tail are, and their foot rises toward the idler
-and the sprocket. Run full height and square-ended they were a second hull
-standing in front of the first, and the vehicle's own shape was behind them. Six metres of unbroken
-plate down each side read as a shipping container, and the skirts' panel joints
-are what break it up — they replaced the flank bins that used to do that job.
-They cost the few centimetres of width the collider does not have, the same
-kind of overhang the bins had, and they stop ABOVE the hubs so the row of
-wheels, the running links and the sprocket's teeth are all still in view.
+One thing it does that a real one is stopped from doing: laid over the engine deck at
+full depression, the barrel passes into the deck, 0.2 m of it at the tail and more
+where a fan's dome stands. A real gun is lifted clear as it comes round; here that
+would be a rule of the simulation (`gun.pitchMin` by bearing), and is not built.
 
-**None of this moved the collider.** `CONFIG.vehicles.tank.hull` is what the
-model is built to and the model is what changed: the hull got rounder, better
-lit and busier, and the box a round stops on is the box it always was.
+The FLANK is the SKIRTS: three thick bolted panels over the front quarter and lighter
+sheet behind them under a rail, with their foot at the wheels' crowns, so the row of
+discs, the running links and the sprocket's teeth are all in view. Over the rail are
+the bins' lids and the intake's slots, which are what break six metres of plate up.
+
+**The collider's length and width have not moved, and its height has**: the box is
+the drawing's own extents (`CONFIG.vehicles.tank.hull`), and it came down from 2.9 m
+to 2.5 with the roof. So a tank is a smaller thing to hit, sees and shoots from lower
+(the bore from 2.46 m to 1.94), and its shell leaves 0.85 m further forward.
 
 ### The TRUCK is a CLOSED body, and that is a fix rather than a restyle
 
 `entities/TruckModel.ts` is the same accounting on a smaller machine —
-**twenty-six meshes, seventeen of which move** (eight for the wheels, five for
+**thirteen segments, eleven of which move** (four for the wheels, three for
 the weapon station, four for the two masts) — and it was an open-bedded pickup
 with a pintle gun standing on the bed until the thing that was wrong with it
 turned out to be something no number could reach.
@@ -432,8 +404,8 @@ eye in front of it elevate together, and its bezels stand 8 cm short of it.
 
 ### The HELICOPTER is a GUNSHIP, and the DOORWAY was what was wrong with it
 
-`entities/HeliModel.ts` is the same accounting a third time — **twenty meshes,
-twelve of which move** (four for the two discs, four for the chin turret, four
+`entities/HeliModel.ts` is the same accounting a third time — **twelve segments,
+eight of which move** (two for the two discs, two for the chin turret, four
 for the two whips) — and it was a light utility hull with a small remote station let
 into the port sill until the thing that was wrong with it turned out to be the
 truck's own lesson, misapplied.
@@ -590,12 +562,12 @@ not cornering, and there is no lateral acceleration for it to lean against.
 `pitchLimit` and no `rollLimit` any more.** A real suspension runs out where a
 road-wheel arm meets its bump stop, so the bound is how much travel is left at
 the outermost station over how far out that station is —
-`TankModel.WHEEL_REACH` (2.11 m) for the pitch and the narrower half-gauge
+`tankFrame.ts`' `WHEEL_REACH` (2.24 m) for the pitch and the narrower half-gauge
 (1.31 m) for the roll. And it is the SAME travel the heave is spending, so the
 three axes draw on one budget (`suspension.heaveBump`/`heaveDroop`) rather than
 on three clamps that could each be legal and jointly put the belly through the
 road. A tilt extends one end as far as it compresses the other, so what binds
-it is the smaller stop — `heaveDroop`, at 12 cm — which works out at ~3.3 deg
+it is the smaller stop — `heaveDroop`, at 12 cm — which works out at ~3.1 deg
 of pitch and ~5.2 deg of roll. A hull already leaning hard has less dive left
 in it, and a hull that has landed on its bump stops has none at all and goes
 flat, which is what bottoming out does to a body.
@@ -1029,7 +1001,7 @@ station is 2.26 above the tracks and 0.79 behind the hull's centre inside a
 laid astern **0.33 m** (2.25 and 0.15 on the pickup) — while the same gun
 trained abeam worked perfectly, the muzzle swinging out to 1.46 in x against the
 box's 1.25. **The tank escapes it by geometry rather than by rule**, which is
-why nothing had ever caught it: its cupola gun is 3.39 up against a 2.9 m box,
+why nothing had ever caught it: its cupola gun is 2.97 up against a 2.5 m box,
 and its barrel reaches past the hull at every bearing the turret has.
 
 The skip is `ShotOptions.fromHull`, and it is on the GUN rather than at the
@@ -1921,7 +1893,7 @@ is tested against, so a tank kills whom it visibly hits and the man half a
 stride outside the tracks lives.
 
 Vertically it is the FEET, and the split is not tidiness. A body's sphere is
-about 1.5 m tall against a 2.9 m box, so a man CROUCHING on the deck still has
+about 1.5 m tall against a 2.5 m box, so a man CROUCHING on the deck still has
 his chest inside the hull and a sphere-only test runs him over with the tank he
 is standing on. His feet cannot be anywhere but on top of it or under it, so
 they are what is asked: **below the deck is under the tracks, on it is riding,
@@ -3448,7 +3420,7 @@ because each will be re-introduced by anything that adds a second vehicle.
 
 - **A hull blocks its own line of sight.** `Vehicle.eyePos` is the cupola, five
   centimetres above the top of its own collider box, so a sightline to anything
-  shorter than 2.95 m dives straight back into the box within the hull's own
+  shorter than 2.55 m dives straight back into the box within the hull's own
   length. Measured: no line of sight to a body standing in the open at 20, 25,
   30, 40 or 50 m dead ahead. The fix is the chase camera's — take the hull out of
   the answer for the length of the ray, made by the CALLER as the query's `skip`

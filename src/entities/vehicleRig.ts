@@ -3,8 +3,8 @@
  * the helpers every model is drawn with.
  * Owns: the `VehicleRig` contract — the joints a hull's VIEW writes, the
  * segments hung off them and the three closures it calls — plus
- * `Box`/`Cyl`/`Shape`, the per-colour merge every model owes, the KITS (one
- * drawing a model and a view, built by the first rig of it: `HullKit`,
+ * `Box`/`Cyl`/`Shape`, the merge every model owes, the KITS (one drawing a
+ * model, built by the first rig of it, and its colours a view: `HullKit`,
  * `segmentOf`) and their one palette (`hullPalette`), the one way a whip
  * antenna is built (`whip`), the one pose a rig is reset to
  * (`resetRigPose`), the one way a rig is composed (`composeHull`) and its
@@ -21,15 +21,21 @@
  *
  * **A hull's geometry is PARTS until `segment` merges it**: a box or a cylinder
  * is a `Part` on `src/geometry/`'s generators, a `Shape` is a `Part` from
- * `facet.ts`, and `mergeParts` is the per-colour merge — one SEGMENT a colour
- * a call, which is what a Babylon mesh of it was until `BABYLON_EXIT.md`
- * X4.2b. **NO hull is a mesh**: what a segment LOOKS like is
- * its KIT's, built once a model and a view — the first rig of that pair
- * merges it, every later one hangs the kit's segments without making a part
- * — and our renderer draws every hull as an instance of its kit
- * (`render/HullDraw.ts`). The segments are in the order the scene used to
- * receive the meshes, which `mergeByColor` explains and the front-to-back
- * sort breaks a tie by; `kit:hash --models` hashes that order.
+ * `facet.ts`, `platework.ts` or `trackLoop.ts`, and each `segment` call is ONE
+ * SEGMENT, whatever colours are in it: a vertex says which of the model's
+ * colours it wears. So **what a hull costs is its MOVING PARTS**, and a colour is
+ * free. NO hull is a mesh: what a segment LOOKS like is built once a model, by
+ * the first rig of it, every later one hanging the segments without making a
+ * part, and a side is a table of colours over them (`HullKit.paints`). Our
+ * renderer draws every hull as an instance of its kit (`render/HullDraw.ts`).
+ *
+ * **A colour may say what it is a coat OF** (`HullPaint`): the painted marks on
+ * it, whether its edges are worn, and so whether the map's dirt climbs it
+ * (`docs/rendering.md`, "The hulls, ours"). One that says nothing is a flat fill.
+ *
+ * **A part may RUN or TURN without a joint** (`HullDrive`): a belt's links and
+ * the wheels under them are one segment a side, moved in the vertex stage by how
+ * far that side has gone (`HullSegment.run`). A joint is for what is POSED.
  *
  * **A hull has a DETAIL TIER, and it is data on the MODEL** (`BABYLON_EXIT.md`
  * X4.2c, `PERF_PLAN.md` A3): each model names the `segment` calls that drop
@@ -45,21 +51,17 @@
  * in full, or fading, is still gated one by one, as it always was, and no
  * hull is dropped whole by its size.
  *
- * **The JOINTS are OURS** (`BABYLON_EXIT.md` X4.2a, X4.1a's shape): a
- * `JointTree` (`rigJoints.ts`) whose first joint is the collider box's own
- * frame (`body`, which the view stands at the hull's `pos` and turns `yaw`)
- * and whose second is the model's `root`, each joint's world a float32 matrix
- * the rig owns, composed FRESH off the channels in `src/math`'s copies of
- * Babylon's arithmetic — what `TransformNode.computeWorldMatrix(true)` gave
- * for the same channels, bit for bit. Each segment's own local is composed
- * once at build (`HullSegment.local`); `composeHull` composes the tree and
- * `writeHullDrawing` writes each segment's world (that local times its
- * joint's) for the drawing, once a frame from `Game` — the compose in
- * `fadeHulls` (the cull span), the write in `drawHulls` — after every write
- * and before the frame's render (`SceneFrame.render`). No node of a hull is in the scene. The muzzles and the
- * sight are joints with no segment, which nothing in the game reads: the
- * simulation replays them off the record (`hullFrame.ts`' `hullPointToRef`),
- * the same chain these compose.
+ * **The JOINTS are OURS**: a `JointTree` (`rigJoints.ts`) whose first joint is
+ * the collider box's own frame (`body`, which the view stands at the hull's
+ * `pos` and turns `yaw`) and whose second is the model's `root`, each joint's
+ * world a float32 matrix the rig owns, composed fresh off the channels.
+ * `composeHull` composes the tree and `writeHullDrawing` writes each segment's
+ * world (its joint's) for the drawing, once a frame from `Game` — the compose in
+ * `fadeHulls` (the cull span), the write in `drawHulls` — after every write and
+ * before the frame's render (`SceneFrame.render`). The muzzles and the sight are
+ * joints with no segment, which nothing in the game reads: the simulation
+ * replays them off the record (`hullFrame.ts`' `hullPointToRef`), the same chain
+ * these compose.
  *
  * ## The rig is CLOSED over its own model, which is what buys the second kind
  *
@@ -119,11 +121,14 @@
  * `restMeasure`'s extent taken over a whole kit at rest in its root's frame.
  */
 import type { VehicleSpec } from "../config/vehicles";
-import type { GeometryBuffer } from "../geometry/buffer";
+import { CONFIG } from "../config";
+import { GeometryBuffer } from "../geometry/buffer";
 import { createBox, createCylinder } from "../geometry/primitives";
 import { Matrix, Vector3 } from "../math";
-import { mergeParts, Part, PartNode, worldMatrixOf } from "../world/parts";
+import { mergeParts, Part } from "../world/parts";
+import { surfaceIndex, type SurfaceKind } from "../world/surfaceKinds";
 import { type Joint, JointTree } from "./rigJoints";
+import { FAR, wornEdges } from "./wornEdges";
 
 /**
  * `[width, height, depth, x, y, z, colour, rotX?, rotY?]`, as `SoldierModel`'s
@@ -170,16 +175,38 @@ export type Cyl = [
 ];
 
 /**
- * `[part, colour]` — a part already BUILT, for the shapes neither a box nor a
- * cylinder can be: a profile extruded, a solid between two faces, a rod laid
- * at an angle (`entities/facet.ts`). The part is built at the origin in the
- * segment's own frame, may carry a position and rotation of its own, has no
- * parent, and is merged exactly as a box is — which is why it must carry
- * positions, normals AND uvs, the three attributes every box has. It is a
- * `Part` and not a mesh: nothing on a hull is anything but parts before
- * `segment`, and no Babylon mesh after it (`BABYLON_EXIT.md` X4.2b).
+ * How a part moves with the ground under its side of the hull, in the vertex
+ * stage: a `belt`, whose every corner carries the way to the same corner of the
+ * next link (`step`, xyz a vertex) and its place on its painted marks (`marks`,
+ * xy a vertex), so every link is the same one; or a `wheel`, turned about the
+ * axle at `y`, `z` by `turn` radians a link.
  */
-export type Shape = readonly [Part, string];
+export type HullDrive =
+  | { readonly belt: { readonly step: ArrayLike<number>; readonly marks: ArrayLike<number> } }
+  | { readonly wheel: { readonly y: number; readonly z: number; readonly turn: number } };
+
+/**
+ * `[part, colour, drive?]` — for the shapes neither a box nor a cylinder can be:
+ * a profile extruded, a solid between two faces, a rod laid at an angle
+ * (`facet.ts`), a turned dish, a plate (`platework.ts`), a belt (`trackLoop.ts`).
+ * In the segment's own frame, free to carry a position and rotation of its own,
+ * and it must have positions, normals and uvs, as every box has. A part given as
+ * a FUNCTION is made only by the build that draws it: a hull is built every
+ * round, and its drawing once. A driven part stands where it is, untransformed.
+ */
+export type Shape = readonly [part: Part | (() => Part), color: string, drive?: HullDrive | (() => HullDrive)];
+
+/** A colour, and what it is a coat of. */
+export interface HullPaint {
+  readonly hex: string;
+  /** Which painted marks lie on it (`world/surfaceKinds.ts`), and that the map's dirt does; absent is a flat fill. */
+  readonly kind?: SurfaceKind;
+  /** Rubbed to the metal along its edges (`wornEdges.ts`). */
+  readonly worn?: boolean;
+}
+
+/** A model's colours by what they are FOR, the same names in both views; a bare hex is a flat fill. */
+export type HullPaints = Readonly<Record<string, string | HullPaint>>;
 
 /**
  * What a destroyed hull is repainted in. One colour for the whole vehicle —
@@ -224,42 +251,38 @@ export interface Whip {
   phase: number;
 }
 
-/**
- * One SEGMENT of a hull and the joint it hangs off: what a Babylon mesh of
- * it was until `BABYLON_EXIT.md` X4.2b, its geometry now its KIT's
- * (`HullKit`) and drawn by our renderer at `local` times the joint's world
- * (`writeHullDrawing`).
- */
+/** One SEGMENT of a hull: the joint it hangs off, whose world it is drawn at. */
 export interface HullSegment {
   readonly joint: Joint;
-  /** The segment's own transform in its joint's frame — its kit's, composed once. */
-  readonly local: Matrix;
+  /**
+   * How far its driven parts (`HullDrive`) have run, in LINKS of the belt —
+   * wrapped by its model at a number every wheel goes into whole. 0 on a segment
+   * with nothing driven.
+   */
+  run: number;
 }
 
 /**
- * One segment of a kit's DRAWING: its geometry in its own frame, its local
- * transform in its joint's frame, the ONE colour it is painted (a hull is
- * merged per colour per joint, so a segment is one colour by construction),
- * and its bounding sphere in its own frame — the midpoint of its vertices'
- * extent and half that extent's diagonal, as Babylon's `BoundingSphere` made
- * them of the mesh it was: what a hull's segments are ORDERED by (Babylon's
- * front-to-back queue, `Game.hullPull`) and SIZE-GATED by
- * (`WorldCulling.keepsSphere`).
+ * One segment of a kit's DRAWING: its geometry in its joint's frame, and its
+ * bounding sphere there — the midpoint of its vertices' extent and half that
+ * extent's diagonal: what a hull's segments are ORDERED by (`Game.hullPull`) and
+ * SIZE-GATED by (`WorldCulling.keepsSphere`).
+ *
+ * A vertex's `uvs2` is its WORD (`hullWord`) and its distance to its triangle's
+ * third worn edge, its `uvs` the distances to the other two; and its `colors` are
+ * `(-, -, how far it stands in the dirt, 1)`, or for a driven part what drives it.
  */
 export interface HullKitSegment {
   readonly name: string;
   readonly geometry: GeometryBuffer;
-  readonly local: Matrix;
-  /** The hex it is painted in its livery, as the model wrote it. */
-  readonly color: string;
   readonly centre: Vector3;
   readonly radius: number;
   /**
    * Whether it is DETAIL — made by one of the `segment` calls its model names
-   * as dropping at range (`BABYLON_EXIT.md` X4.2c, the model's `DETAIL`
-   * list): drawn only while the whole hull's MEASURE (`HullKit.measure`)
-   * projects at or above `CONFIG.graphics.culling.hullDetail`, and while it
-   * is, under the size gate per segment like any other.
+   * as dropping at range (the model's `DETAIL` list): drawn only while the
+   * whole hull's MEASURE (`HullKit.measure`) projects at or above
+   * `CONFIG.graphics.culling.hullDetail`, and while it is, under the size gate
+   * per segment like any other.
    */
   readonly detail: boolean;
 }
@@ -269,11 +292,10 @@ export interface HullKitSegment {
  * upright, under the collider box's frame, the bottom of the running gear at
  * y = 0): the bounding sphere of its kit's every vertex as the model built
  * them, the joints at rest — the midpoint of that extent and half its
- * diagonal, as Babylon's `BoundingSphere.reConstruct` made a mesh's
- * (`BABYLON_EXIT.md` X4.2c). A SIZE, not a bound: a turret turned or a gun
- * laid does not move it, and nothing culls by it. What the detail tier's swap
- * is asked of, and the draw distance's fade measured to (X4.2d) — never a
- * drop by size: the size gate stays per segment (decided 2026-10-31).
+ * diagonal. A SIZE, not a bound: a turret turned or a gun laid does not move it,
+ * and nothing culls by it. What the detail tier's swap is asked of, and the draw
+ * distance's fade measured to — never a drop by size: the size gate stays per
+ * segment (decided 2026-10-31).
  */
 export interface HullMeasure {
   readonly centre: Vector3;
@@ -281,22 +303,26 @@ export interface HullMeasure {
 }
 
 /**
- * One kind's drawing in one side's colours, built ONCE (`segmentOf`'s first
- * build of that kind and view): its segments in the order Babylon's scene
- * received the meshes they were (`mergeByColor`'s MADE order), which is the
- * order a rig's `segments` are in and the tie-break of the front-to-back
- * sort, and how many segments each of the builder's `segment` calls made,
- * which is how a later build of the same kind hangs the kit's segments
- * without building them.
+ * One kind's drawing in one side's colours. The segments are the MODEL's, the
+ * same objects in both views, in the order its `segment` calls made them, which
+ * is the tie-break of the front-to-back sort; the colours are the side's.
  */
 export interface HullKit {
   /** `${model}|${view}`, the registry's key. */
   readonly key: string;
   readonly segments: readonly HullKitSegment[];
-  readonly calls: readonly number[];
+  /** The colours a vertex's word counts into, in the order of the model's `HullPaints`. */
+  readonly paints: readonly string[];
   /** The whole hull's one measure (`HullMeasure`), which the detail tier swaps by. */
   readonly measure: HullMeasure;
 }
+
+/** Bits a vertex's surface kind is above its colour in its word, and its drive above that. */
+export const HULL_KIND_SHIFT = 6;
+export const HULL_DRIVE_SHIFT = 12;
+/** A vertex's drive: a belt's link, or a wheel. 0 is neither. */
+export const HULL_BELT = 1;
+export const HULL_WHEEL = 2;
 
 /**
  * A built vehicle: the joints that move, the segments that draw, the three
@@ -408,9 +434,8 @@ export interface VehicleRig {
   antennae: readonly Whip[];
   /**
    * Every segment drawn, in its kit's order, with the joint it hangs off.
-   * See `HullSegment`. No mesh is made of any of it
-   * (`BABYLON_EXIT.md` X4.2b): our renderer draws the hull as an instance of
-   * its `kit`.
+   * See `HullSegment`. No mesh is made of any of it: our renderer draws the
+   * hull as an instance of its `kit`.
    */
   segments: readonly HullSegment[];
   /** What every segment LOOKS like: its kind's drawing in its side's colours, shared by every hull of both. */
@@ -603,23 +628,18 @@ export function rigTree(root: string): { tree: JointTree; body: Joint; root: Joi
  * kit they are drawn as.
  *
  * Every model calls `segment` and none may make a segment any other way: this
- * is where the per-colour merge, the kit's bookkeeping and the joint each
- * segment hangs off are kept in step, and a segment made past it is one the
- * drawing has no geometry for.
+ * is where the merge, the kit's bookkeeping and the joint each segment hangs
+ * off are kept in step, and a segment made past it is one the drawing has no
+ * geometry for.
  */
 export interface Segments {
   segments: HullSegment[];
   /**
-   * Builds a list of parts, merges them per colour, and hangs the result off
-   * `parent` — one segment a colour, filed under that joint with its own local
-   * (`HullSegment`). While this build is building its kit (the first of its
-   * model and view) the parts are made and merged into it; after that the
-   * kit's segments are hung as they are, and no part is made.
-   *
-   * The two lists are one segment: a cylinder in a colour the boxes beside it
-   * already carry merges into their segment and costs nothing, which is why a
-   * wheel's hub caps sit in the wheel segment and a barrel sits with the
-   * mantlet. `shapes` are the same bargain for a part built beforehand.
+   * Merges a list of parts into one segment and hangs it off `parent`, handing
+   * it back, or null for a list with nothing in it. While this build is making
+   * its model's drawing (the first of it) the parts are made; after that the
+   * segment is hung as it is, and no part is made. Any number of the model's
+   * colours may be in it: a segment is a DRAW, and a colour is not.
    */
   segment(
     name: string,
@@ -627,122 +647,142 @@ export interface Segments {
     boxes: Box[],
     cyls?: Cyl[],
     shapes?: readonly Shape[],
-  ): void;
+  ): HullSegment | null;
   /**
-   * The kit this build drew from — or built, which is filed for every later
-   * build of the same model and view, its MEASURE taken off `tree` at rest
+   * The kit this build drew from — or made, its MEASURE taken off `tree` at rest
    * in `root`'s frame (`HullMeasure`). Called once, after the model has hung
    * every segment and before anything poses a joint; a build that made a
-   * different number of segment calls than the kit's builder did throws, and
-   * so does a kit's build whose `detail` names a call the model never made,
-   * or a call that made no segment (it hung no part) — each with its own
-   * message.
+   * different number of segment calls than the first did throws, and so does a
+   * first build whose `detail` names a call the model never made, or a call that
+   * made no segment (it hung no part) — each with its own message.
    */
   kit(tree: JointTree, root: Joint): HullKit;
 }
 
+/** What a model looks like, whoever it belongs to: `HullKit` without its colours. */
+interface HullDrawing {
+  readonly segments: readonly HullKitSegment[];
+  /** Whether each `segment` call made one. */
+  readonly calls: readonly boolean[];
+  readonly measure: HullMeasure;
+  /** The colours it was made in, which a part names its own by. */
+  readonly paints: readonly HullPaint[];
+}
+
 /**
- * Every kit built, by `HullKit.key`: a model's drawing in a view's colours,
- * built by its first rig and the same object for the life of the page — a kit
- * is module constants (the models' `KITS`, their parts), so nothing can make
- * two builds of one key differ.
+ * Every drawing made, by its model, and every kit, by `HullKit.key`: the same
+ * objects for the life of the page. A drawing is module constants, so nothing
+ * can make two builds of one model differ.
  */
+const drawings = new Map<string, HullDrawing>();
 const kits = new Map<string, HullKit>();
 
 /**
- * A model's `Segments`, for a rig of `model` (the kind's model name) in
- * `view`'s colours: building the kit if no rig of that key has, and hanging
- * the built one's otherwise. `detail` is the model's DETAIL list — the names
- * of the `segment` calls that drop at range (`HullKitSegment.detail`), data
- * on the model rather than a branch on its kind; every segment a named call
- * makes (one a colour) is detail.
+ * A model's `Segments`, for a rig of `model` (the kind's model name) in `view`'s
+ * colours, `paints`: making its drawing if no rig of the model has, and hanging
+ * the one made otherwise. `detail` is the model's DETAIL list — the names of the
+ * `segment` calls that drop at range (`HullKitSegment.detail`), data on the
+ * model rather than a branch on its kind.
+ *
+ * A part names its colour by hex, so two of a model's colours that are one hex
+ * are one colour, and must be in the other view too.
  */
-export function segmentOf(model: string, view: number, detail: readonly string[]): Segments {
+export function segmentOf(model: string, view: number, detail: readonly string[], paints: HullPaints): Segments {
   const key = `${model}|${view}`;
-  const existing = kits.get(key) ?? null;
+  const existing = drawings.get(model) ?? null;
+  const coats = Object.values(paints).map((p): HullPaint => (typeof p === "string" ? { hex: p } : p));
+  if (coats.length >= 1 << HULL_KIND_SHIFT) throw new Error(`[hull] ${key}: ${coats.length} colours, past what a vertex's word counts`);
+  const slots = new Map<string, number>();
+  coats.forEach((p, i) => {
+    const same = slots.get(p.hex);
+    if (same === undefined) slots.set(p.hex, i);
+    else if (coats[same].kind !== p.kind || coats[same].worn !== p.worn) {
+      throw new Error(`[hull] ${key}: ${p.hex} is two different surfaces, which a part naming it by its hex cannot tell apart`);
+    }
+    existing?.paints.forEach((q, j) => {
+      if (j < i && q.hex === existing.paints[i].hex && coats[j].hex !== p.hex) {
+        throw new Error(`[hull] ${key}: two colours the other view has as one`);
+      }
+    });
+  });
   const built: HullKitSegment[] = [];
-  const calls: number[] = [];
+  const calls: boolean[] = [];
   const segments: HullSegment[] = [];
   /** Every call's name, made a segment or not: what `detail` is checked against. */
   const called = new Set<string>();
   let call = 0;
-  let at = 0;
-  const segment = (
-    name: string,
-    parent: Joint,
-    boxes: Box[],
-    cyls: Cyl[] = [],
-    shapes: readonly Shape[] = [],
-  ): void => {
+  const segment: Segments["segment"] = (name, parent, boxes, cyls = [], shapes = []) => {
     if (existing) {
-      const n = existing.calls[call++];
-      if (n === undefined) throw new Error(`[hull] ${key}: a build made more segment calls than its kit's`);
-      for (let k = 0; k < n; k++) {
-        const seg = existing.segments[at++];
-        if (seg.name !== name) throw new Error(`[hull] ${key}: segment "${name}" where the kit has "${seg.name}"`);
-        segments.push({ joint: parent, local: seg.local });
+      const made = existing.calls[call++];
+      if (made === undefined) throw new Error(`[hull] ${key}: a build made more segment calls than its model's first`);
+      if (!made) return null;
+      const drawn = existing.segments[segments.length];
+      if (drawn.name !== name) throw new Error(`[hull] ${key}: segment "${name}" where the model has "${drawn.name}"`);
+    } else {
+      called.add(name);
+      const parts: Part[] = [];
+      const add = (part: Part, color: string, drive?: HullDrive): void => {
+        const slot = slots.get(color);
+        if (slot === undefined) throw new Error(`[hull] ${key}: "${part.name}" is painted ${color}, which is none of its model's colours`);
+        dress(part, slot, coats[slot], drive);
+        parts.push(part);
+      };
+      boxes.forEach(([w, h, d, x, y, z, color, rotX = 0, rotY = 0], i) => {
+        const p = new Part(`${name}${i}`, createBox({ width: w, height: h, depth: d }));
+        p.position.set(x, y, z);
+        p.rotation.x = rotX;
+        p.rotation.y = rotY;
+        add(p, color);
+      });
+      cyls.forEach(([dia, len, x, y, z, color, axis, diaTop = dia], i) => {
+        // Facet count by SIZE, so a hub cap is not paying for a road wheel's
+        // silhouette. The cel shader flat-shades from screen-space derivatives,
+        // so what a facet costs is an edge the light bands break on — and at
+        // 20 cm there is no such edge to see.
+        const p = new Part(
+          `${name}c${i}`,
+          createCylinder({
+            height: len,
+            diameterTop: diaTop,
+            diameterBottom: dia,
+            tessellation: dia >= 0.5 ? 12 : 8,
+          }),
+        );
+        // A cylinder is built along +Y; these two put it along the axis asked
+        // for. Same convention as `weaponKit`'s tube/pin.
+        if (axis === "x") p.rotation.z = Math.PI / 2;
+        else if (axis === "z") p.rotation.x = Math.PI / 2;
+        p.position.set(x, y, z);
+        add(p, color);
+      });
+      for (const [part, color, drive] of shapes) {
+        add(typeof part === "function" ? part() : part, color, typeof drive === "function" ? drive() : drive);
       }
-      return;
+      calls.push(parts.length > 0);
+      if (parts.length === 0) return null;
+      built.push(kitSegment(name, mergeParts(parts), detail.includes(name)));
     }
-    called.add(name);
-    const parts: Part[] = [];
-    const colors: string[] = [];
-    for (let i = 0; i < boxes.length; i++) {
-      const [w, h, d, x, y, z, color, rotX = 0, rotY = 0] = boxes[i];
-      const p = new Part(`${name}${i}`, createBox({ width: w, height: h, depth: d }));
-      p.position.set(x, y, z);
-      p.rotation.x = rotX;
-      p.rotation.y = rotY;
-      parts.push(p);
-      colors.push(color);
-    }
-    for (let i = 0; i < cyls.length; i++) {
-      const [dia, len, x, y, z, color, axis, diaTop = dia] = cyls[i];
-      // Facet count by SIZE, so a hub cap is not paying for a road wheel's
-      // silhouette. The cel shader flat-shades from screen-space derivatives,
-      // so what a facet costs is an edge the light bands break on — and at
-      // 20 cm there is no such edge to see.
-      const p = new Part(
-        `${name}c${i}`,
-        createCylinder({
-          height: len,
-          diameterTop: diaTop,
-          diameterBottom: dia,
-          tessellation: dia >= 0.5 ? 12 : 8,
-        }),
-      );
-      // A cylinder is built along +Y; these two put it along the axis asked
-      // for. Same convention as `weaponKit`'s tube/pin.
-      if (axis === "x") p.rotation.z = Math.PI / 2;
-      else if (axis === "z") p.rotation.x = Math.PI / 2;
-      p.position.set(x, y, z);
-      parts.push(p);
-      colors.push(color);
-    }
-    for (const [p, color] of shapes) {
-      parts.push(p);
-      colors.push(color);
-    }
-    const made = mergeByColor(parts, colors, name, shapes.length, detail.includes(name));
-    for (const seg of made) {
-      built.push(seg);
-      segments.push({ joint: parent, local: seg.local });
-    }
-    calls.push(made.length);
+    const hung: HullSegment = { joint: parent, run: 0 };
+    segments.push(hung);
+    return hung;
   };
   const kit = (tree: JointTree, root: Joint): HullKit => {
-    if (existing) {
-      if (call !== existing.calls.length) throw new Error(`[hull] ${key}: a build made fewer segment calls than its kit's`);
-      return existing;
+    const had = kits.get(key);
+    if (existing && call !== existing.calls.length) throw new Error(`[hull] ${key}: a build made fewer segment calls than its model's first`);
+    if (had) return had;
+    let drawing = existing;
+    if (!drawing) {
+      // Two faults, told apart: a name no `segment` call carries (a misspelling,
+      // or a call renamed under the list), and a named call that hung no part
+      // and so made no segment to drop.
+      for (const name of detail) {
+        if (!called.has(name)) throw new Error(`[hull] ${key}: its detail names "${name}", but no segment call of the model has that name`);
+        if (!built.some((seg) => seg.name === name)) throw new Error(`[hull] ${key}: its detail names "${name}", a segment call that made no segment (it hung no part)`);
+      }
+      drawing = { segments: built, calls, measure: restMeasure(built, segments, tree, root), paints: coats };
+      drawings.set(model, drawing);
     }
-    // Two faults, told apart: a name no `segment` call carries (a misspelling,
-    // or a call renamed under the list), and a named call that hung no part
-    // and so made no segment to drop.
-    for (const name of detail) {
-      if (!called.has(name)) throw new Error(`[hull] ${key}: its detail names "${name}", but no segment call of the model has that name`);
-      if (!built.some((seg) => seg.name === name)) throw new Error(`[hull] ${key}: its detail names "${name}", a segment call that made no segment (it hung no part)`);
-    }
-    const made: HullKit = { key, segments: built, calls, measure: restMeasure(built, segments, tree, root) };
+    const made: HullKit = { key, segments: drawing.segments, paints: coats.map((p) => p.hex), measure: drawing.measure };
     kits.set(key, made);
     return made;
   };
@@ -750,72 +790,48 @@ export function segmentOf(model: string, view: number, detail: readonly string[]
 }
 
 /**
- * Merges a segment's parts into one SEGMENT per colour, at identity, and
- * hands them back in the order Babylon's scene received the meshes they were
- * until `BABYLON_EXIT.md` X4.2b — which is not the colour order, and is the
- * order a rig's segments are in and what the front-to-back sort breaks a tie
- * by (`Game.hullPull`), as `Array.prototype.sort` broke one over meshes in
- * scene order.
- *
- * **A colour with ONE part is drawn as that part, transform and all**, rather
- * than merged into a segment at identity: a merge of one is a copy, and the
- * part keeps its own frame as the segment's local, exactly as the lone mesh
- * `MergeMeshes` was never asked about kept its own.
- *
- * **The segments are in the order their meshes were MADE.** When the parts
- * were meshes, a shape was built before its segment was called and a box or a
- * cylinder inside it, so a lone part's mesh stood in the scene at its PART's
- * moment — shapes first, then boxes, then cylinders — and every merge was
- * minted after all of them, in colour order (a colour's first appearance
- * among the boxes, then the cylinders, then the shapes). A colour is a
- * material's identity here because the factory kept one material a hex
- * (`CelMaterialFactory.get`), so the groups are the ones that merge made.
+ * Gives a part's vertices what the hulls' program reads off them
+ * (`HullKitSegment`): their word, how far each is from a worn edge, and what
+ * drives them. How far a still one stands in the dirt is `restMeasure`'s to say,
+ * since only the whole hull knows how high it is.
  */
-function mergeByColor(
-  parts: readonly Part[],
-  colors: readonly string[],
-  name: string,
-  shapeCount: number,
-  detail: boolean,
-): HullKitSegment[] {
-  const groups = new Map<string, number[]>();
-  for (let i = 0; i < parts.length; i++) {
-    const g = groups.get(colors[i]);
-    if (g) g.push(i);
-    else groups.set(colors[i], [i]);
-  }
-  const list = [...groups.entries()];
-  // Where each part's mesh used to be made: the shapes (the last
-  // `shapeCount` parts) before the boxes and cylinders, which keep their order.
-  const first = parts.length - shapeCount;
-  const made = (i: number): number => (i >= first ? i - first : shapeCount + i);
-  const when = list.map(([, g], k) => (g.length === 1 ? made(g[0]) : parts.length + k));
-  const order = list.map((_, k) => k).sort((a, b) => when[a] - when[b]);
-  return order.map((k) => {
-    const [color, group] = list[k];
-    if (group.length === 1) {
-      const part = parts[group[0]];
-      // A lone part's frame is its own; a part still hung off another would
-      // be composed with it, which no model does.
-      if (part.parent) throw new Error(`[hull] "${part.name}" still has a parent — detach or bake it first`);
-      return kitSegment(name, part.geometry, worldMatrixOf(part, new Matrix()), color, detail);
+function dress(part: Part, slot: number, coat: HullPaint, drive: HullDrive | undefined): void {
+  const belt = drive && "belt" in drive ? drive.belt : null;
+  const wheel = drive && "wheel" in drive ? drive.wheel : null;
+  const g = part.geometry;
+  const worn = coat.worn && !belt ? wornEdges(g.positions, g.normals, null, g.indices) : null;
+  const { positions, normals, indices } = worn ?? g;
+  const n = positions.length / 3;
+  const driven = belt ? HULL_BELT : wheel ? HULL_WHEEL : 0;
+  const word = slot + (surfaceIndex(coat.kind ?? "none") << HULL_KIND_SHIFT) + (driven << HULL_DRIVE_SHIFT);
+  const uvs = worn?.uvs ?? new Float32Array(n * 2).fill(FAR);
+  const uvs2 = new Float32Array(n * 2);
+  const colors = new Float32Array(n * 4);
+  for (let v = 0; v < n; v++) {
+    uvs2[v * 2] = word;
+    uvs2[v * 2 + 1] = worn ? worn.third[v] : FAR;
+    // Never in the dirt, until the whole hull is asked.
+    colors[v * 4 + 2] = -1;
+    colors[v * 4 + 3] = 1;
+    if (belt) {
+      for (let k = 0; k < 3; k++) colors[v * 4 + k] = belt.step[v * 3 + k];
+      uvs[v * 2] = belt.marks[v * 2];
+      uvs[v * 2 + 1] = belt.marks[v * 2 + 1];
+    } else if (wheel) {
+      colors[v * 4] = wheel.y;
+      colors[v * 4 + 1] = wheel.z;
+      colors[v * 4 + 2] = wheel.turn;
     }
-    return kitSegment(
-      name,
-      mergeParts(group.map((i) => parts[i])),
-      worldMatrixOf(new PartNode(name), new Matrix()),
-      color,
-      detail,
-    );
-  });
+  }
+  part.geometry = new GeometryBuffer({ positions, normals, uvs, uvs2, colors, indices });
 }
 
 /**
  * A kit segment of `geometry`, with its bounding sphere in its own frame: the
- * extent of its positions as the mesh was handed them (`extractMinAndMax`),
- * then `BoundingSphere.reConstruct`'s centre and radius.
+ * extent of its positions (`extractMinAndMax`), then
+ * `BoundingSphere.reConstruct`'s centre and radius.
  */
-function kitSegment(name: string, geometry: GeometryBuffer, local: Matrix, color: string, detail: boolean): HullKitSegment {
+function kitSegment(name: string, geometry: GeometryBuffer, detail: boolean): HullKitSegment {
   const p = geometry.positions;
   const min = new Vector3(Number.MAX_VALUE, Number.MAX_VALUE, Number.MAX_VALUE);
   const max = new Vector3(-Number.MAX_VALUE, -Number.MAX_VALUE, -Number.MAX_VALUE);
@@ -825,15 +841,20 @@ function kitSegment(name: string, geometry: GeometryBuffer, local: Matrix, color
   }
   const radius = Vector3.Distance(min, max) * 0.5;
   const centre = max.addToRef(min, new Vector3()).scaleInPlace(0.5);
-  return { name, geometry, local, color, centre, radius, detail };
+  return { name, geometry, centre, radius, detail };
 }
 
 /**
- * A kit's MEASURE (`HullMeasure`), off the build that made it: `tree`
- * composed at rest, every vertex of every segment carried through its local
- * and its joint's world into `root`'s frame, and the sphere of their extent —
- * the midpoint and half the diagonal, as `kitSegment` takes a segment's. Once
- * a kit, at its build; never on a frame.
+ * A drawing's MEASURE (`HullMeasure`), off the build that made it: `tree`
+ * composed at rest, every vertex of every segment carried through its joint's
+ * world into `root`'s frame, and the sphere of their extent — the midpoint and
+ * half the diagonal, as `kitSegment` takes a segment's.
+ *
+ * And, since this is the one place a vertex's height over the ground is known,
+ * how far each still one stands in the map's DIRT: 1 at the bottom of the running
+ * gear, 0 at `CONFIG.graphics.paintwork.hull.soil` metres and under it above, the
+ * line a wall's footing has (`world/vertexShading.ts`). Once a model, at its
+ * build; never on a frame.
  */
 function restMeasure(
   kit: readonly HullKitSegment[],
@@ -843,19 +864,20 @@ function restMeasure(
 ): HullMeasure {
   tree.compute();
   const toRoot = root.world.invertToRef(new Matrix());
-  const world = new Matrix();
   const m = new Matrix();
   const v = new Vector3();
   const min = new Vector3(Number.MAX_VALUE, Number.MAX_VALUE, Number.MAX_VALUE);
   const max = new Vector3(-Number.MAX_VALUE, -Number.MAX_VALUE, -Number.MAX_VALUE);
+  const reach = CONFIG.graphics.paintwork.hull.soil;
   for (let s = 0; s < kit.length; s++) {
-    segments[s].local.multiplyToRef(segments[s].joint.world, world);
-    world.multiplyToRef(toRoot, m);
-    const p = kit[s].geometry.positions;
+    segments[s].joint.world.multiplyToRef(toRoot, m);
+    const { positions: p, colors, uvs2 } = kit[s].geometry;
     for (let i = 0; i < p.length; i += 3) {
       Vector3.TransformCoordinatesFromFloatsToRef(p[i], p[i + 1], p[i + 2], m, v);
       min.minimizeInPlace(v);
       max.maximizeInPlace(v);
+      const word = uvs2![(i / 3) * 2];
+      if (word >= 1 << HULL_KIND_SHIFT && word < 1 << HULL_DRIVE_SHIFT) colors![(i / 3) * 4 + 2] = 1 - v.y / reach;
     }
   }
   const centre = max.addToRef(min, new Vector3()).scaleInPlace(0.5);
@@ -863,40 +885,23 @@ function restMeasure(
 }
 
 /**
- * Every hull kit's colours as one palette, and the charred paint's slot in
- * it: what the hulls' material holds (`CelMaterialFactory.hullCelRecipe`)
- * and their segments' `uv2.x` indexes, 1-based — 0 is "not paletted"
- * (`writePaletteIndex`). A hex is one slot however it is cased: the same
- * colour either way.
+ * Every hull kit's colours as one palette, end to end: what the hulls' material
+ * holds (`CelMaterialFactory.hullCelRecipe`), where in it each kit's begin
+ * (`bases`, 1-based as every slot is), and the charred paint's slot.
  */
 export function hullPalette(all: readonly HullKit[]): {
   readonly colors: readonly string[];
-  slotOf(hex: string): number;
+  readonly bases: readonly number[];
   readonly charred: number;
 } {
-  const slots = new Map<string, number>();
   const colors: string[] = [];
-  const add = (hex: string): number => {
-    const k = hex.toLowerCase();
-    let slot = slots.get(k);
-    if (slot === undefined) {
-      colors.push(hex);
-      slot = colors.length;
-      slots.set(k, slot);
-    }
-    return slot;
-  };
-  for (const kit of all) for (const seg of kit.segments) add(seg.color);
-  const charred = add(CHARRED);
-  return {
-    colors,
-    slotOf: (hex) => {
-      const slot = slots.get(hex.toLowerCase());
-      if (slot === undefined) throw new Error(`[hull] ${hex} is in no kit's palette`);
-      return slot;
-    },
-    charred,
-  };
+  const bases = all.map((kit) => {
+    const base = colors.length + 1;
+    colors.push(...kit.paints);
+    return base;
+  });
+  colors.push(CHARRED);
+  return { colors, bases, charred: colors.length };
 }
 
 /**
@@ -907,7 +912,6 @@ export function hullPalette(all: readonly HullKit[]): {
 export type SphereGate = (x: number, y: number, z: number, radius: number) => boolean;
 
 // Scratch for `writeHullDrawing` and `measureHull`.
-const _meshWorld = new Matrix();
 const _centre = new Vector3();
 const _scale = new Vector3();
 const _measure = { x: 0, y: 0, z: 0, radius: 0 };
@@ -952,29 +956,24 @@ export function composeHull(rig: VehicleRig, measure: { x: number; y: number; z:
 
 /**
  * Writes the rig's DRAWING into `out` from `at`, off joints `composeHull`
- * composed THIS frame:
- * each segment's world matrix, sixteen floats in its kit's order — the
- * segment's own local times its joint's world, what `drawHullRig` handed
- * Babylon's mesh through `freezeWorldMatrix` until `BABYLON_EXIT.md` X4.2b —
- * and that segment's world bounding sphere into `spheres` from `spheresAt`,
- * four doubles a segment (centre, radius): `BoundingSphere._update`,
- * operation for operation, which is what Babylon's front-to-back queue sorted
- * the mesh by and its frustum test culled it by. `stride` segments are
- * written; past the kit's own (a kind with fewer segments than the drawing's
- * widest), for a segment `keeps` drops — the size gate, asked of the same
- * world sphere `WorldCulling` asked of the mesh's bounds — and for a DETAIL
- * segment (`HullKitSegment.detail`) of a hull whose whole MEASURE `full`
- * refuses this frame (`measureHull`, the detail tier, `BABYLON_EXIT.md`
- * X4.2c), sixteen zeros and a NaN sphere, which nothing draws. The tier is ON
- * TOP of the size gate: a detail segment of a hull drawn in full is still
- * gated as any segment is, and no segment but a detail one ever leaves by
- * the tier.
+ * composed THIS frame: each segment's world matrix, its joint's, sixteen floats
+ * in its kit's order, with how far its driven parts have run in the fourth, which
+ * is 0 in a matrix (`render/hullProgram.ts` takes it back out); and that
+ * segment's world bounding sphere into `spheres` from `spheresAt`, four doubles a
+ * segment (centre, radius): `BoundingSphere._update`, operation for operation.
+ * `stride` segments are written; past the kit's own (a kind with fewer segments
+ * than the drawing's widest), for a segment `keeps` drops — the size gate — and
+ * for a DETAIL segment (`HullKitSegment.detail`) of a hull whose whole MEASURE
+ * `full` refuses this frame (`measureHull`, the detail tier), sixteen zeros and a
+ * NaN sphere, which nothing draws. The tier is ON TOP of the size gate: a detail
+ * segment of a hull drawn in full is still gated as any segment is, and no
+ * segment but a detail one ever leaves by the tier.
  *
  * **Called once a frame for every present hull that is drawn, after its
  * `composeHull` and before the render** (`Game.drawHulls`, inside the render
- * span; the compose `Game.fadeHulls`', earlier in the frame) — a hull its draw distance has faded out entirely is composed and
- * not written. The rig's switch is the caller's to have asked. Allocates
- * nothing.
+ * span; the compose `Game.fadeHulls`', earlier in the frame) — a hull its draw
+ * distance has faded out entirely is composed and not written. The rig's switch
+ * is the caller's to have asked. Allocates nothing.
  */
 export function writeHullDrawing(
   rig: VehicleRig,
@@ -994,14 +993,14 @@ export function writeHullDrawing(
     const o = at + s * 16;
     const c = spheresAt + s * 4;
     if (s < segments.length && (whole || !kit[s].detail)) {
-      const seg = segments[s];
-      seg.local.multiplyToRef(seg.joint.world, _meshWorld);
+      const world = segments[s].joint.world;
       const drawing = kit[s];
-      Vector3.TransformCoordinatesToRef(drawing.centre, _meshWorld, _centre);
-      Vector3.TransformNormalFromFloatsToRef(1.0, 1.0, 1.0, _meshWorld, _scale);
+      Vector3.TransformCoordinatesToRef(drawing.centre, world, _centre);
+      Vector3.TransformNormalFromFloatsToRef(1.0, 1.0, 1.0, world, _scale);
       const radius = Math.max(Math.abs(_scale.x), Math.abs(_scale.y), Math.abs(_scale.z)) * drawing.radius;
       if (keeps(_centre.x, _centre.y, _centre.z, radius)) {
-        out.set(_meshWorld.m, o);
+        out.set(world.m, o);
+        out[o + 3] = segments[s].run;
         spheres[c] = _centre.x;
         spheres[c + 1] = _centre.y;
         spheres[c + 2] = _centre.z;

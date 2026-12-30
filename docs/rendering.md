@@ -5189,29 +5189,26 @@ wrecked — is OUR renderer's since `BABYLON_EXIT.md` X4.2b**
 (`render/HullDraw.ts`, its program `render/hullProgram.ts`), and no hull is
 a mesh: X4.1d's shape for a thing with no emissive. A
 rig is its joints (X4.2a) and its SEGMENTS (`vehicleRig.HullSegment`: the
-joint and the segment's local); what a segment looks like is its kind's KIT
-in its side's colours (`HullKit`), built ONCE a kind and a side — the first
-rig of the pair merges it (`segmentOf`), every later one hangs the kit's
-segments without making a part — and all six (three kinds, two views) are
-built at `Game`'s construction (`vehicleModels.hullKits`) and uploaded once,
-end to end. A kind narrower than the widest is the widest with its missing
-segments empty. Each frame `Game.drawHulls` writes every present hull's
-segment matrices (`writeHullDrawing`: its local times its joint's world,
-what `drawHullRig` handed Babylon's meshes through `freezeWorldMatrix` from
-X4.2a, bit for bit) with a kit WORD — the kit, and a bit for the charred
-paint — and hands them over; the renderer draws them in the main pass at
+joint, and how far its driven parts have run). **What a segment looks like is its
+KIND's, built once, and a side is a table of colours over it** (`HullKit.segments`,
+the same objects in both views, and `HullKit.paints`): the first rig of a kind
+merges it (`segmentOf`), every later one hangs the same segments without making a
+part, and all three are built at `Game`'s construction (`vehicleModels.hullKits`)
+and uploaded once, end to end. A kind narrower than the widest is the widest with
+its missing segments empty. Each frame `Game.drawHulls` writes every present hull's
+segment matrices (`writeHullDrawing`: its joint's world) with a kit WORD — the kit,
+and a bit for the charred paint, which the renderer turns into the drawing, where
+that side's colours begin in the palette, and the bit — and hands them over; the renderer draws them in the main pass at
 `"beforeAlphaTest"`, installed AHEAD of the bodies' draw and the world's, as
 Babylon's opaque queue, the hulls' meshes in it, drew ahead of both.
 
 **A draw is a RANK, for the bodies' reason** ("The bodies, ours"): each frame
 the render pulls each hull's order (`Game.hullPull`, `bodyPull`'s sort — the
-segments' bounding-sphere centres off `globalPosition`, stable, the kit's
-order breaking a tie), and the kit's order IS the order the scene received the
-meshes in (`vehicleRig.mergeByColor`, lone parts at their part's moment and
-the merges after them), which is what `Array.prototype.sort` broke a tie by.
-So the main pass draws at most one rank a segment of the widest kit — the
-truck's 26 — whatever the fleet, where Babylon drew one a mesh (up to 142 on
-Sarab's six). The price is vertex work, as for bodies: a rank runs to the
+segments' bounding-sphere centres off `globalPosition`, stable, the order of the
+model's `segment` calls breaking a tie). So the main pass draws at most one rank a
+segment of the widest kit — the tank's 15 — whatever the fleet. **A segment is a
+MOVING PART and never a colour**, since a vertex says which colour it wears: merged a
+colour at a time, as these were, the truck was 26 ranks. The price is vertex work, as for bodies: a rank runs to the
 longest segment any hull draws there, times the hulls.
 
 **The paint is a FLAG, and the material one recipe.** Babylon drew a hull's
@@ -5219,14 +5216,33 @@ meshes with one `get(hex)` material a colour and repainted a wreck by
 swapping every mesh's for the charred one. Ours draws every segment with the
 cel program under `CEL_OWN_PALETTE` (`CelMaterialFactory.hullCelRecipe`): one
 table of every colour any hull kit is painted in plus the charred one
-(`vehicleRig.hullPalette`), each segment's vertices carrying its colour's
-1-based slot in `uv2.x`, read out of the table as the same three floats the
-`baseColor` uniform held — and a hull whose kit word carries `HULL_CHARRED`
-reads the charred slot instead (`hullProgram.ts`' prelude), every corner of
-it. `paint` writes the flag (`VehicleRig.charred`), `reset` clears it.
-**What a hull does not carry reads what a body's does** — `color` (0, 0, 0, 1)
-and `uv` (0, 0) — and no hull part has ever been emissive, so nothing of a
-hull is in the glow's mask (the rule in `vehicleRig.ts`' header).
+(`vehicleRig.hullPalette`), each vertex counting its colour from where its side's
+begin — and a hull whose word carries `HULL_CHARRED` reads the charred slot instead
+(`hullProgram.ts`' prelude), every corner of it, its marks a burnt steel's. `paint`
+writes the flag (`VehicleRig.charred`), `reset` clears it. No hull part has ever been
+emissive, so nothing of a hull is in the glow's mask (the rule in `vehicleRig.ts`'
+header).
+
+**A colour may be a coat OF something, and that is the whole of a vehicle's paint**
+(`HullPaint`): a `kind` lays that surface's painted marks on it and lets the map's
+dirt climb it, `worn` finds its arrises ("The paintwork"), and a colour that says
+neither is a flat fill, which is what the truck's and the helicopter's say. The
+bodies' eight storage arrays are the ceiling and a hull had two standing empty, so it
+is packed: `uv2.x` is the colour, the kind and the drive in one word, `uv` and
+`uv2.y` the three distances to a worn edge, `color.z` how deep it stands in the dirt.
+The variant says `CEL_HULL`, and four things are the hull's own
+(`CONFIG.graphics.paintwork.hull`): its worn edge is a fixed centimetre or so and not
+a share of the distance, its marks last twice as far, its dirt is laid where the
+pixel is on the PART (in world space it crawls over a moving hull), and plate of kind
+`armour` is CAMOUFLAGED — two tones of its own colour, cut as hard as a band of light.
+
+**Two kinds of part move without a joint** (`HullDrive`, `docs/vehicles.md`): a
+belt's link goes a share of the way to the next link's place, and a wheel turns about
+its axle, both in the vertex stage, by the one figure their segment holds
+(`HullSegment.run`). It rides in the fourth of the matrix's first column, which is 0
+in a matrix and is put back to it, and what drives a vertex rides in its `color`,
+which a driven part has no other use for: its depth in the dirt is one number for the
+whole gear.
 
 **Which hulls, and which of their segments, is decided where it was.** A hull
 is drawn while it is on the field (`Vehicle.present`, which the view turns
@@ -5258,9 +5274,9 @@ census row of an armour map that frames none.
 
 **A far hull draws its REDUCED set: the detail tier** (`BABYLON_EXIT.md`
 X4.2c, `PERF_PLAN.md` A3). Each model names the `segment` calls that drop at
-range — its `DETAIL` list: the tank's four link strips, its road wheels and
-idlers and its cupola gun's ring, the truck's weapon-station yoke, nothing of
-the helicopter's (the user's set, 2026-10-31) — and `segmentOf` flags every
+range — its `DETAIL` list: what is bolted on the tank's hull, turret and running
+gear and its cupola gun's ring, the truck's weapon-station yoke, nothing of
+the helicopter's — and `segmentOf` flags every
 segment those calls make (`HullKitSegment.detail`). The question is asked
 ONCE a hull, of a whole-hull MEASURE this step added for it and nothing else:
 one sphere a kit, the bounding sphere of its every vertex at rest in the root
@@ -5273,7 +5289,8 @@ gate's eye and pixels a radian, against `CONFIG.graphics.culling.hullDetail`
 (32 px); under it, `writeHullDrawing` writes every detail segment as nothing.
 **It is a swap on top of the per-segment gate, never in place of it**: no hull
 leaves by it, a hull drawn in full has its detail segments gated one by one as
-ever, and no segment but a detail one is touched. One pipeline either way. **Why 32**: at 32 px a tank's measure (11.1 m) puts the
+ever, and no segment but a detail one is touched. One pipeline either way. **Why 32** (measured on the tank before this one, whose
+detail was its wheels): at 32 px a tank's measure (11.1 m) puts the
 largest detail part, the idler's 0.72 m disc, at ~2 px and a road wheel's hub
 at ~1.6, so what goes is a part that has already stopped reading as one;
 photographed full against reduced on open ground at an 832x384 view, where
@@ -5332,8 +5349,8 @@ its window (56 m at most, far short of a floor that is ~419 m at its least)
 and into the lamps' atlas only inside the reach of a lamp the eye chose —
 the few ranked nearest it — so a hull past its distance casting there would
 need a shadowed lamp chosen 400 m off; not seen, and not prevented. A frame with
-a hull fading is up to two draws a rank — at most 52 hull draws for the
-widest kit's 26 ranks, whatever the fleet — each GROUP's draw running to its
+a hull fading is up to two draws a rank — at most 30 hull draws for the
+widest kit's 15 ranks, whatever the fleet — each GROUP's draw running to its
 own longest range at that rank, and a group with nothing live there issuing
 none (X4.2d's post-commit review; with no hull fading the whole group is every
 hull, so the spans and draws are the ones a single group always had).
@@ -7329,7 +7346,9 @@ off with one uniform; it is off by default where the pointer is a finger.
   `ViewSegment.surface`. `FigureMesh` lays its own coordinates as it draws a sheet, so
   stitching follows a strap's edge. **The accent has no marks: it is the friend/foe
   colour.** The far body has none: a desktop's swap is past where they fade, and a
-  phone, whose swap is nearer, has them off by default.
+  phone, whose swap is nearer, has them off by default. A VEHICLE says it by the
+  colour (`HullPaint`), and has three kinds of its own, `armour`, `steel` and
+  `rubber`, whose marks are a hand long: "The hulls, ours".
 - **A light mark on something carried adds a little that is not a share of the
   colour** (`paintwork.bare`): a gun is nearly black, and a share of that is nothing.
 - **The weapon's edges are found, not painted** (`entities/wornEdges.ts`,

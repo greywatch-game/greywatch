@@ -43,6 +43,12 @@ export const SURFACE_KINDS = [
   // A gun's stock, which a finish says of furniture that is modelled for polymer
   // (`entities/finishes.ts`): `timber` is a building's, its grain a hand apart.
   "gunstock",
+  // A vehicle's (`vehicleRig.ts`' `HullPaint`), whose marks are a hand long where a
+  // gun's are a hair: painted plate, which alone is camouflaged (`celSurface`'s
+  // `camouflaged`), bare or burnt steel, and what is rubber.
+  "armour",
+  "steel",
+  "rubber",
 ] as const;
 
 export type SurfaceKind = (typeof SURFACE_KINDS)[number];

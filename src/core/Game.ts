@@ -111,7 +111,6 @@ import { Color3, type Color3Like, Color4, Matrix, type Plane, Vector3, type Vect
 import {
   CelMaterialFactory,
   fogAmountAt,
-  writePaletteIndex,
 } from "../shaders/CelShader";
 import { ChainPasses } from "../render/ChainPasses";
 import { Renderer } from "../render/Renderer";
@@ -2095,9 +2094,9 @@ export class Game {
     this.segmentKeys = new Float64Array(this.bodyDraw.segments);
     this.visorSegment = soldierKits()[0].visor;
     // Every hull, ours in every round, on the
-    // bodies' terms: every kind's kit in both views' colours built here,
-    // once — a segment's vertices carrying its colour's slot in the hulls'
-    // one palette, which the charred paint is a slot of too — and its
+    // bodies' terms: every kind's drawing built here, once, and each view of it
+    // a run of colours in the hulls' one palette, which the charred paint is a
+    // slot of too — and its
     // pipeline asked for the session, so the building card's warm-up waits
     // for it like any of ours, and none is posed for it.
     const kits = hullKits();
@@ -2105,19 +2104,10 @@ export class Game {
     this.hullKitIndex = new Map(kits.map((kit, i) => [kit, i]));
     this.hullDraw = new HullDraw(
       this.renderer,
-      kits.map((kit) => ({
-        segments: kit.segments.map((seg) => {
-          writePaletteIndex(seg.geometry, palette.slotOf(seg.color));
-          return {
-            positions: seg.geometry.positions,
-            normals: seg.geometry.normals,
-            uvs2: seg.geometry.uvs2!,
-            indices: seg.geometry.indices,
-          };
-        }),
-      })),
+      kits.map((kit, i) => ({ segments: kit.segments, base: palette.bases[i] })),
       this.mats.hullCelRecipe(palette.colors.map((hex) => Color3.FromHexString(hex))),
       palette.charred,
+      this.mats.paintTiles(),
       HULL_DRAW_CAPACITY,
       (order, matrices, n) => this.hullPull(order, matrices, n),
     );

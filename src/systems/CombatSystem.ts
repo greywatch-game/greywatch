@@ -210,7 +210,7 @@ export interface ShotOptions {
    * one laid astern 0.33 m out, while the same gun trained abeam worked
    * perfectly — the muzzle swings to 1.46 in x, which is outside the box's
    * 1.25. The tank escapes it by geometry rather than by rule: its cupola gun
-   * is 3.39 up against a 2.9 m box and its barrel reaches past the hull at
+   * is 2.97 up against a 2.5 m box and its barrel reaches past the hull at
    * every bearing.
    *
    * **It is stated on the GUN and not at the trigger** for `shellShotFor`'s

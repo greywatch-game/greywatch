@@ -901,7 +901,7 @@ is one machine's:
   `view.rig.tree.computeChain(joint)` (fresh). **Since X4.2b there is no mesh
   of a hull at all**: our renderer draws it as an instance of its kind's kit
   (`g.hullDraw`, fed by `g.drawHulls()` just before the render), so a script
-  reads a segment's world as `seg.local` times `seg.joint.world` after a
+  reads a segment's world as `seg.joint.world` after a
   compose (`view.rig.segments`), and what the last frame drew as
   `g.hullDraw.matrices`. **A zero there is one of three things**: the size
   gate's drop and the DETAIL tier's (X4.2c: every segment its kit flags
@@ -934,20 +934,20 @@ is one machine's:
   player's head every frame and points your carefully aimed shot at the rim.
   Photograph a vehicle from `deploy`, exactly as `capture-map-shots.mjs` does.
 - **The TRACKS are read off the rig, not off a screenshot.** At 2 fps two
-  photographs of a moving strip prove nothing about which way it went. The
-  rig is the hull's VIEW's (the hull has no rig since X2.2 C9) and it names
-  no track: the three joints a side are in `view.rig.tree.joints` by name
-  (`tank-link-lo`, `tank-link-hi`, `tank-sprocket`, the left side's first —
-  joints since X4.2a), and the three
-  numbers that settle it are `lower.position.z` (in `(-LINK_PITCH, 0]`),
-  `upper.position.z` (its mirror) and `sprocket.rotation.x`. Drive a straight
-  run and the two sprockets step together; drive `steer: 1` at `throttle: 0`
-  and their deltas are equal and opposite — a track runs
-  `turnRate * TRACK_GAUGE / 2` (1.179 m/s on the shipped numbers) and the
-  sprocket turns that over `END_R`, so half a second of pivot is 1.179 rad
-  each way. **Take that delta modulo 2 pi before believing it**: the angle is
-  wrapped, so a track running backwards reads as a large positive step (5.104
-  is -1.179) rather than as a negative one.
+  photographs of a moving belt prove nothing about which way it went. The rig is
+  the hull's VIEW's, and what a side has run is one number on its segments
+  (`HullSegment.run`, in LINKS, wrapped at 660): `view.rig.segments[0]` is the left
+  belt's and `[2]` the right's. Drive a straight run and both step together, by the
+  ground covered over the pitch (0.1725 m: 15.1 m is 87.6 links); drive `steer: 1`
+  at `throttle: 0` and their deltas are equal and opposite. **Take a delta modulo 660
+  before believing it**: a track running backwards through 0 reads as a large
+  positive step. To photograph a pose from `deploy`, write the rig:
+  `rig.setRun(0.06, 0.06, 0, 0)` is metres, and the held world leaves it there.
+- **To board from anywhere, open the page with `?simpage`** and raise
+  `CONFIG.vehicles.enterRadius` (import `/src/config/index.ts`): the match is in the
+  page's own thread then and reads the same module, so `g.net.sendMount(i, seat)` is
+  granted from across the map. A gunner's look is `g.vehicleCam.yaw`/`.pitch`, never
+  the camera system's.
 - **The ANTI-TANK kit is easiest to drive through its system, and on the page
   that system DECIDES NOTHING.** `g.antiTank` is the page's PREDICTION, offline
   as in a match (X2.5c C4): its `onDetonated` spends nothing, so a rocket it
