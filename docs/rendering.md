@@ -1314,76 +1314,52 @@ so the block (its light loop included) is coherent and skipped whole on every
 matte, satin and metal material; what forces the glazing into a define instead
 is its cube SAMPLER, which a bind group cannot make conditional.
 
-## Fire: the one surface that animates its own shape
+## Fire: a drawing on a sheet
 
-Every open fire — the fire drums, the watchtower's signal brazier, a lit
-fireplace — wears ONE material, `FlameMaterial` (`shaders/FlameShader.ts`), over
-geometry from `world/flame.ts`, and a building says `b.flame(...)` beside its
-`b.light` and `b.sound`. It replaced a static emissive cone. **Every fire of a
-ROUND is our renderer's since `BABYLON_EXIT.md` X4.4d** — the world's and the
-molotov's, drawn on the material's VALUES by its program ("The pools, ours":
-"The fires"), off the one copy of its bodies (`shaders/wgsl/flame.ts`). The
-material is a recipe key and draws nothing: its Babylon stages and its
-glow-mask twin, which drew the map editor's build's fires alone after X4.4d,
-were deleted at X5.3d, and the `ShaderMaterial` itself became a `MaterialKey`
-of ours at X6.1c. The rules that reach outside it:
+Every open fire — the fire drums, the watchtower's signal brazier, a hearth, a
+candle, a molotov — wears ONE material, `FlameMaterial`
+(`shaders/FlameShader.ts`), on ONE program (`shaders/wgsl/flame.ts`), and a
+building says `b.flame(...)` beside its `b.light` and `b.sound`. The geometry
+is `world/flame.ts`'s, or `systems/FirePatch.ts`'s for a molotov
+(`docs/grenades.md`).
 
-- **It is merged like any other part, so everything it needs per vertex is in
-  its UVs** — layer in `uv.x`'s whole part (outer tongue, core, ember, bounds
-  marker), a seed in its fraction, and in `uv.y` the height up the tongue PLUS
-  four times the whole fire's height in centimetres. The phase of the motion is
-  taken off WORLD position, which is the one thing a merge keeps, so no two
-  fires in a street move together and no rng is spent building one.
-- **Every distance in its motion is a SHARE OF THE FIRE'S HEIGHT**
-  (`CONFIG.graphics.flame`), and so is the scale of the noise that eats it —
-  which is what the height in `uv.y` is for. In metres, a 7 cm chapel candle
-  writhed 10 cm and was never eaten at all.
-- **Every phase and the noise field are taken in the fire's REST frame** — the
-  vertex before the mesh's own transform, over the authored height, plus where
-  the mesh stands — and never off the world position divided by the live size.
-  A molotov's flames are SCALED to grow and die, and a field scaled about the
-  world origin slid metres a frame as they shrank, so a dying fire boiled at a
-  race. The amplitudes still follow the live size (the mesh's vertical
-  stretch), which is what makes a sinking flame writhe less rather than
-  faster.
-- **Its pen line is `fwidth`-footed, so every derivative is taken before the
-  fragment stage's first branch on the layer.** WGSL defines a derivative
-  only in uniform control flow, and the layer is a varying: a `fwidth` moved
-  inside a branch fails to compile, and the draw is lost.
-- **It has NO SMOKE, and that was tried.** A plume in this material is opaque
-  and unlit, and every cut of it read as floating leather or black rock; the
-  molotov's own smoke is the blast's billows (`BlastShader`), which get away
-  with being opaque because they are LIT and their silhouette is a cauliflower
-  rather than a slab — see `docs/grenades.md`.
-- **It is never a shadow caster** (`noShadowCaster`), for the world shadow
-  map's rule: an animated caster is a per-frame redraw of the map — and since
-  X4.4d a fire that casts is REFUSED (`BlockHandover.takeFire`): no shadow
-  pass of ours draws a fire.
-- **It takes no vertex colour buffer** — `vertexShading` gives one to the
-  cel program's keys alone (`isCelMaterial`), and the fire's program declares
-  no colour attribute. (It skipped the fire by `isFlame` while the fire was a
-  `ShaderMaterial`, until `BABYLON_EXIT.md` X6.1c.)
-- **Its yellow is drawn over its orange by WINDING, not by depth.** The outer
-  tongues are built inside out, so only their far wall draws; the silhouette is
-  the whole tongue's and the core inside is always nearer. Nothing is biased in
-  depth, so a core can never draw through a grate or a jamb.
+- **A flame is a SHEET turned to the eye with its flame drawn on it per
+  pixel.** Solid tongues came first and could not be saved: a tongue is rooted
+  for good, so whatever ate its tip it stood there like a petal, and its core
+  was a lampshade cut flat along the ground. A drawing has no such limit.
+  `flameHeat` is four tapering TONGUES off one narrow root, each surging on its
+  own, and two TIPS at a time torn off and burning out alone, joined by a smooth
+  union, which is what necks as two shapes part. One climbing draught bends them
+  all, so a flame leans as a whole.
+- **A flame is SLENDER** (`world/flame.ts`): the drawing stretches with its
+  sheet, so a sheet as wide as it is tall is a squashed flame. A wide fire is
+  more flames, never wider ones.
+- **The heat is cut HARD into the fire's five inks**, no gradient anywhere,
+  with a pen line in the darkest where it goes out. The pen is one screen
+  pixel's worth of heat (`fwidth`) and is capped, or a far fire is all line.
+- **A fire is several sheets off each other's plane**, so it has depth as one
+  walks past, and a sheet leans back under an eye above it, or a fire seen from
+  a roof would be edge-on and gone. A fire under `WICK` is one sheet.
+- **Its foot is ragged and rounded** (`teeth`): a flame never ends in a line.
+- **Every corner of a sheet stands on its ROOT**, and its layer, corner, seed,
+  height and half-width are packed in `uv`. That is what lets a fire go through
+  any merge and any turn a prop is given: it has no shape until the shader
+  stands it up. A prop's SCALE therefore moves a fire's root and not its size.
+  Neither face is culled, because a mirrored merge turns a winding over.
+- **The seed is half where it stands**, so no two fires in a street burn alike
+  and no rng is spent building one.
 - **The shape boils on TWOS** (`CONFIG.graphics.flame.fps`, 12) — it changes
   drawing a dozen times a second, which is what reads as a drawn fire — and the
-  embers ride the smooth clock. Both clocks are the WORLD's
+  embers move on the smooth clock, because a point stepping up the screen is a
+  stutter and not a style. The clock is the WORLD's
   (`CelMaterialFactory.updateWind`), so a pause holds the fire with the canopy.
-- **It owes the frame what every opaque surface owes it**: the cel shader's
-  fog (same curve, same radial distance) and `opaqueAlpha` for the coverage
-  channel, both pushed by `CelMaterialFactory` beside its own walks.
-- **Its bloom is per band**, through the mask twin above, so the white heart
-  blooms and a red lick barely does — at full bloom the bands wash to one yellow.
-  With the mask that dim at the rim, the ink draws a thin contour round the
-  licks in daylight, which is the look and not a leak; the shader's own
-  oxblood pen line (glow 0.05) is the same thing on the edges the noise eats.
-- **What stops it reading as a cartoon is the SILHOUETTE, not the palette.** A
-  six-sided cone read as a cut crystal and a ring splayed outward as a lotus;
-  what reads as a drawn fire is tall tongues standing nearly upright, bitten at
-  the silhouette harder toward the tip (`bite`) so each ends on a brush point,
-  hooked over (`hook`), and torn at the top into licks that part and rise.
+- **It casts nothing and is in no bake.** A moving caster turns the world's
+  shadow map into a per-frame redraw, so a fire that casts is REFUSED
+  (`BlockHandover.takeFire`), and `vertexShading` skips it.
+- **It is opaque**: fogged as the cel shader fogs, and writing `opaqueAlpha`
+  into the coverage channel.
+- **Its bloom is per band**, through the mask twin, so the heart blooms and a
+  red lick barely does — at full bloom the bands wash to one yellow.
 
 ## The glazing: the one thing here that is not opaque
 
@@ -5545,7 +5521,7 @@ X4.4b** (`render/PoolDraw.ts`, drawn by the BODIES' programs,
 rubble chunk since X4.4c** (the billows `render/BlastDraw.ts`, on the billow's
 own program; the shards and chunks a third `PoolDraw`, the DEBRIS), **and
 every FIRE since X4.4d** (`render/FlameDraw.ts`, on the fire's program: the
-molotov's flames and, beside them, the world's) — and no mesh is made
+molotovs and, beside them, the world's) — and no mesh is made
 of any: X4.1d's shape for things that never fade.
 **And every spark, dust disc, scorch and blob shadow since X4.6e**
 (`render/FadeDraw.ts`), which fade by `visibility` among the see-through
@@ -5688,51 +5664,23 @@ pieces' spheres before its readiness check, which had restated
 burst). One draw (a piece is one segment), installed after the marks, no
 mask (nothing in it glows).
 
-**The fires (X4.4d): a FIRE a draw, on the fire's own program.** Every world
-fire — a block's merge of `world/flame.ts` surfaces, taken from the build as
-the blocks are (`BlockHandover.takeFire`) — and every flame of a burning
-molotov (`GrenadeFx.flames`, a NODE each, the mesh it was channel for
-channel, of one flame surface) is one draw of ours: one instance of its
-surface under its matrix (a world fire's the identity its frozen mesh had, a
-flame's `composeNode`'s), off the material's own values (`FlameMaterial
-.values`, `render/flameProgram.ts`, the bodies `shaders/wgsl/flame.ts` that
-the `ShaderMaterial` assembles too, its stages drawn by nothing since X5.3c and
-X5.3d's to delete), the eye, the wind's bearing,
-the fog and the opaque alpha being the FRAME's. **What Babylon asked of a
-fire's mesh is asked of its sphere** (`Game.flamePull`): in SCENE order — the
-molotov's flames, made at the game's construction, then the world's fires in
-birth order — a flame while it is switched on (its world composed this frame,
-its sphere `worldSphere`'s), a world fire while its block's cell is OFFERED
-(`WorldCulling.offersBlock`: the cell, the reach and the hysteresis a filed
-mesh was a candidate by); the frustum
-test under the mesh's culling strategy (the sphere alone); group 0's opaque
-order (nearest centre first, that order breaking a tie, stable); and the
-bloom's distance fade, a `noGlow` world fire left out of the mask. A fire is
-EMISSIVE, so the size gate never dropped one, and no gate of ours reads it:
-there is no latch to keep. **The draws hang at `"beforeAlphaTest"` first of
-all ours but the one run** (`NearestRun`, installed ahead of them since
-X4.6d, off the same queue) — the fires' meshes were in Babylon's opaque queue,
-which drew before every draw of ours at that point, and the order among the
-fires is the queue's own — and **the mask's after the billows'** (Babylon's mask drew
-the fires after every draw of ours), by the same vertex module, no depth
-written, LEQUAL. What moved is only the fires' interleave with the meshes
-Babylon still drew in that queue — the grass until X4.6c, the capture zones until X4.6b, the
-water until X4.6d, the backed panes until X4.6e — every one of which writes depth, so it is an exact tie
-or nothing. In the mask the fires now go down with ours at its open, AHEAD of
-every mesh Babylon's mask drew (the sparks until X4.6e, and the moon until X4.5c made
-it ours, both behind them all at the open; a dust disc is `noGlow` and was never in
-it, `BABYLON_EXIT.md` X4.6a measured),
-where its queue drew them among those — no depth written and LEQUAL against
-the frame's, so again only an exact tie could differ, and the blended sparks
-drew after the opaque fires before X4.4d and since. **No bake draws a fire, and still none does** (`FINDINGS.md` 51:
-the fire ENTERING the bake is a picture change of its own). **What X4.4d's
-oracles hold it to**: the bank byte-identical (the 68 of its 113 rows with a
-fire drawn among them); a probe over 640 scripted frames on each of
-Coldharbour and Cinderhaven reading Babylon's own render calls on the parent
-against what ours was handed — every fire's order equal in the main pass and
-the mask on every frame, a cell walked past the reach and back included;
-`merge:hash` the 35 world fires' meshes gone and nothing else; and the map
-editor's build's fires, still Babylon's then, photographed byte-equal.
+**The fires: a FIRE a draw, on the fire's own program.** Every world fire — a
+block's merge of `world/flame.ts` surfaces, taken from the build as the blocks
+are (`BlockHandover.takeFire`) — and every burning molotov
+(`GrenadeFx.fires`, a `FirePatch` a slot) is one draw of ours: one instance of
+its surface under its matrix (a world fire's the identity, a molotov's its
+middle), its bloom, and its BURN — how far it has caught and how much is left,
+which the vertex stage and the pool spend per flame and per patch, and a world
+fire's always full. The patches' arrays are in the same buffers, ahead of the
+map's, and are written over only when one is LAID again. `Game.flamePull`
+hands the draws over inside the render: a molotov while it burns, a world fire
+while its block's cell is OFFERED (`WorldCulling.offersBlock`), each kept by
+the frustum test of its sphere, nearest first in the main pass; the mask's in
+list order, a `noGlow` world fire left out. A fire is EMISSIVE, so no size gate
+reads it. The draws hang at `"beforeAlphaTest"` first of all ours but the one
+run (`NearestRun`), and the mask's go down after the billows', by the same
+vertex module, no depth written, LEQUAL. **No bake draws a fire**
+(`FINDINGS.md` 51: one ENTERING the bake is a picture change of its own).
 
 **What X4.4c's oracles hold it to**: the bank byte-identical — every `fx-blast`
 row at every age, `fx-blast-hard-power2-billows`, `fx-shards`, `fx-glass`,

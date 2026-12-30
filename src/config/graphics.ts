@@ -126,27 +126,16 @@ export const graphics = {
    */
   flame: {
     fps: 12,
-    /** How far a tongue's tip writhes about its own axis. */
-    writhe: 0.13,
-    /** How far the tip leans downwind, along `CONFIG.wind.dir`. */
+    /** How far a flame's top leans downwind, along `CONFIG.wind.dir`. */
     lean: 0.12,
-    /** How far a tongue's tip stretches up at the top of a lick. */
-    lick: 0.22,
-    /**
-     * How far the last quarter of a tongue curls over — the HOOK a drawn
-     * flame's tip is finished with, turning slowly so the curl reads as a
-     * gesture rather than as a wobble.
-     */
-    hook: 0.12,
-    /** How much the noise eats the tongues (0 = clean cones, ~1 = shreds). */
-    ragged: 1.25,
-    /**
-     * How hard the silhouette is bitten toward the tip, so a tongue narrows to
-     * a brush POINT through the noise rather than ending on its polygon.
-     */
-    bite: 1.1,
-    /** How fast the eating climbs, in noise cells a second. */
-    climb: 2.6,
+    /** How far the draught bends a flame into an S at its top, in its half-widths. */
+    sway: 1.7,
+    /** How far the finer tear wanders along its edge, in the same. */
+    tear: 0.55,
+    /** How fast that draught climbs, in noise cells a second. */
+    climb: 1.9,
+    /** Tips each of a flame's two loops tears off a second. */
+    rate: 1.15,
     /**
      * `rise` and `drift` are shares of the height too; `radius` is metres, and
      * `stretch` is how far a spark is drawn out along its climb into a stroke.

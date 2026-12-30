@@ -1,203 +1,107 @@
 /**
- * flame.ts — The geometry of an open fire: a ring of outer tongues and the
- * whips over them, a core inside them, embers at the bed and a bounds marker,
- * as ONE `GeometryBuffer` (`src/geometry/`) for `FlameMaterial` to animate.
- * Owns: the tongue profile, the layout of a fire's tongues and
- * embers, and the UV vocabulary `shaders/FlameShader.ts` decodes — layer in
- * `uv.x`'s whole part, a seed in its fraction; height up the tongue (or an
- * ember's phase) in `uv.y`'s fraction-of-four, and the FIRE'S HEIGHT in whole
- * centimetres in the rest of it (`packHeight`). The two files must agree on
- * it and nothing else reads it.
+ * flame.ts — The geometry of an open fire: a few upright SHEETS the fire's
+ * program turns to the eye and draws a flame on, embers, and a bounds marker,
+ * as ONE `GeometryBuffer` (`src/geometry/`).
+ * Owns: how a fire's sheets are laid out, and the vertex vocabulary
+ * `shaders/wgsl/flame.ts` decodes (`FLAME`, `sheetUv`): every corner of a
+ * sheet stands ON ITS ROOT and says in `uv.x` which layer it is, which corner,
+ * and a seed in the fraction; in `uv.y` its height and half-width in
+ * millimetres. The two files must agree on it and nothing else reads it.
  * Invariants: built at the origin with the bed at y = 0, so it merges like
- * every other part; deterministic (no rng — a fire's variety is the shader's,
- * phased off world position); the OUTER tongues are wound inside out, which
- * is what shows the core over them (see the shader's header). Every mesh made from it is `noInk` and
- * `noShadowCaster` — it moves, and a moving caster turns the world's shadow
- * map into a per-frame redraw.
+ * every other part, and a sheet survives any turn a merge gives it because it
+ * has no shape until the shader stands it up; deterministic (no rng — a fire's
+ * variety is the shader's, seeded off where it stands). Every surface made
+ * from it is `noInk` and `noShadowCaster` — it moves, and a moving caster
+ * turns the world's shadow map into a per-frame redraw. A prop's SCALE moves a
+ * sheet's root and not its size, which the uv states.
  */
 import { CONFIG } from "../config";
-import { GeometryBuffer, computeNormals } from "../geometry/buffer";
-import { NO_CAP, createCylinder, createIcoSphere } from "../geometry/primitives";
-import { Matrix } from "../math";
+import { GeometryBuffer } from "../geometry/buffer";
 import type { CelMaterialFactory } from "../shaders/CelShader";
 import { Part } from "./parts";
 
 /** How a fire is sized. The bed is at y = 0 and the flame stands on it. */
 export interface FlameSpec {
-  /** Radius of the ring the outer tongues stand in, metres. */
+  /** Radius of the bed the flames stand on, metres. */
   radius: number;
-  /** Height of the tallest tongue at rest, metres (the lick adds to it). */
+  /** Height the body of the fire stands to, metres; its licks climb past it. */
   height: number;
   /** Embers riding up out of it. Default 8; a small fire wants fewer. */
   embers?: number;
 }
 
-const LAYER_OUTER = 0;
-const LAYER_CORE = 1;
-const LAYER_EMBER = 2;
-const LAYER_BOUNDS = 3;
+/** What a vertex belongs to: `uv.x`'s low two bits. */
+export const FLAME = { sheet: 0, ember: 1, pool: 2, bounds: 3 } as const;
 
-/** Rings up a tongue: enough for the writhe to bend it in an S and hook its tip. */
-const RINGS = 9;
-/** Sides round a tongue — enough that the bitten silhouette hides the polygon. */
-const SIDES = 10;
-/** Under this height (metres) a fire is a WICK: one tongue and one core. */
+/** Below this height a fire is a candle's: one sheet and no ring. */
 const WICK = 0.2;
 
 /**
- * A tongue's radius at height `t` (0 root, 1 tip) as a share of its widest:
- * full a little above the root, then a long drawn neck to a point — the
- * brush's stroke rather than a teardrop.
+ * A sheet's half-width as a share of its height, at the most. The flame is
+ * drawn to these proportions and stretches with its sheet, so a squatter one
+ * is a squashed flame: a wide fire is MORE flames, never a wider one.
  */
-function profile(t: number): number {
-  return Math.pow(1 - t, 1.1) * (0.85 + 1.1 * t * (1 - t));
+export const SLENDER = 0.32;
+
+/** Corner `c` of a quad: right (bit 0) and top (bit 1). */
+export const QUAD = [0, 1, 3, 0, 3, 2] as const;
+
+/** A sheet's (or an ember's) uv at corner `c`: `h` and half-width `w` in metres, `seed` in [0, 1). */
+export function sheetUv(layer: number, c: number, seed: number, h: number, w: number): readonly [number, number] {
+  const mm = (v: number, most: number) => Math.min(most, Math.max(1, Math.round(v * 1000)));
+  return [layer + 4 * (c & 1) + 8 * (c >> 1) + seed * 0.99, mm(h, 4095) * 2048 + mm(w, 2047)];
 }
 
-/**
- * `uv.y` for a point `t` up a fire `h` metres tall: the height in whole
- * centimetres, times four, plus `t` — which the shader splits apart again so
- * that every distance in the motion can be a share of the fire's own size.
- */
-function packHeight(t: number, h: number): number {
-  return t + 4 * Math.max(1, Math.round(h * 100));
-}
-
-/**
- * One tongue, root at the origin: `r` its widest radius, `h` its height, `H`
- * the height of the FIRE it belongs to. The cylinder builder's indices are
- * kept for their winding and everything else is rewritten.
- */
-function tongue(
-  r: number,
-  h: number,
-  H: number,
-  layer: number,
-  seed: number,
-  inward: boolean,
-): GeometryBuffer {
-  const vd = createCylinder({
-    height: 1,
-    diameter: 1,
-    tessellation: SIDES,
-    subdivisions: RINGS,
-    cap: NO_CAP,
-  });
-  const pos = vd.positions;
-  const uvs = new Float32Array((pos.length / 3) * 2);
-  for (let i = 0; i < pos.length; i += 3) {
-    const t = pos[i + 1] + 0.5;
-    const k = 2 * r * profile(t);
-    pos[i] *= k;
-    pos[i + 2] *= k;
-    pos[i + 1] = t * h;
-    uvs[(i / 3) * 2] = layer + seed;
-    uvs[(i / 3) * 2 + 1] = packHeight(t, H);
-  }
-  vd.uvs = uvs;
-  if (inward) {
-    const idx = vd.indices;
-    for (let i = 0; i < idx.length; i += 3) {
-      const a = idx[i + 1];
-      idx[i + 1] = idx[i + 2];
-      idx[i + 2] = a;
-    }
-  }
-  vd.normals = computeNormals(pos, vd.indices);
-  return vd;
-}
-
-/**
- * The vertex data for one fire. The outer ring is a fat central tongue with
- * six shorter ones leaning out of it at uneven heights and two thin WHIPS
- * standing over it, so the top edge is a crown of licks rather than one point;
- * the core is three narrower tongues inside. A wick is one of each.
- */
+/** The arrays of one fire: a drawn, or for an ember nearly unseen, set of quads and the marker. */
 export function flameData(spec: FlameSpec): GeometryBuffer {
   const { radius: R, height: H } = spec;
   const f = CONFIG.graphics.flame;
-  const parts: GeometryBuffer[] = [];
-  const place = (vd: GeometryBuffer, x: number, z: number, lean = 0, bearing = 0): GeometryBuffer => {
-    vd.transform(
-      Matrix.RotationZ(lean)
-        .multiply(Matrix.RotationY(bearing))
-        .multiply(Matrix.Translation(x, 0, z)),
-    );
-    return vd;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const quad = (layer: number, x: number, z: number, seed: number, h: number, w: number): void => {
+    const v = positions.length / 3;
+    for (let c = 0; c < 4; c++) {
+      positions.push(x, 0, z);
+      uvs.push(...sheetUv(layer, c, seed, h, Math.min(w, h * SLENDER)));
+    }
+    for (const c of QUAD) indices.push(v + c);
   };
-  const wick = H < WICK;
 
-  // The outer ring. Seeds are spread so no two tongues share a phase.
-  parts.push(tongue(R * 0.72, H, H, LAYER_OUTER, 0.05, true));
-  if (!wick) {
-    // Nearly upright: a ring splayed outward reads as a crown or a flower,
-    // where a fire's tongues rise together and part only at the tips.
-    const ring = [0.84, 0.62, 0.76, 0.58, 0.72, 0.66];
-    for (let i = 0; i < ring.length; i++) {
-      const a = (i / ring.length) * Math.PI * 2 + 0.4;
-      const d = R * 0.46;
-      parts.push(
-        place(
-          tongue(R * 0.4, H * ring[i], H, LAYER_OUTER, 0.15 + i * 0.11, true),
-          Math.cos(a) * d,
-          Math.sin(a) * d,
-          -0.1,
-          -a,
-        ),
-      );
-    }
-    // The whips: thin, and taller than the body, so the crown is spiked.
-    for (const [a, hs, s] of [
-      [1.1, 1.25, 0.83],
-      [3.9, 1.1, 0.91],
+  if (H < WICK) {
+    quad(FLAME.sheet, 0, 0, 0.37, H * 1.35, R * 1.7);
+  } else {
+    // A tall one in the middle and three uneven ones round it, off the
+    // middle's plane from every side, so a fire has depth as one walks past.
+    quad(FLAME.sheet, 0, 0, 0.13, H * 1.3, R * 1.25);
+    for (const [a, h, w, seed] of [
+      [0.5, 0.92, 0.85, 0.31],
+      [2.7, 0.7, 0.8, 0.57],
+      [4.5, 0.8, 0.72, 0.83],
     ] as const) {
-      const d = R * 0.26;
-      parts.push(
-        place(tongue(R * 0.2, H * hs, H, LAYER_OUTER, s, true), Math.cos(a) * d, Math.sin(a) * d, -0.12, -a),
-      );
+      quad(FLAME.sheet, Math.cos(a) * R * 0.5, Math.sin(a) * R * 0.5, seed, H * h, R * w);
     }
   }
 
-  // The core: inside the ring, shorter, and wound the right way out.
-  parts.push(tongue(R * 0.45, H * 0.62, H, LAYER_CORE, 0.1, false));
-  if (!wick) {
-    parts.push(place(tongue(R * 0.3, H * 0.48, H, LAYER_CORE, 0.6, false), R * 0.22, -R * 0.14));
-    parts.push(place(tongue(R * 0.26, H * 0.4, H, LAYER_CORE, 0.35, false), -R * 0.2, R * 0.16));
-  }
-
-  // Embers, stood round the bed; each one's phase offset is its own.
-  const er = f.embers.radius;
   const count = spec.embers ?? 8;
   for (let i = 0; i < count; i++) {
-    const vd = createIcoSphere({ radius: er, subdivisions: 1, flat: false });
     const a = i * 2.39996;
     const d = R * (0.25 + 0.5 * ((i * 0.618) % 1));
-    const seed = ((i + 1) * 0.3819) % 1;
-    const n = vd.positions.length / 3;
-    const uvs = new Float32Array(n * 2);
-    for (let v = 0; v < n; v++) {
-      uvs[v * 2] = LAYER_EMBER + seed * 0.99;
-      uvs[v * 2 + 1] = packHeight(i / count, H);
-    }
-    vd.uvs = uvs;
-    parts.push(place(vd, Math.cos(a) * d, Math.sin(a) * d));
+    quad(FLAME.ember, Math.cos(a) * d, Math.sin(a) * d, ((i + 1) * 0.3819) % 1, H, 0.001);
   }
 
-  // The bounds: a zero-area triangle across the diagonal of everything the
-  // lean, the lick, the hook and the embers can reach.
-  const reach = R + H * Math.max(f.embers.drift * 3, f.lean + f.writhe + f.hook);
-  const top = H * (1.25 + f.lick + f.embers.rise);
-  parts.push(
-    new GeometryBuffer({
-      positions: [-reach, 0, -reach, reach, top, reach, 0, top / 2, 0],
-      normals: [0, 1, 0, 0, 1, 0, 0, 1, 0],
-      uvs: [LAYER_BOUNDS, 0, LAYER_BOUNDS, 0, LAYER_BOUNDS, 0],
-      indices: [0, 1, 2],
-    }),
-  );
+  // The bounds: a zero-area triangle across the diagonal of everything a
+  // sheet, its lean and an ember can reach.
+  const reach = R * 2 + H * Math.max(f.embers.drift * 3, f.lean + 0.2);
+  const top = H * Math.max(1.5, f.embers.rise + 0.1);
+  const v = positions.length / 3;
+  positions.push(-reach, 0, -reach, reach, top, reach, 0, top / 2, 0);
+  for (let i = 0; i < 3; i++) uvs.push(FLAME.bounds, 0);
+  indices.push(v, v + 1, v + 2);
 
-  const out = parts[0];
-  out.merge(parts.slice(1));
-  return out;
+  // The program reads no normal, and the merge owes every member one.
+  const normals = positions.map((_, i) => (i % 3 === 1 ? 1 : 0));
+  return new GeometryBuffer({ positions, normals, uvs, indices });
 }
 
 /**

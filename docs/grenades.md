@@ -442,26 +442,28 @@ burn-out take the new fire's light away.
 
 ### What it looks like, sounds like and lights
 
-- **The flames are the world's one fire material** (`FlameMaterial` over
-  `world/flame.ts`), `CONFIG.molotov.flames` of them per fire, instances of
-  one geometry spread over the disc on the golden angle at construction, keyed
-  on the fire SLOT, so a slot's fire is the same shape every time. **Each is a
-  NODE (`GrenadeFx.flames`, a `PieceNode`: the mesh it was until
-  `BABYLON_EXIT.md` X4.4d, channel for channel) and our renderer draws it**
-  (`render/FlameDraw.ts`, a draw a flame, beside the world's fires, front to
-  back as Babylon's queue drew them, `docs/rendering.md`'s "The fires") —
-  none is a mesh. They grow
-  out of the ground
-  wider-first and sink back into it (`fireStrength`, one curve that the flames,
-  the light and the sound all ride), because the material is hard-banded and
-  has no alpha to fade. **Ten, not seven**: photographed from twenty metres,
-  seven drew a cluster in the middle and not the rim — and the rim is what
-  tells a player where they may walk. **They are `GrenadeFx`'s**, so they exist
-  only where something draws: the authority has no device to compile the WGSL
-  on, and the fire's SLOTS, which are rules, are the simulation's on both
-  sides. **Each flame is stood on its floor by its OWN probe** — `floorUnder`,
-  a pure function the simulation's broken bottle uses too, run with the
-  view's own ray buffer and scratch, at `onIgnited` and never again.
+- **It is ONE fire: burning ground with flames standing on it**
+  (`systems/FirePatch.ts`, one a slot, drawn by the world's one fire program,
+  `docs/rendering.md`'s "Fire"). It was ten separate flames on bare ground,
+  which read as ten campfires and showed no edge.
+- **The pool's edge is the BURN's edge**: it is laid on `fire.radius`, never
+  scaled for looks, because it is what tells a player where they may walk. It
+  wanders inward in bays and its line is broken and cooler than the flames —
+  whole and bright it was a summoning circle, and a pool hot all over is lava,
+  so there is bare ground between its patches.
+- **The flames stand in three bands** (`CONFIG.molotov.flames`): a tall heart, a
+  body, and a low broken rim. The tallest is kept near a standing eye, because a
+  fire is no cover: every ray goes through it.
+- **It is stood on the floor it is really on, once, at the ignition**
+  (`FirePatch.lay`, some 170 short rays, 1-3 ms): out along 24 bearings, each
+  ended by a wall or by a step taller than `LEDGE`, so petrol runs over a kerb
+  and down a stair, and not through a house or off its roof. It is
+  `GrenadeFx`'s, so the authority builds none, and it uses the view's own ray
+  buffer.
+- **It runs OUT from the bottle over `grow` and goes out in PATCHES over
+  `fade`**, the rim first, off two numbers a fire (`caught`, `left`) and never
+  a scale on the whole. The light and the sound ride `fireStrength`. It is
+  whole for as long as it hurts.
 - **The ignition is the one blast's own flash and fireball** at
   `molotov.ignition` of a frag, with its sparks and a column at
   `molotov.smoke` — and no surge and no burning fragments, because petrol going

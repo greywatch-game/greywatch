@@ -36,37 +36,19 @@
  * eaten, in place of the ink pass, which a glowing surface cannot carry
  * without swallowing its own glow.
  *
- * WHAT A FIRE IS, IN FOUR LAYERS OF ONE MESH (`uv.x`'s whole part):
+ * WHAT A FIRE IS (the drawing is `wgsl/flame.ts`'s, the geometry
+ * `world/flame.ts`'s and a molotov's `systems/FirePatch.ts`'s):
  *
- * - **0, the OUTER tongues** — crimson skin over an orange body, outlined in
- *   oxblood wherever the flame is eaten. Their tips are eaten away by a noise
- *   field scrolling UP through them, so what is left of a tongue's top breaks
- *   off and rises as a lick of its own, and their silhouettes are bitten
- *   harder toward the tip so each one ends on a brush POINT, hooked over.
- * - **1, the CORE** — gold over a white-hot heart, shorter, standing inside the
- *   outer tongues. It is SEEN because the outer tongues are wound INSIDE OUT
- *   (`world/flame.ts`): only their far wall is drawn, whose silhouette is the
- *   whole tongue's, so the core is always nearer than the orange behind it —
- *   which is how a drawn fire puts its yellow over its orange, with nothing
- *   biased in depth that could draw the core through a grate or a jamb.
- * - **2, the EMBERS** — tiny spheres riding a loop up out of the fire, drawn
- *   out into STROKES along their climb. Each is moved rigidly and shrunk about
- *   its own centre, which is recovered from its (radial) normal, because a
- *   merge has baked away every other way to find it.
- * - **3, the BOUNDS** — a degenerate triangle stood where the embers, the lean
- *   and the hook can reach, so the frustum cull of a merged mesh knows the
- *   fire is taller than its rest pose. It has no area and draws nothing.
+ * - **FLAMES**, each a sheet turned to the eye with its flame DRAWN on it: a
+ *   heat worked out per pixel and cut into bands, so the licks draw out, pinch
+ *   off and burn out alone, which no mesh of tongues can do. Solid tongues
+ *   were rooted for good and read as petals.
+ * - **EMBERS**, strokes riding a loop up out of the bed on the smooth clock.
+ * - **The POOL**, a molotov's burning ground, whose edge is the burn's.
  *
- * There is NO SMOKE, and that was tried: a soot plume in this material is
- * opaque and unlit, and every way it was cut read as floating leather or
- * black rock rather than as smoke — volume needs either light it does not
- * have or a screen-space hatch, which is a lattice the eye can see.
- *
- * `uv.x`'s fraction is a per-tongue (or per-ember) SEED. `uv.y` is `t + 4 *
- * cm`: `t` is height up the tongue, 0 at the root and 1 at the tip (an ember's
- * is its phase), and `cm` is the height of the whole FIRE in centimetres —
- * which is what lets every distance in the motion, and the noise's own scale,
- * be a share of the fire's size, so a candle moves and burns like a bonfire.
+ * There is NO SMOKE in this material: a soot plume in it is opaque and unlit,
+ * and every way it was cut read as floating leather or black rock — volume
+ * needs light, which is what the explosions' billows have.
  *
  * **The boil is drawn on twos.** The shape and its bands advance at
  * `flame.fps`, not at the display's rate — the fire changes drawing a dozen
@@ -77,7 +59,7 @@
  * The clock is the WORLD's (`CelMaterialFactory.updateWind`'s), so a pause that
  * holds the canopy holds the fire.
  */
-import { Color3, Vector2, Vector3, Vector4 } from "../math";
+import { Color3, Vector3, Vector4 } from "../math";
 import { CONFIG } from "../config";
 import type { FlameField, FlameRecipe } from "../render/flameProgram";
 import { MaterialKey } from "./MaterialKey";
@@ -135,9 +117,9 @@ export class FlameMaterial extends MaterialKey implements FlameRecipe {
     const v = {
       time: new Float32Array(1),
       motion: new Float32Array(4),
-      curl: new Float32Array(2),
+      spread: new Float32Array(1),
       embers: new Float32Array(4),
-      boil: new Float32Array(3),
+      licks: new Float32Array(3),
       charColor: new Float32Array(3),
       deepColor: new Float32Array(3),
       midColor: new Float32Array(3),
@@ -146,10 +128,10 @@ export class FlameMaterial extends MaterialKey implements FlameRecipe {
     };
     // The motion and the paint, each through the Babylon type the material's
     // setter took, so every number rounds as its uniform held it.
-    new Vector4(f.fps, f.writhe, f.lean, f.lick).toArray(v.motion);
-    new Vector2(f.hook, f.embers.stretch).toArray(v.curl);
+    new Vector4(f.fps, f.lean, f.sway, f.tear).toArray(v.motion);
+    v.spread[0] = CONFIG.molotov.fire.radius;
     new Vector4(f.embers.rise, f.embers.rate, f.embers.drift, f.embers.radius).toArray(v.embers);
-    new Vector3(f.ragged, f.climb, f.bite).toArray(v.boil);
+    new Vector3(f.climb, f.rate, f.embers.stretch).toArray(v.licks);
     Color3.FromHexString(CHAR).toArray(v.charColor);
     Color3.FromHexString(DEEP).toArray(v.deepColor);
     Color3.FromHexString(MID).toArray(v.midColor);

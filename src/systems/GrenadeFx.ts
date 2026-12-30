@@ -4,14 +4,11 @@
  * six billowed layers of a blast (`BlastFx`).
  * Owns: one `GrenadeBody` per simulation slot (`bodies`, two pieces of the
  * kits our renderer draws — `entities/pieces.ts`, `BABYLON_EXIT.md` X4.4b —
- * which `Game.drawPieces` hands it), one set of flames per fire slot — each
- * flame a NODE (`flames`: a `PieceNode`, the mesh it was until X4.4d,
- * channel for channel) of the one flame surface our renderer draws them as
- * instances of (`flameShape`, with its local bounding sphere, and the
- * world's one fire material, `flameMaterial`, whose values it is drawn
- * with: `Game.drawFires`, `render/FlameDraw.ts`) — the `BlastFx` a blast
- * and an ignition are drawn in, and its own floor probe for the flames. All
- * FIXED SIZE and built once; no mesh is made of any of it.
+ * which `Game.drawPieces` hands it), one `FirePatch` per fire slot — its
+ * burning ground and its flames, laid at the ignition (`fires`:
+ * `Game.flamePull`, `render/FlameDraw.ts`) — the `BlastFx` a blast and an
+ * ignition are drawn in, and its own floor probe for the fires. All FIXED SIZE
+ * and built once; no mesh is made of any of it.
  * Invariants: it READS `GrenadeSystem` and never writes it — the pools through
  * `flights` and `fireSlots` (read-only by type), everything else as a call
  * `Game` makes from the simulation's events (`blast` on `onBlast`, `ignite` on
@@ -23,11 +20,8 @@
  *
  * Split out of `GrenadeSystem` on the line `CombatFx` is split on: the
  * simulation keeps the name, the pools and every rule, and
- * this file keeps everything a GPU is needed for. It imports two helpers from
- * the simulation's module that hold no state of the simulation's —
- * `fireStrength`, a pure function of a fire's age, and `floorUnder`, which
- * casts against the world it is handed and writes only the buffers its caller
- * passes in — and is handed the instance by `Game`; it holds no other system.
+ * this file keeps everything a GPU is needed for. It is handed the instance by
+ * `Game` and holds no other system.
  *
  * - **A body follows its SLOT and starts over on a new FLIGHT.** A slot's
  *   `id` is monotonic and never reused, so a body that sees a different id in
@@ -40,13 +34,9 @@
  *   rolling grenade rolls and a resting one is still — the same metres
  *   `net/NetGrenades` reads off the distance its ghost covered, through the
  *   same `GrenadeBody`.
- * - **A flame's floor is its OWN probe.** Every flame is stood on the floor
- *   under it once, at the ignition, by `floorUnder` with this file's own ray
- *   buffer and scratch — never the simulation's, which a flame probe raised
- *   from inside `onIgnited` would otherwise be writing over. A flame the
- *   fire's middle cannot see is not lit at all: petrol runs across a floor and
- *   not through a wall, which is also where the burn's own line of sight
- *   stops.
+ * - **A fire's floor is its OWN probe** (`FirePatch.lay`), once, at the
+ *   ignition, with this file's ray buffer and never the simulation's, which a
+ *   probe raised from inside `onIgnited` would otherwise be writing over.
  */
 import { CONFIG } from "../config";
 import { grenadeParts, pipLit } from "../entities/GrenadeModel";
@@ -54,17 +44,14 @@ import { molotovPieceParts } from "../entities/MolotovModel";
 import { Piece, pieceKit, type PieceKits, PieceNode } from "../entities/pieces";
 import type { ThrowableId } from "../entities/throwables";
 import { Vector3, type Vector3Like } from "../math";
-import type { FlameShapeArrays } from "../render/FlameDraw";
 import type { CelMaterialFactory } from "../shaders/CelShader";
 import type { FlameMaterial } from "../shaders/FlameShader";
 import type { EnvironmentSpec } from "../world/environment";
-import { flameData } from "../world/flame";
 import { newRayHit, type RayWorld } from "../world/RayWorld";
 import { TerrainField } from "../world/TerrainField";
 import { BlastFx } from "./BlastFx";
+import { FirePatch } from "./FirePatch";
 import {
-  fireStrength,
-  floorUnder,
   type BlastGround,
   type GrenadeSystem,
 } from "./GrenadeSystem";
@@ -155,60 +142,28 @@ export class GrenadeBody {
   }
 }
 
-/** One flame in a fire: where it stands off the fire's middle, and how big it is. */
-interface Flame {
-  /** Its node: `position`, `scaling` and `visible` as its mesh's were, and its world as the pull composes it. */
-  node: PieceNode;
-  /** Offset on the ground from the fire's middle, metres. */
-  dx: number;
-  dz: number;
-  /** Its own size against the rest, around 1. */
-  size: number;
-  /** Whether it is lit in THIS fire — false where a wall stands between it and the middle. */
-  on: boolean;
-}
-
-/** One fire slot's flames, and which fire they are drawing (`-1` while none). */
-interface FlameSet {
+/** One fire slot's picture: its patch, which fire it is drawing (`-1` while none), and how it burns. */
+export interface FireView {
   id: number;
-  flames: Flame[];
+  readonly patch: FirePatch;
+  /** The fire's middle, which the patch's positions are about. */
+  readonly at: Vector3;
+  /** How far it has spread, 0 to 1 over `fire.grow`. */
+  caught: number;
+  /** How much is left of it: 1 until the last `fire.fade` seconds, then down to 0. */
+  left: number;
 }
 
 /** What this view reads of the simulation — the pools, and nothing it could write. */
 type GrenadeReader = Pick<GrenadeSystem, "flights" | "fireSlots">;
-
-/**
- * The flame every flame of every fire is an instance of: its arrays, as its
- * mesh was handed them, and its LOCAL bounding sphere — `BoundingSphere
- * .reConstruct`'s off the extent of those positions (`extractMinAndMax`),
- * which its world sphere is carried from (`worldSphere`).
- */
-export interface FlameShape extends FlameShapeArrays {
-  readonly centre: Vector3;
-  readonly radius: number;
-}
-
-/** The flames' own probe scratch — never the simulation's (see the header). */
-const _middle = new Vector3();
-const _probe = new Vector3();
-const _lifted = new Vector3();
-const _floor = new Vector3();
 
 export class GrenadeFx {
   /** One body a simulation slot, by slot: what `Game.drawPieces` hands our renderer. */
   readonly bodies: GrenadeBody[] = [];
   /** The flight each body is drawing — its slot's `id` — or -1 while hidden. */
   private readonly drawing: number[] = [];
-  private readonly fires: FlameSet[] = [];
-  /**
-   * Every flame's node, fire slot by fire slot and flame by flame — the order
-   * their meshes were made in until `BABYLON_EXIT.md` X4.4d, which was the
-   * order Babylon offered and activated them in: what `Game.flamePull`
-   * walks, its tie-break and the glow mask's order.
-   */
-  readonly flames: readonly PieceNode[];
-  /** The one flame surface every node is drawn as (`render/FlameDraw.ts`'s surface 0). */
-  readonly flameShape: FlameShape;
+  /** One picture a fire slot, by slot: what `Game.flamePull` hands our renderer. */
+  readonly fires: readonly FireView[];
   /**
    * The world's one fire material (`CelMaterialFactory.getFlame`), asked
    * here where the flames' source mesh wore it until X4.4d: its `values` are
@@ -250,53 +205,14 @@ export class GrenadeFx {
       this.drawing.push(-1);
     }
 
-    // The flames. One geometry, instanced: every flame in every fire is the
-    // same vertex data at its own scale, and the shader phases each one off
-    // its WORLD position, so no two in a street move together however many
-    // share the buffer. Never a shadow caster, never inked (`flame.ts`): our
-    // renderer's fire draw has no pass for either.
-    const m = CONFIG.molotov;
-    const g = flameData({ radius: m.flameRadius, height: m.flameHeight });
-    const pos = g.positions;
-    const min = new Vector3(Number.MAX_VALUE, Number.MAX_VALUE, Number.MAX_VALUE);
-    const max = new Vector3(-Number.MAX_VALUE, -Number.MAX_VALUE, -Number.MAX_VALUE);
-    for (let k = 0; k < pos.length; k += 3) {
-      min.minimizeInPlaceFromFloats(pos[k], pos[k + 1], pos[k + 2]);
-      max.maximizeInPlaceFromFloats(pos[k], pos[k + 1], pos[k + 2]);
-    }
-    this.flameShape = {
-      positions: pos,
-      normals: g.normals!,
-      uvs: g.uvs!,
-      indices: g.indices,
-      centre: max.add(min).scaleInPlace(0.5),
-      radius: Vector3.Distance(min, max) * 0.5,
-    };
     this.flameMaterial = mats.getFlame();
-    const nodes: PieceNode[] = [];
-    for (let i = 0; i < m.fires; i++) {
-      const flames: Flame[] = [];
-      for (let j = 0; j < m.flames; j++) {
-        const node = new PieceNode(null);
-        nodes.push(node);
-        // The first flame stands in the middle and the rest walk out on the
-        // golden angle to most of the radius, so the disc reads as burning to
-        // its edge rather than as one fire with a halo. Keyed on the fire
-        // SLOT's index, so a slot's fire is the same shape every time.
-        const r =
-          j === 0 ? 0 : m.fire.radius * (0.3 + 0.55 * Math.sqrt(j / (m.flames - 1)));
-        const a = j * 2.399963 + i * 0.7;
-        flames.push({
-          node,
-          dx: Math.cos(a) * r,
-          dz: Math.sin(a) * r,
-          size: j === 0 ? 1.25 : 0.7 + 0.35 * (((j * 5) % 4) / 3),
-          on: false,
-        });
-      }
-      this.fires.push({ id: -1, flames });
-    }
-    this.flames = nodes;
+    this.fires = Array.from({ length: CONFIG.molotov.fires }, () => ({
+      id: -1,
+      patch: new FirePatch(),
+      at: new Vector3(),
+      caught: 0,
+      left: 0,
+    }));
   }
 
   /** The floor a flame stands on, as a backstop under the colliders. */
@@ -354,7 +270,9 @@ export class GrenadeFx {
     for (let i = 0; i < slots.length; i++) {
       const f = slots[i];
       const set = this.fires[i];
-      if (f.t >= 0 && set.id === f.id) this.poseFire(set, fireStrength(f.t));
+      if (f.t < 0 || set.id !== f.id) continue;
+      set.caught = Math.min(1, f.t / CONFIG.molotov.fire.grow);
+      set.left = Math.min(1, Math.max(0, (CONFIG.molotov.fire.life - f.t) / CONFIG.molotov.fire.fade));
     }
 
     this.blasts.update(dt);
@@ -366,8 +284,8 @@ export class GrenadeFx {
   }
 
   /**
-   * A fire starting, on `GrenadeSystem.onIgnited`: its flames stood on their
-   * floors, and the ignition — the one blast's own flash and fireball at
+   * A fire starting, on `GrenadeSystem.onIgnited`: its patch laid on the
+   * floor, and the ignition — the one blast's own flash and fireball at
    * `molotov.ignition` of a frag, its sparks on the same scale, and a column
    * at `molotov.smoke`, but no surge and no burning fragments, because petrol
    * going up is a whoosh and not a pressure wave.
@@ -378,20 +296,10 @@ export class GrenadeFx {
       if (slots[i].id !== id) continue;
       const set = this.fires[i];
       set.id = id;
-      // Every flame on its own floor, found ONCE here: a fire on a slope or
-      // across a kerb that stood every flame at the middle's height would be
-      // half of it buried and half of it floating. One short ray each, at the
-      // ignition and never again.
-      _middle.set(at.x, at.y + 0.3, at.z);
-      for (const fl of set.flames) {
-        _probe.set(at.x + fl.dx, at.y + 0.3, at.z + fl.dz);
-        fl.on = !this.rays?.blocked(_middle, _probe);
-        if (!fl.on) continue;
-        _probe.y = at.y + 1.2;
-        const floor = floorUnder(this.rays, this.terrain, this.hit, _lifted, _probe, 2.4, _floor);
-        fl.node.position.set(floor.x, floor.y, floor.z);
-      }
-      this.poseFire(set, fireStrength(0));
+      set.caught = 0;
+      set.left = 1;
+      set.at.copyFrom(at);
+      set.patch.lay(at, this.rays, this.terrain, this.hit);
       break;
     }
     const m = CONFIG.molotov;
@@ -400,31 +308,7 @@ export class GrenadeFx {
 
   /** The fire `ignite` named is out — on `GrenadeSystem.onBurntOut`. */
   burntOut(id: number): void {
-    for (const set of this.fires) {
-      if (set.id !== id) continue;
-      set.id = -1;
-      for (const fl of set.flames) fl.node.visible = false;
-    }
-  }
-
-  /**
-   * The flames, at the fire's swell: grown out of the ground over `grow`,
-   * held, and sunk back into it over `fade`. Scaled rather than faded — the
-   * fire material is hard-banded and has no alpha to fade, and a flame that
-   * shrinks is what a fire going out actually looks like.
-   */
-  private poseFire(set: FlameSet, k: number): void {
-    for (const fl of set.flames) {
-      const s = fl.size * k;
-      if (!fl.on || s < 0.02) {
-        fl.node.visible = false;
-        continue;
-      }
-      // Width grows faster than height, so a fire starting is a spreading
-      // pool first and a wall of flame a moment later — the whoosh.
-      fl.node.scaling.set(fl.size * Math.sqrt(k), s, fl.size * Math.sqrt(k));
-      fl.node.visible = true;
-    }
+    for (const set of this.fires) if (set.id === id) set.id = -1;
   }
 
   /**
@@ -437,10 +321,7 @@ export class GrenadeFx {
       this.bodies[i].hide();
       this.drawing[i] = -1;
     }
-    for (const set of this.fires) {
-      set.id = -1;
-      for (const fl of set.flames) fl.node.visible = false;
-    }
+    for (const set of this.fires) set.id = -1;
     this.blasts.reset();
   }
 }

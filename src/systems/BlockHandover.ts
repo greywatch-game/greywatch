@@ -378,8 +378,8 @@ export class BlockHandover {
     if ((passes & SHADOW_PASSES) !== 0) {
       return this.refuse(`the fire "${part.name}" casts a shadow, which our renderer draws no fire in`);
     }
-    if (!g.normals || !g.uvs) {
-      return this.refuse(`the fire "${part.name}" has no ${g.normals ? "uvs" : "normals"}, which its vertex stage reads`);
+    if (!g.uvs) {
+      return this.refuse(`the fire "${part.name}" has no uvs, which its vertex stage reads`);
     }
     const glows = (part.metadata as { noGlow?: boolean } | null | undefined)?.noGlow !== true;
     this.taken.push({
@@ -387,7 +387,7 @@ export class BlockHandover {
       born: surface.born,
       block,
       glows,
-      arrays: { positions: g.positions, normals: g.normals, uvs: g.uvs, indices: g.indices },
+      arrays: { positions: g.positions, uvs: g.uvs, indices: g.indices },
     });
     return true;
   }

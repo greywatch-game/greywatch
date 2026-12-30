@@ -566,6 +566,10 @@ function inPlanes(x: number, y: number, z: number, radius: number, planes: Float
  * the float32 its `world` uniform was uploaded as (`flamePull`).
  */
 const IDENTITY_16 = Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+/** A world fire's burn (`FlameDraw.burn`): past full by more than any spread or death takes off. */
+const FIRE_FULL = 10;
+/** What a molotov's fire is frustum-tested by: its disc, its flames and most of its embers' climb. */
+const FIRE_SPHERE = { up: 1.2, radius: CONFIG.molotov.fire.radius + 1.6 } as const;
 
 /**
  * The carried-light id for one of the kit screen's bench lamps. A function so
@@ -1090,7 +1094,7 @@ export class Game {
   /**
    * The FIRES as our renderer draws them: every
    * world fire the handover took — a block's merge of flame surfaces — and
-   * every flame of a burning molotov (`GrenadeFx.flames`), each one draw of
+   * every burning molotov (`GrenadeFx.fires`), each one draw of
    * its surface under its matrix, into the main pass and the glow's mask,
    * fed by `drawFires` and pulled inside the render (`flamePull`). Drawn
    * while a ROUND's map is installed, its pipelines asked here once for the
@@ -1120,8 +1124,8 @@ export class Game {
   private readonly roundPipelines: readonly DeclaredPipelines[];
   /**
    * `flamePull`'s scratch, sized to the draw's capacity at each install:
-   * this frame's drawn fires — a molotov flame by its index in
-   * `GrenadeFx.flames`, a world fire `k` as `flames + k` — front to back
+   * this frame's drawn fires — a molotov's by its index in
+   * `GrenadeFx.fires`, a world fire `k` after them — front to back
    * once sorted, and the sort's keys.
    */
   private flameDrawn = new Int32Array(0);
@@ -2610,8 +2614,7 @@ export class Game {
     this.flameBloomOf = flameMaterial;
     this.flameDraw = new FlameDraw(
       this.renderer,
-      this.grenadeFx.flameShape,
-      this.grenadeFx.flames.length,
+      this.grenadeFx.fires.map((f) => f.patch),
       flameMaterial,
       (into, glowOn) => this.flamePull(into, glowOn),
     );
@@ -7681,9 +7684,9 @@ export class Game {
       draw.commit(this.glowAdmits());
       return;
     }
-    const flames = this.grenadeFx.flames;
-    for (let i = 0; i < flames.length; i++) {
-      if (flames[i].visible) {
+    const burning = this.grenadeFx.fires;
+    for (let i = 0; i < burning.length; i++) {
+      if (burning[i].id >= 0) {
         draw.commit(this.glowAdmits());
         return;
       }
@@ -7692,31 +7695,20 @@ export class Game {
 
   /**
    * What our renderer PULLS inside the render for this frame's fires
-   * (`drawFires`), where the render has placed the camera — what Babylon did
-   * with each fire's mesh, step for step. The active list, in SCENE order:
-   * the molotov's flames first (their meshes were made at this game's
-   * construction, ahead of any map's), each switched on (`visible`) and
-   * composed as `computeWorldMatrix` composed its mesh this frame
-   * (`composeNode`), its sphere carried from the flame's local one
-   * (`worldSphere`); then the world's fires, in birth order (the order their
-   * meshes were made in, `BlockHandover.fires`), each while its block's cell
-   * is offered (`WorldCulling.offersBlock`, what its mesh was a candidate
-   * by) at identity, its sphere its record's — each kept if its sphere passes
-   * the frustum test of the mesh's culling strategy, the sphere alone
-   * (`inFrustum`, off this render's planes). A fire is emissive, so the size gate never dropped one. The
-   * main pass's draws in group 0's opaque order, nearest first by the
-   * squared distance to the bounding sphere's centre off `globalPosition`, the active list's order breaking a
-   * tie, stable; and, with `glowOn`, the mask's draws in the active list's
-   * order (the mask's queue sorted them by material, and they wore one), a
-   * `noGlow` world fire left out — each one's bloom `GlowRules.colour` as
-   * `GlowPass` asked it of the mesh: the fire's body faded by the fog at its
-   * sphere's centre.
+   * (`drawFires`), where the render has placed the camera: the burning
+   * molotovs by slot, then the world's fires in birth order, each while its
+   * block's cell is offered (`WorldCulling.offersBlock`) — every one kept if
+   * its sphere passes this render's frustum. A fire is emissive, so the size
+   * gate never drops one. The main pass's draws go nearest first by the
+   * squared distance to the sphere's centre, stable; and, with `glowOn`, the
+   * mask's in the list's own order, a `noGlow` world fire left out — each
+   * one's bloom `GlowRules.colour` of the fire's body, faded by the fog at its
+   * centre.
    */
   private flamePull(into: FlameDraw, glowOn: boolean): void {
     const eye = this.cameraSys.camera.globalPosition;
     const planes = this.sceneFrame.frustumPlanes;
-    const flames = this.grenadeFx.flames;
-    const shape = this.grenadeFx.flameShape;
+    const flames = this.grenadeFx.fires;
     const fires = this.handover.fires;
     const drawn = this.flameDrawn;
     const keys = this.flameKeys;
@@ -7732,14 +7724,12 @@ export class Game {
       let z: number;
       let r: number;
       if (i < flames.length) {
-        const node = flames[i];
-        if (!node.visible) continue;
-        composeNode(node);
-        worldSphere(shape.centre, shape.radius, node.world, node.sphere);
-        x = node.sphere.x;
-        y = node.sphere.y;
-        z = node.sphere.z;
-        r = node.sphere.radius;
+        const fire = flames[i];
+        if (fire.id < 0) continue;
+        x = fire.at.x;
+        y = fire.at.y + FIRE_SPHERE.up;
+        z = fire.at.z;
+        r = FIRE_SPHERE.radius;
       } else {
         const f = fires[i - flames.length];
         if (!this.culling.offersBlock(f.block)) continue;
@@ -7772,24 +7762,33 @@ export class Game {
     }
     const material = this.flameBloomOf;
     const m = into.matrices;
+    const burn = into.burn;
     for (let d = 0; d < n; d++) {
       const i = drawn[d];
       let cx: number;
       let cy: number;
       let cz: number;
       if (i < flames.length) {
-        const node = flames[i];
-        m.set(node.world.m, d * 16);
-        into.drawShape[d] = 0;
-        cx = node.sphere.x;
-        cy = node.sphere.y;
-        cz = node.sphere.z;
+        const fire = flames[i];
+        cx = fire.at.x;
+        cy = fire.at.y;
+        cz = fire.at.z;
+        m.set(IDENTITY_16, d * 16);
+        m[d * 16 + 12] = cx;
+        m[d * 16 + 13] = cy;
+        m[d * 16 + 14] = cz;
+        into.drawShape[d] = i;
+        burn[d * 4] = fire.caught;
+        burn[d * 4 + 1] = fire.left;
       } else {
         const k = i - flames.length;
         const f = fires[k];
         // At identity, as its frozen mesh's world was.
         m.set(IDENTITY_16, d * 16);
-        into.drawShape[d] = 1 + k;
+        into.drawShape[d] = i;
+        // Caught long since and never dying, wherever on the map it stands.
+        burn[d * 4] = FIRE_FULL;
+        burn[d * 4 + 1] = FIRE_FULL;
         cx = f.x;
         cy = f.y;
         cz = f.z;
