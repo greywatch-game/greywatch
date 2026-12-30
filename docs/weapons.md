@@ -129,7 +129,7 @@ fitted and moved is ["The hand"](#the-hand).
     | DMR, G28 | 994 | 965-1080, by the stock |
     | bolt gun, AXMC, .308, 24" | 1137 | 1107-1174, by the butt |
     | LMG, M249 | 1050 | 1035-1040, by the maker's sheet |
-    | pistol, M45A1 | 220 | 216 |
+    | pistol, M45A1 | 216 | 216 |
     | launcher, RPG-7, unloaded | 950 | 950 |
 
     Four were not: the SMG was a fifth too long, nearly all of it ahead of the
@@ -3032,6 +3032,31 @@ hook of the shoulder strap.
 - **The pouch, the links, the bipod and the carry handle are black on every finish.**
   The support hand is ahead of the pouch, with its elbow out in front of it
   (`SUPPORT_ELBOW`): any further back and the forearm goes through the ammunition.
+
+### The sidearm
+
+**It is a Colt M45A1**, measured off side-on photographs of its left and its right on
+Wikimedia Commons. The scale is off the rail's slots and the two grip screws, a 1911's
+being a standard 78 mm apart: they agree within half a percent, and put it at Colt's
+8.5 inches long and 5.5 high.
+
+| | was | the real one |
+| --- | --- | --- |
+| bore to the crown of the slide | 15 mm | 12 |
+| bore to the foot of the nose | 19 mm | 24 |
+| bore to the line of sight | 24 mm | 19 at the rear sight, 15 at the front |
+| muzzle to the middle of the ejection port | 82 mm | 109 |
+
+- **Both sights stand at 17.5 mm**, between the real pair (`SIGHT_Y`). The real rear one
+  is the higher, for a bullet that drops, and a round here does not.
+- **The port is CUT through the slide's crown** and the chamber's hood stands in it on the
+  FRAME, with the barrel. A slide held back shows an open chamber, dark inside.
+- **The rail is machined out of the dust cover**, a section run along the bore, and not a
+  rail hung under it.
+- **The hand is UNDER the beavertail, and is told so** (`PALM_DOWN`, `slide: 0`). The
+  fit asks for the web of the thumb on the back strap and nothing about what is above
+  it, so left to slide it puts the tail inside the hand.
+- **It is not offered a finish**, so its G10 panels and its steel are colours of its own.
 
 `RifleModel.buildRifle()` merges its static parts into one mesh per colour
 (BODY/POLYMER/METAL/RUBBER/BRASS) — that merge is what makes the outline pass draw
