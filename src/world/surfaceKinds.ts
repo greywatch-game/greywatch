@@ -70,7 +70,7 @@ const LISTS: Partial<Record<PaintedKind, readonly string[]>> = {
   // Beams, planks, weatherboard, cedar and hinoki, stained and tarred.
   timber: [
     "#453b31", "#4a4034", "#4a3a2c", "#6a583d", "#7d776a", "#2f2620", "#5c4332",
-    "#6d5440", "#8a7048", "#2a2723",
+    "#6d5440", "#8a7048", "#2a2723", "#6e2f28",
   ],
   stone: [
     "#5a5f5c", "#4f574c", "#3d423f", "#3e4440", "#5f6461", "#726c61", "#3f444b", "#5d616a",
