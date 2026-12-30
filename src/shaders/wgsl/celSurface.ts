@@ -106,8 +106,9 @@ const MIRROR_HORIZON: f32 = 0.10;
 // arithmetic.
 const WEAR_UNSEEN: f32 = 1.0 / 1024.0;
 
-// Geometric (per-triangle) normal from the world position's screen-space
-// derivatives. The cross product's sign depends on triangle winding and
+// Geometric (per-triangle) normal from the screen-space derivatives of where
+// the pixel is from the EYE (never of its world position: see vFromEye's
+// declaration). The cross product's sign depends on triangle winding and
 // viewing direction, so it is flipped to agree with the interpolated normal.
 //
 // CEL_SMOOTH is the one exception, and it is for CLOTH: a sheet that bends is
@@ -127,11 +128,7 @@ fn facetNormal() -> vec3f {
 #ifdef CEL_LEAF
   return normalize(fragmentInputs.vNormalW);
 #else
-  #ifdef CEL_WORN_EDGES
   let at = fragmentInputs.vFromEye;
-  #else
-  let at = fragmentInputs.vPosW;
-  #endif
   let n = normalize(cross(dpdx(at), dpdy(at)));
   return select(n, -n, dot(n, fragmentInputs.vNormalW) < 0.0);
 #endif
@@ -603,8 +600,8 @@ fn celSurface() -> vec4f {
   var rimIn = fragmentInputs.vRim;
   #endif
   #ifdef CEL_ROAD_CUT
-  let rimX = dpdx(fragmentInputs.vPosW.xz);
-  let rimY = dpdy(fragmentInputs.vPosW.xz);
+  let rimX = dpdx(fragmentInputs.vFromEye.xz);
+  let rimY = dpdy(fragmentInputs.vFromEye.xz);
   let rimD = vec2f(dpdx(fragmentInputs.vRim), dpdy(fragmentInputs.vRim));
   if (fragmentInputs.vRim < uniforms.roadRim.x + 0.6) {
     // The rim's slope over the ground, off its slope over the screen: a metre a

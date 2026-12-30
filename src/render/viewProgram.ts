@@ -160,8 +160,7 @@ const CEL_PRELUDE = `${WORLD_PRELUDE}
   let marks = uv2Data[vertex].x;
   let laid = marks >= ${MARKS_LAID.toFixed(1)};
   vertexOutputs.vMarks = select(vec4f(vertexInputs.position, marks), vec4f(vertexInputs.uv, 0.0, marks), laid);
-  vertexOutputs.vEdges = select(vec3f(vertexInputs.uv, uv2Data[vertex].y), vec3f(${FAR.toFixed(1)}), laid);
-  vertexOutputs.vFromEye = (instance.world * vec4f(vertexInputs.position, 1.0)).xyz - ${FRAME_BLOCK.var}.camPos;`;
+  vertexOutputs.vEdges = select(vec3f(vertexInputs.uv, uv2Data[vertex].y), vec3f(${FAR.toFixed(1)}), laid);`;
 
 /**
  * A skinned vertex's turn within its draw's matrix: the figure's own bend
@@ -202,8 +201,7 @@ const SKIN_PRELUDE = `
   let laid = marks >= ${MARKS_LAID.toFixed(1)};
   let open = vertexInputs.position + vec3f(viewMatrices[own].w, viewMatrices[own + 1u].w, viewMatrices[own + 2u].w);
   vertexOutputs.vMarks = select(vec4f(open, marks), vec4f(vertexInputs.uv, 0.0, marks), laid);
-  vertexOutputs.vEdges = vec3f(${FAR.toFixed(1)});
-  vertexOutputs.vFromEye = (instance.world * vec4f(vertexInputs.position, 1.0)).xyz - ${FRAME_BLOCK.var}.camPos;`;
+  vertexOutputs.vEdges = vec3f(${FAR.toFixed(1)});`;
 
 /** The same, and the pixel handed its draw (`vBody`): the emissive stage's. */
 const EMISSIVE_PRELUDE = [WORLD_PRELUDE, "  vertexOutputs.vBody = instanceIndex;"].join("\n");

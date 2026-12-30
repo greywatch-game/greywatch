@@ -5371,11 +5371,14 @@ Babylon's counter counts no hull.
 
 ## The weapon, ours: every surface a segment of one kit
 
-**Its facets are taken from where it is OFF THE EYE, never from the world position**
-(`vFromEye`, `celSurface`'s `facetNormal`). A facet normal is how the position differs
-from one pixel to the next; at a hand's breadth that is a tenth of a millimetre, and
-a float32 a few hundred metres from a big map's middle steps by a third of that. Off the
-world position the rail of an aimed weapon sparkles on Sarab.
+**Every facet in the game is taken from where it is OFF THE EYE, never from the world
+position** (`vFromEye`, written by `celVertex`, read by `celSurface`'s `facetNormal`, a
+road's rim and the walls' relief). A facet normal is how the position differs from one
+pixel to the next; at a hand's breadth that is a tenth of a millimetre, and a float32 a
+few hundred metres from a big map's middle steps by a third of that. Off the world
+position the rail of an aimed weapon sparkles on Sarab, an adobe wall there is sand from
+a metre away, and a shop window's reflection is grain from two. It looks like
+z-fighting and is not: there is one surface, and `npm run zfight` calls it `speckle`.
 
 **Since `BABYLON_EXIT.md` X4.3c the player's own weapon is our renderer's, and
 since X4.3d no viewmodel part is a mesh at all** (`render/ViewDraw.ts`,
@@ -6536,7 +6539,7 @@ all in the counter this finding is named after. Not chased.
   is under half a step: the committed vantages of Harrowmead, Coldharbour and
   Hollowmere diffed against the two-pass build inside the A-vs-A floor.
 - Flat shading is recovered in the fragment shader from screen-space derivatives of
-  the world position. Do not call `convertToFlatShadedMesh()`; it would unweld vertices
+  where the pixel is from the eye (`vFromEye`). Do not call `convertToFlatShadedMesh()`; it would unweld vertices
   on every prop and clone for no visual gain.
 - **A sampler a material DECLARES has to be bound, whether or not the variant
   it compiles sampling it.** The cel shader has one `samplers` list for all

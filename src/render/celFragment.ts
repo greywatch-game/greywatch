@@ -89,10 +89,11 @@ export const CEL_VARYINGS: readonly Varying[] = [
   // Metres to each side of this triangle that is a worn arris, and `FAR` to one
   // that is not (`entities/wornEdges.ts`): the weapon in hand's alone.
   { name: "vEdges", type: "vec3f", when: ["CEL_WORN_EDGES"] },
-  // Where it is from the EYE. A thing a hand's breadth away has a facet to a
-  // pixel or two, and a float32 of a big map's coordinates cannot say how such a
-  // pixel differs from the next.
-  { name: "vFromEye", type: "vec3f", when: ["CEL_WORN_EDGES"] },
+  // Where it is from the EYE, which is what a facet's normal is taken off. Near
+  // to, one pixel is a fraction of a millimetre from the next, and a float32 of
+  // a big map's coordinates cannot say so: off `vPosW` a wall within a metre is
+  // speckled, and so is a window's reflection from further.
+  { name: "vFromEye", type: "vec3f" },
 ];
 
 /**

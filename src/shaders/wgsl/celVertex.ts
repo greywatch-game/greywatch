@@ -142,6 +142,7 @@ fn celVertex() {
   vertexOutputs.vNormalW = nW;
 
   vertexOutputs.vPosW = worldPos.xyz;
+  vertexOutputs.vFromEye = worldPos.xyz - uniforms.camPos;
   vertexOutputs.vBaked = vertexInputs.color;
   #ifdef CEL_PALETTE
   vertexOutputs.vPalette = vertexInputs.uv2.x;
