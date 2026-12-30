@@ -509,7 +509,7 @@ export const viewmodel = {
    * The order the beats run in, all fractions of `weapons[id].shotInterval`:
    * - `0` — the shot. The round is GONE (`ViewModel` disables the node), the
    *   tube comes down off the shoulder under `loadPos`/`loadRot`, and the
-   *   support hand leaves the heat shield.
+   *   support hand leaves the rear grip.
    * - `[0, offerFrom]` — the hand goes down out of frame after the next
    *   rocket. There is nothing to see; the empty tube is the picture.
    * - `[offerFrom, alignAt]` — the round rises back into frame WITH the hand,
@@ -569,7 +569,7 @@ export const viewmodel = {
     /**
      * How far ahead of seated the round sits once it is ON the bore, along
      * the bore. It has to clear the MOTOR and not merely the warhead: the
-     * sustainer's tail is 0.35 behind the muzzle when the round is home, so
+     * motor's tail is 0.39 behind the muzzle when the round is home, so
      * anything under that is a round that never actually came out of the tube
      * and the whole gesture reads as the head wobbling.
      */
@@ -581,7 +581,7 @@ export const viewmodel = {
      * this symmetric that says it was PUT there rather than parked.
      */
     indexTurn: 0.9,
-    /** The hand's trip back to the shield, once the motor is home. */
+    /** The hand's trip back to the rear grip, once the motor is home. */
     handHome: [0.78, 0.94],
     /**
      * The two impacts, as impulses on the weapon — the round going home and

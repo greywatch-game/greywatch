@@ -2367,10 +2367,10 @@ export class ViewModel {
     // hand's position is this round's position plus a constant.
     round.enabled = ph >= l.offerFrom && !throwing;
 
-    // The hand. Off the shield as it goes down for the round, carrying it for
+    // The hand. Off the rear grip as it goes down for the round, carrying it for
     // the whole of the trip up and in, and home again once the motor is
     // seated — the return laid over the top so the arm walks back to the
-    // handguard instead of arriving there.
+    // grip instead of arriving there.
     const arm = rig.supportArm;
     const w = reach * (1 - ramp(l.handHome[0], l.handHome[1], ph));
     if (w > 0.0001 || arm.position.lengthSquared() > 0) {

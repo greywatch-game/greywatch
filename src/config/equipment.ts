@@ -245,10 +245,10 @@ export const equipment = {
        * being shouldered. No yaw fixes that, because what is wrong is the
        * DEPTH.
        *
-       * Here the shoulder sleeve leaves the frame at its bottom right corner
-       * and the tube crosses the lower right, the optic and the warhead over
-       * the support hand and the trigger hand off the bottom edge, which is
-       * where a hand on a launcher's grip actually is. The muzzle is still
+       * Here the wooden guard leaves the frame at its bottom right corner and
+       * the tube crosses the lower right, the optic and the warhead over the
+       * support hand on the rear grip and the trigger hand on the far side of
+       * the chamber, which is where they are on a real one. The muzzle is still
        * 0.93 m out, past `rocket.launchAhead`, so a rocket still leaves from
        * the muzzle rather than from that clamp.
        */
@@ -261,12 +261,12 @@ export const equipment = {
        * is — the shoulder carry above is what got the bell out of the frame.
        *
        * A tube pointed straight down the line of sight foreshortens into
-       * nothing: at a yaw of 0 the warhead and the optic land 40 px apart and
-       * the whole launcher reads as a length of pipe with a sight on it, which
-       * is the one thing a player must be able to tell apart from a rifle at a
-       * glance. Turning it across the view opens the length out: -0.18 on
-       * top of the shared `hipRot.y` is 15 degrees, and it spreads the chamber,
-       * the shield, the optic and the warhead over 340 px of the lower right.
+       * nothing: at a yaw of 0 the whole launcher reads as a length of pipe
+       * with a sight on it, which is the one thing a player must be able to
+       * tell apart from a rifle at a glance. Turning it across the view opens
+       * the length out: -0.18 on top of the shared `hipRot.y` is 15 degrees, and
+       * it spreads the guard, the chamber, the optic and the warhead across the
+       * lower right.
        *
        * **The sign is the counter-intuitive one.** The weapon is held to the
        * RIGHT of the eye (`hipPos.x` is 0.17), so turning the muzzle outboard
