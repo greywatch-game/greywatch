@@ -321,8 +321,7 @@ async function oursCheck({ shapes, biased, paletteBiases }) {
   }
   // The ASH's three (X4.7c): the update and the draw at both blends, built
   // through our cache as `ParticleDraw` asks them (`particlePipelines`), every
-  // map, whatever its own field's blend — a map change can flip it; and the
-  // ROTOR WASH's two (X4.7d): its update, on its explicit layout, and its draw.
+  // map, whatever its own field's blend — a map change can flip it.
   const { particlePipelines } = await import("/src/render/particleProgram.ts");
   const particles = await import("/src/shaders/wgsl/particles.ts");
   {
@@ -331,8 +330,6 @@ async function oursCheck({ shapes, biased, paletteBiases }) {
       ["particles-update-box", particles.PARTICLE_UPDATE_BOX],
       ["particles-render-vertex", particles.PARTICLE_RENDER_VERTEX],
       ["particles-render-fragment", particles.PARTICLE_RENDER_FRAGMENT],
-      ["particles-update-ring", particles.PARTICLE_UPDATE_RING],
-      ["particles-ring-render-vertex", particles.PARTICLE_RING_RENDER_VERTEX],
     ];
     device.pushErrorScope("validation");
     for (const [label, code] of sources) {
@@ -341,7 +338,7 @@ async function oursCheck({ shapes, biased, paletteBiases }) {
     }
     try {
       const asked = particlePipelines(cache);
-      await Promise.all([asked.box.update, asked.box.render.add, asked.box.render.standard, asked.ring.update, asked.ring.render.standard]);
+      await Promise.all([asked.update, asked.render.add, asked.render.standard]);
     } catch (e) {
       errors.push(String(e?.message ?? e));
     }

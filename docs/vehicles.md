@@ -2808,54 +2808,43 @@ the fleet, and `installMap` runs from `loading`, which steps no fleet.
 ## The dust under a rotor
 
 **A machine that holds itself up by moving air moves the ground when it gets
-near it**, and `RotorWash` is the whole of that: one standing GPU emitter per
-rotor on the field, a ring of puffs the width of the disc, sitting on whatever
-is underneath the machine.
+near it**, and `RotorWash` is the whole of that: a skirt of drawn billows round
+each rotor on the field, sitting on whatever is underneath the machine.
 
-**It was `BlastDust`'s FOUNTAIN twin, and that is the shape of the file rather
-than a remark about it.** `BlastDust` was the blast's dust and smoke, retired
-when the blast became drawn billows (`BlastFx`, `docs/grenades.md`); every
-mention of it below and in `RotorWash.ts` is of that class as it was, and the
-Babylon rules it established are kept in the next section because this file is
-now the one standing on them. Its clouds pinned `emitRate` at zero and spent
-`manualEmitCount` puffs at a detonation, because a rate is exactly what would
-leave a fountain standing wherever the last grenade went off. A downwash
-IS that fountain — the one dust in this game with no event behind it — so the
-systems here are started once, never stopped, and a machine that is high, dead,
-spooled down or has no rotor at all is one whose emitter is running at a rate of
-zero. Nothing is spawned and nothing is scheduled, which is `Sfx`'s rule for the
-held-open ambience voices arriving in the other half of the frame.
+**They are an EXPLOSION's billows, drawn by its program** (`render/BlastDraw.ts`,
+`shaders/wgsl/blast.ts`, "The blast is EIGHT layers" in `docs/grenades.md`):
+opaque, lit, banded, inked and dissolving into wisps. The wash was two rings of
+soft sprite puffs before, the last airbrushed thing in a frame of hard fills,
+and a grenade going off beside a landing machine was two games at once. What is
+this file's is how a skirt of them moves, and what it is made of.
 
-### What a GPU particle field here may and may not do
+- **It is a FOUNTAIN where a blast is a burst.** Nothing is spawned by an event:
+  each ring owes `rate` billows a second scaled by how hard the disc is working,
+  and a machine that is high, dead, spooled down or has no rotor owes none.
+- **A billow is a closed form of its age**, posed on the CPU into a
+  `BillowBatch`, so a slow frame draws the skirt a fast one does, and each is
+  born as old as the instant in the frame it was due. It is born small and is
+  all wisps before it goes, so none appears or vanishes.
+- **It is in two layers.** The BANK is round billows drawn out ALONG the ring and
+  overlapped until they fuse into one low roll of cloud, turning so that its
+  top comes back toward the machine, as an outflow curls. The STREAKS are thin,
+  drawn out along their flight, and race out from under the hub.
+- **It follows the land**, or the water over it, as it runs out; over a roof or a
+  quay it keeps the height it was born at.
 
-These were `BlastDust`'s, recorded in `docs/grenades.md` while that class
-existed, and were Babylon's rather than the game's. Moved here when the blast
-stopped using particles, because a GPU emitter is still built here — and since
-`BABYLON_EXIT.md` X4.7d the rings are OUR renderer's fields (`ParticleField`s
-of the `"ring"` feature set, stepped and drawn by `render/ParticleDraw.ts`),
-Babylon's `GPUParticleSystem` ported exactly, so every rule below is the port's
-because it was Babylon's:
+**The failure to look for is STONES, and four things keep it off.** Billows
+standing apart are cobbles whatever they are drawn with, so they are stretched
+and crowded (`wide`, `rate`). Dust as dark as its ground is rubble, so it is
+paler, its tones closer together than soot's (`lift`, `pale`, `depth`). One
+bitten at the edge as hard as a blast is pitted rock (`look`). And a full pen
+round every hole in a billow lying on others of its own colour is a pile of
+stones, so **the ink YIELDS to it**, lightly at first and wholly as it breaks:
+the program's `WASH` writes the frame's coverage alpha, which is what the ink is
+scaled by. Judge a change on open sand (Sarab's home yards), from a standing
+eye, with a blast in the frame.
 
-- **A stopped field refuses manual emissions too** (the update shader gates its
-  emit branch on `stopFactor != 0`), so `stop()` is not a way to hold a burst field
-  idle. Each is started once and left started; with `emitRate` zero an idle one emits
-  nothing and costs nothing (at rest it still dispatches and draws nothing: its
-  count is zero until it first emits, and stays up after until a reset).
-- **`updateSpeed` is `1/60`**, which is what makes the numbers mean what they say:
-  the GPU clock advances by `updateSpeed` × the frame's animation ratio
-  (`SceneFrame.animationRatio`, `scene.getAnimationRatio()` until
-  `BABYLON_EXIT.md` X5.4g) and that ratio is `dt * 60`, so a lifetime is
-  seconds and an emit power is m/s. (`Atmosphere`'s
-  0.012 is deliberately not that.)
-- **A ring's gradients are BAKED ONCE**, at its first ready test, as Babylon made
-  its textures once — so they are stated in `RotorWash.buildRing` before
-  `start()`, and a map whose colours differ gets new rings rather than a
-  repaint (below).
-- **In emit-rate-controlled mode a field re-emits into a ring of
-  `max(emitRate * maxLifeTime, this frame's emission)` slots from a circular write
-  pointer**, so a burst field's ring is exactly one `manualEmitCount`, and a second
-  burst inside the first's life overwrites its slots. `Atmosphere` documents the
-  other side of this invariant.
+**No setting may thin it.** It is opaque, so it hides whoever stands behind it,
+and a rung that drew fewer billows would be sight for sale.
 
 ### The hull answers, exactly as it does for the voice
 
@@ -2890,16 +2879,13 @@ the audio config owns what it costs.
 
 ### Water is a SECOND ring, and the surface picks which one is running
 
-A rotor over the bay tears a hole in it and throws SPRAY, which is a different
-material and therefore a different sprite's worth of numbers. So a machine gets
-TWO rings built on the same map install, exactly one of them is ever emitting,
-and which one is the SURFACE's answer rather than a decision:
+A rotor over the bay tears a hole in it and throws SPRAY, so a machine has TWO
+rings, at most one of them is ever being fed, and which is the SURFACE's answer:
 `RotorWash.surfaceOver` asks the map's `WaterRect`s where the landing point is
 and hands back the water's height or NaN. The height half is what makes it a
 test rather than a footprint — a jetty, a quay wall or a beached hull inside a
 rect stands above the surface, and a machine over one of those is over something
-dry and gets the dust. Cinderhaven is the map it was built for, being the one
-with a harbour and a helicopter on it; Sarab's birkat is the other.
+dry and gets the dust. What the other ring already has in the air plays out.
 
 **The wet arm asks `washTo` a SECOND time, with the surface as its floor, and
 that is not a tidy-up.** Water is not in the terrain field and not in the
@@ -2912,33 +2898,22 @@ that knows where a surface is raises the floor and asks again, and the power,
 the squared fall-off and the skid clearance all stay inside `Vehicle` where the
 rest of the machine is. It is the one thing about the ground a hull cannot see.
 
-**What the spray states is only what DIFFERS**, and what it leaves out is the
-shape of a rotor ring: `spread`, `settle`, `sizeSpread`, `lift` and `fadeIn` are
-facts about a disc pushing air at a surface and are the same whatever the
-surface is made of. The six that are here are facts about the stuff being
-thrown, and all six move the same way because water is heavier than dust and
-there is more of it — 140 a second against 90, 0.9 s of life against 1.5, out at
-4.6 m/s against 3.2, 0.9 m to 2.2 against 1.4 to 3.4 (dust BILLOWS because air
-mixes into it and a sheet of water does not), 0.85 alpha against 0.72, and a
-vertical acceleration of **-1 against +0.5** — the one number in the pair with
-the opposite SIGN, because dust is fine enough for the outflow's curl to carry
-it and water is thrown and then falls.
+**Spray is thrown UP and falls**, in smaller pieces that live half as long. A
+whole billow standing on water is an ice floe, so it is torn from the start and
+carries more streaks than the dust does.
 
-**And the spray's colour pair is LIT on the way in where the dust's is not,
-which is a fact about foam rather than an inconsistency.** A particle is unlit,
-so whatever colour it is handed is the colour it is on screen, and a colour off
-an `EnvironmentSpec` is an ALBEDO the cel shader would have multiplied by the
-map's light. The dust gets away with ignoring that because `floorColor` carries
-most of a map's darkness with it — a night map's ground is authored dark and its
-dust comes out dark. **`foamColor` is near-white on every map by construction**,
-because that is what froth is, so it carries none of it: raw, a rotor over
-Cinderhaven's bay at night threw a ring of daylight-white spray onto a surface
-whose own foam was being drawn at about half that. `RotorWash.surfaceLight` is
-the correction and it is `wgsl/water.ts`'s own three terms taken at the value a
-flat surface gets — the ambient whole, the sky fill whole (that shader's note:
-water is the most up-facing surface on any map), and the key by how far above
-the horizon it is. The bands themselves are deliberately not reproduced: a
-quantised step is a thing a lit SURFACE does and a puff of spray is not one.
+### What it is made of
+
+Both paints are four near tones, mixed on `build` (`RotorWash.paint`) and drawn
+as the map's smoke is. DUST is the map's `floorColor` under the map's light,
+pulled toward the pale fines a wind lifts first, stepped as the map's smoke is
+and mixed with it: the ground's colour, in the explosions' drawing. SPRAY is the
+water it came off, `foamColor` over `shallowColor`, with some of the hue taken
+out (`whiten`: air in it whitens it) and some of the key on its lit side
+(`glint`). **Both are LIT on the way in** (`surfaceLight`: the ambient and the
+sky fill whole, the key by its height), because a tone is a colour on the screen
+and a colour off an `EnvironmentSpec` is an albedo: `foamColor` is near-white on
+every map, and raw it is daylight on a night harbour.
 
 ### The ripple is the WATER's, and the wash only says where
 
@@ -2954,7 +2929,7 @@ needs, and `Game` hands them to `WaterSystem.setWash` on the line under
 (`EnvironmentSpec.hullDrawDistance`, `BABYLON_EXIT.md` X4.2d's post-commit
 review, the project owner's decision): `Game.fadeHulls` asks each hull its
 fade off the cull's eye just before `rotorWash.update`, which is handed the
-fades by fleet index and spends them on each ring's `emitRate` and each
+fades by fleet index and spends them on each ring's RATE and each
 site's strength — the AMOUNT of wash, never its throw — so a helicopter
 fading out at range thins its dust, its spray and its hole with it, and one
 faded out entirely is silenced and publishes no site. On every map that
@@ -2997,98 +2972,21 @@ live; a night harbour cannot fail that test, and at 0.085 over 3.4 m the rings
 are legible on Sarab's birkat and faint on Cinderhaven's bay, which is what a
 dark mirror honestly does to a slope.
 
-### A puff fades IN as well as out, and that is a colour gradient
-
-A GPU particle's `color1`/`color2` are what it is AT BIRTH, and the only fade
-they buy is linear from there to `colorDead` — so every puff arrives at full
-opacity. On a BURST that is invisible: `BlastDust` puts a whole cloud in the air
-on one frame and what a viewer reads is the cloud. On a FOUNTAIN it is the
-texture of the whole effect, because ninety puffs a second are each switching on
-in front of you, and it read as the dust popping in. `wash.fadeIn` (0.2 of a
-life, ~0.3 s) is the up-ramp, and it costs a little density — the alpha is now
-under its peak at both ends of a life instead of one, so `opacity` went 0.65 to
-0.72 to put the cloud back where the sweep had left it.
-
-**A ring's gradients are three textures and they are BAKED ONCE**, which is
-how the ring is wired. `render/ParticleDraw.ts` bakes them at the ring's first
-ready test (`_recreateUpdateEffect`'s, kept across a reset), off the stops `RotorWash.buildRing` and `paint` stated, exactly as
-Babylon's `GPUParticleSystem` baked its own (`ParticleField.bakeColorGradients`
-and `bakeFactorGradients`, `_bakeColorGradientData` and `_bakeFactorGradientData`
-ported, proven element for element against the parent's arrays at X4.7d): the
-colour an 8-bit RGBA texture of 256 x **2** — two rows, so the light and dark
-halves of the pair are lerped per puff by its own seed and the two-tone body
-survives the ramp — the size and the velocity a 256 x 1 pair of floats each.
-The stops are alpha 0, 0.72 at a fifth of a life, and 0. So the gradients are
-stated before `start()`, the environment arrives on `build` rather than through
-a `setEnvironment` of its own, and a map whose dust is a different colour gets
-NEW rings rather than a repaint — the only thing that ever disposes one inside a
-session, and so the one thing that draws a ring's random textures again. **The
-rebuild decides two things, and the port kept it for both**: when a ring's random
-textures are drawn, and where the rings stand in `ParticleDraw`'s one
-creation-ordered list. On a palette change the motes are rebuilt first
-(`atmosphere.apply`, earlier in `installMap`) and the rings after them, so the
-rings go to the end of the list and draw after the ash. A repaint in its place
-is a later commit if the bank's bytes allow it, and it owes the ORDER a check as
-well as the draws: it would leave the rings where they were, so a map change
-that rebuilds the motes would put them behind the rings and flip the
-ring-against-ash order in a rotation.
-
-**Under Babylon's particle system this was a harder rule, and it is gone with
-it.** A gradient texture changed a `GPUParticleSystem`'s VERTEX BUFFER LAYOUT —
-the per-particle `color` attribute dropped and the shader sampling the gradient
-instead — while its buffers were built at its first render and never again, so
-a gradient added to a system that had already drawn left the buffers and the
-effect disagreeing about the vertex format, which on WebGPU was not a wrong
-colour but a dead scene (what the retired `BlastDust` measured). Our fields pull
-their slots out of storage by a stride fixed with the feature set, so there is
-no vertex layout to disagree with; what is left is the bake's once.
-
-### The tint is the FLOOR where a blast's cloud is the MIST
-
-`BlastDust` colours itself from `mistColor` because a blast's cloud is read at a
-distance, hanging over a crater, and by then the air is most of what it is. A
-wash is the ground itself, four metres from the eye, on its way back down — so
-it is `floorColor` lifted toward the key light, which is the call
-`BlastDebrisSystem` already makes for the rubble a blast tears out. It is
-resolved on `build`, for the section above's reason. It was
-measured rather than argued: on Sarab the mist lifted toward the key light is
-`#e5d7ba` against a lit desert of about `#d8c9a0`, so the first version was a
-cloud PALER than the sand it came off and read as haze standing over the pad.
-No opacity would have fixed a tint that was already the sky's.
-
-**Three of the numbers moved for the same reason and all three were caught by a
-picture rather than by arithmetic.** Dust off the ground is very nearly the
-colour of the ground, so the overlap a continuous emitter buys is not buying
-contrast the way a fireball's cloud does against a night street: the first fit
-went out at the blast's own speed, rose at twice it and ran at a third of its
-alpha, and what that renders is a bank of fog over a pad. It goes out more
-slowly than a blast now (3.2 against 3.4), rises far more slowly (0.5 against
-0.8) and is nearly as opaque (0.65 against 0.7) — and the darker half of the
-colour pair is doing as much of the work as the alpha is.
-
 ### What it costs, and where it is pushed from
 
-135 particle slots for the dust ring per rotor and 126 for the spray ring, fixed
-at construction — 261 a rotor, so the whole feature is 522 on the two maps that
-field a helicopter, and one question per machine per frame (two on the frames a
-machine is over water, which is the second `washTo`). A map with no
-`WaterEnvSpec` builds no spray rings at all rather than building them silent.
-The water's own half costs one uniform array and a loop over
-`CONFIG.water.wash.sites` (4) per water pixel, and on every map and every frame
-with no machine low over the water `washCount` is zero and the loop does not
-run. The emitter pool GROWS and never shrinks across map installs, which is
-the opposite of `Atmosphere.fit`'s rebuild and opposite for its reason: there
-the capacity was the map's, and here it is a constant.
+At most 265 dust billows and 264 of spray a rotor, allocated on a map install,
+one instanced draw a rotor for each; `wash.rotors` (4) is what the buffers hold
+and a map flying more throws in a dev build. Measured on Sarab (RTX 4070 Ti
+SUPER, 1080p), a full ring of 215 was 0.035 ms of CPU a frame, and on the GPU
+under what `gpu.frame` can tell from noise, at ten metres and at forty. The water's
+own half is a uniform array and a loop over `CONFIG.water.wash.sites` (4) per
+water pixel, which does not run while `washCount` is zero.
 
-It is pushed from `tick` beside the mote field and inside the same profiler
-span, and it is gated on `Game.fleetStepped` for `pushHullEngines`'s reason
-rather than by analogy with it: a held world is a machine frozen over a street,
-and one still boiling that street is the droning-engine lie with a picture
-instead of a sound. What is already ALOFT keeps drifting on the GPU's own clock,
-which is the honest half — dust that has left the ring is no longer being pushed
-by anything. That flag is read ONCE now, at the end of `tick`, because a
-one-shot flag with two consumers is one whose second reader gets whatever the
-first left.
+It is pushed from `tick` (`followEye`) and gated on `Game.fleetStepped`: a held
+world is a machine frozen over a street, so the billows hold with it, as an
+explosion's smoke does, on a clock that is the seconds the fleet has moved. That
+flag is read ONCE, at the end of `tick`, because a one-shot flag with two
+consumers is one whose second reader gets whatever the first left.
 
 ## What a map owes
 

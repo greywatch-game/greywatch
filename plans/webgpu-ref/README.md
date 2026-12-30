@@ -883,7 +883,7 @@ from the spawn photographed no shadow window at all.
   THEM** (the `particles` field): the ash in its own box on the eye at its own
   rate on an ADD field (`cinderhaven-particles-embers`) and a STANDARD one that
   falls (`kurenai-particles-leaves`); a helicopter pinned hovering over sand, its
-  dust ring driven by `RotorWash.update` (`sarab-particles-dust`), and over the
+  dust blown by `RotorWash.update` (the blast's billows, no particle, since 2026-12-30) (`sarab-particles-dust`), and over the
   sea, its spray ring and the water's hole (`cinderhaven-particles-spray`); and
   a ring and the ash in one frame, the order BETWEEN two fields
   (`cinderhaven-particles-ring-ash`). Each field is rebuilt under a seed (the

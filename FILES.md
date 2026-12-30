@@ -1606,37 +1606,17 @@ src/
     glassFracture.ts    # The crack pattern itself: radials out of the hole,
                         #   concentrics across them, clipped to the frame. Pure
                         #   arithmetic — no Babylon, no state
-    puffTexture.ts      # The one puff in the game, drawn at runtime: three
-                        #   overlapping gradients, no image file, made our
-                        #   texture (TextureMaker.picture, X5.4d). The rotor's
-                        #   ring is its one user now the blast is billows.
-                        #   Needs a canvas, so nothing on the server reaches it
     RotorWash.ts        # What a helicopter does to the surface when it comes
-                        #   down: TWO standing GPU emitters per rotor on the
-                        #   field — dust and SPRAY, ring ParticleFields of ours
-                        #   it DECIDES and render/ParticleDraw.ts steps and
-                        #   draws (X4.7d) — with `emitRate` driven off
-                        #   `Vehicle.washTo`, the disc's power against its skid
-                        #   clearance, and 0 for anything that does not fly.
-                        #   BlastDust's fountain twin: nothing is spawned,
-                        #   nothing is scheduled, and a machine that is high,
-                        #   dead or spooled down is one emitting at a rate of
-                        #   zero. WATER picks which ring runs rather than
-                        #   silencing both, and `washTo` is asked a SECOND time
-                        #   with the surface as its floor, because the skyline
-                        #   under a machine over a bay is the bed. It also
-                        #   publishes the wash SITES the water's own shader
-                        #   draws the hole and the rings from. A puff fades IN
-                        #   as well as out, which is a colour GRADIENT, baked
-                        #   once at a ring's first update, and is why a ring is
-                        #   coloured when it is BUILT and a new palette is new
-                        #   rings — see `paint`, and for
-                        #   why the spray's pair is LIT on the way in and the
-                        #   dust's is not. FADES with its hull at a map's hull
-                        #   draw distance: handed each hull's fade by Game
-                        #   (`fadeHulls`), spent on the rate and the ripple,
-                        #   1 — unchanged — where a map states none (X4.2d's
-                        #   review). Client only
+                        #   down: a skirt of the explosions' own billows round
+                        #   each rotor, in dust or in SPRAY as the surface
+                        #   says, how hard being `Vehicle.washTo`'s — asked a
+                        #   SECOND time over water, with the surface as its
+                        #   floor. A bank that rolls and streaks racing out from
+                        #   under it, posed here and drawn by BlastDraw's
+                        #   `WASH`; the two paints mixed off the map's floor,
+                        #   foam, smoke and light. Publishes the SITES the
+                        #   water's shader draws its hole and rings from. FADES
+                        #   with its hull, holds with the world. Client only
     DeathCam.ts         # The player's own death — a stand-in rig, filed and
                         #   drawn as any body; the only occlusion pick outside
                         #   combat
@@ -3015,17 +2995,15 @@ src/
       blast.ts          # The blast's BILLOW as plain strings (X4.4c): the
                         #   noise, the lumped vertex stage and the pixel — fire,
                         #   lit smoke, dissolve — and its bloom under GLOW_MASK,
-                        #   one vertex text for both; PLUME is a crater's column. Babylon-free:
+                        #   one vertex text for both; PLUME is a crater's column,
+                        #   WASH a rotor's skirt. Babylon-free:
                         #   render/blastProgram.ts declares them
-      particles.ts      # Every particle field's WHOLE modules: Babylon's
+      particles.ts      # The particle field's WHOLE modules: Babylon's
                         #   gpuUpdateParticles and gpuRenderParticles AS
-                        #   COMPILED for the ash's box feature set (X4.7c) and
-                        #   the rotor wash's ring set (X4.7d: cylinder emitter,
-                        #   colour, size and velocity gradients), read off the
-                        #   parent's device and copied, only the bindings and
-                        #   the attribute fetch (pulled out of storage)
-                        #   changed; PARTICLE_STRIDE, PARTICLE_RING_STRIDE.
-                        #   Babylon-free: render/particleProgram.ts builds them
+                        #   COMPILED for the ash's box feature set, only the
+                        #   bindings and the attribute fetch (pulled out of
+                        #   storage) changed; PARTICLE_STRIDE. Babylon-free:
+                        #   render/particleProgram.ts builds them
       emissiveWorld.ts  # The emissive palette's two BODIES (its vertex, its
                         #   pixel and the glow mask's) and MAX_EMISSIVE_PALETTE,
                         #   Babylon-free: render/emissiveWorld.ts declares
@@ -3234,7 +3212,7 @@ src/
                         #   variant, vertex layout, targets and state; the
                         #   front face by Babylon's rule; compute pipelines on
                         #   "auto" layouts unless the asker states one (the
-                        #   rotor wash's, X4.7d), cached across maps; the compile
+                        #   storm sky's tiles), cached across maps; the compile
                         #   counts the warm-up waits on (CompileProgress); and
                         #   the SEAL a round is played under (a compile in
                         #   play is a DEV warning naming it, but for an ask the
@@ -3436,30 +3414,20 @@ src/
                         #   Babylon's quad, Internals,
                         #   each stage's block, sampler, pipelines and groups;
                         #   "the post chain" on Game.roundPipelines
-    ParticleDraw.ts     # EVERY PARTICLE FIELD as OUR renderer runs it (X4.7c
-                        #   the ash, X4.7d the rotor wash): one list in creation
+    ParticleDraw.ts     # EVERY PARTICLE FIELD as OUR renderer runs it
+                        #   (the ash): one list in creation
                         #   order, Babylon's GPUParticleSystem ported exactly —
-                        #   random textures at create, a ring's gradient
-                        #   textures baked at its first ready test, seeds at
+                        #   random textures at create, seeds at
                         #   the first update, the ready gate, the clock (the
                         #   scene's animation ratio), the update dispatched
                         #   into the prepare encoder (no pass split), the draw
                         #   reading the buffer the update READ, at "particles";
                         #   enabled, scene.particlesEnabled's twin; the
                         #   harness's preWarmStep
-    ParticleField.ts    # One field's CPU half (X4.7c, X4.7d): its feature set,
-                        #   its settings under Babylon's names and defaults (a
-                        #   box or a cylinder, a ring's gradients),
-                        #   start/stop/reset, animate and the emit-rate-
-                        #   controlled emission, line for line, and the
-                        #   gradients' bakes; no GPU, no random
-    particleProgram.ts  # Its programs (X4.7c, X4.7d): the two feature sets'
-                        #   groups (Babylon's LeftOver and Internals, the
-                        #   particle and sprite buffers, the texture, a ring's
-                        #   colour gradient), the blends, SimParams' offsets,
-                        #   the ring's explicit update layout and its two
-                        #   samplers, particlePipelines (the box's update and
-                        #   both blends, the ring's update and STANDARD draw)
+    ParticleField.ts    # One field's CPU half: its settings, its life, its
+                        #   clock and its emission, Babylon's line for line
+    particleProgram.ts  # Its programs: the update and the draw at both blends,
+                        #   the draw's group and blocks, SimParams' offsets
     FadeDraw.ts         # The FADING pools as OUR renderer draws them (X4.6e):
                         #   every spark, dust disc, scorch and blob shadow, a
                         #   draw an instance of its kit, and a spark's bloom in

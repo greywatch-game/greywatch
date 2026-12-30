@@ -117,8 +117,7 @@
  * - `"particles"`: right behind the whole of `"opaque"`, whatever order anything
  *   was added in, and still ahead of `"beforeBlended"` and of anything blended
  *   the host draws in the group: where the host's group drew its PARTICLES —
- *   every field of the game's is ours (`ParticleDraw`, `BABYLON_EXIT.md` X4.7c
- *   the ash, X4.7d the rotor wash), behind the turf, which is added at
+ *   every field of the game's is ours (`ParticleDraw`: the ash), behind the turf, which is added at
  *   `"opaque"` at every install.
  * - `"beforeBlended"`: after the group's sprites and particles: where whatever
  *   blends and writes no depth goes in ONE farthest-first run (`FarthestRun`),

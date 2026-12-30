@@ -134,9 +134,6 @@ const OVERLAPS = [
   ["turf", "water"],
   ["grass", "water"],
   ["grass", "turf"],
-  // X4.7a: the ORDER between two fields, which only a pixel both own can show.
-  ["motes", "rotorWash"],
-  ["motes", "rotorSpray"],
 ];
 
 /** The wrappers, once a boot. See the header. */

@@ -514,177 +514,142 @@ export const vehicles = {
   frameLift: 0.15,
   /**
    * What a ROTOR does to the surface it is over: one block for the fleet, read
-   * by nothing but the client's `RotorWash`. Dust here, and `spray` below for
-   * the same ring over water — but NOT the water's own ripple, which is
-   * `CONFIG.water.wash`: a number that has to agree with `waveHeight` belongs
-   * beside `waveHeight`, and that file carries the split.
+   * by nothing but the client's `RotorWash`. The water's own ripple is
+   * `CONFIG.water.wash`, beside the wave height it has to agree with, and what
+   * a machine's rotor reaches is the kind's (`flight.washHeight`).
    *
-   * **It is here rather than on the kind for `Build.sound`'s reason.** A
-   * machine states what its rotor reaches (`flight.washHeight`) and how wide
-   * its disc is (`drive.collideRadius`) because those are facts about the
-   * machine; what a cloud of dust costs, how fast it spreads and how it fades
-   * are a picture, and a picture stated once cannot drift between two kinds
-   * that are both throwing up the same street.
-   *
-   * The numbers started as the blast's old sprite dust's (it is billows now,
-   * `BlastFx`) and every one of them that
-   * moved, moved for the same reason: this is a cloud pinned to the GROUND
-   * under a machine that is still pushing it, where that one is a cloud thrown
-   * up once and left to drift. So the ring is born the width of the disc
-   * instead of in a crater, and it goes OUT more slowly (3.2 against 3.4) and
-   * UP much more slowly (0.5 against 0.8) — measured against pictures rather
-   * than argued: at the blast's own numbers the wash climbed two metres over
-   * its life and expanded to twice the disc, which is a bank of fog standing
-   * over a pad and not dust being blown off one.
-   *
-   * Colour is not here, for that block's reason: this dust is the GROUND it
-   * came off, so it is the map's `floorColor` lifted toward the key light —
-   * see `RotorWash.paletteFor`, which carries why that is the FLOOR where
-   * a blast's cloud takes the mist.
+   * It is drawn in an EXPLOSION's billows (`CONFIG.graphics.blast` is how one is
+   * drawn), so what is here is only how a skirt of them moves. No setting may
+   * thin it: it is opaque, and it hides whoever stands behind it.
    */
   wash: {
-    /**
-     * How far past the disc the ring is born, as a multiple of
-     * `drive.collideRadius`. Slightly over 1: the air leaves the disc's edge
-     * and the dust is what is already moving outward by the time it is lit.
-     */
+    /** The most flying hulls a map may field: what the draw's buffers hold. */
+    rotors: 4,
+    /** The icosphere's subdivisions: a blast's 8 is for a billow twice this size. */
+    facets: 6,
+    /** The ring's outer radius, as a multiple of `drive.collideRadius`. */
     spread: 1.1,
+    /** How far the floor's colour is pulled toward the pale fines a wind lifts first. */
+    pale: 0.4,
+    /** How much brighter than the lit floor it is: what is in the air has light on every side of it. */
+    lift: 1.25,
+    /** How much of its colour is the ground's, over the tones an explosion's smoke has on the same map. */
+    own: 0.75,
     /**
-     * Puffs a second under a machine sitting on its skids at full rotor, and
-     * how long one lives. The product is the emitter's whole capacity — 135
-     * slots, fixed at construction and never resized — and it is the one pair
-     * here that costs anything: a map fields at most one machine a side, so
-     * the whole feature is 270 particle slots on the two maps that have one.
+     * How much of the contrast between the tones of the map's smoke its dust
+     * keeps, as a power: 1 is soot's own, and 0 is one flat colour.
      */
-    rate: 90,
-    life: 1.5,
+    depth: 0.5,
+    /** How much of the water's hue is taken out of the spray: air in it whitens it. */
+    whiten: 0.45,
+    /** How much of the key light its lit side takes over the light the water has. */
+    glint: 0.3,
     /**
-     * How fast a puff leaves the ring (m/s) and the fraction of it left at the
-     * end of its life. A puff covers about 4 m over its life, which against a
-     * 5.7 m ring is a cloud that stays around the machine — at the blast's
-     * speed the ring had doubled its own diameter by the time it faded and the
-     * dust nearest the skids was the thinnest part of it, which is backwards.
-     */
-    speed: 3.2,
-    settle: 0.12,
-    /**
-     * Upward acceleration (m/s^2). Small, and smaller than the blast's: a
-     * downwash is air going DOWN, and what rises is only what the outflow
-     * curls back up at its edge. Half a metre over a puff's life, which is
-     * what keeps this a cloud at the skids rather than a band at head height —
-     * the first fit put it at 1.6 and the dust read as weather.
-     */
-    rise: 0.5,
-    /** Puff diameter (m) at birth and at the end, and the spread over both. */
-    sizeStart: 1.4,
-    sizeEnd: 3.4,
-    sizeSpread: 0.5,
-    /**
-     * How far above the ground the ring is born. A puff is a billboard metres
-     * across, so one centred on the surface has half of itself under it — the
-     * blast dust's `lift`, and the same arithmetic.
-     */
-    lift: 0.4,
-    /**
-     * Alpha of one puff at the top of its ramp, `fadeIn` of the way through
-     * its life, going to nothing at either end of that.
+     * Each surface is thrown in two layers. The BANK is billows drawn out along
+     * the ring (`wide`) until they fuse into one low roll of cloud: standing
+     * apart they are cobbles, whatever they are drawn with. The STREAKS are thin
+     * and drawn out along their flight (`long`), racing out from under the hub.
      *
-     * **Nearly the blast cloud's, and the reasoning that said it should be a
-     * third of it was wrong in a way only a picture caught.** The argument was
-     * overlap — 34 puffs once against 90 a second — and what it left out is
-     * that dust off the ground is very nearly the colour of the ground, so the
-     * overlap is not buying contrast the way a fireball's cloud does against a
-     * night street. At 0.24 on Sarab the whole ring read as heat haze over the
-     * pad; the sweep that settled this ran 0.42, 0.62 and 0.75 against the
-     * same frame, and only past about 0.6 does it read as dust at all. The
-     * darker half of the pair (`RotorWash.paint`, half the tint) is doing as
-     * much of that work as the alpha is.
+     * `rate` a second at full strength, `life` in seconds; `inner`/`outer` where
+     * they are born, as shares of the ring; `reach` how far one runs out (m) and
+     * `drag` how soon it stops; `from`/`to`/`tau` its radius; `sit` how far its
+     * centre stands over the floor in radii; `curl` how far the outflow lifts it
+     * as it goes, `up` how fast it is thrown (m/s) and `fall` the pull back
+     * (m/s^2, halved); `fade` the share of its life after which it breaks into
+     * wisps and `sink` the radii it settles by then; `roll` rad/s.
      */
-    opacity: 0.72,
-    /**
-     * How much of a puff's life is spent arriving, 0..1 — the up-ramp on the
-     * alpha above, against the down-ramp that is all the rest of it.
-     *
-     * **A fountain needs this and a burst does not**, which is why the blast's
-     * clouds have no such number. `BlastDust` puts every puff in the air on
-     * one frame, so what a viewer reads is the cloud arriving and no single
-     * quad is legible; this emits ninety a second for as long as a machine is
-     * low, and at a hard-edged birth each one of them SWITCHES ON in front of
-     * you. Two tenths of 1.5 s is about 0.3 s of welling up — long enough that
-     * no puff is caught appearing, short enough that the ring still looks like
-     * it is being driven rather than breathed.
-     *
-     * It costs a little density, because the alpha is now under its peak at
-     * both ends of a life rather than only at one: `opacity` went 0.65 to 0.72
-     * to put the cloud back where the sweep had left it.
-     */
-    fadeIn: 0.2,
-    /** How far the tint is lifted from the map's FLOOR toward its key light. */
-    lit: 0.15,
-    /**
-     * The same ring over WATER, which is a different material and therefore a
-     * different sound: SPRAY.
-     *
-     * **It states only what differs, and what it leaves out is the shape of a
-     * rotor ring.** `spread`, `settle`, `sizeSpread`, `lift` and `fadeIn` are
-     * facts about a disc pushing air at a surface and are the same whatever
-     * the surface is made of; these six are facts about the stuff being
-     * thrown, and every one of them moves in the same direction because water
-     * is HEAVIER than dust and there is more of it available. It goes out
-     * harder and comes down instead of hanging, and the ring collapses back
-     * into the surface rather than drifting off it.
-     *
-     * Colour is not here for the dust block's own reason, and the answer is
-     * the same shape one map layer over: spray is the WATER it came off, so
-     * the pair is the map's `foamColor` over its `shallowColor`
-     * (`RotorWash.paint`) — whitewater with the body of the bay under it,
-     * where the dust is the floor lifted toward the key light.
-     */
+    dust: {
+      /**
+       * How it is drawn, where that is not a blast's (`graphics.blast`). Bitten
+       * less and eaten more coarsely: a bank as torn as an explosion is full of
+       * holes, and reads as pitted stone.
+       */
+      look: { lump: 0.25, lumpScale: 3.1, rim: 0.3, erode: 1 },
+      bank: {
+        rate: 115,
+        life: 1.7,
+        inner: 0.68,
+        outer: 1.02,
+        reach: 4.6,
+        drag: 1.7,
+        from: 0.18,
+        to: 0.8,
+        tau: 0.4,
+        wide: 1.95,
+        long: 0,
+        sit: 0.25,
+        curl: 1,
+        up: 0,
+        fall: 0,
+        fade: 0.45,
+        sink: 0.9,
+        roll: 1.4,
+      },
+      streak: {
+        rate: 46,
+        life: 0.7,
+        inner: 0.25,
+        outer: 0.8,
+        reach: 5.5,
+        drag: 2.2,
+        from: 0.04,
+        to: 0.15,
+        tau: 0.18,
+        wide: 1,
+        long: 7,
+        sit: 0.5,
+        curl: 0,
+        up: 0,
+        fall: 0,
+        fade: 0.35,
+        sink: 0.5,
+        roll: 0,
+      },
+    },
+    /** Water: shorter-lived, thrown up, and it comes down again. */
     spray: {
-      /**
-       * Puffs a second, and how long one lives. Denser and shorter than the
-       * dust's 90 and 1.5: a rotor over water has an unlimited supply of it
-       * and none of it stays up. The product is this ring's own capacity —
-       * 126 slots against the dust ring's 135, and both are allocated per
-       * machine, so a map with a harbour and a helicopter pays 261 a rotor.
-       */
-      rate: 140,
-      life: 0.9,
-      /**
-       * How fast a puff leaves the ring (m/s). Harder than the dust's 3.2,
-       * because there is no ground under it to lift off — the outflow is
-       * already at the surface it is tearing at, so the sheet goes out at
-       * something near the speed of the air rather than being kicked up into
-       * it.
-       */
-      speed: 4.6,
-      /**
-       * Vertical acceleration (m/s^2), and it is the one number here with the
-       * opposite SIGN to the dust's. Dust rises because it is fine enough for
-       * the outflow's curl to carry it; water is thrown and then falls, and a
-       * spray ring that drifted upward would be steam. A metre of fall over a
-       * life, which is what makes the ring read as collapsing back into the
-       * bay rather than standing over it.
-       */
-      rise: -1,
-      /**
-       * Puff diameter (m) at birth and at the end. Smaller than the dust's 1.4
-       * and 3.4 at both ends, and the END is where the difference is: dust
-       * BILLOWS, because what expands a cloud is air mixing into it, and a
-       * sheet of water does not mix with anything. It grows about half as much
-       * over its life.
-       */
-      sizeStart: 0.9,
-      sizeEnd: 2.2,
-      /**
-       * Alpha at the top of the ramp. Higher than the dust's 0.72, and for the
-       * reason the dust's argument about overlap turned out to be wrong in the
-       * other direction: dust is very nearly the colour of the ground it came
-       * off, and whitewater is emphatically not the colour of a bay — the
-       * contrast is already there, so the alpha is free to say the sheet is
-       * dense rather than having to make it visible.
-       */
-      opacity: 0.85,
+      /** Torn to pieces from the start: a whole billow standing on water is an ice floe. */
+      look: { lump: 0.28, lumpScale: 3.1, rim: 0.4, erode: 1.4 },
+      bank: {
+        rate: 120,
+        life: 0.95,
+        inner: 0.82,
+        outer: 1.04,
+        reach: 3.4,
+        drag: 2,
+        from: 0.14,
+        to: 0.52,
+        tau: 0.2,
+        wide: 1.7,
+        long: 0,
+        sit: 0.45,
+        curl: 0,
+        up: 1.5,
+        fall: 1.6,
+        fade: 0.35,
+        sink: 0.9,
+        roll: 2.2,
+      },
+      streak: {
+        rate: 150,
+        life: 0.75,
+        inner: 0.7,
+        outer: 1.05,
+        reach: 4.5,
+        drag: 1.6,
+        from: 0.03,
+        to: 0.095,
+        tau: 0.12,
+        wide: 1,
+        long: 9,
+        sit: 0.5,
+        curl: 0,
+        up: 3.4,
+        fall: 3.6,
+        fade: 0.45,
+        sink: 0,
+        roll: 0,
+      },
     },
   },
   /**

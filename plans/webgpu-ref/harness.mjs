@@ -376,11 +376,9 @@ export function placeVantage(page, vantage) {
     // the same picture every run, without touching the game's own draw.
     // **Every touch of a particle field in this file goes through `fields`**
     // (`BABYLON_EXIT.md` X4.7a, X4.7c, X4.7d), one adapter for whose fields
-    // they are: since X4.7c the ash is OURS and since X4.7d the rotor wash too
-    // (`g.particleDraw`: `ParticleField`s, stepped and drawn by `ParticleDraw`,
-    // in one list), where a parent before X4.7d held Babylon's rings
-    // (`GPUParticleSystem`s on the scene's `particleSystems`) and one before X4.7c
-    // its ash as well — and each call picks by which list a field is on, so a
+    // they are: since X4.7c the ash is OURS (`g.particleDraw`: `ParticleField`s,
+    // stepped and drawn by `ParticleDraw`), where a parent before X4.7c held
+    // Babylon's — and each call picks by which list a field is on, so a
     // BEFORE taken at any of those parents runs this file and touches each
     // field where it lies, exactly as the file before X4.7c did there. The names a field is written through (`emitter`,
     // the emit box, `emitRate`, `updateSpeed`, `preWarmStepOffset`, `start`,
@@ -395,14 +393,9 @@ export function placeVantage(page, vantage) {
         /** Every field of the game's, in the order the frame steps and draws them: ours first, at `"particles"`. */
         all: () => window.__refFrame().fields(),
         motes: () => g.atmosphere.system,
-        /** One hull's rings, dust then spray, as `RotorWash` holds them. */
-        ringsOf: (w) => [w.dust, w.spray].filter(Boolean),
-        rings: () => g.rotorWash.washes.flatMap((w) => F.ringsOf(w)),
         /** `scene.particlesEnabled`, and ours's twin of it (the frame adapter's switch, X6.1a). */
         enable: (on) => window.__refFrame().particles(on),
         ready: (f) => (ours(f) ? draw.isReady(f) : f.isReady()),
-        /** Whether `RotorWash.update` left the ring emitting (a rate over zero). */
-        emits: (f) => f.emitRate > 0,
         /** A pre-warm step made one fixed frame at an animation ratio of 1. */
         prime: (f) => {
           f.preWarmStepOffset = 1;
@@ -430,15 +423,8 @@ export function placeVantage(page, vantage) {
           f.emitter = g.cameraSys.camera.position.clone();
           f.emitter.set(x, y, z);
         },
-        speed: (f) => f.updateSpeed,
         hold: (f) => {
           f.updateSpeed = 0;
-        },
-        /** A ring as `RotorWash.clear` leaves it at an install, on `speed`. */
-        putBack: (f, speed) => {
-          F.reset(f);
-          f.updateSpeed = speed;
-          if (f.isStopped()) f.start();
         },
       };
       return F;
@@ -543,18 +529,15 @@ export function placeVantage(page, vantage) {
       g.atmosphere.apply(g.mapDef.environment.particles, g.map.size, g.map.size);
       window.__refMotes = false;
     }
-    // The rings a `particles` row posed (X4.7a), and the hull it pinned: every
-    // ring emptied and started again, as `RotorWash.clear` leaves them at an
-    // install (a ring is started once and never stopped), on its own clock
-    // again; the water's hole closed; the hull put back where the install
-    // stood it and its picture posed there. Its mote field went with
-    // `__refMotes` above. Only after a row that raised them.
+    // The skirt a `particles` row blew, and the hull it pinned: every billow
+    // dropped, the water's hole closed, and the hull put back where the install
+    // stood it, its picture posed there. Its mote field went with `__refMotes`
+    // above. Only after a row that raised them.
     if (window.__refParticles) {
       const P = window.__refParticles;
-      const F = P.fields;
-      for (const [ring, speed] of P.speeds) F.putBack(ring, speed);
       if (P.wet) g.water.setWash(g.rotorWash.sites, 0);
       if (P.hull) {
+        g.rotorWash.build(g.vehicles.hulls, g.map.water, g.map.terrain, g.mapDef.environment);
         P.hull.pos.set(P.pos[0], P.pos[1], P.pos[2]);
         P.hull.yaw = P.yaw;
         P.hull.flight.rotor = P.rotor;
@@ -663,8 +646,6 @@ export function placeVantage(page, vantage) {
         yaw: hull.yaw,
         rotor: hull.flight.rotor,
         wet: Boolean(wash.onWater),
-        speeds: [],
-        fields: null,
       };
       hull.pos.set(hx, floor + hull.spec.hull.height / 2 + wash.clearance, hz);
       if (wash.yaw !== undefined) hull.yaw = wash.yaw;
@@ -1039,35 +1020,23 @@ export function placeVantage(page, vantage) {
     }
 
     // THE PARTICLE FIELDS AS THE GAME RUNS THEM (X4.7a): the map's mote field
-    // as it states it (its own box on the eye, its own rate, NOT gathered) and
-    // a rotor's ring under the hull pinned above, each pinned as `motes` pins
-    // the field: REBUILT under a seed, which is where its random textures come
-    // from (both are built at an install, off the native stream), stepped by
-    // the field's own pre-warm pair through `steps` fixed frames at a ratio of
-    // 1 inside one frame under a second seed, which is where its first update
-    // draws its slots' seeds, and HELD by a clock of zero. The rings are
-    // DRIVEN through the game's own door, `RotorWash.update` told the fleet
-    // stepped, before each step as a frame drives them, and the water told the
-    // sites as `Game.followEye` tells it. **The particles drawn are exactly
-    // the ones the row states**: every other field is held EMPTY (stopped and
-    // reset, which stays empty under emit-rate control). The mote field is
-    // rebuilt BEFORE the rings, the order an install builds them in
-    // (`installMap`: `atmosphere.apply`, then `rotorWash.build`), so the
-    // scene's list holds them in the order a shipped flow does.
+    // as it states it (its own box on the eye, its own rate, NOT gathered),
+    // pinned as `motes` pins it: REBUILT under a seed, which is where its random
+    // textures come from, stepped by the field's own pre-warm pair through
+    // `steps` fixed frames at a ratio of 1 inside one frame under a second seed,
+    // and HELD by a clock of zero. A rotor's skirt under the hull pinned above is
+    // billows and no particle: blown through the game's own door,
+    // `RotorWash.update`, for the same frames, the water told the sites as
+    // `Game.followEye` tells it. **The particles drawn are exactly the ones the
+    // row states**: every other field is held EMPTY.
     //
-    // **Every touch of a field in THIS path goes through `fields`** (held as
-    // `__refParticles.fields` for the put-away), the one adapter above, as the
-    // `motes` row's path and `freeze`'s `particles` switch with its thaw do
-    // since X4.7c: on a tree whose fields are ours (the ash since X4.7c, the
-    // rings since X4.7d) they step, hold and switch OUR fields (`ParticleDraw`),
-    // and at a parent drawing Babylon's they touch Babylon's, as before.
+    // Every touch of a field here goes through `fields`, the one adapter above.
     if (v.particles) {
       const want = v.particles;
       const spec = g.mapDef.environment.particles;
       if (want.ash && !spec) throw new Error(`${g.mapDef.id} states no particles`);
       const F = fields;
-      const P = (window.__refParticles ??= { hull: null, wet: false, speeds: [], fields: null });
-      P.fields = F;
+      const P = (window.__refParticles ??= { hull: null, wet: false });
       F.enable(false);
       const stated = [];
       if (spec) {
@@ -1082,21 +1051,20 @@ export function placeVantage(page, vantage) {
         }
       }
       if (P.hull) {
-        // A ring is rebuilt only for a new palette (`RotorWash.build`), so the
-        // palette is forgotten and the fleet handed back: every ring disposed
-        // and built again, for the map's own colours.
-        g.rotorWash.palette = null;
-        seeded(0xa7, () => g.rotorWash.build(g.vehicles.hulls, g.map.water, g.map.terrain, g.mapDef.environment));
-        g.rotorWash.update(true, g.hullFades);
+        // The skirt's billows are no particles: emptied by the build, then
+        // blown under a seed through the row's fixed frames, and still, the
+        // held world stepping no fleet.
+        g.rotorWash.seconds = 0;
+        g.rotorWash.build(g.vehicles.hulls, g.map.water, g.map.terrain, g.mapDef.environment);
+        seeded(0xa7, () => {
+          for (let i = 0; i < want.steps; i++) g.rotorWash.update(1 / 60, true, g.hullFades);
+        });
         const wash = g.rotorWash.washes.find((w) => w.hull === P.hull);
-        const ring = F.ringsOf(wash).find(F.emits);
-        if (!ring) throw new Error("the pinned hull raises no wash: too high, or over nothing");
-        stated.push(ring);
+        if (!wash.dust.batch.visible && !wash.spray.batch.visible) throw new Error("the pinned hull raises no wash: too high, or over nothing");
       }
       for (const f of F.all()) {
         if (!stated.includes(f)) F.empty(f);
       }
-      for (const ring of F.rings()) P.speeds.push([ring, F.speed(ring)]);
       for (const f of stated) F.prime(f);
       for (let frames = 0; !stated.every(F.ready); frames++) {
         if (frames > 1200) throw new Error("a stated field never became ready");
@@ -1108,7 +1076,6 @@ export function placeVantage(page, vantage) {
           const order = F.all().filter((f) => stated.includes(f));
           seeded(0xa6, () => {
             for (let i = 0; i < want.steps; i++) {
-              if (P.hull) g.rotorWash.update(true, g.hullFades);
               for (const f of order) F.step(f);
             }
           });

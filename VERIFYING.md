@@ -1699,7 +1699,8 @@ is one machine's:
   (`systems/BlastFx.ts`, `g.grenadeFx.blasts`), stepped by
   `g.grenadeFx.update(dt)` like any other pool, so a script steps them as it
   steps the flight. **What is NOT steppable that way is a PARTICLE FIELD** —
-  the ash and the rotor wash's dust and spray rings (`render/ParticleDraw.ts`,
+  the ash (`render/ParticleDraw.ts`; a rotor's wash is billows too, stepped by
+  `g.rotorWash.update(dt, true, g.hullFades)`,
   Babylon's `GPUParticleSystem` ported), which run on the GPU and advance on
   RENDERED frames by `updateSpeed * ratio`. The ratio is
   `g.sceneFrame.animationRatio` (`core/SceneFrame.ts`, `scene.getAnimationRatio()`

@@ -142,7 +142,7 @@
  *   fleet (`hull`, its index among the hulls that fly, 0 if absent) PINNED
  *   hovering over `at` with `clearance` metres under its skids — over the
  *   water's surface where `onWater` says, else over the floor — its rotor
- *   spooled and its picture posed there, and its ring driven by
+ *   spooled and its picture posed there, and its skirt blown by
  *   `RotorWash.update` told the fleet stepped, the water told the sites. Each
  *   field is REBUILT under a seed (the mote field before the rings, an
  *   install's order), run `steps` fixed frames at an animation ratio of 1 by
@@ -865,7 +865,7 @@ export const DIFF_VANTAGES: Readonly<Record<string, readonly Vantage[]>> = {
       id: "particles-dust",
       of: "the west base's helicopter hovering 2.5 m over the sand in the crossing's north-west corner, its rotor's dust ring boiling round it, from `crossing`'s eye",
       proves:
-        "the DUST RING as the game runs it (X4.7d): a ring field (Babylon's `GPUParticleSystem`, ours since X4.7d) on a cylinder emitter at the disc's radius, driven by `RotorWash.update` off `Vehicle.washTo` (the rate, the throw, the emitter on the ground it found), its colour GRADIENT of two rows, its size and velocity gradients and its spin, STANDARD-blended, two seconds of fixed frames from a rebuild and held — every other field held empty",
+        "the DUST under a rotor as the game runs it: `RotorWash`'s bank and streaks, the blast's billows under its `WASH`, blown by `RotorWash.update` off `Vehicle.washTo` for two seconds of fixed frames from empty and held — every particle field held empty",
       pos: [-55, 7, 197],
       target: [-80, 1.5, 222],
       fov: 40,
@@ -969,7 +969,7 @@ export const DIFF_VANTAGES: Readonly<Record<string, readonly Vantage[]>> = {
       id: "particles-spray",
       of: "the west yard's helicopter hovering 3 m over the western sea off the shore, its spray ring thrown off the water and the hole it tears in the surface, from `tank-far`'s eye through a 12° field",
       proves:
-        "the SPRAY RING and the water's HOLE as the game runs them (X4.7d): `RotorWash.update` asking `washTo` a second time with the water's surface as its floor, the spray ring (the map's whitewater pair, lit) on the surface at the disc's radius, and the site handed to the water (`WaterSystem.setWash`) as `Game.followEye` hands it — the ring and the hole one circle — every other field held empty",
+        "the SPRAY and the water's HOLE as the game runs them: `RotorWash.update` asking `washTo` a second time with the water's surface as its floor, the spray's billows on the surface at the disc's radius, and the site handed to the water (`WaterSystem.setWash`) as `Game.followEye` hands it — the ring and the hole one circle — every particle field held empty",
       pos: [-581, 15, 73],
       target: [-705, 2, 45],
       fov: 12,
@@ -979,7 +979,7 @@ export const DIFF_VANTAGES: Readonly<Record<string, readonly Vantage[]>> = {
       id: "particles-ring-ash",
       of: "the same helicopter hovering 2.5 m over the shore below `tank-far`'s eye, its dust ring with the map's embers drifting through and past it, through a 20° field",
       proves:
-        "the ORDER BETWEEN TWO FIELDS (X4.7c, X4.7d): no particle writes depth, so the field drawn later paints over the one drawn first whichever is nearer, and they are drawn in creation order (Babylon's scene list, `ParticleDraw`'s one list since X4.7d) — the mote field ahead of every ring in every shipped flow (an install applies the ash before it builds the rings). An ember behind or in front of the dust is blended UNDER it; drawn after the rings, it would add over it",
+        "the ASH against a rotor's dust: the billows are opaque and write depth, so an ember in front of the bank is drawn over it and one behind is hidden",
       pos: [-581, 15, 73],
       target: [-645, 5, 58],
       fov: 20,

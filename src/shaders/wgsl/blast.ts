@@ -28,7 +28,8 @@
  * ink is to yield to it. `PLUME` is the column over a crater (`systems/Plume.ts`), the same
  * billow a hundred times the size: lit by a light of its own (`plumeLight`), given up to the
  * cloud by its height over the crater (`plumeAt`), with its pen line drawn here, the ink's
- * being a hair at that distance. An explosion's text has none of it.
+ * being a hair at that distance. `WASH` is the skirt under a rotor (`systems/RotorWash.ts`),
+ * which the ink yields to. An explosion's text has none of either.
  * Never: imports Babylon (`src/render/` imports this, and the build gate walks
  * it); declares a binding.
  * Contract: `docs/grenades.md`, "The blast is EIGHT layers", and
@@ -243,6 +244,11 @@ fn blastSurface() -> vec4f {
     let rise = p.y - uniforms.camPos.y;
     gone = smoothstep(4.0, 17.0, rise) * smoothstep(0.12, 0.60, rise / max(distance(p, uniforms.camPos), 1.0)) * (1.0 - clamp(heat * 1.5, 0.0, 1.0));
     col = mix(col, uniforms.smokeAway.rgb, gone * 0.62);
+#endif
+#ifdef WASH
+    // Dust lies on dust of its own colour, so a full pen round every hole in it is a
+    // pile of stones: the ink is light on it, and lets it go as it breaks.
+    gone = max(gone, 0.4 + 0.6 * smoothstep(0.0, 0.45, b.y));
 #endif
   } else {
     let key = select(select(0.0, 0.55, ndl > -0.05 + wob), 1.0, ndl > 0.55 + wob);

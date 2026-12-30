@@ -155,10 +155,8 @@ export class PipelineCache implements CompileProgress {
    * The compute pipeline for entry point `entry` of the module `code`,
    * compiled once on an `"auto"` layout (see the header) — or, given `groups`,
    * on an explicit one, a bind-group layout a group, for a module whose
-   * bindings `"auto"` would type otherwise (a float texture SAMPLED through a
-   * non-filtering sampler, which `"auto"` calls filterable: the rotor wash's
-   * gradients, `BABYLON_EXIT.md` X4.7d); every later ask shares the same
-   * promise.
+   * asker binds groups against a layout it states itself (`StormSkyDraw`'s
+   * tiles); every later ask shares the same promise.
    */
   compute(
     label: string,

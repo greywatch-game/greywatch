@@ -42,7 +42,8 @@
  * main pass or mask while it is installed — never inside the render's
  * commands (the caller defers it, `Game.worldFailed`); nothing here allocates
  * on a frame.
- * A second one draws the ash over a crater (`systems/Plume.ts`), its program's `PLUME`.
+ * A second one draws the ash over a crater (`systems/Plume.ts`), its program's `PLUME`,
+ * and two more a rotor's dust and spray (`systems/RotorWash.ts`), its `WASH`.
  * Never: imports Babylon; reads a batch, a node or a material; draws while not
  * installed (the menu).
  * Contract: `docs/rendering.md`, "The pools, ours".
@@ -137,7 +138,7 @@ export class BlastDraw {
     capacity: number,
     maxDraws: number,
     private readonly pull: BlastPull,
-    /** `PLUME` for a crater's column (`systems/Plume.ts`), and nothing for an explosion. */
+    /** `PLUME` for a crater's column (`systems/Plume.ts`), `WASH` for a rotor's skirt (`systems/RotorWash.ts`), and nothing for an explosion. */
     defines: readonly string[] = [],
   ) {
     const device = renderer.device;
