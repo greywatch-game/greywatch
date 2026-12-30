@@ -41,7 +41,7 @@ export const LINING = "#6a583d";
 /** A pane with a lamp far behind it, and one with a lamp near. */
 const DIM = "#6b4a22";
 const LIT = "#8f5c26";
-const ICE = "#9fb6c4";
+export const ICE = "#9fb6c4";
 /** Snow lying deep enough to have a side, which nothing but its own colour makes white. */
 export const SNOW = "#a9b9c6";
 

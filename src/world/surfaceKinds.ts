@@ -82,7 +82,7 @@ const LISTS: Partial<Record<PaintedKind, readonly string[]>> = {
   mud: ["#8d7757", "#6d5b41", "#7b6a51"],
   // Earth that is one thing right through: a kura's wall, a rammed garden wall, laterite.
   clay: ["#8f7552", "#5e4a37"],
-  metal: ["#4a4f54", "#2f3338", "#262a33", "#3f4b52", "#6d4130", "#5d4a3c", "#3f6055", "#6f5b3a", "#33413b", "#b6a98e"],
+  metal: ["#77756a", "#7c3128", "#8b9296", "#8a4a24", "#4a4f54", "#2f3338", "#262a33", "#3f4b52", "#6d4130", "#5d4a3c", "#3f6055", "#6f5b3a", "#33413b", "#b6a98e"],
   thatch: ["#5c5340", "#74673f", "#6a5a3f", "#4d412d", "#7f7862"],
   // A roof laid flat, slate on slate (`wgsl/celWall.ts`).
   slate: ["#33383a"],

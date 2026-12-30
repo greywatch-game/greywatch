@@ -673,7 +673,7 @@ export class GiVolume {
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (d - l.range > this.binding.window.y) return FAST_NONE;
     if (l.fast) return FAST_WHOLE;
-    return l.flicker > 0 && d < CONFIG.gi.flickerReach ? FAST_FLICKER : FAST_NONE;
+    return l.flicker >= CONFIG.gi.flickerFrom && d < CONFIG.gi.flickerReach ? FAST_FLICKER : FAST_NONE;
   }
 
   /**

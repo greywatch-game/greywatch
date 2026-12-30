@@ -27,7 +27,7 @@ import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef 
  *
  * Both homes stand on the one terrace, so neither side climbs further than the
  * other, and each has one flag below it and one above. **A ROUGH**: the
- * mine's yard and the ship are other maps' standing in, there are no vehicles and
+ * mine's yard is other maps' buildings standing in, there are no vehicles and
  * no tramway. Terraces are walled, and climbed by the roads and the stairs.
  */
 const placements: Placement[] = [

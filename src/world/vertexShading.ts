@@ -431,7 +431,7 @@ function shelteredAt(
 
 /** How far over a face a thing must be to be its roof, and how thick across to be one and not a wall. */
 const ROOF_OVER = 0.3;
-const ROOF_HALF = 0.5;
+const ROOF_HALF = 0.4;
 
 /** Whether anything broad stands over a point. */
 function roofedAt(px: number, py: number, pz: number, index: Bucketed): boolean {

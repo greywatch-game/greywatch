@@ -100,6 +100,11 @@ export const gi = {
    * muzzle flashes it exists for.
    */
   flickerReach: 24,
+  /**
+   * The least `flicker` that is a flame's. An electric lamp's 0.02 moves its bounce by less than
+   * anybody can see, and re-bouncing the lamps of one house every frame is 2 ms of GPU.
+   */
+  flickerFrom: 0.05,
   /** Metres a fire's emitters are clustered over before they cost a fast light. */
   fastCluster: 4,
   /**

@@ -110,7 +110,7 @@ const TOWN = [
 const QUAY = { z0: -116, z1: -104, h: 3, walls: [[-36, 80, 0]] };
 /** The ice's height; `skarnvik/environment.ts` bares what is under a little more than this. */
 const ICE = -0.35;
-/** Where the icebreaker lies, her bow to the east. `PAD_Z` and `DECK` in `kit/mining/icebreaker.ts` are her pad's. */
+/** Where the icebreaker lies, her bow to the east. `PAD_Z` and `DECK` in `kit/mining/icebreaker.ts` and `shipHull.ts` are her pad's. */
 const SHIP = { x: -43, z: -141, pad: 27, deck: 6.4 };
 /** How far past a wall's end the step takes to ease back to the ramp. */
 const EASE = 8;
@@ -475,7 +475,7 @@ import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef 
  *
  * Both homes stand on the one terrace, so neither side climbs further than the
  * other, and each has one flag below it and one above. **A ROUGH**: the
- * mine's yard and the ship are other maps' standing in, there are no vehicles and
+ * mine's yard is other maps' buildings standing in, there are no vehicles and
  * no tramway. Terraces are walled, and climbed by the roads and the stairs.
  */
 const placements: Placement[] = [

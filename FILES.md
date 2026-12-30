@@ -2128,7 +2128,8 @@ src/
                         #   door, and churchBell.ts, its bell tower standing apart;
                         #   walls.ts, a boarded wall declared and drawn in one;
                         #   icebreaker.ts, a research ship beset in the ice, a flag
-                        #   on her helicopter pad;
+                        #   on her helicopter pad, with shipHull.ts, her lines and
+                        #   plating, and shipParts.ts, her fittings and furniture;
                         #   terraceWall.ts, the retaining wall over a step the
                         #   floor makes
     kit/harbour/        #   the volcanic-coast set, and the only one in the kit
