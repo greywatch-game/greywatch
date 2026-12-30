@@ -37,6 +37,7 @@
     "gait": "node scripts/fit-gait.mjs",
     "kit:hash": "node scripts/kit-hash.mjs",
     "merge:hash": "node scripts/merge-hash.mjs",
+    "zfight": "node scripts/find-zfights.mjs",
     "maps:check": "node scripts/check-maps.mjs"
   },
   "dependencies": {

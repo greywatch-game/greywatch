@@ -3365,3 +3365,25 @@ real handle is longer and lower, and what is left is a sliver in the bottom righ
 
 Switch the trigger arm off while its wrist is inside the near plane, or swing the elbow out over
 an aimed cycle. Either is a pop or a pose to be looked at in motion, at every sight.
+
+## 81. Trim a centimetre or more proud still flickers at a distance: the depth buffer cannot tell it from its wall
+
+**Status:** open. What `npm run zfight` calls `far`, and no builder can fix it.
+
+### What is measured
+
+The depth is a float32 behind a 5 cm near plane, nearest at 0, so nearly all of its
+precision is spent in the first metre: a step is about `distance^2 * 1.2e-6` metres. A
+batten 1 cm proud is lost by ~90 m, one 10 cm proud by ~290 m, and the clear maps are seen
+across further than that. Over 160 views a map, `far` was 24,000 pixels on Cinderhaven and
+22,000 on Coldharbour, against about 450 on Hollowmere, whose fog is at 78 m. With the near plane
+moved to 0.5 m, which is ten times the precision, the same surfaces came to 4,300 and 2,200.
+That is a measurement and not the fix: the weapon in hand is drawn inside half a metre.
+
+### How to settle it
+
+REVERSED depth: 1 at the near plane and 0 at the far, compared `greater-equal`, which lays a
+float's own precision over the range the other way and leaves nothing here to fight. It
+touches every pipeline's compare and every depth bias's sign, the clears, the sky's far
+plane, the ink and the glow that read the depth, the cluster cull's projection and
+`HALF_Z_RANGE`, so it is a piece of work of its own with the reference bank under it.
