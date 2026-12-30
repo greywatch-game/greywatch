@@ -277,7 +277,7 @@ of the bore and pushed back down it.
 | beat | fraction | what happens |
 | --- | --- | --- |
 | the shot | 0 | the round node is DISABLED. The tube is empty, and that is the picture for the next third of a second |
-| the tip | `tiltIn` | the launcher comes down off the shoulder under `loadPos`/`loadRot`, and the support hand leaves the heat shield |
+| the tip | `tiltIn` | the launcher comes down off the shoulder under `loadPos`/`loadRot`, and the support hand leaves the rear grip |
 | the reach | `[0, offerFrom]` | the hand goes down out of frame. Nothing is drawn; the empty tube is the whole of it |
 | the offer | `[offerFrom, alignAt]` | the round rises back into frame WITH the hand and turns onto the bore |
 | the slide | `[alignAt, seat]` | it goes home down the bore, distance-to-go falling as `1 - x²` so it is at its fastest on the frame it arrives |
@@ -286,14 +286,13 @@ of the bore and pushed back down it.
 
 Six things are load-bearing:
 
-- **The SUSTAINER is what makes the load read, and it is invisible the rest of
-  the time.** The round's motor tube is 0.33 of weapon length behind the
-  warhead, under the bore's own diameter, so when the round is seated the whole
-  of it is inside a solid cylinder and the depth buffer eats it — the carried
-  weapon is pixel for pixel what it was. Pulled out for a load it is a third of
+- **The MOTOR is what makes the load read, and it is invisible the rest of
+  the time.** The round's motor tube is 0.39 of weapon length behind the
+  nozzles, under the bore's own diameter, so when the round is seated the whole
+  of it is inside the tube. Pulled out for a load it is more than a quarter of
   a metre of motor leaving the tube, which is the difference between a rocket
   being LOADED and a warhead wobbling about in front of a muzzle that never
-  changed. `alignDist` is sized off it and not off the head: the tail is 0.35
+  changed. `alignDist` is sized off it and not off the head: the tail is 0.39
   behind the muzzle when seated, so anything under that is a round that never
   actually came out.
 - **`offerPos` is deep because one node stands
@@ -315,21 +314,20 @@ Six things are load-bearing:
   argument.
 - **Measured at 1280x720** (posed by hand — see `VERIFYING.md`), which is what
   the two depth figures above are tuned against. The round's nose is at
-  **(554, 851)** on the last frame it is hidden and **(594, 807)** on the first
-  frame it is drawn, so it appears 87 px under the bottom edge rather than the
-  35 px an earlier `offerPos` left — inside the bob, and the same failure the
-  reload's magazine had at 40 px while it too was one node standing in for two
-  (it has a second node for the spent one now; the rocket does not need one). It is fully in frame by `0.48`, on the
-  bore at **(514, 512)** with its tail at the mouth, and seated its nose lands
-  on **(585, 502)** against the launcher's own muzzle landmark at (579, 500).
+  **(578, 845)** on the last frame it is hidden and on the first it is drawn, so
+  it appears 125 px under the bottom edge, clear of the bob; a magazine that is
+  one node standing in for two owes the same margin (the rifle's has a second node
+  for the spent one; the rocket does not need one). Its head is in frame by
+  `0.48`, it is on the bore at `0.56` with its nose at **(484, 520)** and its tail
+  at (611, 600) against the mouth's (632, 613), and it is home at **(556, 511)**.
   Nothing crosses the middle of the screen at any point.
 - **The slide reads as DEPTH rather than as travel, and that is the geometry
   being honest.** A tube's mouth is its FAR end and the rest of it runs back over
   the shoulder, so a rocket going in is a rocket coming toward the eye: over the
-  whole slide the nose moves 10 px, while the round's on-screen length goes
-  from 117 px to 235 px and the motor's tail sweeps down-right past the tube
+  whole slide the nose moves 72 px, while the round's length on screen goes
+  from 150 px to 374 px and the motor's tail sweeps down-right past the tube
   mouth and is swallowed by it. That growth is the animation. It is also why
-  the sustainer had to exist — without it the only thing moving is a warhead in
+  the motor has to be there — without it the only thing moving is a warhead in
   front of a muzzle that never changes, at almost no apparent speed.
 - **It blocks the SPRINT, exactly as a reload does**, through `Player.loading`
   — one question ("is ammunition going in?") rather than two gates that could
@@ -446,24 +444,24 @@ Six things are load-bearing:
   a stack of solid boxes, which measured 0 rays clear of 313 across the sight
   picture: the whole aimed view was the inside of a 5 cm block, and the only
   reason it did not read as a bug on sight is that a launcher is not a weapon
-  you aim first. It is now the prism's own construction — a staircase of
-  `shell()` sections each carrying the bore its FAR rim needs, so the housing
-  circumscribes the cone — and it borrows `PRISM_CONE` exactly as it already
+  you aim first. So every length of it is a section run along the sight's own axis
+  with the bore its FAR rim needs cut through it (`opticBore`), and it borrows
+  `PRISM_CONE` exactly as it already
   borrows `CONFIG.sights.prism`: same eye relief, same magnification, so
   anything but the same cone would be a different picture through the same
   glass. What it does NOT borrow is where the eye reference sits. The prism
   puts it on its ocular rim; this one keeps it at the body's centre, and that
   is what holds a launcher's optic to something slimmer than its own launch
-  tube, since the cone spreads with distance from the eye. Two consequences
-  worth knowing before touching it: `WeaponBuild.shell` grew an `x` for this,
-  the one housing in the kit not built around the bore; and **the mount under
-  it is capped by the optic rather than sized by hand** — the arm and the clamp
-  both stop below the HOUSING's underside at their own front face, where the
-  staircase is lowest, because the post they replaced stood 2 mm inside the
-  picture and put a bracket in the bottom of every aimed shot. Measured after:
-  270 of 313 clear, the rest being the chevron, the housing's own rim, and the
-  tube and heat shield low and right — which is the launcher in its own sight
-  picture and is the point of mounting the optic off the side.
+  tube, since the cone spreads with distance from the eye. Three things
+  worth knowing before touching it. **The bracket under it is capped by the
+  optic rather than sized by hand** (`armTop`): a post that stands higher than the
+  bore's floor at its own front puts a bracket in the bottom of every aimed shot.
+  **The eyecup is HOLLOW**, stepped down to the glass ring by ring: it is nearly
+  all a player sees of the sight, and cut straight to the bore it is a flat black
+  disc with a hole in it. And **the sight stands high enough to look over the
+  warhead** (`SIGHT_Y`), as the real one does, and nothing of the housing but the
+  range drum shows past the cup's rim. 312 rays of 317 across the picture are clear
+  and the other five are the chevron.
 - **The launcher's origin is at the SHOULDER, not at its middle.** Every gun in
   the kit is built around its receiver, because that is roughly where a rifle
   balances and the hip pose puts the origin a comfortable distance from the eye.
@@ -478,10 +476,10 @@ Six things are load-bearing:
   stand-off the weapon pivots half a metre in front of the chest, and what that
   looks like is a plank held level in two hands with the tube broadside in the
   middle of the frame — the thing everybody who has seen it describes as being
-  held out in front. -0.36 takes the shoulder sleeve off the bottom right corner
+  held out in front. -0.36 takes the wooden guard off the bottom right corner
   and leaves the tube crossing the lower right, the optic and the warhead over
-  the support hand and the trigger hand off the bottom, which is where a hand on
-  a launcher's grip actually is. **The muzzle stays past
+  the support hand on the rear grip and the trigger hand on the far side of the
+  chamber, which is where they are on a real one. **The muzzle stays past
   `rocket.launchAhead`** (0.93 m against 0.7), so pulling the weapon in did not
   quietly move where a rocket is born from the muzzle to that clamp — a carry
   pulled much further in would.
@@ -492,10 +490,10 @@ Six things are load-bearing:
 - **`WeaponSetup.hipYaw`, and its sign.** With the bell behind the lens the yaw
   is no longer about getting the eye off the bore; it is about the tube being
   READABLE. Pointed straight down the line of sight a tube foreshortens into
-  nothing — at a yaw of 0 the warhead and the optic land 40 px apart and the
-  launcher reads as a length of pipe with a sight on it. Turning it across the
+  nothing — at a yaw of 0 the launcher reads as a length of pipe with a sight on
+  it. Turning it across the
   view opens the length out: -0.18 on the shared `hipRot.y` is 15 degrees and
-  spreads the chamber, shield, optic and warhead over 340 px. **The sign is the
+  spreads the guard, chamber, optic and warhead across the lower right. **The sign is the
   counter-intuitive one** — the weapon is held to the right of the eye
   (`hipPos.x` is 0.184), so turning the muzzle OUTBOARD swings the bore onto the
   line of sight and collapses it further; inboard opens it. Only the hip pose

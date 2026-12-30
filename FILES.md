@@ -1404,7 +1404,8 @@ src/
                         #   X4.4b) and segments for the viewmodel's fist (X4.3c)
     RpgModel.ts         # The launcher on the shoulder and the rocket that
                         #   leaves it (`rocketParts`, the rocket's kit, X4.4b).
-                        #   Built from its VENTURI, not its middle, the one
+                        #   An RPG-7 with its PGO-7 and a PG-7V, off
+                        #   photographs; built from the SHOULDER, the one
                         #   weapon with a `hipYaw` of its own, and the one
                         #   whose loaded ROUND is a node that comes out
     MineModel.ts        # The mine in the hands and the plate in the road

@@ -361,24 +361,6 @@ const steppedOuter =
  * on every long rail.
  */
 /**
- * The wall is what the shooter actually LOOKS at, and it is not the same lever
- * as the cone.
- *
- * The bore is the picture and is solved above; everything outside it is a black
- * ring around that picture, and at the near end that ring was most of the
- * screen. Two things set its width, and only one of them is the wall: a section
- * carries its FAR rim's radius all the way back, so the ocular end stands
- * `cone * seg` proud of the cone whatever the wall does — which is why the
- * body is cut into short steps rather than one long one.
- * The picture is not what gets smaller and must not be — it is `PRISM_CONE`'s,
- * and `PRISM_CONE` answers to the rail.
- *
- * The floor is the same as the scope's: a wall thinner than the ink shell
- * `renderOutline` extrudes reads as a line rather than a rim. The launcher's
- * optic borrows this with the cone (`RpgModel`).
- */
-export const PRISM_WALL = 0.005;
-/**
  * The prism is ONE round body, eyepiece to bell, drawn from the Primary Arms
  * SLx and the Spitfire: a knurled dioptre ring on the eyepiece, a stepped body
  * with a collar round its middle for the three controls, and a bell with a
@@ -429,7 +411,7 @@ const prismBore = (dz: number): number =>
  * rifle, the DMR, the sniper and the LMG the binding part is the muzzle device
  * or the front sight base, not the rail, and none of them has any to give.
  *
- * Three sections rather than two, for the prism's reason (`PRISM_WALL`): each
+ * Three sections rather than two, for the prism's reason (`PRISM_SECTIONS`): each
  * step is only as proud of the cone as its own length, so the eyepiece end is
  * the slim end of a taper rather than a can the width of the objective.
  */

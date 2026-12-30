@@ -698,11 +698,6 @@ export class WeaponBuild {
    * shell has no seams. `span` below 1 opens those joints into slots (the
    * muzzle cage); `a0` turns the whole ring, which is what puts a slot rather
    * than a strut at top dead centre.
-   *
-   * `x` comes last and defaults to the bore, because on every weapon here but
-   * one a housing stands over the barrel. The launcher's optic is mounted off
-   * the side of its tube — a sight is the one thing whose axis is the EYE's
-   * rather than the weapon's, and that one is the only caller that passes it.
    */
   shell(
     name: string,
@@ -715,7 +710,6 @@ export class WeaponBuild {
     sides = FACETS,
     a0 = 0,
     span = 1,
-    x = 0,
   ): void {
     const rMid = bore / 2 + wall / 2;
     const w = 2 * (bore / 2 + wall) * Math.tan(Math.PI / sides) * span;
@@ -728,7 +722,7 @@ export class WeaponBuild {
         w,
         wall,
         len,
-        x + Math.sin(a) * rMid,
+        Math.sin(a) * rMid,
         y + Math.cos(a) * rMid,
         z,
         this.frame,

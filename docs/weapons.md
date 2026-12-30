@@ -3058,6 +3058,42 @@ being a standard 78 mm apart: they agree within half a percent, and put it at Co
   it, so left to slide it puts the tail inside the hand.
 - **It is not offered a finish**, so its G10 panels and its steel are colours of its own.
 
+### The rocket launcher
+
+**It is an RPG-7 with its PGO-7 sight and a PG-7V rocket in it**, measured off
+photographs on Wikimedia Commons. The main one is side on, launcher and rocket apart,
+scaled off the launcher's 950 mm and the rocket's 85. The launcher lies in it at a
+slant, its breech nearer the lens, and how much is found off its own front tube, which
+is a plain cylinder and has to come out the same width at both ends. A soldier with
+one on the shoulder, photographed from further off, puts the chamber and the guard
+within about 2% of where that does. How it is CARRIED, loaded and looked through is
+[`antitank.md`](antitank.md)'s.
+
+| | was | the real one |
+| --- | --- | --- |
+| the grip with the trigger on it | the rear one | the front one |
+| muzzle to the trigger's face | 290 mm | 154 |
+| outside of the tube | 50 mm | 43 |
+| bore to the sight | 54 mm up, 71 left | higher and nearer: 86 up, 54 left here |
+
+- **The firing hand is the FURTHER one.** The trigger is under the thin front tube and
+  the other hand has the plain grip behind it, under the chamber. Built the other way
+  round it is a rifle's layout on a pipe.
+- **Both grips are square to the bore.** In the side view they lean forward, and that is
+  the camera standing off square: four other photographs have them within 6 degrees of
+  upright, half of them leaning the other way.
+- **The sight's height is judged and not measured**, off pictures that show it from an
+  angle: the real one stands a little higher still.
+- **The sight is a straight tube where the real one is a periscope**, its objective above
+  its eyepiece, because here the eye really is looking through it.
+- **The round stops at its motor.** A real one has as much again behind it, a paper tube
+  of launching charge, which no arm could carry clear of the muzzle inside the frame.
+- **The tube is hollow as far as the chamber**, since the load is spent looking at its
+  empty mouth.
+- **The rocket that flies is this one's shape** (`rocketParts`), and several times its
+  size: at a rocket's range the true one is a speck.
+- **It is not offered a finish**, so its wood, alloy and olive are colours of its own.
+
 `RifleModel.buildRifle()` merges its static parts into one mesh per colour
 (BODY/POLYMER/METAL/RUBBER/BRASS) — that merge is what makes the outline pass draw
 one border per colour group instead of a black shell around every screw, and it is
@@ -3074,7 +3110,8 @@ that holds it, so the two hands' grips lean APART:
 | | sign | toe goes |
 | --- | --- | --- |
 | every `gripPivot` — the firing hand | **positive** (0.18-0.49) | back, the 10-28 deg off vertical a pistol grip stands at |
-| a foregrip — the support hand | **negative** (the launcher's -0.16), or 0 for the rifle's vertical one | forward, which is what an angled foregrip is |
+| a foregrip — the support hand | **negative**, or 0 for one that hangs straight | forward, which is what an angled foregrip is |
+| the launcher's two | 0 | nowhere: both stand square to the tube |
 | a magazine (`MAG_RAKE`) | **negative**, or the pistol's own grip rake | forward, because a curved magazine feeds a receiver ahead of it — `magDropAxis` reads the same sign, so it leaves along its own body |
 
 Get a firing grip's sign wrong and the toe lies out over the trigger guard — a
