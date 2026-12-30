@@ -124,7 +124,7 @@ fitted and moved is ["The hand"](#the-hand).
     | | overall | real |
     | --- | --- | --- |
     | rifle, SCAR-H, 16" | 953 | 914-978, by the stock |
-    | carbine, FAMAS F1 | 760 | 757 |
+    | carbine, FAMAS F1 | 757 | 757 |
     | SMG, MPX, 8" | 649 | 654 |
     | DMR, G28 | 994 | 965-1080, by the stock |
     | bolt gun, AXMC, .308, 24" | 1137 | 1107-1174, by the butt |
@@ -494,7 +494,7 @@ unrelated things happening at once.
 - **The last beat closes the ACTION and only a dry reload has one to close.**
   `WeaponParts.reload.action` says how, because where a catch or a handle is
   is geometry: `catch` (SCAR, HK417, MPX — the heel of the support hand
-  struck into the bolt catch on the left flank), `handle` (the FAMAS's lever
+  struck into the bolt catch on the left flank), `handle` (the FAMAS's hook
   inside the carry handle, hooked by the support hand; the Minimi's on the
   right flank, charged by the FIRING hand — `arm` says which), `bolt` (the AI,
   whose own bolt the firing hand runs open before the magazine is touched and
@@ -622,8 +622,8 @@ unrelated things happening at once.
   first moves, where the two are identical and in the same place.
 - **Dry, the spent one FALLS under the world's gravity**: it leaves the catch
   already moving (`spent.eject` — the magazine's spring and the flick of the
-  wrist), slides `slide` out of the well at `grip` of g with the well's friction
-  on it, and then drops at 9.81 m/s² along the WORLD's down, converted into the
+  wrist), slides out of the well at `grip` of g with the well's friction on it
+  (`slide`, or as far as the well is deep), and then tumbles and drops at 9.81 m/s² along the WORLD's down, converted into the
   weapon's frame each frame from the matrix the last render left. It falls the
   way the ground says whatever the cant. Gravity alone, from rest, is slow at
   the start — 5 cm in the first tenth of a second — and a magazine that hung
@@ -642,11 +642,11 @@ unrelated things happening at once.
   for an instant under the mouth (`fresh.index`, a magazine is offered to a well
   before it is driven) and is driven home with its distance to go falling as
   `1 - x²`, at its fastest on the frame it seats.
-- **A magazine turns only while its top is CLEAR of the well**, going in or being
-  stripped out. It is offered canted and a little to one side, and square by the
+- **A magazine turns only while its top is CLEAR of the well**, going in, falling
+  or being stripped out. It is offered canted and a little to one side, and square by the
   time its lips go in. How deep the well is comes off the two models' triangles
   (`entities/magWell.ts`), never from a number: the offer used to stop a fixed
-  0.05 units short of home, which cleared the FAMAS's 0.03 of well, and in the
+  0.05 units short of home, which cleared a well of 0.03, and in the
   SCAR's 0.10 it put a canted magazine out through the left wall.
 - **Minimum jerk (`10x³ - 15x⁴ + 6x⁵`) is the reach profile throughout**, and
   not `hermite`: it is what a practised hand's path to a target measures as —
@@ -1196,13 +1196,13 @@ Five files, each with one question:
   firing hand slides down the grip until its middle finger is under the guard
   and its first still reaches the trigger. A trigger too far ahead of its grip
   is one no finger is on: about 0.065 units is a hand's reach.
-- **A magazine deeper than 71 mm is held with the thumb laid up its near side, not
-  round it** (`TOO_DEEP`, `handHolds.ts`): the two battle rifles' and the bolt
-  gun's. Told to wrap one, the thumb went straight out across the back of it and
-  into the firing hand. That pose is at the end of the thumb's travel, so the
-  solver starts one of its searches there, and only for a hand that goes round the
-  back of a thing: given the same start, a pistol's support thumb drops off the
-  frame.
+- **A magazine deeper than 64 mm is held with the thumb laid up its near side, not
+  round it** (`TOO_DEEP`, `handHolds.ts`; `thumb: "side"`): the two battle rifles',
+  the bolt gun's and the FAMAS's. Told to wrap one, the thumb went straight out
+  across the back of it and into the firing hand. That pose is at the end of the
+  thumb's travel, so the solver starts one of its searches there and follows it
+  down whatever it costs at first, and only for a hold that asks for it: a pistol's
+  two thumbs, given the same, drop off the frame.
 - **A hand under a handguard points along the gun more than across it**
   (`underHandguard`), so the guard lies in the web between the thumb and the first
   finger and the thumb runs ahead along the near side. Laid square across, the
@@ -2530,60 +2530,34 @@ stands. So the two sight radii are 514 mm and 493. `DmrModel.ts`'s `MOUNT`
 documents both, and the rifle's states its shorter rail (`OpticMount.reach`).
 
 **The carbine is that constraint answered by the layout rather than paid for.**
-It is a FAMAS, drawn from photographs of the F1 and the G2, and a FAMAS carries
-its sights on a tall CARRY HANDLE — which is a tunnel with the sights inside it,
-exactly what `RAIL_REACH` forbids, since nothing forward of the mount may stand
-above `railTop` without sitting in the middle of the scope's picture. The FÉLIN
-answer is the one taken: the rail is bolted to the handle's TOP FACE, so the bar,
-both posts and the window under them are all below the sight line and the cone
-sees an unbroken rail. That puts `RAIL_TOP` 0.105 over the bore, the tallest
-sight height in the kit, and it is meant to be: lowered to a rifle's height the
-handle is a slot rather than a window. The window is the one hole through a
-weapon in this kit, and it reads at any distance because what shows through it
-is the WORLD rather than a darker shade of gun.
+It is a FAMAS, and a FAMAS carries its sights down between the walls of a tall
+CARRY HANDLE — a tunnel with the sights inside it, exactly what `RAIL_REACH`
+forbids, since nothing forward of the mount may stand above `railTop` without
+sitting in the middle of the scope's picture. The French army's own answer is the
+one taken: a rail dropped between the walls and standing proud of them, so the
+handle and the window under it are all below the sight line and the cone sees an
+unbroken rail. That puts `RAIL_TOP` 0.139 over the bore, the tallest sight height
+in the kit, and it is meant to be: lowered to a rifle's height the handle is a slot
+rather than a window. The window is the one hole through a weapon in this kit, and
+it reads at any distance because what shows through it is the WORLD rather than a
+darker shade of gun.
 
 The rail therefore runs only the handle's length, and the irons stand on it
-(-0.14 and 0.25) rather than inside the handle where the FAMAS keeps its own —
-the rail is the one place `optics.ts` can put them. Behind the sight the stock
-top is 0.05 under the rail, so neither the aperture's cone nor any optic's has
-anything to find there. The rest of the silhouette is the FAMAS's own below the
-rail: a deep, boxy butt whose top steps down in front of the cheek and whose
-underside falls to a deep toe behind the magazine, a handguard scalloped into
-pointed finger grooves with the bipod folded along its flanks, and a muzzle
-that is a short barrel, the ribbed rifle-grenade sleeve and a slotted hider.
+(-0.14 and 0.222) rather than inside the handle where the FAMAS keeps its own —
+the rail is the one place `optics.ts` can put them. **The rear station may not
+come forward of -0.14**: the foot of its folded leaf is then in front of the near
+plane when the eye is behind the reflex, a plank floating across the picture.
+Behind the sight the stock is 0.07 under the rail, so neither the aperture's cone
+nor any optic's has anything to find there.
 
-**It is the second weapon here whose BORE is not on y = 0, and the first whose
-reason is the ejection port.** `SniperModel` was the first — an action wrapped
-around the bore rather than a receiver sitting on one — and the rule
-`weaponKit.ts` states for its `bolt` node generalises: a barrel is screwed into
-a CHAMBER, and the chamber is whatever the port is cut into. Built on the
-origin, this weapon's barrel ran 0.032 under its own ejection port, and that is
-not a subtle fault in a side view — the port is the largest light-coloured thing
-on the flank and the barrel is the longest straight line on the weapon, so the
-eye pairs them whether or not it is told to. `BORE` is 0.02 now, everything
-forward of the receiver is written against it (the handguard, the gas block and
-its regulator, the barrel, every ring of the muzzle, and both landmarks
-`WeaponParts` hands back), and the sight height falls out at 0.066 where it was
-0.086 — the right direction anyway, since every real weapon of this layout sits
-between 0.055 and 0.070.
-
-**Raising it costs the window, and the RAIL is where that is paid back.** A
-window loses from the bottom whatever the barrel gains, so the bed and the rail
-over it are 0.018 together where they were 0.034: a spine deep enough to look
-structural closes the one hole the weapon has. The handguard is the other half —
-it is DEEPENED rather than carried up, because one that keeps its clearance
-under a raised barrel takes its belly up with it and the profile then steps two
-centimetres where it meets the receiver, which the eye reads as a mistake rather
-than as the width change the model claims.
-
-**Two more of its numbers were moved by a photograph rather than by arithmetic,
-and both are recorded in `CarbineModel.ts` beside the parts they moved.** The
-magazine well stands 0.27 behind the trigger, where a side-on G2 has it: nearer,
-the grip and the magazine met flush at the bottom and the kit stage showed a
-magazine growing out of the front of the grip — the daylight between them is the
-layout's only evidence. And the butt pad went from
-0.126 deep to 0.150, because everything in front of it is 0.146 and a weapon whose
-whole mass is behind the trigger may not taper to a sliver at the shoulder.
+**Its BORE is not on y = 0, and the reason is the ejection port.** `SniperModel`
+is the precedent — an action wrapped around the bore rather than a receiver sitting
+on one — and the rule `weaponKit.ts` states for its `bolt` node generalises: a
+barrel is screwed into a CHAMBER, and the chamber is whatever the port is cut into.
+The port is the largest light-coloured thing on the flank and the barrel is the
+longest straight line on the weapon, so the eye pairs them whether or not it is
+told to. Everything on the barrel and both landmarks `WeaponParts` hands back are
+written against `BORE`.
 
 **The LMG is the third weapon that rule has shaped, and there it took the rail
 apart.** A belt-fed carries two things on top of the barrel that nothing else here
@@ -2953,6 +2927,41 @@ The model before it was 993 mm against a real 969, and too deep like the other t
 - **The bolt release is struck at its foot.** At its middle the open hand's thumb
   reaches the body of a big scope.
 
+### The carbine
+
+**It is a FAMAS F1, measured off a scale drawing with a photograph laid over it.**
+No maker's square-on picture was to be had. The drawing (Rama's, on Wikimedia
+Commons) is scaled by the F1's 757 mm; the best photograph was taken a little off
+square, its butt nearer the camera, so it was fitted onto the drawing by a
+homography through nineteen landmarks. The two agree to a few millimetres all
+over but one place, the handguard's keel, which hangs 10 mm lower than it is
+drawn, and there the photograph is followed.
+
+The model before it was the right length as well, and wrong at BOTH ends of its
+height, where the others were only too deep:
+
+| | was | the real one |
+| --- | --- | --- |
+| bore to the top of the handle | 68 mm | 93 at the back, 86 at the front |
+| the window, top to bottom | 26 mm | 34 to 39 |
+| bore to the top of the butt | 41 mm | 51 |
+| bore to the bottom of the butt | 99 mm | 73 |
+| bore to the bottom of the grip | 163 mm | 134 |
+| the magazine, front to back | 50 mm | 70 |
+
+- **The handle is two walls**, 41 mm over the pair, with the rail between them and
+  a dark channel either side of it.
+- **The left port is covered.** The cheek rest folds down over whichever port is not
+  in use, and for a right-handed man that is the flank the player looks at. The
+  brass leaves by the other.
+- **The handguard's notches are cut**, down to a narrower keel, not drawn on.
+- **The barrel and the bipod's ratchets are steel, and the bipod's legs, the
+  controls and the magazine black, on every finish.** The cheek rest is the stock's
+  plastic: in `RUBBER` it was a flat black slab across the corner of the screen.
+- **A `slab`'s bevel must be shorter than its shortest edge.** One 2 mm edge at the
+  handguard's nose turned inside out under a 3 mm bevel, and the whole flank was
+  filled wrong, with a wedge of daylight through it.
+
 `RifleModel.buildRifle()` merges its static parts into one mesh per colour
 (BODY/POLYMER/METAL/RUBBER/BRASS) — that merge is what makes the outline pass draw
 one border per colour group instead of a black shell around every screw, and it is
@@ -2968,7 +2977,7 @@ that holds it, so the two hands' grips lean APART:
 
 | | sign | toe goes |
 | --- | --- | --- |
-| every `gripPivot` — the firing hand | **positive** (0.18-0.34) | back, the 15-20 deg off vertical a pistol grip stands at |
+| every `gripPivot` — the firing hand | **positive** (0.18-0.38) | back, the 10-22 deg off vertical a pistol grip stands at |
 | every `foregripPivot` — the support hand | **negative** (-0.16 to -0.45), or 0 for the rifle's vertical one | forward, which is what an angled foregrip is |
 | a magazine (`MAG_RAKE`) | **negative**, or the pistol's own grip rake | forward, because a curved magazine feeds a receiver ahead of it — `magDropAxis` reads the same sign, so it leaves along its own body |
 

@@ -87,11 +87,11 @@ function measure(on: readonly Surface[], axis: Vector3Like, up: number): { at: V
 
 /**
  * How deep front to back a magazine is before a thumb cannot close round it (in
- * weapon units, 71 mm): the two battle rifles' and the sniper's. Told to wrap
- * one, the thumb goes straight out across the back of it and stands in the air,
- * or in the other hand.
+ * weapon units, 64 mm): the two battle rifles', the sniper's and the FAMAS's.
+ * Told to wrap one, the thumb goes straight out across the back of it and stands
+ * in the air, or in the other hand.
  */
-const TOO_DEEP = 0.1;
+const TOO_DEEP = 0.09;
 
 /**
  * Everything a weapon's gestures close a hand on: what the hold is for, the
@@ -125,7 +125,7 @@ export function moreHolds(
             right: false,
             seat: "web",
             turn: [-0.1, 0.5],
-            thumb: depth > TOO_DEEP ? "forward" : "wrap",
+            thumb: depth > TOO_DEEP ? "side" : "wrap",
             thumbAlong: [0.2, 0.9, 0.3],
           }
         // Its floor in the palm, the fingers up its far side.

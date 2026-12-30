@@ -539,7 +539,7 @@ export const weapons = {
     bloomMult: 1.15,
     adsSpeedMult: 1.15,
     /** The butt in the shoulder (`rifle.hipZ`): a bullpup is mostly butt. */
-    hipZ: 0.035,
+    hipZ: 0.039,
     hipY: 0,
     hipYaw: 0,
     /** Mass sat back over the shoulder: steadier than its length suggests. */
