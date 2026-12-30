@@ -642,7 +642,7 @@ export const weapons = {
     bloomMult: 1.3,
     adsSpeedMult: 1.3,
     /** The butt in the shoulder (`rifle.hipZ`). */
-    hipZ: 0.005,
+    hipZ: 0.0035,
     hipY: 0,
     hipYaw: 0,
     /** Light, short, and held high — the liveliest thing in the kit. */

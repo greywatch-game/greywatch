@@ -332,6 +332,12 @@ export type ProfilePoint = readonly [z: number, y: number];
  * costs one band of quads per edge. `bevel` must stay under half the thinnest
  * wall in the profile, or the inset outline folds through itself.
  *
+ * **Why holes.** `holes` are outlines cut right through, bevelled round their
+ * edges as the outside is: a slotted handguard, a skeleton stock, a trigger
+ * guard. A dark inlay says "hole" only until the thing is turned against the
+ * sky, and it is the daylight that says a part is a frame. Each must lie inside
+ * the profile and clear of the others by more than two bevels.
+ *
  * Emitted exactly as `loft` is — flat normals, a vertex set per face, zero
  * uvs — so a slab merges beside boxes and lofts without either knowing.
  */
@@ -341,35 +347,40 @@ export function extrude(
   width: number,
   bevel = 0,
   x = 0,
+  holes: readonly (readonly ProfilePoint[])[] = [],
 ): Part {
-  // Anticlockwise in (z, y), so each edge's inward normal is its left one.
-  let pts = profile.map(([z, y]) => ({ z, y }));
-  let area = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i];
-    const b = pts[(i + 1) % pts.length];
-    area += a.z * b.y - b.z * a.y;
-  }
-  if (area < 0) pts = pts.reverse();
-  const n = pts.length;
+  // The outside anticlockwise in (z, y) and every hole clockwise, so that each
+  // edge's left normal points into the material whichever it is the edge of.
+  const rings = [profile, ...holes].map((outline, ring) => {
+    let pts = outline.map(([z, y]) => ({ z, y }));
+    let area = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      area += a.z * b.y - b.z * a.y;
+    }
+    if (ring === 0 ? area < 0 : area > 0) pts = pts.reverse();
+    const n = pts.length;
 
-  // Each edge's unit inward normal, and the profile pushed in along them by
-  // `bevel` — each vertex where its two offset edges cross.
-  const inward = pts.map((a, i) => {
-    const b = pts[(i + 1) % n];
-    const dz = b.z - a.z;
-    const dy = b.y - a.y;
-    const len = Math.hypot(dz, dy);
-    return { z: -dy / len, y: dz / len };
-  });
-  const inset = pts.map((p, i) => {
-    if (bevel <= 0) return p;
-    const n0 = inward[(i - 1 + n) % n];
-    const n1 = inward[i];
-    // The miter: the offset vertex is p + (n0 + n1) * bevel / (1 + n0 . n1).
-    const dot = n0.z * n1.z + n0.y * n1.y;
-    const s = bevel / Math.max(1 + dot, 1e-4);
-    return { z: p.z + (n0.z + n1.z) * s, y: p.y + (n0.y + n1.y) * s };
+    // Each edge's unit inward normal, and the profile pushed in along them by
+    // `bevel` — each vertex where its two offset edges cross.
+    const inward = pts.map((a, i) => {
+      const b = pts[(i + 1) % n];
+      const dz = b.z - a.z;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dz, dy);
+      return { z: -dy / len, y: dz / len };
+    });
+    const inset = pts.map((p, i) => {
+      if (bevel <= 0) return p;
+      const n0 = inward[(i - 1 + n) % n];
+      const n1 = inward[i];
+      // The miter: the offset vertex is p + (n0 + n1) * bevel / (1 + n0 . n1).
+      const dot = n0.z * n1.z + n0.y * n1.y;
+      const s = bevel / Math.max(1 + dot, 1e-4);
+      return { z: p.z + (n0.z + n1.z) * s, y: p.y + (n0.y + n1.y) * s };
+    });
+    return { pts, inward, inset };
   });
 
   const hw = width / 2;
@@ -409,24 +420,27 @@ export function extrude(
     }
   };
 
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const out = new Vector3(0, -inward[i].y, -inward[i].z);
-    face([v(-wall, pts[i]), v(-wall, pts[j]), v(wall, pts[j]), v(wall, pts[i])], out);
-    if (bevel > 0) {
-      for (const side of [-1, 1]) {
-        const o = out.add(new Vector3(side, 0, 0));
-        face(
-          [v(side * wall, pts[i]), v(side * wall, pts[j]), v(side * hw, inset[j]), v(side * hw, inset[i])],
-          o,
-        );
+  for (const { pts, inward, inset } of rings) {
+    for (let i = 0; i < pts.length; i++) {
+      const j = (i + 1) % pts.length;
+      const out = new Vector3(0, -inward[i].y, -inward[i].z);
+      face([v(-wall, pts[i]), v(-wall, pts[j]), v(wall, pts[j]), v(wall, pts[i])], out);
+      if (bevel > 0) {
+        for (const side of [-1, 1]) {
+          const o = out.add(new Vector3(side, 0, 0));
+          face(
+            [v(side * wall, pts[i]), v(side * wall, pts[j]), v(side * hw, inset[j]), v(side * hw, inset[i])],
+            o,
+          );
+        }
       }
     }
   }
-  const tris = earClip(inset);
+  const cap = bridged(rings.map((r) => r.inset));
+  const tris = earClip(cap);
   for (const side of [-1, 1]) {
     face(
-      inset.map((p) => v(side * hw, p)),
+      cap.map((p) => v(side * hw, p)),
       new Vector3(side, 0, 0),
       tris,
     );
@@ -521,10 +535,50 @@ export function solidBetween(
   return new Part(name, new GeometryBuffer({ positions, normals, uvs, indices }));
 }
 
+/** A point of an outline being filled. */
+type Flat = { readonly z: number; readonly y: number };
+
+/**
+ * An outline and the holes in it as ONE polygon `earClip` can fill: each hole is
+ * joined to what is already there by a cut, walked in along and back out along,
+ * at the shortest line between them that crosses nothing. The outline comes back
+ * as it was where there are no holes.
+ */
+function bridged(rings: readonly (readonly Flat[])[]): readonly Flat[] {
+  let poly = rings[0];
+  const left = rings.slice(1);
+  const side = (a: Flat, b: Flat, p: Flat) => (b.z - a.z) * (p.y - a.y) - (b.y - a.y) * (p.z - a.z);
+  const crosses = (a: Flat, b: Flat, ring: readonly Flat[]) =>
+    ring.some((p, i) => {
+      const q = ring[(i + 1) % ring.length];
+      if (p === a || p === b || q === a || q === b) return false;
+      return side(a, b, p) * side(a, b, q) <= 0 && side(p, q, a) * side(p, q, b) <= 0;
+    });
+  while (left.length > 0) {
+    let best: { d: number; hole: number; from: number; to: number } | null = null;
+    left.forEach((ring, hole) =>
+      ring.forEach((a, from) =>
+        poly.forEach((b, to) => {
+          const d = Math.hypot(a.z - b.z, a.y - b.y);
+          if (best && d >= best.d) return;
+          if (crosses(a, b, poly) || left.some((r) => crosses(a, b, r))) return;
+          best = { d, hole, from, to };
+        }),
+      ),
+    );
+    if (!best) throw new Error("extrude: a hole crosses its profile or another hole");
+    const { hole, from, to } = best as { hole: number; from: number; to: number };
+    const [ring] = left.splice(hole, 1);
+    poly = [...poly.slice(0, to + 1), ...ring.slice(from), ...ring.slice(0, from + 1), ...poly.slice(to)];
+  }
+  return poly;
+}
+
 /**
  * Triangulates a simple anticlockwise polygon by ear clipping — index
  * triples into `poly`. O(n^3) and meant for the dozen-point outlines a part is
- * drawn with, not for terrain.
+ * drawn with, not for terrain. A point may be there twice, where `bridged` has
+ * walked a cut both ways: a twin of an ear's own corner is not a point inside it.
  */
 function earClip(poly: readonly { z: number; y: number }[]): number[] {
   const idx = poly.map((_, i) => i);
@@ -542,7 +596,8 @@ function earClip(poly: readonly { z: number; y: number }[]): number[] {
       const b = idx[i];
       const c = idx[(i + 1) % idx.length];
       if (cross(a, b, c) <= 1e-12) continue;
-      if (idx.some((p) => p !== a && p !== b && p !== c && inside(p, a, b, c))) continue;
+      const own = (p: number) => poly[p] === poly[a] || poly[p] === poly[b] || poly[p] === poly[c];
+      if (idx.some((p) => !own(p) && inside(p, a, b, c))) continue;
       out.push(a, b, c);
       idx.splice(i, 1);
       clipped = true;
