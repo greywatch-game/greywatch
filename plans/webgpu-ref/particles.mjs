@@ -298,13 +298,6 @@ await page.evaluate(() => {
     if (!isOurs(f)) wrapInit(f);
     return f;
   };
-  const rw = g.rotorWash;
-  const ring = rw.buildRing;
-  rw.buildRing = function (index, wet) {
-    const f = counted(`construct rotor${wet ? "Spray" : "Wash"}${index} (buildRing)`, () => ring.call(this, index, wet));
-    if (!isOurs(f)) wrapInit(f);
-    return f;
-  };
   // Every frame's record, taken after the render.
   window.__frame = () => {
     const rw = g.rotorWash;
@@ -402,8 +395,8 @@ for (const id of maps) {
     const hull = g.vehicles.hulls.find((h) => h.flies) ?? null;
     // The world held as the deploy screen holds it; the wash told the fleet stepped.
     window.__fe ??= g.followEye;
-    g.followEye = function () {
-      return window.__fe.call(this, Boolean(hull));
+    g.followEye = function (dt) {
+      return window.__fe.call(this, dt, Boolean(hull));
     };
     const places = [];
     if (hull) {

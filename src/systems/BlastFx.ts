@@ -214,9 +214,8 @@ export class BillowBatch {
     warmth: number,
   ): void {
     if (this.count >= this.cap) return;
-    const i = this.count++;
     const m = this.matrices;
-    const o = i * 16;
+    const o = this.count * 16;
     if (ay > 0.9999) {
       m[o] = r;
       m[o + 1] = 0;
@@ -259,6 +258,38 @@ export class BillowBatch {
       m[o + 9] = zy * r;
       m[o + 10] = zz * r;
     }
+    this.seat(x, y, z, Math.max(r, ry), heat, dissolve, seed, dust, warmth);
+  }
+
+  /**
+   * One cold instance `wide` times as long across (`ox`, `oz`) as it is round,
+   * ROLLED by `roll` about that length, its top going back the way it came: a
+   * rotor's outflow (`systems/RotorWash.ts`).
+   */
+  pushRolled(x: number, y: number, z: number, r: number, wide: number, ox: number, oz: number, roll: number, dissolve: number, seed: number): void {
+    if (this.count >= this.cap) return;
+    const m = this.matrices;
+    const o = this.count * 16;
+    const c = Math.cos(roll) * r;
+    const s = Math.sin(roll) * r;
+    // X along the way out, Y up and Z = X x Y across, X and Y turned together.
+    m[o] = ox * c;
+    m[o + 1] = s;
+    m[o + 2] = oz * c;
+    m[o + 4] = -ox * s;
+    m[o + 5] = c;
+    m[o + 6] = -oz * s;
+    m[o + 8] = -oz * r * wide;
+    m[o + 9] = 0;
+    m[o + 10] = ox * r * wide;
+    this.seat(x, y, z, r * wide, 0, dissolve, seed, 0, 0);
+  }
+
+  /** The rest of the instance whose three axes were just written: where it is, how it is drawn, and the bounds round it. */
+  private seat(x: number, y: number, z: number, widest: number, heat: number, dissolve: number, seed: number, dust: number, warmth: number): void {
+    const i = this.count++;
+    const m = this.matrices;
+    const o = i * 16;
     m[o + 3] = 0;
     m[o + 7] = 0;
     m[o + 11] = 0;
@@ -273,7 +304,7 @@ export class BillowBatch {
     this.shapes[s + 3] = dust;
     this.warmth[i] = warmth;
     // The bounds: the larger half-extent either way, and the lumps on top.
-    const e = Math.max(r, ry) * (1 + CONFIG.graphics.blast.lump);
+    const e = widest * (1 + CONFIG.graphics.blast.lump);
     this.min.x = Math.min(this.min.x, x - e);
     this.min.y = Math.min(this.min.y, y - e);
     this.min.z = Math.min(this.min.z, z - e);

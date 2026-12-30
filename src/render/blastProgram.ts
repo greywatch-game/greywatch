@@ -125,7 +125,7 @@ export interface BlastPrograms {
 
 const built = new Map<string, BlastPrograms>();
 
-/** The billow's programs, assembled once for each set of `own` defines (none, or `PLUME`). */
+/** The billow's programs, assembled once for each set of `own` defines (none, `PLUME` or `WASH`). */
 export function blastPrograms(own: readonly string[] = []): BlastPrograms {
   const known = built.get(own.join());
   if (known) return known;

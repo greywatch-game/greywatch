@@ -720,9 +720,9 @@ CHUNK** (`systems/poseView.ts`), and every FIRE (`FlameDraw`, in no bake) —
 the see-through panes** (`FadeDraw`, `GlassDraw`), and no pool is split. **So
 are a capture zone's stones, paint, pole and cloth, the GRASS and the WATER** (`ZoneDraw`,
 `GrassDraw`, `WaterDraw`), one nearest-first run, the turf apart, behind the `backed` panes.
-**So is every PARTICLE FIELD, the ash and the rotor wash** (`ParticleDraw`:
-Babylon's `GPUParticleSystem` PORTED, its shaders as compiled, its seeds, its
-gradients and its clock), in creation order, behind the turf, and **no particle system is Babylon's**. **So is the WHOLE
+**So is every PARTICLE FIELD, which is the ash** (`ParticleDraw`: Babylon's
+`GPUParticleSystem` PORTED, its shaders as compiled, its seeds and its clock),
+behind the turf (**a rotor's wash is the blast's BILLOWS**, `RotorWash`), and **no particle system is Babylon's**. **So is the WHOLE
 post chain — the ink, FXAA, the shafts, a stage a rung, the blur and the
 grade** (`render/PostChain.ts`, X5.2c1 to X5.2d: a host of DECLARED stages,
 the first reading the frame, the last active one given the canvas, any other

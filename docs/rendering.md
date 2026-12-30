@@ -3239,7 +3239,7 @@ downwash pushes the surface OUT and the middle stays the dark flattened hole.
 one**, which is what makes a wash sitting on the seam between two rects draw as
 one hole in one sea rather than stopping dead at the partition — the pinwheel
 partition rule above, paid back. `RotorWash` fills it (x, z, the ring's radius —
-the DISC's, so the rim of the hole and the ring of spray particles are one
+the DISC's, so the rim of the hole and the ring of spray are one
 circle — and 0..1), `Game` pushes it through `WaterSystem.setWash`, and on every
 map and every frame with no machine low over the water the count is zero and the
 loop does not run.
@@ -3964,9 +3964,8 @@ began:
   host's** (X4.7c), whatever order anything was added in, and so behind the turf,
   which is added at `"opaque"` at every install — a draw added at `"opaque"` at
   `Game`'s construction would land AHEAD of it. **Every particle field is the one
-  draw here** ("The particles, ours": the ash since X4.7c, the rotor wash since
-  X4.7d), in creation order: where the group drew its particle systems. Babylon's
-  scene held no particle system from X4.7d.
+  draw here** ("The particles, ours": the ash), in creation order: where the
+  group drew its particle systems.
 - **`"beforeBlended"`: past the group's particles, where its transparent list
   began.** The one back-to-front run of the glazing and the fades is the one draw
   here (`FarthestRun`, X4.6e).
@@ -4932,7 +4931,7 @@ bake" above; what it owes this frame is below.
 and each is made exactly as Babylon 9.28 made it — read off the device at the
 step's BEFORE, every level of every one a frame binds byte-compared: the grounds' albedos and
 height maps (`world/textures.ts`), the ash's mote, the
-rotor wash's puff, the scorch, the blob, the clouds' shadow field, the lit
+scorch, the blob, the clouds' shadow field, the lit
 texel, the no-cloud texel and the water's foam. **The canvases stay the game's
 painting** (`newCanvas`: a document canvas, as `DynamicTexture` made one, or an
 `OffscreenCanvas` where there is no document), handed over as a `Picture` — the
@@ -5758,30 +5757,17 @@ Babylon's counter counts none of it.
 
 ## The particles, ours: Babylon's field, ported exactly
 
-**Every GPU particle field in the game is our renderer's: the ash — the map's
-motes, embers or leaves (`systems/Atmosphere.ts`) — since `BABYLON_EXIT.md`
-X4.7c, and the rotor wash's dust and spray rings (`systems/RotorWash.ts`) since
-X4.7d** (`render/ParticleDraw.ts`, `ParticleField.ts`, `particleProgram.ts`,
+**The one GPU particle field in the game is the ash — the map's motes, embers or
+leaves (`systems/Atmosphere.ts`) — and it is our renderer's**
+(`render/ParticleDraw.ts`, `ParticleField.ts`, `particleProgram.ts`,
 `shaders/wgsl/particles.ts`): a compute update and an instanced draw, what Babylon
 9.28's `GPUParticleSystem` on `ComputeShaderParticleSystem` did, PORTED rather
-than rewritten, so every bank row holding a field (`sky-motes`, the X4.7a
-`particles` rows) is byte-equal to Babylon's and the live probe's log
-(`plans/webgpu-ref/particles.mjs`) equal by `Object.is`. **No particle system is
-Babylon's** in any state, and nothing imports
-`GPUParticleSystem`. `Atmosphere` and `RotorWash` DECIDE their fields (box or
-cylinder, colours or gradients, rate, lives, blend, step) and draw nothing;
-`ParticleDraw` runs and draws every field, in ONE list in creation order, a
-disposed field taken out — the rule `scene.particleSystems` kept, so a rebuilt
-field goes to the end (the motes rebuilt by the map editor's edit of their
-count, while it stood, went behind the rings, as Babylon put them: X4.7c's
-recorded dev-only difference was gone at X4.7d).
-
-- **A field is one of two FEATURE SETS** (`ParticleFeatures`), each its own
-  compiled modules: the ash's `"box"` (a box emitter, a colour a slot) and the
-  rotor wash's `"ring"` (a cylinder emitter — its radius per hull, height,
-  `radiusRange`, `directionRandomizer` — a colour gradient of two rows, size and
-  velocity gradients, a spin range). A field needing another feature owes the
-  port its own compiled modules and its stride.
+than rewritten. `Atmosphere` DECIDES the field (its box, colours, rate, lives,
+blend, step) and draws nothing; `ParticleDraw` runs and draws every field, in ONE
+list in creation order, a disposed field taken out. (The rotor wash was a second
+feature set of it, with a cylinder emitter and gradients; it is billows now,
+`docs/vehicles.md`.) A field needing another feature owes the port its own
+compiled modules and its stride.
 
 - **The WGSL is Babylon's AS COMPILED.** The three modules were read off the
   parent's device (`createShaderModule` at 312dc44) for the one feature set the
@@ -5793,29 +5779,9 @@ recorded dev-only difference was gone at X4.7d).
   size, angle and colour at stride 96 bytes, a corner's offset and uv at 16) out
   of storage into the same private `vertexInputs`. `LeftOver` and `Internals` are
   Babylon's structs member for member, the clip-space y flipped by
-  `internals.yFactor_` as Babylon's processor wrote it. The ring's modules
-  (X4.7d, read off 9d5ab4a's device) are `CYLINDEREMITTER BILLBOARD
-  COLORGRADIENTS SIZEGRADIENTS VELOCITYGRADIENTS EMITRATECTRL` for the update,
-  copied verbatim with Babylon's two groups (the size and velocity gradients in
-  group 1), on Babylon's EXPLICIT layout — the gradients are `rg32float`, read
-  through a non-filtering sampler, which an `"auto"` layout would call filterable
-  — and `+ COLORGRADIENTS COLORGRADIENTS_COLOR2` for the draw's vertex stage (the
-  colour two texture rows at the slot's age, mixed by its seed; no `colorDead` in
-  its `LeftOver`), whose fragment stage is the box's.
-- **A ring's gradients are BAKED as Babylon baked them**, at its first ready test
-  (`_recreateUpdateEffect`), once for its life — a reset keeps them:
-  `GradientHelper.GetCurrentGradient` over 256 texels (`_rawTextureWidth`), the
-  colour lerped as `Color4.LerpToRef` and stored by the `Uint8Array`'s own
-  conversion into an `rgba8unorm` of 256 × 2, the size and velocity lerped as
-  `Lerp` into an `rg32float` of 256 × 1, proven element for element against the
-  parent's arrays on Sarab and Cinderhaven. Each is read through the sampler
-  Babylon's cache made for it, off the parent's device: the colour nearest and
-  CLAMPED, the factors nearest and REPEATING (a compute binding takes a
-  texture's sampler state as no material ever set it), so an age at or past its
-  life reads the first texel, as Babylon's did.
-- **The buffers are Babylon's.** A slot is 24 floats in the box's set and 20 in
-  the ring's (`_initialize`'s stride with its `alignDataInBuffer` padding, a
-  colour gradient taking the slot's colour out); both buffers are made at the field's first
+  `internals.yFactor_` as Babylon's processor wrote it.
+- **The buffers are Babylon's.** A slot is 24 floats
+  (`_initialize`'s stride with its `alignDataInBuffer` padding); both buffers are made at the field's first
   update after a build or a reset, every slot dead and its seed drawn, and
   released by a reset. They ping-pong as `_targetIndex` did: the update reads
   the buffer it names and writes the other, and **the DRAW reads the buffer the
@@ -5831,9 +5797,7 @@ recorded dev-only difference was gone at X4.7d).
   Babylon's `getCaps().maxTextureSize` read (8192 on the bank's box), so another
   device keeps its own field. The seeds (4 a slot, in slot order) are drawn at the
   first update after a build or a reset. Nothing else draws: 65,536 at a mote
-  field's construction, 32,768 at a ring's (its width stated, 4096), 4 ×
-  capacity at its first update — 540 a dust ring, 504 a spray ring, which a ring
-  AT REST draws too, at its first render after every reset — as X4.7a counted.
+  field's construction, 4 × capacity at its first update.
 - **The clock is Babylon's**: `updateSpeed` × the frame's animation ratio
   (`SceneFrame.animationRatio`, `|| 1`; `scene.getAnimationRatio()` until
   `BABYLON_EXIT.md` X5.4g, which ported `Scene.animate`'s arithmetic over our
@@ -5864,34 +5828,27 @@ recorded dev-only difference was gone at X4.7d).
   with `load`; ours splits nothing, and the bytes say the split cost no pixel.
 - **The draw is at `"particles"`** ("Our renderer's frame"): behind the turf,
   where the group drew its particle systems, in the one list's
-  creation order — the motes ahead of every ring in every shipped flow (X4.7a),
-  and behind them after the map editor's in-memory edit of `particles.count`
-  rebuilt the motes while it stood, as Babylon's list put them (X4.7c's
-  recorded difference, gone at X4.7d). Each field is one instanced strip of four, `currentActiveCount`
+  creation order. Each field is one instanced strip of four, `currentActiveCount`
   instances in slot order, unsorted, with no frustum test and no size gate (Babylon
   dispatched it to group 0 by its emitter); LEQUAL, no depth written, no cull, and
   `ALPHA_ADD` (an ember leaves the coverage alpha alone) or `ALPHA_COMBINE` (ash
   accumulates into it). The camera is handed in APART — the view, the projection,
   the view's inverse by `invertToRef` and the eye, read off the frame by `Game` as
   the frame draws (`ParticleCamera`) — never the frame's fused matrix, which is a
-  different rounding. The mote texture and the rotor wash's puff are ours since
-  X5.4d, painted canvases made as the `DynamicTexture`s they were
+  different rounding. The mote texture is a painted canvas made as the
+  `DynamicTexture` it was
   (`TextureMaker.picture`, "The textures the game paints").
 - **No particle is drawn in the glow's mask, a shadow map or a bake**, as before.
 - **Its pipelines are on the round's declared list** (`Game.roundPipelines`, "the
-  ash and the rotor wash": the ash's update and its draw at BOTH blends, since a
-  map change can flip one, and the ring's update and STANDARD draw), so a field's
-  first frame in play compiles nothing — a helicopter raising its first dust
-  mid-round compiled Babylon's two until X4.7d. A capture counts their draws
+  ash": its update and its draw at BOTH blends, since a map change can flip one),
+  so a field's first frame in play compiles nothing. A capture counts their draws
   (`ProfileReport.pools.particles`, report version 37); Babylon's counter no longer
   does.
 - **What no row holds** (X4.7a's review): a particle against the see-through
   panes or the fades (the one back-to-front run, at
   `"beforeBlended"`), so the order there is held by construction (both points are
   ours, `"particles"` ahead of `"beforeBlended"`) and not by a frame. And no row holds a field
-  MOVING: the probe does (its clock the frame's own path, the clamp included),
-  and its `--against` is the one test of the 540 and 504 seeds a ring draws at
-  rest after a reset.
+  MOVING: the probe does (its clock the frame's own path, the clamp included).
 
 ## Block visibility: how much of the map the frame walks
 

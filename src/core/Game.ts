@@ -119,6 +119,7 @@ import { HullDraw } from "../render/HullDraw";
 import { MARKS_LAID } from "../render/celFragment";
 import { ViewDraw, type ViewDrawSegment } from "../render/ViewDraw";
 import { PoolDraw, type PoolKit } from "../render/PoolDraw";
+import type { BillowBatch } from "../systems/BlastFx";
 import { BlastDraw } from "../render/BlastDraw";
 import { Plume } from "../systems/Plume";
 import { StormSkyDraw } from "../render/StormSkyDraw";
@@ -1076,6 +1077,9 @@ export class Game {
   /** The ash over a crater, by the explosions' own program, on a map whose sky has one. */
   private readonly plume: Plume;
   private readonly plumeDraw: BlastDraw;
+  /** The dust and the spray under the rotors (`RotorWash`), in the same billows. */
+  private readonly dustDraw: BlastDraw;
+  private readonly sprayDraw: BlastDraw;
   private readonly debrisDraw: PoolDraw;
   /** What `bloomColour` reads as a batch of billows' material: the fire's body, alpha 1. */
   private blastBloomOf: { readonly emissiveColor: Color3; readonly alpha: number } | null = null;
@@ -1270,10 +1274,10 @@ export class Game {
   private culling: WorldCulling;
   private atmosphere: Atmosphere;
   /**
-   * Every GPU particle field of the game's — the ash and the rotor wash —
+   * Every GPU particle field of the game's — the ash —
    * stepped on the frame's animation ratio
-   * and drawn where Babylon's group drew its particles. `Atmosphere` and
-   * `RotorWash` decide the fields; this runs and draws them.
+   * and drawn where Babylon's group drew its particles. `Atmosphere`
+   * decides the field; this runs and draws it.
    */
   private readonly particleDraw: ParticleDraw;
   /** The view's inverse, made once: `ParticleDraw`'s camera, as `_render` made it. */
@@ -2350,8 +2354,8 @@ export class Game {
     // Thunder is the strike's own event, raised the frame its flash starts;
     // `Sfx` delays it by the distance on the audio clock.
     this.lightning.onStrike = (distance) => this.sfx.thunder(distance);
-    // Every particle field's update and draw is our renderer's (the ash and
-    // the rotor wash), on Babylon's clock:
+    // Every particle field's update and draw is our renderer's (the ash), on
+    // Babylon's clock:
     // the frame's animation ratio (`SceneFrame.animationRatio`,
     // `Scene.animate`'s arithmetic over our loop's delta), read as
     // the frame draws, which is when `GPUParticleSystem.animate` read it; and
@@ -2363,11 +2367,7 @@ export class Game {
       () => this.sceneFrame.animationRatio,
     );
     this.atmosphere = new Atmosphere(this.particleDraw, this.renderer.textureMaker);
-    // Beside the mote field because it is the same kind of thing — a standing
-    // GPU emitter driven off where something is, its rings fields of ours on
-    // the same `ParticleDraw` — and NOT beside the fleet, which it
-    // never touches. The server builds no such class at all.
-    this.rotorWash = new RotorWash(this.particleDraw, this.renderer.textureMaker);
+    this.rotorWash = new RotorWash();
     // `mats` is not for building materials here — both systems' pictures are our
     // renderer's. It is the holder of the map's key, the one thing either asks it
     // for (`keyLight`); the shadow map, its matrix and its params reach both
@@ -2627,13 +2627,19 @@ export class Game {
       blastPaint,
       blasts.batches.reduce((n, b) => n + b.cap, 0),
       blasts.batches.length,
-      (into, glowOn) => this.blastPull(into, glowOn),
+      (into, glowOn) => this.blastPull(into, blasts.batches, glowOn),
     );
     const skyLite = urlFlag("skylite") || matchMedia("(pointer: coarse)").matches;
     this.plume = new Plume(skyLite);
     this.plumeDraw = new BlastDraw(this.renderer, [this.plume.shape], this.plume, this.plume.count, 2, (into, glowOn) => this.plumePull(into, glowOn), ["PLUME"]);
-    this.blastDrawn = new Int32Array(blasts.batches.length);
-    this.blastKeys = new Float64Array(blasts.batches.length);
+    // The rotors' dust and spray, on the blast's program: a draw a paint.
+    const wash = this.rotorWash;
+    const rotors = CONFIG.vehicles.wash.rotors;
+    this.dustDraw = new BlastDraw(this.renderer, [wash.shape], wash.dustPaint, wash.dustCapacity, rotors, (into) => this.blastPull(into, wash.dust, false), ["WASH"]);
+    this.sprayDraw = new BlastDraw(this.renderer, [wash.shape], wash.sprayPaint, wash.sprayCapacity, rotors, (into) => this.blastPull(into, wash.spray, false), ["WASH"]);
+    const batches = Math.max(blasts.batches.length, rotors);
+    this.blastDrawn = new Int32Array(batches);
+    this.blastKeys = new Float64Array(batches);
     // The debris: a kit a SHARD (its vertices rewritten on every cut,
     // so the draw is built dynamic) and a kit a CHUNK in each of its two
     // paints — the stone and the map's earth, a slot written per map
@@ -2706,12 +2712,14 @@ export class Game {
     // counts: every tracer, mark, thrown or laid body and case, every billow,
     // shard and chunk, every fire, the sky, the rings and the flags, the grass, the water, the glazing, every spark,
     // disc, scorch and blob (pools, those last four, but the rest's draws owe
-    // the sum too), and the ash and the rotor wash (a draw a field, no pool).
+    // the sum too), the rotor wash (billows too) and the ash (a draw a field, no pool).
     this.prof.setPools(() => ({
       drawn:
         this.pieceDraw.stats.drawn +
         this.markDraw.stats.drawn +
         this.blastDraw.stats.drawn +
+        this.dustDraw.stats.drawn +
+        this.sprayDraw.stats.drawn +
         this.debrisDraw.stats.drawn +
         this.flameDraw.stats.drawn +
         this.stormDraw.stats.drawn +
@@ -2730,7 +2738,7 @@ export class Game {
         this.fadeDraw.stats.masked,
       instances: this.pieceDraw.stats.instances,
       marks: this.markDraw.stats.instances,
-      billows: this.blastDraw.stats.instances,
+      billows: this.blastDraw.stats.instances + this.dustDraw.stats.instances + this.sprayDraw.stats.instances,
       debris: this.debrisDraw.stats.instances,
       fires: this.flameDraw.stats.drawn,
       sky: this.stormDraw.stats.drawn,
@@ -2755,6 +2763,8 @@ export class Game {
       { name: "marks", ready: this.markDraw.ready },
       { name: "billows", ready: this.blastDraw.ready },
       { name: "the ash column", ready: this.plumeDraw.ready },
+      { name: "the rotors' dust", ready: this.dustDraw.ready },
+      { name: "the rotors' spray", ready: this.sprayDraw.ready },
       { name: "debris", ready: this.debrisDraw.ready },
       { name: "fires", ready: this.flameDraw.ready },
       { name: "the rings and flags", ready: this.zoneDraw.ready },
@@ -2763,8 +2773,8 @@ export class Game {
       { name: "the glazing", ready: this.glassDraw.ready },
       { name: "the sparks, dust discs, scorch and blobs", ready: this.fadeDraw.ready },
       // The ash's update and both its blends (a map change can flip one,
-      // `Atmosphere.apply`), and the rotor wash's update and draw.
-      { name: "the ash and the rotor wash", ready: this.particleDraw.ready },
+      // `Atmosphere.apply`).
+      { name: "the ash", ready: this.particleDraw.ready },
       // The volume's trace and compose at every tier and its vis pass:
       // a tier changed in a round compiles nothing.
       { name: "the irradiance volume", ready: this.gi.ready },
@@ -4018,7 +4028,7 @@ export class Game {
    * frame, from `tick`, inside the cull span; the order below is
    * load-bearing and each line says why.
    */
-  private followEye(fleetStepped: boolean): void {
+  private followEye(dt: number, fleetStepped: boolean): void {
     // The eye the cel shader fogs and rims against, last of all and in EVERY
     // state, because every state renders and only some of them simulate. It
     // used to be pushed from `updateSceneForCamera` and by hand from the kit
@@ -4066,14 +4076,12 @@ export class Game {
     this.fadeHulls();
     // The dust under the rotors, on the fleet's terms rather than the eye's: a
     // held world is a machine frozen over a street, and one still boiling that
-    // street is the droning-engine lie with a picture instead of a sound. In
-    // the cull span rather than a span of its own because that is what it is —
-    // a per-frame push at a standing GPU emitter, the mote field's own shape,
-    // and at most one question per machine on the field. Handed each hull's
+    // street is the droning-engine lie with a picture instead of a sound, so
+    // its billows hold too, as an explosion's smoke does. Handed each hull's
     // fade, so a hull faded out at its map's draw distance takes its dust,
     // its spray and its ripple with it: 1 on a
     // map that states none, which changes nothing.
-    this.rotorWash.update(fleetStepped, this.hullFades);
+    this.rotorWash.update(dt, fleetStepped, this.hullFades);
     // …and the WATER's half of the same wash, straight off the sites that call
     // just worked out. It is here rather than beside `water.update` in the
     // camera tail for two reasons that both come out of WHERE each one runs.
@@ -4839,7 +4847,7 @@ export class Game {
     const fleetStepped = this.fleetStepped;
     this.fleetStepped = false;
     this.prof.begin(P.culling);
-    this.followEye(fleetStepped);
+    this.followEye(dt, fleetStepped);
     this.prof.end(P.culling);
     // The irradiance volume, around the eye, in EVERY state and on the cull
     // span's terms: every state renders, so a building card, a deploy screen
@@ -5794,6 +5802,8 @@ export class Game {
     this.markDraw.uninstall();
     this.blastDraw.uninstall();
     this.plumeDraw.uninstall();
+    this.dustDraw.uninstall();
+    this.sprayDraw.uninstall();
     this.debrisDraw.uninstall();
     this.flameDraw.uninstall();
     this.zoneDraw.uninstall();
@@ -6016,6 +6026,10 @@ export class Game {
     // …and the ash's only over a crater: a map without one is not refused for it.
     // `startRound` has stood this map's sky by this line (`applySky`).
     if (this.plume.standing) this.plumeDraw.install((reason) => this.worldFailed(reason, owner));
+    // …and the rotors' on every map: the fleet is not built yet, and with
+    // nothing flying they draw nothing.
+    this.dustDraw.install((reason) => this.worldFailed(reason, owner));
+    this.sprayDraw.install((reason) => this.worldFailed(reason, owner));
     this.pieceDraw.install((reason) => this.worldFailed(reason, owner));
     this.markDraw.install((reason) => this.worldFailed(reason, owner));
     this.debrisDraw.install((reason) => this.worldFailed(reason, owner));
@@ -6211,14 +6225,6 @@ export class Game {
     // because it is handed the hulls themselves and there are none until the
     // line above. It is a PICTURE: a map that fields no fleet hands it the
     // empty list and every ring goes quiet.
-    // The environment goes in on the same call rather than through a
-    // `setEnvironment` of its own, which is the one place this differs from
-    // the grenades' two lines above. A ring's colour is a GRADIENT — the fade
-    // in as well as the fade out — baked once, at the ring's first ready
-    // test, so a ring is COLOURED WHEN IT IS BUILT and a map whose dust is a
-    // different colour gets new rings, which is also when their random
-    // textures are drawn and what puts them after the motes (`atmosphere.apply`,
-    // above) in `ParticleDraw`'s one list (`RotorWash.paint`).
     this.rotorWash.build(
       this.vehicles.hulls,
       map.water,
@@ -7219,15 +7225,10 @@ export class Game {
    */
   private drawBlasts(): void {
     if (this.plume.standing) this.plumeDraw.commit(this.glowAdmits());
-    const draw = this.blastDraw;
-    if (!draw.installed) return;
-    const batches = this.grenadeFx.blasts.batches;
-    for (let i = 0; i < batches.length; i++) {
-      if (batches[i].visible) {
-        draw.commit(this.glowAdmits());
-        return;
-      }
-    }
+    if (anyBillow(this.grenadeFx.blasts.batches)) this.blastDraw.commit(this.glowAdmits());
+    // Dust and spray have no fire in them, so nothing of theirs blooms.
+    if (anyBillow(this.rotorWash.dust)) this.dustDraw.commit(false);
+    if (anyBillow(this.rotorWash.spray)) this.sprayDraw.commit(false);
   }
 
   /**
@@ -7246,10 +7247,9 @@ export class Game {
    * `GlowPass` asked it of the mesh: the fire's body faded by the fog at its
    * sphere's centre.
    */
-  private blastPull(into: BlastDraw, glowOn: boolean): void {
+  private blastPull(into: BlastDraw, batches: readonly BillowBatch[], glowOn: boolean): void {
     const eye = this.cameraSys.camera.globalPosition;
     const planes = this.sceneFrame.frustumPlanes;
-    const batches = this.grenadeFx.blasts.batches;
     const drawn = this.blastDrawn;
     const keys = this.blastKeys;
     // The active list: every visible batch in the frustum, in order.
@@ -7964,7 +7964,7 @@ export class Game {
    * into `hullFades` by its index in the fleet. Called once a frame, in every
    * state, from `followEye` straight after the cull (the eye the fade is
    * asked from is `offer`'s, this frame) and before the two
-   * readers: `RotorWash.update`, which scales its emitters' rate and its
+   * readers: `RotorWash.update`, which scales its rings' rate and its
    * ripple by the fade (a hull's wash fades with it), and `drawHulls`,
    * which draws off the same compose.
    * A hull not present, and every hull while the draw is not installed (the
@@ -13007,4 +13007,10 @@ export class Game {
       this.flashMuzzle(flashes[i]);
     }
   }
+}
+
+/** Whether any of these holds a billow this frame. */
+function anyBillow(batches: readonly BillowBatch[]): boolean {
+  for (let i = 0; i < batches.length; i++) if (batches[i].visible) return true;
+  return false;
 }
