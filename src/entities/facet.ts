@@ -2,8 +2,9 @@
  * facet.ts — The faceted LOFT (a solid built by joining a stack of chamfered
  * rectangular cross-sections — `loftAlongZ` lays one down a fuselage), the
  * bevelled SLAB (a side profile extruded and chamfered — `extrude`), the
- * convex SOLID between two end faces (`solidBetween`, a wedge of armour) and a
- * ROD laid at any angle (`rodBetween`), all shaded flat but the rod, for the
+ * convex SOLID between two end faces (`solidBetween`, a wedge of armour), a
+ * section TURNED about the bore (`lathe`, a tube with a real hole down it), a
+ * KNURLED disc or ring (`knurled`) and a ROD laid at any angle (`rodBetween`), all shaded flat but the rod, for the
  * parts of a model that a box makes read as a toy.
  * Owns: no mesh and no scene. Each builder returns a `Part` (`world/parts.ts`)
  * on a `GeometryBuffer` (`src/geometry/`) — the model that asked for it decides
@@ -533,6 +534,130 @@ export function solidBetween(
   }
 
   return new Part(name, new GeometryBuffer({ positions, normals, uvs, indices }));
+}
+
+/**
+ * One point of a section to be TURNED: how far along the axis it stands and how
+ * far out from it, to the FLAT of the facet there rather than to its corners.
+ * `lean` rakes the point: it moves that much further along at the top of the
+ * turn and that much back at the bottom, evenly between, so points of one lean
+ * lie in one slanted plane, which is a hood's mouth cut on a slope.
+ */
+export type TurnedPoint = readonly [z: number, r: number, lean?: number];
+
+/**
+ * A section TURNED about +z in `sides` flat facets: a sight's tube, a knob, a
+ * lens.
+ *
+ * **It draws only the faces it is given.** `section` is walked as a line and
+ * each step of it is one band of facets facing LEFT of the way it is walked, with
+ * z to the right and r up: a step along +z faces out, a step outward faces back
+ * down -z, a step along -z faces in, at the axis, and a step inward faces +z. So
+ * a tube is walked round (out at the back, along the outside, in at the front,
+ * and home along the bore), a liner is a bore walked alone with nothing drawn
+ * where another part hides it, and a disc that is a lens is ONE step inward,
+ * seen from the front and not there at all from behind. A point at r 0 closes the
+ * end.
+ *
+ * Emitted as `loft` and `extrude` are: a vertex set per face, flat normals, zero
+ * uvs. A flat is at the top of the turn whatever `sides` is.
+ */
+export function lathe(name: string, section: readonly TurnedPoint[], sides: number): Part {
+  const faces = new Faces();
+  const out = 1 / Math.cos(Math.PI / sides);
+  const at = ([z, r, lean = 0]: TurnedPoint, corner: number): Vector3 => {
+    const a = ((corner - 0.5) / sides) * Math.PI * 2;
+    return new Vector3(Math.sin(a) * r * out, Math.cos(a) * r * out, z + lean * Math.cos(a) * out);
+  };
+  for (let i = 0; i + 1 < section.length; i++) {
+    const p = section[i];
+    const q = section[i + 1];
+    if (p[1] <= 0 && q[1] <= 0) continue;
+    for (let s = 0; s < sides; s++) {
+      const corners = [at(p, s), at(q, s)];
+      if (q[1] > 0) corners.push(at(q, s + 1));
+      if (p[1] > 0) corners.push(at(p, s + 1));
+      // The side the walk says: left of the step, at the middle of this facet.
+      const a = (s / sides) * Math.PI * 2;
+      const dz = q[0] - p[0];
+      faces.add(corners, new Vector3(Math.sin(a) * dz, Math.cos(a) * dz, p[1] - q[1]));
+    }
+  }
+  return faces.part(name);
+}
+
+/**
+ * A KNURLED disc about +z from `z0` to `z1`: `teeth` square-cut teeth between the
+ * corner radii `rOut` and `rIn`, real steps in the silhouette, so the ink draws a
+ * knurl as the rim of a thing you turn and not as a pattern on a pin. With a
+ * `bore` it is a ring and has a face at both ends; without, it stands on
+ * something and has only the outer one.
+ */
+export function knurled(
+  name: string,
+  teeth: number,
+  rOut: number,
+  rIn: number,
+  z0: number,
+  z1: number,
+  bore = 0,
+): Part {
+  const faces = new Faces();
+  const n = teeth * 2;
+  const angle = (corner: number) => ((corner - 0.5) / n) * Math.PI * 2;
+  const at = (r: number, corner: number, z: number) =>
+    new Vector3(Math.sin(angle(corner)) * r, Math.cos(angle(corner)) * r, z);
+  for (let s = 0; s < n; s++) {
+    const [r, next] = s % 2 === 0 ? [rOut, rIn] : [rIn, rOut];
+    const mid = (s / n) * Math.PI * 2;
+    faces.add([at(r, s, z0), at(r, s, z1), at(r, s + 1, z1), at(r, s + 1, z0)], new Vector3(Math.sin(mid), Math.cos(mid), 0));
+    // The side of the tooth, facing round toward whichever of the two is lower.
+    const turn = Math.sign(r - next);
+    faces.add(
+      [at(r, s + 1, z0), at(r, s + 1, z1), at(next, s + 1, z1), at(next, s + 1, z0)],
+      new Vector3(Math.cos(angle(s + 1)) * turn, -Math.sin(angle(s + 1)) * turn, 0),
+    );
+    const end = (z: number, way: number): void => {
+      const inner = bore > 0 ? [at(bore, s + 1, z), at(bore, s, z)] : [new Vector3(0, 0, z)];
+      faces.add([at(r, s, z), at(r, s + 1, z), ...inner], new Vector3(0, 0, way));
+    };
+    end(z1, 1);
+    if (bore > 0) end(z0, -1);
+  }
+  return faces.part(name);
+}
+
+/** Flat faces being gathered into one buffer, each with corners of its own. */
+class Faces {
+  private readonly positions: number[] = [];
+  private readonly normals: number[] = [];
+  private readonly uvs: number[] = [];
+  private readonly indices: number[] = [];
+
+  /** One flat polygon, its corners in order round it, facing the way `out` leans. */
+  add(corners: readonly Vector3[], out: Vector3): void {
+    const n = Vector3.Cross(corners[1].subtract(corners[0]), corners[2].subtract(corners[0]));
+    if (n.lengthSquared() < 1e-18) return;
+    n.normalize();
+    if (Vector3.Dot(n, out) < 0) n.scaleInPlace(-1);
+    const base = this.positions.length / 3;
+    for (const c of corners) {
+      this.positions.push(c.x, c.y, c.z);
+      this.normals.push(n.x, n.y, n.z);
+      this.uvs.push(0, 0);
+    }
+    for (let t = 1; t + 1 < corners.length; t++) {
+      const wound =
+        Vector3.Dot(Vector3.Cross(corners[0].subtract(corners[t]), corners[t + 1].subtract(corners[t])), n) > 0;
+      if (wound) this.indices.push(base, base + t, base + t + 1);
+      else this.indices.push(base, base + t + 1, base + t);
+    }
+  }
+
+  part(name: string): Part {
+    const { positions, normals, uvs, indices } = this;
+    return new Part(name, new GeometryBuffer({ positions, normals, uvs, indices }));
+  }
 }
 
 /** A point of an outline being filled. */

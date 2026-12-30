@@ -27,16 +27,21 @@
  * Everything is built as `Part`s on `src/geometry/` buffers, as the weapon
  * is (`weaponKit.ts`): a housing becomes SEGMENTS our renderer draws at
  * `build.merge`, a bead or a reticle at `build.lit` (a reticle's bars merged by
- * `mergeParts` and made one by `segmentOf` first; `BABYLON_EXIT.md` X4.3c), and
- * the glass, the one surface drawn with a look of its own — BLENDED, a
- * segment of role `"glass"` our renderer draws after the opaque parts (X4.3d),
- * its colour and alpha plain data on the segment (`ViewSegment.glass`, the
- * owner's decision of 2026-11-01: no Babylon material is made for a glass) —
- * at `toSegment` here; each hung from its sight's JOINT (`WeaponBuild.hang`;
- * X4.3b), which is the switch a loadout change throws.
+ * `mergeParts` and made one by `segmentOf` first), and the glass that is seen
+ * THROUGH, the one surface drawn with a look of its own, a BLENDED segment of
+ * role `"glass"` drawn after the opaque parts, its colour and alpha plain data on
+ * it (`ViewSegment.glass`). Each hangs from its sight's JOINT
+ * (`WeaponBuild.hang`), which is the switch a loadout change throws.
+ *
+ * **What a PICTURE depends on is solved up here and what a housing looks like is
+ * drawn in the builders, and the second may not move the first**: every housing is
+ * a wall OUTSIDE its sight's cone, and nothing on one may stand out past the
+ * eyepiece as the eye sees it. The fittings they share (the clamp, the bolts, the
+ * caps, the folded irons, the lens) are `opticKit.ts`'s.
  */
 import { Vector3 } from "../math";
 import { CONFIG } from "../config";
+import type { GeometryBuffer } from "../geometry/buffer";
 import {
   createBox,
   createDisc,
@@ -45,18 +50,13 @@ import {
   createTorus,
   DOUBLESIDE,
 } from "../geometry/primitives";
-import { mergeParts, Part, type PartNode } from "../world/parts";
+import { mergeParts, Part } from "../world/parts";
+import type { ProfilePoint, TurnedPoint } from "./facet";
+import { HEX_SIDES, type HalfSection, OpticKit, reach } from "./opticKit";
 import type { Joint } from "./rigJoints";
 import { segmentOf, toSegment, type ViewGlass, type ViewSegment } from "./viewTree";
 import { SIGHT_IDS, type SightId } from "./sights";
-import {
-  FACETS,
-  METAL,
-  POLYMER,
-  RUBBER,
-  type SightAssembly,
-  type WeaponBuild,
-} from "./weaponKit";
+import { METAL, RUBBER, type SightAssembly, type WeaponBuild } from "./weaponKit";
 
 /**
  * A glass's look: `hex` as `Color3.FromHexString` read it (each channel the
@@ -277,7 +277,8 @@ const REFLEX_DECK_H = 0.011;
 
 /**
  * The 3.5x scope. A telescope here is a real tube the eye looks down — there
- * is no lens and no post-process, so how much of the frame is clear glass is
+ * is no post-process, and its lens is a face only the front of it has
+ * (`OpticKit.lens`) — so how much of the frame is clear glass is
  * decided by the rim's angular size, and the bore has to be wide enough to be
  * worth looking through: `SCOPE_CONE` is the tangent of the half-angle that
  * buys, and at these numbers the picture is a circle six tenths of the screen
@@ -285,10 +286,10 @@ const REFLEX_DECK_H = 0.011;
  *
  * A straight tube is the WORST shape to spend that on: a cylinder wide enough
  * not to clip the cone at the objective is far wider than the cone needs at
- * the eyepiece. So the tube is built in the steps `SCOPE_STEPS` lists, each
- * only as wide as the cone is at ITS far rim, and the steps are an ACOG's own
- * three diameters — a slim eyepiece, a body and a bell — rather than an even
- * staircase, which reads as a cone.
+ * the eyepiece. So the BORE is cut in the steps `SCOPE_STEPS` lists, each
+ * only as wide as the cone is at ITS far rim, and the housing turned round them
+ * has an ACOG's own three diameters — a slim eyepiece, a body and a bell —
+ * rather than an even taper, which reads as a cone.
  *
  * **The size is a TA11's**: 43 mm across the bell, 47 over the hood, 14 cm
  * long. The cone and the rise are one decision (`RAIL_REACH`), and this cone is
@@ -298,12 +299,21 @@ const SCOPE_CONE = 0.09;
 const SCOPE_WALL = 0.004;
 const SCOPE_HOOD_WALL = 0.0035;
 /**
- * Facets round the 3.5x's and the 6x's tubes, against `FACETS`' 14: at the
- * girth of these two a taper drawn in fourteen flats reads as a pencil.
- * Eighteen is the count at which the silhouette stops being a polygon at hip
- * distance; it costs vertices in a mesh that is merged anyway, not draw calls.
+ * Facets round the two scopes' tubes and round the other round sights', which
+ * the PICTURE decides and not the housing: aimed, the far rim is a circle up to
+ * four fifths of the frame high, and at eighteen sides its corners can be
+ * counted. At these the flats are under a pixel deep on a 1080-line display.
  */
-const TUBE_SIDES = 18;
+const TUBE_SIDES = 48;
+const ROUND_SIDES = 40;
+/** …and round a housing that is only ever seen from outside, where it is a few dozen pixels across. */
+const HOUSING_SIDES = 28;
+/**
+ * The mirror coating on the reflex's and the holo's glass, which throws the dot
+ * back at the eye and the red of the sky at everybody else: it is drawn on a face
+ * that looks forward, so the shooter never has it in the picture.
+ */
+const COAT = glassLook("#b4481f", 0.42);
 /**
  * The ocular rim, and the far rim of each step of the tube, relative to
  * `mountZ`. LENGTH costs the picture nothing: every bore is `SCOPE_CONE` times
@@ -332,17 +342,7 @@ const scopeRiseOf = (mount: OpticMount): number =>
   );
 
 /**
- * The outer radius a stepped tube carries at `dz`: its section's FAR rim's,
- * which the whole section has, so anything clamped to or standing on the tube
- * is sized against this and never against the cone where it happens to sit.
- */
-const steppedOuter =
-  (steps: readonly number[], bore: (dz: number) => number, wall: number) =>
-  (dz: number): number =>
-    bore(steps.find((far) => dz <= far) ?? steps[steps.length - 1]) / 2 + wall;
-
-/**
- * The 2.5x prism. Built the same way as the scope — a stepped tube that
+ * The 2.5x prism. Built the same way as the scope — a stepped bore that
  * circumscribes the view cone — and everything different about it comes out of
  * one fact: a lower magnification is a WIDER aimed FOV, so filling the same
  * share of the screen needs a wider cone, and a wider cone needs either a
@@ -392,7 +392,7 @@ const prismBore = (dz: number): number =>
   2 * PRISM_CONE * (eyeDistance("prism") + dz - PRISM_OCULAR_DZ);
 
 /**
- * The 2x green dot. The prism's solve one size down — a stepped tube around a
+ * The 2x green dot. The prism's solve one size down — a stepped bore around a
  * cone that `DOT2_RISE` pays for against `RAIL_REACH`.
  *
  * **It is the SMALLER of the two**, 40 mm across at the shade against the
@@ -458,10 +458,10 @@ const dot2Bore = (dz: number): number =>
   2 * DOT2_CONE * (eyeDistance("greenDot") + dz - DOT2_OCULAR_DZ);
 
 /**
- * The 6x long scope. Built exactly as the 3.5x is — a stepped tube
+ * The 6x long scope. Built exactly as the 3.5x is — a stepped bore
  * circumscribing the view cone, in two rings — with a 6x42's proportions: an
  * eyepiece, a 34 mm main tube, a turret saddle a little stouter than it, and a
- * flare to a bell 57 mm across and 29 cm from the rubber.
+ * flare to a bell 58 mm across and 29 cm from the rubber.
  *
  * **At 6x the picture is bounded by the SCREEN and not by the rail.** A higher
  * magnification is a NARROWER aimed FOV (`sights.ts` derives it), so the same
@@ -525,33 +525,6 @@ const LONG_RET_AT = eyeDistance("longScope") + LONG_RET_DZ - LONG_OCULAR_DZ;
 const LONG_RET_ARM = 0.00083 * LONG_RET_AT;
 const LONG_RET_DOT = 0.0015 * LONG_RET_AT;
 
-/**
- * THE MAGNIFIED OPTICS' BLACK, and the one accent that is not a fitting. Every
- * magnified housing — the green dot, the prism, the 3.5x and the 6x — is this
- * black, and every accent on them is a NEUTRAL: an optic stands on sixteen
- * finishes it cannot be repainted to match (see `WeaponBuild.paint`), so a
- * housing with a hue of its own clashes with most of them. What tells the four
- * apart is their SHAPE — a short taper on a riser, a square housing between
- * two round ends, a slant-fronted compact and a long tube with a sunshade.
- *
- * Deeper than `POLYMER`, which the kit screen's lamps lift to a slate blue; the
- * eyepieces and lips stay `POLYMER` and `RUBBER`, so the black body still reads
- * as a separate part from its trim. `OPTIC_SILVER` is the 6x's accent — the
- * turret caps, the throw lever and the band behind the bell — and glossy, since
- * an accent that does not catch the light is only a grey ring. The others
- * take their accents from `METAL`, the fittings every weapon already wears.
- */
-const OPTIC_BLACK = "#121417";
-const OPTIC_SILVER = "#6c7075";
-/**
- * The inside of the two scopes' tubes: matte, near enough black, and of NO
- * surface kind, so no brush marks are painted on it. The bore's walls run along
- * the line of sight all round the picture, where a pale stroke is a smear on
- * the eyepiece.
- */
-const OPTIC_LINING = "#0c0d0f";
-const LINING_WALL = 0.001;
-
 /** What `postReticle` draws in: an unlit black, the one dark reticle colour. */
 const POSTS = "#000000";
 
@@ -598,8 +571,8 @@ export function ironSightFloor(mount: OpticMount, z: number): number {
 }
 
 /**
- * Builds all three optics onto one weapon and returns them keyed by id, with
- * every mesh they added.
+ * Builds every optic onto one weapon and returns them keyed by id, with every
+ * mesh they added.
  *
  * Called with the weapon already merged, so `build`'s colour groups are empty
  * and each optic's parts land in its own meshes.
@@ -610,126 +583,125 @@ export function buildOptics(
   prefix: string,
 ): { sights: Record<SightId, SightAssembly>; meshes: ViewSegment[] } {
   const b = build;
-  const black = b.paint("black", OPTIC_BLACK);
-  const silver = b.paint("silver", OPTIC_SILVER, true);
-  const lining = b.paint("lining", OPTIC_LINING, false, "none");
-  const ironY = mount.railTop + IRON_RISE;
-  const winY = mount.railTop + winRiseOf(mount);
-  const scopeY = mount.railTop + scopeRiseOf(mount);
-  const reflexY = mount.railTop + reflexRiseOf(mount);
-  const prismY = mount.railTop + prismRiseOf(mount);
-  const dot2Y = mount.railTop + dot2RiseOf(mount);
-  const longY = mount.railTop + longRiseOf(mount);
+  const kit = new OpticKit(b);
+  const rail = mount.railTop;
+  const ironY = rail + IRON_RISE;
+  const winY = rail + winRiseOf(mount);
+  const scopeY = rail + scopeRiseOf(mount);
+  const reflexY = rail + reflexRiseOf(mount);
+  const prismY = rail + prismRiseOf(mount);
+  const dot2Y = rail + dot2RiseOf(mount);
+  const longY = rail + longRiseOf(mount);
   const winZ = mount.mountZ;
-
-  /**
-   * The back-up irons, folded flat the way they would be with an optic
-   * mounted — standing them up would put pillars in the middle of the sight
-   * picture the housing exists to keep clear. Part of each OPTIC rather than
-   * of the weapon, so the iron loadout can stand its own sights up in the same
-   * place without two sets of leaves fighting over it.
-   */
-  const foldedIrons = (front: boolean): void => {
-    const r = mount.railTop;
-    b.box("rsBase", METAL, 0.034, 0.016, 0.032, 0, r + 0.002, mount.ironRearZ + 0.042);
-    b.box("rsLeaf", METAL, 0.028, 0.01, 0.062, 0, r + 0.008, mount.ironRearZ);
-    // The front pair is the last thing the scope's view cone runs onto — see
-    // `RAIL_REACH`. A weapon wearing a scope this size is set up around it
-    // rather than over a set of irons, so it simply does not carry them.
-    if (!front) return;
-    b.box("fsBase", METAL, 0.032, 0.016, 0.028, 0, r + 0.002, mount.ironFrontZ - 0.044);
-    b.box("fsLeaf", METAL, 0.026, 0.008, 0.062, 0, r + 0.007, mount.ironFrontZ);
+  /** The back-up irons under an optic. `front` is off where the picture's cone would run onto the front leaf (`RAIL_REACH`). */
+  const foldedIrons = (front: boolean): void =>
+    kit.foldedIrons(rail, mount.ironRearZ, front ? mount.ironFrontZ : null);
+  /** A housing turned on a sight's axis at height `y`, its stations measured from the mount. */
+  const housing = (name: string, color: string, section: readonly TurnedPoint[], y: number, sides: number): void => {
+    b.turned(name, color, section, sides, 0, y, winZ);
+  };
+  /** Glass that is seen through: its own colour and alpha, out of the ink and the bloom, which would lay a haze over the one thing a sight keeps clear. */
+  const pane = (name: string, geometry: GeometryBuffer, node: Joint, y: number, z: number, look: ViewGlass): ViewSegment => {
+    const glass = toSegment(new Part(`${prefix}_${name}`, geometry));
+    glass.role = "glass";
+    b.hang(glass, node);
+    glass.position.set(0, y, z);
+    // Not optional: our renderer reads the glass's colour and alpha off it
+    // (`Game.buildViewDraw`), and a glass with none cannot be drawn.
+    glass.glass = look;
+    glass.metadata = { noInk: true, noGlow: true };
+    return glass;
   };
 
   /**
-   * A scope's tube: one section to a step, each with the bore the view cone
-   * needs at its own FAR rim, `wall` thick, lined. A section is limited by that
-   * rim and by nothing else — its near end is always wider than the cone needs
-   * there — so the staircase circumscribes the cone and the sight picture is
-   * the last section's.
-   */
-  const steppedTube = (
-    name: string,
-    ocularDz: number,
-    steps: readonly number[],
-    boreAt: (dz: number) => number,
-    wall: number,
-    y: number,
-  ): void => {
-    let near = ocularDz;
-    for (const far of steps) {
-      const bore = boreAt(far);
-      const z = winZ + (near + far) / 2;
-      b.shell(`${name}Lining`, lining, bore, LINING_WALL, far - near, y, z, TUBE_SIDES);
-      b.shell(name, black, bore + LINING_WALL * 2, wall - LINING_WALL, far - near, y, z, TUBE_SIDES);
-      near = far;
-    }
-  };
-
-  /**
-   * Irons: a rear aperture on a low block and a three-pronged front sight — a
-   * post between two protective ears on one fork, rather than a second ring,
-   * so the picture is ONE circle with the front sight standing in it. The post's
-   * TIP and the aperture's centre both sit on `ironY`, which is where the
-   * sight centre goes — so aiming lines all three up at once and the picture
-   * is right by construction.
+   * Irons: a rear aperture and a three-pronged front sight, each flipped up off
+   * a clamp of its own — a post between two protective ears on one fork, rather
+   * than a second ring, so the picture is ONE circle with the front sight standing
+   * in it. The post's TIP and the aperture's centre both sit on `ironY`, which is
+   * where the sight centre goes — so aiming lines all three up at once and the
+   * picture is right by construction.
    */
   const buildIron = (node: Joint): Vector3 => {
-    // Both bases stand from the rail to the BORE's floor, never into it. The
-    // bore's lower edge is only a few millimetres above the receiver from the
-    // eye's point of view, so a base sized by hand blocks the bottom of the
-    // aperture — which reads as a sight with a bite taken out of it.
-    const floor = ironY - IRON_BORE / 2;
-    const baseH = floor - mount.railTop;
-    const baseY = (mount.railTop + floor) / 2;
-    // Rear: a ring standing just clear of the rail on its own base.
+    // Everything under the front post stands from the rail to the BORE's floor,
+    // never into it. The bore's lower edge is only a few millimetres above the
+    // receiver from the eye's point of view, so a base sized by hand blocks the
+    // bottom of the aperture — which reads as a sight with a bite taken out of it.
     const k = IRON_K;
-    b.box("ironRearBase", METAL, 0.026 * k, baseH, 0.026 * k, 0, baseY, mount.ironRearZ);
-    b.shell("ironRearRing", METAL, IRON_BORE, 0.0055 * k, 0.01 * k, ironY, mount.ironRearZ, 10);
-    // Front: a fork on its base, and three prongs standing from it. The ears
-    // stand well proud of the post and flare outward so they read as a guard
-    // around it, and
-    // well inside the bore's radius so the rear ring frames all three with
-    // daylight to spare. The post rises to the axis; the bead on its tip is
-    // the aim point — a tritium dot, and the only thing on this sight that is
-    // visible against a dark treeline.
-    const frontZ = mount.ironFrontZ;
-    const earX = 0.017 * k;
-    const earW = 0.0055 * k;
-    const forkH = 0.005 * k;
-    b.box("ironFrontBase", METAL, 0.028 * k, baseH, 0.028 * k, 0, baseY, frontZ);
-    b.box("ironFork", METAL, 2 * earX + earW, forkH, 0.012 * k, 0, floor - forkH / 2, frontZ);
-    // Each ear is a chain of straight segments, each leaning further out than
-    // the last, so it rises past the post's tip and then curls away from it —
-    // a curve in the only primitive that does not need a new mesh builder.
-    // Every segment runs on by half a wall so the joints overlap and close.
-    const earRun: readonly (readonly [number, number])[] = [
-      [0.022 * k, 0],
-      [0.009 * k, 0.3],
-      [0.009 * k, 0.65],
+    const r = IRON_BORE / 2;
+    const floor = ironY - r;
+    // Rear: a ring lying in a leaf's shoulders, hinged on a pin across the clamp.
+    // The ring's section is ROUNDED in turns of thirty degrees, so no edge of it is
+    // sharp enough to be worn: on a band this narrow the two edges' strokes meet
+    // and break up into a chain.
+    const rearZ = mount.ironRearZ;
+    const rOut = r + 0.0055 * k;
+    const deep = 0.005 * k;
+    kit.clamp("ironRearBase", rail, rearZ - 0.0125, rearZ + 0.03, 0.0088);
+    const [c0, c1] = [0.0011, 0.0011 * 0.366];
+    const quarter = [[c0, 0], [c1, c1], [0, c0]] as const;
+    const ring: TurnedPoint[] = [
+      ...quarter.map(([dz, dr]): TurnedPoint => [deep - dz, rOut - dr]),
+      ...quarter.map(([dz, dr]): TurnedPoint => [deep - dr, r + dz]),
+      ...quarter.map(([dz, dr]): TurnedPoint => [-deep + dz, r + dr]),
+      ...quarter.map(([dz, dr]): TurnedPoint => [-deep + dr, rOut - dz]),
     ];
-    for (const side of [-1, 1] as const) {
-      let x = side * earX;
-      let y = floor;
-      for (const [len, lean] of earRun) {
-        const dx = side * Math.sin(lean);
-        const dy = Math.cos(lean);
-        b.box(
-          "ironEar",
-          METAL,
-          earW,
-          len + earW / 2,
-          0.01 * k,
-          x + (dx * len) / 2,
-          y + (dy * len) / 2,
-          frontZ,
-          b.frame,
-          -side * lean,
-        );
-        x += dx * len;
-        y += dy * len;
-      }
+    b.turned("ironRearRing", kit.black, [...ring, ring[0]], 40, 0, ironY, rearZ);
+    const lie = r + 0.0028 * k;
+    const bed = Array.from({ length: 11 }, (_, i): ProfilePoint => {
+      const a = -0.86 + (i / 10) * 1.72;
+      return [Math.sin(a) * lie, ironY - Math.cos(a) * lie];
+    });
+    const shoulder = [Math.sin(0.86) * (rOut - 0.0004), ironY - Math.cos(0.86) * (rOut - 0.0004)] as const;
+    kit.section("ironRearLeaf", kit.black, [
+      [-0.0122, rail + 0.0065],
+      [0.0122, rail + 0.0065],
+      [0.0122, rail + 0.0135],
+      [shoulder[0], shoulder[1]],
+      ...[...bed].reverse(),
+      [-shoulder[0], shoulder[1]],
+      [-0.0122, rail + 0.0135],
+    ], rearZ - 0.0042 * k, rearZ + 0.0042 * k, 0.0005);
+    b.pin("ironRearHinge", kit.black, 0.0062, 0.0305, 0, rail + 0.0105, rearZ + 0.0056);
+    for (let i = 0; i < 4; i++) {
+      b.box("ironRearRib", kit.lining, 0.0195, 0.0006, 0.0014, 0, rail + 0.0089, rearZ + 0.0145 + i * 0.0034);
     }
+    kit.cap("ironWindage", "right", 0.0122, rail + 0.0112, rearZ, { r: 0.0048, h: 0.0062, teeth: 14 });
+    kit.bolt("ironRearBolt", "left", -0.0203, rail + 0.0018, rearZ + 0.0085);
+
+    // Front: a fork, its ears standing well proud of the post and flaring outward
+    // so they read as a guard around it, and well inside the bore's radius so the
+    // rear ring frames all three with daylight to spare. The post rises to the
+    // axis; the bead on its tip is the aim point — a tritium dot, and the only
+    // thing on this sight that is visible against a dark treeline.
+    const frontZ = mount.ironFrontZ;
+    kit.clamp("ironFrontBase", rail, frontZ - 0.024, frontZ + 0.0125, 0.0088);
+    const earX = 0.017 * k;
+    const ear: HalfSection = [
+      [0.0122, rail + 0.0065],
+      [0.013, floor - 0.0055],
+      [earX + 0.0021, floor + 0.0005],
+      [earX + 0.0022, floor + 0.0095],
+      [earX + 0.0026, floor + 0.0155],
+      [earX + 0.0041, floor + 0.0215],
+      [earX + 0.0068, floor + 0.0269],
+      [earX + 0.0047, floor + 0.0281],
+      [earX + 0.0019, floor + 0.0231],
+      [earX - 0.0003, floor + 0.0166],
+      [earX - 0.0011, floor + 0.0098],
+      [earX - 0.0017, floor + 0.0034],
+      [earX - 0.0042, floor + 0.0004],
+    ];
+    kit.section("ironFork", kit.black, [
+      ...ear.map(([x, y]): ProfilePoint => [-x, y]).reverse(),
+      ...ear,
+    ], frontZ - 0.0036, frontZ + 0.0036, 0.0006);
+    b.pin("ironFrontHinge", kit.black, 0.0062, 0.0305, 0, rail + 0.0105, frontZ - 0.0068);
+    for (let i = 0; i < 4; i++) {
+      b.box("ironFrontRib", kit.lining, 0.0195, 0.0006, 0.0014, 0, rail + 0.0089, frontZ - 0.021 + i * 0.0034);
+    }
+    kit.bolt("ironFrontBolt", "left", -0.0203, rail + 0.0018, frontZ - 0.0055);
+    // The post, on the wheel it is screwed up and down by.
+    b.knurl("ironPostWheel", METAL, 8, 0.0052, 0.0042, -0.0006, 0.0016, kit.out("ironPostAt", "up", 0, floor, frontZ));
     const postH = ironY - floor;
     b.box("ironPost", METAL, 0.005 * k, postH, 0.007 * k, 0, floor + postH / 2, frontZ);
     b.merge("iron", node);
@@ -744,9 +716,9 @@ export function buildOptics(
   };
 
   /**
-   * The miniature reflex sight: a small body on the rail carrying an open
-   * rectangular frame, with one lit dot on the axis and a canted lens behind
-   * it.
+   * The miniature reflex sight: a low body whose sides sweep up into a hood round
+   * one window, as an RMR's and a Docter's do, with one lit dot on the axis and a
+   * canted lens behind it, on a skeleton riser.
    *
    * The frame is the whole design. There is no tube and no rear ring, so the
    * only thing this sight puts in the picture is `REFLEX_FRAME` of wall around
@@ -762,71 +734,102 @@ export function buildOptics(
     const halfW = REFLEX_WIN_W / 2;
     const halfH = REFLEX_WIN_H / 2;
     const f = REFLEX_FRAME;
-    const k = REFLEX_K;
-    // The riser is whatever is LEFT between the rail and the deck, exactly as
-    // the holo's saddle is: the rise is the constrained number, so anything
-    // with a height of its own here fights it. On a short rail nothing is
-    // left, and the deck sits on its foot.
-    const footY = mount.railTop + 0.004;
-    const bodyFrom = mount.railTop + 0.008;
+    const side = halfW + f;
+    // The riser is whatever is LEFT between the clamp and the deck: the rise is
+    // the constrained number, so anything with a height of its own here fights
+    // it. On a short rail nothing is left, and the deck sits on its clamp.
     const bodyTo = reflexY - halfH;
-    const deckW = REFLEX_WIN_W + f * 2;
-    const deckFrom = Math.max(bodyFrom, bodyTo - REFLEX_DECK_H);
-    const deckMid = winZ + (REFLEX_DECK_FRONT - REFLEX_DECK_BACK) / 2;
-    b.box("reflexFoot", METAL, 0.032, 0.01, 0.046, 0, footY, deckMid);
-    if (deckFrom - bodyFrom > 0.001) {
-      b.box("reflexRiser", POLYMER, 0.026, deckFrom - bodyFrom + 0.001, 0.042, 0, (bodyFrom + deckFrom) / 2, deckMid);
+    const deckFrom = Math.max(rail + 0.0065, bodyTo - REFLEX_DECK_H);
+    const clampTop = Math.min(0.0095, deckFrom - rail + 0.001);
+    const back = winZ - REFLEX_DECK_BACK;
+    const front = winZ + REFLEX_DECK_FRONT;
+    kit.clamp("reflexClamp", rail, back + 0.003, front - 0.001, clampTop);
+    const riserFrom = rail + clampTop;
+    // Two pillars and a web between them with a window through it, so the riser is
+    // a frame from the side and a waist from behind.
+    const shape = { head: side - 0.0035, waist: 0.0105, foot: 0.0158 } as const;
+    kit.pedestal("reflexPillar", deckFrom, riserFrom, back + 0.004, back + 0.0165, shape);
+    kit.pedestal("reflexPillar", deckFrom, riserFrom, front - 0.0145, front - 0.002, shape);
+    const room = deckFrom - riserFrom;
+    if (room > 0.0015) {
+      const [z0, z1, y0, y1] = [back + 0.0155, front - 0.0135, riserFrom - 0.0005, deckFrom + 0.0005];
+      const cut = Math.min(0.004, room * 0.22);
+      const hole: ProfilePoint[] = [
+        [z0 + 0.002, y0 + cut * 1.6], [z0 + 0.002 + cut, y0 + cut * 0.6], [z1 - 0.002 - cut, y0 + cut * 0.6], [z1 - 0.002, y0 + cut * 1.6],
+        [z1 - 0.002, y1 - cut * 1.6], [z1 - 0.002 - cut, y1 - cut * 0.6], [z0 + 0.002 + cut, y1 - cut * 0.6], [z0 + 0.002, y1 - cut * 1.6],
+      ];
+      b.slab("reflexWeb", kit.black, [[z0, y0], [z1, y0], [z1, y1], [z0, y1]], 0.012, 0.0004, 0, b.frame, room > 0.008 ? [hole] : []);
     }
-    // The deck's back edge is ramped down and its top falls a millimetre from
+    // The deck: its back edge is ramped down and its top falls a millimetre from
     // the window, so from the eye it is a surface seen edge on under the glass.
     b.slab(
       "reflexDeck",
-      POLYMER,
+      kit.black,
       [
-        [winZ - REFLEX_DECK_BACK, deckFrom],
-        [winZ + REFLEX_DECK_FRONT, deckFrom],
-        [winZ + REFLEX_DECK_FRONT, bodyTo],
+        [back + 0.0015, deckFrom],
+        [front - 0.0015, deckFrom],
+        [front, deckFrom + 0.0015],
+        [front, bodyTo - 0.0035],
+        [winZ + 0.0035, bodyTo],
         [winZ - 0.006, bodyTo],
-        [winZ - REFLEX_DECK_BACK + 0.006, bodyTo - 0.0015],
-        [winZ - REFLEX_DECK_BACK, bodyTo - 0.005],
+        [back + 0.006, bodyTo - 0.0015],
+        [back, bodyTo - 0.0055],
       ],
-      deckW,
-      0.001,
+      side * 2,
+      0.0009,
     );
-    b.box("reflexLever", METAL, 0.005, 0.009, 0.018, 0.018, footY + 0.003, deckMid);
-    // The frame: two posts and a lid, each sized OUTWARD from the window so a
-    // heavier frame can never eat the picture. The bottom bar is the body's
-    // own top face, which is why there are three parts here and not four.
-    for (const side of [-1, 1] as const) {
-      b.box(
-        "reflexPost",
-        POLYMER,
-        f,
-        REFLEX_WIN_H + f,
-        0.016 * k,
-        side * (halfW + f / 2),
-        reflexY + f / 2,
-        winZ,
-      );
+    // The hood, drawn end on round the window and grown BACKWARD from it, so its
+    // front edge is where the picture's always was. Its top corners stand up as
+    // the two ears an RMR takes a fall on.
+    const hood: HalfSection = [
+      [0, reflexY + halfH + f - 0.0002],
+      [halfW - 0.0072, reflexY + halfH + f - 0.0002],
+      [halfW - 0.0045, reflexY + halfH + f + 0.0014],
+      [side - 0.0042, reflexY + halfH + f + 0.0014],
+      [side, reflexY + halfH - 0.0006],
+      [side, bodyTo - 0.002],
+    ];
+    kit.section("reflexHood", kit.black, [
+      ...hood,
+      ...hood.slice(1).map(([x, y]): ProfilePoint => [-x, y]).reverse(),
+    ], winZ - 0.0085, winZ + 0.0035, 0.0007, [[
+      [halfW, bodyTo - 0.0003],
+      [halfW, reflexY + halfH - 0.0022],
+      [halfW - 0.0022, reflexY + halfH],
+      [-halfW + 0.0022, reflexY + halfH],
+      [-halfW, reflexY + halfH - 0.0022],
+      [-halfW, bodyTo - 0.0003],
+    ]]);
+    // The flanks, sweeping up off the deck to the hood. Each is no thicker than
+    // the frame and outside it, so from the eye it is that wall seen edge on.
+    const sweep = Array.from({ length: 8 }, (_, i): ProfilePoint => {
+      const t = i / 7;
+      return [winZ - 0.008 - t * 0.0285, bodyTo - 0.001 + (REFLEX_WIN_H - 0.0015) * (1 - t) ** 2.1];
+    });
+    for (const s of [-1, 1] as const) {
+      b.slab("reflexFlank", kit.black, [[winZ - 0.036, bodyTo - 0.003], [winZ - 0.0075, bodyTo - 0.003], ...sweep], f - 0.0006, 0.0006, s * (halfW + f / 2 + 0.0003));
+      // A brightness button either side, under the thumb.
+      const x = s * side;
+      const [z, y] = [winZ - 0.0265, (deckFrom + bodyTo) / 2 - 0.0006];
+      b.slab("reflexButton", RUBBER, [
+        [z - 0.0062, y - 0.0012], [z - 0.004, y - 0.0032], [z + 0.004, y - 0.0032], [z + 0.0062, y - 0.0012],
+        [z + 0.0062, y + 0.0012], [z + 0.004, y + 0.0032], [z - 0.004, y + 0.0032], [z - 0.0062, y + 0.0012],
+      ], 0.0022, 0.0005, x);
+      b.box("reflexMark", kit.silver, 0.0004, 0.0006, 0.0034, x + s * 0.0012, y, z);
+      if (s < 0) b.box("reflexMark", kit.silver, 0.0004, 0.0034, 0.0006, x + s * 0.0012, y, z);
+      kit.stud("reflexScrew", "up", s * 0.0125, bodyTo - 0.0024, back + 0.0085, 0.0026, true);
+      for (const at of [back + 0.0125, front - 0.0085]) {
+        kit.bolt("reflexClampBolt", s < 0 ? "left" : "right", s * 0.0203, rail + 0.0018, at, 0.0038, 0.0026);
+      }
     }
-    b.box(
-      "reflexHood",
-      POLYMER,
-      REFLEX_WIN_W + f * 2,
-      f,
-      0.018 * k,
-      0,
-      reflexY + halfH + f / 2,
-      winZ,
-    );
+    kit.stud("reflexWind", "right", side, bodyTo - 0.0052, winZ - 0.0055, 0.003, true);
     // The emitter, in the rear lip of the window — the one part of this sight
     // deliberately standing INTO the picture, because that is where the thing
     // projecting the dot has to be. It costs almost nothing: it sits at the
     // very bottom and well behind the glass.
-    b.box("reflexEmitter", METAL, 0.009, 0.004, 0.007, 0, bodyTo, winZ - 0.012);
-    b.pin("reflexElev", METAL, 0.011 * k, 0.008 * k, 0, reflexY + halfH + f + 0.004 * k, winZ, "y");
-    b.pin("reflexWind", METAL, 0.011 * k, 0.008 * k, halfW + f + 0.004 * k, reflexY, winZ, "x");
-    b.pin("reflexBattery", METAL, 0.016 * k, 0.009 * k, -(halfW + f + 0.004 * k), bodyTo - 0.006, winZ - 0.012, "x");
+    b.slab("reflexEmitter", kit.black, [
+      [winZ - 0.0165, bodyTo - 0.002], [winZ - 0.0095, bodyTo - 0.002], [winZ - 0.0095, bodyTo + 0.0018], [winZ - 0.0125, bodyTo + 0.0018],
+    ], 0.009, 0.0005);
     b.merge("reflex", node);
 
     // The dot IS the sight — there is nothing else to align, which is the one
@@ -839,84 +842,90 @@ export function buildOptics(
     dot.position.set(0, reflexY, winZ);
 
     // The lens, canted back the way a reflex's is — it is a mirror for the
-    // emitter under it, not a window. A look of its own, for the same reason
-    // the holo's glass has one: it is the one blended, part-alpha surface of
-    // the weapon, never a slot of the shared emissive table every reticle
-    // reads. Fainter than the holo's for the same reading: this window is
-    // twice the area, and a tint that sits politely in a 0.072 bore is a
-    // green filter across the whole picture at this size.
-    const look = glassLook("#3af0d6", 0.07);
-    const glass = toSegment(
-      new Part(
-        `${prefix}_reflexGlass`,
-        createPlane({
-          width: REFLEX_WIN_W,
-          height: REFLEX_WIN_H,
-          sideOrientation: DOUBLESIDE,
-        }),
-      ),
+    // emitter under it, not a window. Fainter than the holo's: this window is
+    // twice the area, and a tint that sits politely in a 0.072 bore is a green
+    // filter across the whole picture at this size.
+    const size = { width: REFLEX_WIN_W, height: REFLEX_WIN_H };
+    const glass = pane(
+      "reflexGlass",
+      createPlane({ ...size, sideOrientation: DOUBLESIDE }),
+      node,
+      reflexY,
+      winZ,
+      glassLook("#3af0d6", 0.07),
     );
-    glass.role = "glass";
-    b.hang(glass, node);
-    glass.position.set(0, reflexY, winZ);
     // The cant is small enough to stay inside the frame's own depth: any more
     // and the glass corners poke out through the posts.
     glass.rotation.x = -0.12;
-    // Not optional: our renderer reads the glass's colour and alpha off it
-    // (`Game.buildViewDraw`), and a glass with none cannot be drawn.
-    glass.glass = look;
-    // noGlow for the holo's reason — bloom on a full-window tint is a haze
-    // over the one thing the sight exists to keep clear.
-    glass.metadata = { noInk: true, noGlow: true };
+    // Its coating, from the front only: the mirror the dot is thrown off.
+    const coat = pane("reflexCoat", createPlane(size), node, reflexY, winZ + 0.0008, COAT);
+    coat.rotation.set(0.12, Math.PI, 0);
 
     return new Vector3(0, reflexY, winZ);
   };
 
   /**
-   * The holographic sight: rail mount plus a round tube housing around the
-   * sight axis, with a lit ring and dot floating in the bore.
-   *
-   * The mount's top face meets the housing's underside exactly, so the two
-   * read as one assembly rather than a sight balanced on a block.
+   * The holographic sight: a round window in a housing that is squared off
+   * underneath, an Aimpoint Micro's, on a riser and a throw lever, with a lit
+   * ring and dot floating in the bore.
    */
   const buildHolo = (node: Joint): Vector3 => {
     foldedIrons(true);
-    // Turrets and battery cap, standing off the housing's outer radius.
-    const rOut = BORE / 2 + WALL;
-    // Foot plate on the rail, and a saddle from it to the housing's underside.
-    // The saddle is whatever is LEFT between the two, not a size of its own:
-    // at this rise it is a low mount rather than the riser block the old
-    // shoulder-height housing needed, and hard-coding a height for it would
-    // put the tube back up in the air or bury it in the receiver.
     const k = HOLO_K;
-    const footY = mount.railTop + 0.004;
-    const saddleFrom = mount.railTop + 0.008;
-    const saddleTo = winY - rOut;
-    b.box("opticFoot", METAL, 0.056 * k, 0.01, 0.104 * k, 0, footY, winZ);
-    b.box(
-      "opticMount",
-      POLYMER,
-      0.048 * k,
-      saddleTo - saddleFrom,
-      0.096 * k,
-      0,
-      (saddleFrom + saddleTo) / 2,
-      winZ,
-    );
-    b.box("opticLever", METAL, 0.014 * k, 0.022 * k, 0.038 * k, 0.031 * k, footY + 0.006, winZ + 0.02 * k);
-    b.pin("opticNut", METAL, 0.01, 0.062 * k, 0, footY + 0.006, winZ - 0.032 * k);
-    // The housing: a shell of `FACETS` slabs about the sight axis, with a
-    // heavier rim at each end. The bore is the sight picture — the rims are
-    // sized OUTWARD from it so a wider rim never eats into what you can see.
-    // Its length is the saddle's, so it reads as a tube on a mount rather than
-    // a ring on a post.
-    b.shell("sightTube", POLYMER, BORE, WALL, 0.066 * k, winY, winZ);
-    b.shell("sightRimF", POLYMER, BORE + 0.003 * k, 0.009 * k, 0.011 * k, winY, winZ + 0.036 * k);
-    b.shell("sightRimR", POLYMER, BORE + 0.003 * k, 0.009 * k, 0.011 * k, winY, winZ - 0.036 * k);
-    b.pin("elevTurret", METAL, 0.022 * k, 0.013 * k, 0, winY + rOut + 0.006 * k, winZ, "y");
-    b.pin("elevCap", METAL, 0.016 * k, 0.006 * k, 0, winY + rOut + 0.016 * k, winZ, "y");
-    b.pin("windTurret", METAL, 0.022 * k, 0.013 * k, rOut + 0.006 * k, winY, winZ, "x");
-    b.pin("battery", METAL, 0.019 * k, 0.012 * k, -(rOut + 0.006 * k), winY - 0.006 * k, winZ, "x");
+    const r = BORE / 2;
+    const rOut = r + WALL;
+    const rRim = r + 0.0105 * k;
+    // The housing: a tube with a heavier rim at each end. The bore is the sight
+    // picture — the rims are sized OUTWARD from it so a wider rim never eats into
+    // what you can see.
+    const end = 0.0415 * k;
+    const lip = 0.0305 * k;
+    const rLip = r + 0.0015 * k;
+    housing("holoTube", kit.black, [
+      [-end, rLip],
+      [-end, rRim - 0.0009],
+      [-end + 0.0009, rRim],
+      [-lip - 0.0008, rRim],
+      [-lip + 0.0006, rOut],
+      [lip - 0.0006, rOut],
+      [lip + 0.0008, rRim],
+      [end - 0.0009, rRim],
+      [end, rRim - 0.0009],
+      [end, rLip],
+    ], winY, ROUND_SIDES);
+    housing("holoBore", kit.lining, [[end, rLip], [lip, rLip], [lip, r], [-lip, r], [-lip, rLip], [-end, rLip]], winY, ROUND_SIDES);
+    kit.groove("holoGroove", winY, winZ - lip + 0.0018, winZ - lip + 0.0026, rOut + 0.0001, HOUSING_SIDES);
+    // Its lower half squared off, down to a flat the riser takes. The top of it is
+    // a bed the tube lies in, a wall's thickness outside the bore.
+    const flat = winY - rOut - 0.0028;
+    const bed = Array.from({ length: 11 }, (_, i): ProfilePoint => {
+      const a = -1.45 + (i / 10) * 2.9;
+      return [Math.sin(a) * (r + WALL * 0.6), winY - Math.cos(a) * (r + WALL * 0.6)];
+    });
+    kit.section("holoKeel", kit.black, [
+      [rOut + 0.0003, winY - 0.0022],
+      [rOut + 0.0003, winY - 0.0105],
+      [rOut - 0.0045, flat + 0.0028],
+      [rOut - 0.0078, flat],
+      [-rOut + 0.0078, flat],
+      [-rOut + 0.0045, flat + 0.0028],
+      [-rOut - 0.0003, winY - 0.0105],
+      [-rOut - 0.0003, winY - 0.0022],
+      ...bed,
+    ], winZ - 0.0148, winZ + 0.0148, 0.0008);
+    // The riser: whatever is LEFT between the clamp and that flat, the rise being
+    // the constrained number.
+    const base = rail + 0.0092;
+    kit.clamp("holoClamp", rail, winZ - 0.0255, winZ + 0.0255, 0.0092);
+    kit.pedestal("holoRiser", flat, base, winZ - 0.0185, winZ + 0.0185, { head: rOut - 0.0075, waist: 0.0112, foot: 0.0158 });
+    kit.lever("holoLever", -1, rail + 0.0022, winZ + 0.0165, -0.034);
+    kit.bolt("holoBolt", "right", 0.0203, rail + 0.0018, winZ + 0.0125);
+    kit.bolt("holoBolt", "right", 0.0203, rail + 0.0018, winZ - 0.0125);
+    // The controls: the brightness dial with the battery under it, big and on the
+    // right where the real one is, and the two zeroing caps.
+    kit.cap("holoDial", "right", rOut - 0.0004, winY - 0.0015, winZ, { r: 0.0112, h: 0.0088, teeth: 14, foot: 0.24 });
+    kit.cap("holoElev", "up", 0, winY + rOut - 0.0004, winZ, { r: 0.0066, h: 0.0098, teeth: 14, foot: 0.4 });
+    kit.cap("holoWind", "left", -rOut + 0.0004, winY - 0.0015, winZ, { r: 0.006, h: 0.0052, teeth: 14, foot: 0.4 });
     b.merge("holo", node);
 
     // Reticle: emissive ring + center dot.
@@ -939,23 +948,12 @@ export function buildOptics(
     );
     dot.position.set(0, winY, winZ - 0.003 * k);
 
-    // Faint holo glass filling the bore (a look of its own — its alpha is
-    // never a slot of the shared emissive table). A disc, not a quad: the
-    // corners of a square lens would poke through a round housing.
-    const look = glassLook("#35f0ff", 0.12);
-    const glass = toSegment(
-      new Part(
-        `${prefix}_holoGlass`,
-        createDisc({ radius: BORE / 2, tessellation: FACETS, sideOrientation: DOUBLESIDE }),
-      ),
-    );
-    glass.role = "glass";
-    b.hang(glass, node);
-    glass.position.set(0, winY, winZ + 0.009 * k);
-    glass.glass = look;
-    // noGlow: the bloom would turn the faint tint into a cyan haze that
-    // obscures the sight picture.
-    glass.metadata = { noInk: true, noGlow: true };
+    // Faint holo glass filling the bore, a disc and not a quad: the corners of a
+    // square lens would poke through a round housing. In front of it, and seen
+    // only from there, the coating the ring is thrown off.
+    pane("holoGlass", createDisc({ radius: r, tessellation: ROUND_SIDES, sideOrientation: DOUBLESIDE }), node, winY, winZ + 0.009 * k, glassLook("#35f0ff", 0.12));
+    const coat = pane("holoCoat", createDisc({ radius: rLip, tessellation: ROUND_SIDES }), node, winY, winZ + lip, COAT);
+    coat.rotation.y = Math.PI;
 
     return new Vector3(0, winY, winZ);
   };
@@ -1037,116 +1035,95 @@ export function buildOptics(
   const buildGreenDot = (node: Joint): Vector3 => {
     foldedIrons(false);
     const ocularZ = winZ + DOT2_OCULAR_DZ;
-    const objectiveZ = winZ + DOT2_OBJECTIVE_DZ;
     const seg = (DOT2_OBJECTIVE_DZ - DOT2_OCULAR_DZ) / DOT2_SECTIONS;
-    /** The radius a section carries — its FAR rim's. See `outerAt` in the scope. */
-    const outerAt = (dz: number): number => {
-      const i = Math.min(
-        DOT2_SECTIONS,
-        Math.max(1, Math.ceil((dz - DOT2_OCULAR_DZ) / seg)),
-      );
-      return dot2Bore(DOT2_OCULAR_DZ + i * seg) / 2 + DOT2_WALL;
-    };
-    for (let i = 0; i < DOT2_SECTIONS; i++) {
-      const far = DOT2_OCULAR_DZ + seg * (i + 1);
-      b.shell("dot2Tube", black, dot2Bore(far), DOT2_WALL, seg, dot2Y, winZ + far - seg / 2);
-    }
-    const rOcular = outerAt(DOT2_OCULAR_DZ);
-    const rObjective = outerAt(DOT2_OBJECTIVE_DZ);
-    // The eyepiece: a rubber lip and a fine steel line where it meets the
-    // body. The front: a short black shade over the glass the dot sits in,
-    // with a steel lip on its mouth — standing off the objective's OUTER
-    // radius, where the cone is still a few millimetres short of it at the
-    // shade's far end, so the picture is the last section's as it always was.
-    b.shell("dot2Ocular", RUBBER, rOcular * 2, 0.003, 0.01, dot2Y, ocularZ + 0.001);
-    b.shell("dot2EyeTrim", METAL, rOcular * 2, 0.002, 0.003, dot2Y, ocularZ + 0.0075);
-    b.shell("dot2Shade", black, rObjective * 2, 0.0025, 0.012, dot2Y, objectiveZ + 0.005);
-    b.shell("dot2ShadeLip", METAL, rObjective * 2, 0.003, 0.0025, dot2Y, objectiveZ + 0.012);
+    const steps = Array.from({ length: DOT2_SECTIONS }, (_, i) => DOT2_OCULAR_DZ + seg * (i + 1));
+    /** What the housing carries over each step of the bore: the wall, on that step's own far rim. */
+    const [rEye, rBody, rFront] = steps.map((dz) => dot2Bore(dz) / 2 + DOT2_WALL);
+    const mouth = DOT2_OBJECTIVE_DZ + 0.0125;
+    const shell: readonly TurnedPoint[] = [
+      [-0.0345, rEye + 0.001],
+      [-0.0345, rEye + 0.0022],
+      [-0.0337, rEye + 0.003],
+      [-0.0295, rEye + 0.003],
+      [-0.0282, rEye + 0.0006],
+      [steps[0] - 0.0012, rEye + 0.0006],
+      [steps[0], rBody + 0.0006],
+      [steps[1] - 0.0004, rBody + 0.0006],
+      [steps[1] + 0.0008, rFront + 0.0002],
+      [0.0345, rFront + 0.0002],
+      [0.0375, rFront + 0.0025],
+      [mouth, rFront + 0.0025],
+    ];
+    housing("dot2Tube", kit.black, shell, dot2Y, HOUSING_SIDES);
+    kit.bore("dot2Bore", dot2Y, winZ, DOT2_OCULAR_DZ, steps, dot2Bore, ROUND_SIDES);
+    kit.eyecup("dot2Cup", dot2Y, ocularZ - 0.0045, ocularZ + 0.0055, rEye - 0.0008, rEye + 0.003, dot2Bore(steps[0]) / 2, ROUND_SIDES);
+    // The front: a short shade over the glass, and a steel lip on its mouth. The
+    // cone is still a few millimetres inside it at its far end, so the picture is
+    // the last section's.
+    kit.band("dot2ShadeLip", METAL, dot2Y, winZ + mouth - 0.0004, winZ + mouth + 0.0018, rFront, rFront + 0.003, HOUSING_SIDES);
+    housing("dot2ShadeBore", kit.lining, [[mouth, rFront], [DOT2_OBJECTIVE_DZ, rFront]], dot2Y, ROUND_SIDES);
+    kit.lens("dot2Lens", dot2Y, winZ + DOT2_OBJECTIVE_DZ + 0.0004, rFront, ROUND_SIDES);
+    kit.groove("dot2Groove", dot2Y, winZ + 0.0292, winZ + 0.03, rFront + 0.0003, HOUSING_SIDES);
 
-    // The riser: a flat clamp foot on the rail, and one black slab from it up
-    // to the tube whose top FOLLOWS the taper — the scope base's argument, so
-    // it can never reach into the cone. A window is cut up through its waist,
-    // scaled to the height this weapon's rail leaves it, so it stays a waist
-    // on the carbine's short rise rather than cutting the riser in two.
-    const baseBottom = mount.railTop - 0.003;
-    const footH = 0.008;
-    const baseTop = baseBottom + footH;
+    // The riser: a clamp on the rail, and one black slab from it up to the tube
+    // whose top FOLLOWS the taper, so it can never reach into the cone. A window is
+    // cut up through its waist, scaled to the height this weapon's rail leaves it,
+    // so it stays a waist on the carbine's short rise rather than cutting the riser
+    // in two.
     const rearDz = -0.04;
     const frontDz = 0.03;
+    const baseTop = rail + 0.0078;
     const topRearDz = rearDz + 0.008;
     const topFrontDz = frontDz - 0.01;
-    const yRear = dot2Y - outerAt(topRearDz);
-    const yFront = dot2Y - outerAt(topFrontDz);
+    const yRear = dot2Y - rEye;
+    const yFront = dot2Y - rFront;
     const riserBottom = baseTop - 0.001;
-    const notchTop = riserBottom + 0.45 * (yFront - riserBottom);
-    const notchRear = winZ - 0.018;
-    const notchFront = winZ + 0.006;
-    b.slab(
-      "dot2Foot",
-      black,
-      [
-        [winZ + rearDz - 0.004, baseBottom],
-        [winZ + frontDz + 0.004, baseBottom],
-        [winZ + frontDz, baseTop],
-        [winZ + rearDz, baseTop],
-      ],
-      0.038,
-      0.0015,
-    );
+    const notchTop = riserBottom + 0.5 * (yFront - riserBottom);
+    const notchRear = winZ - 0.02;
+    const notchFront = winZ + 0.008;
+    kit.clamp("dot2Clamp", rail, winZ + rearDz - 0.002, winZ + frontDz + 0.002, 0.0078);
     b.slab(
       "dot2Riser",
-      black,
+      kit.black,
       [
         [winZ + rearDz, riserBottom],
         [notchRear, riserBottom],
-        [notchRear + 0.004, notchTop],
-        [notchFront - 0.004, notchTop],
+        [notchRear + 0.005, notchTop],
+        [notchFront - 0.005, notchTop],
         [notchFront, riserBottom],
         [winZ + frontDz, riserBottom],
         [winZ + topFrontDz, yFront],
         [winZ + topRearDz, yRear],
       ],
-      0.024,
-      0.002,
+      0.022,
+      0.0016,
     );
-    // The clamp: a throw lever on the right, a thumb nut on the left and the
-    // two cross-bolts through the foot between them.
-    b.box("dot2Lever", METAL, 0.006, 0.012, 0.03, 0.0225, baseBottom + footH / 2, winZ - 0.008);
-    b.pin("dot2Nut", METAL, 0.012, 0.005, -0.0215, baseBottom + footH / 2, winZ - 0.008);
-    for (const dz of [rearDz + 0.01, frontDz - 0.01] as const) {
-      b.pin("dot2Bolt", METAL, 0.005, 0.042, 0, baseBottom + footH / 2, winZ + dz);
+    kit.lever("dot2Lever", -1, rail + 0.0016, winZ + 0.0125, -0.034);
+    for (const dz of [rearDz + 0.013, frontDz - 0.012] as const) {
+      kit.bolt("dot2Bolt", "right", 0.0203, rail + 0.0014, winZ + dz);
     }
-    // Two rings where the riser meets the tube, each standing a wall proud of
-    // its own section and bolted up on both flanks. Neither reaches the
-    // collar the caps stand on.
-    for (const dz of [-0.03, 0.02] as const) {
-      const rRing = outerAt(dz);
-      b.shell("dot2Ring", black, rRing * 2, 0.0025, 0.007, dot2Y, winZ + dz);
+    // Two rings where the riser meets the tube, each split across the middle and
+    // drawn together by a screw a side.
+    for (const [dz, r] of [[-0.0212, rEye + 0.0007], [0.0225, rFront + 0.0003]] as const) {
+      kit.band("dot2Ring", kit.black, dot2Y, winZ + dz - 0.0042, winZ + dz + 0.0042, r - 0.0006, r + 0.0023, HOUSING_SIDES);
       for (const side of [-1, 1] as const) {
-        b.pin("dot2RingBolt", METAL, 0.0045, 0.002, side * (rRing + 0.0035), dot2Y, winZ + dz);
+        b.box("dot2RingSplit", kit.lining, 0.0008, 0.0007, 0.0078, side * (r + 0.0021), dot2Y - 0.0045, winZ + dz);
+        kit.stud("dot2RingScrew", side < 0 ? "left" : "right", side * (r + 0.0021), dot2Y + 0.0005, winZ + dz, 0.0022, true);
       }
     }
-    // A collar round the middle section, and the caps on it: black bodies with
-    // steel tops for elevation and windage, and the wider brightness dial
-    // opposite — the one part of this sight that gets turned mid-round.
+    // The caps on the middle section: elevation and windage, and the wider
+    // brightness dial opposite — the one part of this sight that gets turned
+    // mid-round.
     //
-    // **The caps' height is set by the EYEPIECE, not by the collar**: aimed,
-    // the eye is `eyeDistance` behind the ocular and sees past the rubber's
-    // rim, and anything on the tube subtending more than that rim (0.120 rad
-    // at its flats) stands out round the picture as a knob. So each stack is
-    // under 3 mm proud of the collar and tops out at 0.118 — body and cap from
-    // the tube's own radius.
-    const turretZ = winZ;
-    const rCollar = outerAt(0);
-    b.shell("dot2Collar", black, rCollar * 2, 0.0022, 0.02, dot2Y, turretZ);
-    const body = 0.0036;
-    const cap = 0.0014;
-    b.pin("dot2Elev", black, 0.016, body, 0, dot2Y + rCollar + body / 2, turretZ, "y");
-    b.pin("dot2ElevCap", METAL, 0.011, cap, 0, dot2Y + rCollar + body + cap / 2, turretZ, "y");
-    b.pin("dot2Wind", black, 0.016, body, rCollar + body / 2, dot2Y, turretZ, "x");
-    b.pin("dot2WindCap", METAL, 0.011, cap, rCollar + body + cap / 2, dot2Y, turretZ, "x");
-    b.pin("dot2Illum", POLYMER, 0.021, body, -(rCollar + body / 2), dot2Y, turretZ, "x");
-    b.pin("dot2IllumCap", METAL, 0.013, cap, -(rCollar + body + cap / 2), dot2Y, turretZ, "x");
+    // **Their height is set by the EYEPIECE, not by the body**: aimed, the eye is
+    // `eyeDistance` behind the ocular and sees past the rubber's rim, and anything
+    // on the tube subtending more than that rim (0.120 rad at its flats) stands
+    // out round the picture as a knob. So each stands 5 mm of the kit's units off
+    // the body and tops out at 0.118.
+    const cap = { h: 0.0052, foot: 0.3 };
+    kit.cap("dot2Elev", "up", 0, dot2Y + rBody, winZ, { ...cap, r: 0.0076, teeth: 16 });
+    kit.cap("dot2Wind", "right", rBody, dot2Y, winZ, { ...cap, r: 0.0076, teeth: 16 });
+    kit.cap("dot2Illum", "left", -rBody, dot2Y, winZ, { ...cap, r: 0.0104, teeth: 20 });
     b.merge("greenDot", node);
 
     // Three black posts with fine hashes, stopping well short of the axis: the
@@ -1173,55 +1150,6 @@ export function buildOptics(
   };
 
   /**
-   * A pivot that turns a SLAB onto another axis. `slab` extrudes along x and
-   * takes its profile in (z, y); stood on this with `axis` "z" it extrudes
-   * along the bore and takes its profile in (x, y) — an END-ON outline, which
-   * is what a block with a hole through it needs — and with "y" it extrudes
-   * upward, for a cap on a crown.
-   */
-  const across = (
-    name: string,
-    axis: "x" | "y" | "z",
-    x: number,
-    y: number,
-    z: number,
-  ): PartNode => {
-    const p = b.pivot(name, x, y, z, 0);
-    if (axis === "y") p.rotation.z = Math.PI / 2;
-    else if (axis === "z") p.rotation.y = Math.PI / 2;
-    return p;
-  };
-
-  /**
-   * A KNURLED disc — a dial or a turret cap — `thick` along `axis`, as a slab
-   * whose outline is `teeth` square-cut teeth between `rIn` and `rOut`. The
-   * teeth are real steps in the silhouette, so `CelInk` draws the knurl as the
-   * rim of a thing you turn rather than as a pattern painted on a pin.
-   */
-  const knurl = (
-    name: string,
-    color: string,
-    axis: "x" | "y" | "z",
-    x: number,
-    y: number,
-    z: number,
-    rOut: number,
-    rIn: number,
-    teeth: number,
-    thick: number,
-  ): void => {
-    const q = Math.PI / (2 * teeth);
-    const pts: [number, number][] = [];
-    for (let k = 0; k < teeth; k++) {
-      const a = (k / teeth) * Math.PI * 2;
-      for (const [r, da] of [[rOut, -q], [rOut, q], [rIn, q], [rIn, 3 * q]] as const) {
-        pts.push([Math.cos(a + da) * r, Math.sin(a + da) * r]);
-      }
-    }
-    b.slab(name, color, pts, thick, 0.0003, 0, across(`${name}Axis`, axis, x, y, z));
-  };
-
-  /**
    * The 2.5x prism, drawn from the Primary Arms SLx 2.5x and the Vortex
    * Spitfire: one round body from a knurled eyepiece to a steel-lipped bell,
    * a collar round its middle carrying the three controls, on ONE integral
@@ -1239,166 +1167,102 @@ export function buildOptics(
     const y = prismY;
     const ocularZ = winZ + PRISM_OCULAR_DZ;
     const objectiveZ = winZ + PRISM_OBJECTIVE_DZ;
-    const eyeEndZ = winZ + PRISM_EYEPIECE_DZ;
     const seg = (PRISM_OBJECTIVE_DZ - PRISM_EYEPIECE_DZ) / PRISM_SECTIONS;
     const wall = 0.004;
-    const bellWall = 0.0055;
-    /** The radius the body carries at `dz` — its section's FAR rim's, plus the wall. */
-    const outerAt = (dz: number): number => {
-      if (dz <= PRISM_EYEPIECE_DZ) return prismBore(PRISM_EYEPIECE_DZ) / 2 + wall;
-      const i = Math.min(PRISM_SECTIONS, Math.ceil((dz - PRISM_EYEPIECE_DZ) / seg));
-      return prismBore(PRISM_EYEPIECE_DZ + i * seg) / 2 + (i === PRISM_SECTIONS ? bellWall : wall);
-    };
+    const steps = Array.from({ length: PRISM_SECTIONS }, (_, i) => PRISM_EYEPIECE_DZ + seg * (i + 1));
+    const rEye = prismBore(PRISM_EYEPIECE_DZ) / 2 + wall;
+    const [rRear, rMid] = steps.map((dz) => prismBore(dz) / 2 + wall);
+    const rBell = prismBore(PRISM_OBJECTIVE_DZ) / 2 + 0.0055;
 
-    // The eyepiece: its own short section, with a rubber rim at the back and
-    // the dioptre ring on it — a knurl of polymer ribs on a black band, which
-    // is what a ring set once with a thumb looks like.
-    const eyeBore = prismBore(PRISM_EYEPIECE_DZ);
-    const rEye = eyeBore / 2 + wall;
-    b.shell("prismEyepiece", black, eyeBore, wall, eyeEndZ - ocularZ, y, (ocularZ + eyeEndZ) / 2);
-    b.shell("prismEyeRim", RUBBER, eyeBore, 0.0085, 0.004, y, ocularZ - 0.001);
-    const dioptreZ = ocularZ + 0.0065;
-    b.shell("prismDioptre", black, rEye * 2, 0.004, 0.009, y, dioptreZ);
-    b.shell("prismDioptreKnurl", POLYMER, rEye * 2 + 0.008, 0.002, 0.008, y, dioptreZ, 28, 0, 0.5);
-
-    // The body, in steps that each just clear the cone at their own far rim,
-    // the last a wall thicker so the front reads as a bell. A fine steel line
-    // where the eyepiece meets it, and a steel lip on the bell's mouth so the
-    // front is a finished edge rather than a cut tube.
-    for (let i = 1; i <= PRISM_SECTIONS; i++) {
-      const far = PRISM_EYEPIECE_DZ + seg * i;
-      const bell = i === PRISM_SECTIONS;
-      b.shell(
-        bell ? "prismBell" : "prismTube",
-        black,
-        prismBore(far),
-        bell ? bellWall : wall,
-        seg,
-        y,
-        winZ + far - seg / 2,
-      );
-    }
-    b.shell("prismEyeTrim", METAL, rEye * 2, 0.0025, 0.0025, y, eyeEndZ + 0.00125);
-    b.shell("prismBellLip", METAL, prismBore(PRISM_OBJECTIVE_DZ + 0.002), bellWall, 0.0025, y, objectiveZ);
+    // The eyepiece: a rubber cup at the back, and the dioptre ring ahead of it, a
+    // knurl on a black band, which is what a ring set once with a thumb looks like.
+    kit.eyecup("prismCup", y, ocularZ - 0.0035, ocularZ + 0.0018, rEye - 0.0012, rEye + 0.0046, prismBore(PRISM_EYEPIECE_DZ) / 2, ROUND_SIDES);
+    b.knurl("prismDioptre", kit.black, 30, rEye + 0.0062, rEye + 0.0044, 0.0018, 0.0108, kit.out("prismDioptreAt", "front", 0, y, ocularZ), rEye - 0.0005);
+    // The body, in steps that each just clear the cone at their own far rim, the
+    // last a wall thicker so the front reads as a bell. A fine steel line where the
+    // eyepiece meets it, and a steel lip on the bell's mouth so the front is a
+    // finished edge rather than a cut tube.
+    const body: readonly TurnedPoint[] = [
+      [PRISM_OCULAR_DZ + 0.0108, rEye],
+      [PRISM_EYEPIECE_DZ + 0.0025, rEye],
+      [PRISM_EYEPIECE_DZ + 0.0032, rRear],
+      [steps[0] - 0.0006, rRear],
+      [steps[0] + 0.0006, rMid],
+      [steps[1] - 0.0012, rMid],
+      [steps[1] + 0.0014, rBell - 0.0008],
+      [steps[1] + 0.003, rBell],
+      [PRISM_OBJECTIVE_DZ - 0.001, rBell],
+    ];
+    housing("prismBody", kit.black, body, y, HOUSING_SIDES);
+    kit.bore("prismBore", y, winZ, PRISM_OCULAR_DZ, [PRISM_EYEPIECE_DZ, ...steps], prismBore, ROUND_SIDES);
+    kit.band("prismEyeTrim", METAL, y, winZ + PRISM_EYEPIECE_DZ, winZ + PRISM_EYEPIECE_DZ + 0.0025, rEye - 0.0005, rEye + 0.0025, HOUSING_SIDES);
+    kit.band("prismBellLip", METAL, y, objectiveZ - 0.0012, objectiveZ + 0.0014, rBell - 0.0052, rBell, HOUSING_SIDES, 0.0009);
+    kit.lens("prismLens", y, objectiveZ + 0.0002, rBell - 0.0051, ROUND_SIDES);
+    kit.groove("prismGroove", y, winZ + steps[1] + 0.0065, winZ + steps[1] + 0.0074, rBell + 0.0001, HOUSING_SIDES);
 
     // The mount: a SLANT mount, its foot set forward of the body it carries,
-    // which is what brings a prism's short eye box back to the eye. A clamp
-    // foot on the rail; a raked riser whose flanks are sunk between two
-    // full-width pillars and a saddle, so each side reads as a lightening
-    // pocket; and the saddle's top a straight line from one step's underside
-    // to another's, so it FOLLOWS the taper — both ends stand a wall outside
-    // the cone and both are straight in z, so everything between does too.
-    // Two cross-bolts through the foot, nuts on the left.
-    const baseBottom = mount.railTop - 0.003;
-    const footH = 0.008;
-    const footTop = baseBottom + footH;
+    // which is what brings a prism's short eye box back to the eye. A clamp on the
+    // rail; a raked riser whose flanks are sunk between two full-width pillars and
+    // a saddle, so each side reads as a lightening pocket; and the saddle's top a
+    // straight line from one step's underside to another's, so it FOLLOWS the taper
+    // — both ends stand a wall outside the cone and both are straight in z, so
+    // everything between does too.
     const footRear = winZ - 0.03;
     const footFront = winZ + 0.04;
-    b.slab(
-      "prismFoot",
-      black,
-      [
-        [footRear, baseBottom],
-        [footFront, baseBottom],
-        [footFront - 0.003, footTop],
-        [footRear + 0.003, footTop],
-      ],
-      0.034,
-      0.0015,
-    );
+    const footTop = rail + 0.0072;
+    kit.clamp("prismClamp", rail, footRear, footFront, 0.0072);
     const rb = footTop - 0.001;
     const rtRear = winZ - 0.026;
     const rtFront = winZ + 0.012;
-    const rtRearY = y - outerAt(rtRear - winZ) + 0.0005;
-    const rtFrontY = y - outerAt(rtFront - winZ) + 0.0005;
+    const rtRearY = y - rRear + 0.0005;
+    const rtFrontY = y - rMid + 0.0005;
     const rbRear = footRear + 0.006;
     const rbFront = footFront - 0.008;
     const pillar = 0.008;
     /** The saddle's top at `z`. */
     const topAt = (z: number): number =>
       rtRearY + ((rtFrontY - rtRearY) * (z - rtRear)) / (rtFront - rtRear);
-    b.slab(
-      "prismRiser",
-      black,
-      [
-        [rbRear, rb],
-        [rbFront, rb],
-        [rtFront, rtFrontY],
-        [rtRear, rtRearY],
-      ],
-      0.018,
-      0.0015,
-    );
-    b.slab(
-      "prismPillar",
-      black,
-      [
-        [rbRear, rb],
-        [rbRear + pillar, rb],
-        [rtRear + pillar, topAt(rtRear + pillar)],
-        [rtRear, rtRearY],
-      ],
-      0.03,
-      0.0015,
-    );
-    b.slab(
-      "prismPillar",
-      black,
-      [
-        [rbFront - pillar, rb],
-        [rbFront, rb],
-        [rtFront, rtFrontY],
-        [rtFront - pillar, topAt(rtFront - pillar)],
-      ],
-      0.03,
-      0.0015,
-    );
-    b.slab(
-      "prismSaddle",
-      black,
-      [
-        [rtRear, rtRearY - 0.004],
-        [rtFront, rtFrontY - 0.004],
-        [rtFront, rtFrontY],
-        [rtRear, rtRearY],
-      ],
-      0.03,
-      0.0012,
-    );
-    const boltY = baseBottom + footH / 2;
+    b.slab("prismRiser", kit.black, [[rbRear, rb], [rbFront, rb], [rtFront, rtFrontY], [rtRear, rtRearY]], 0.018, 0.0015);
+    b.slab("prismPillar", kit.black, [
+      [rbRear, rb],
+      [rbRear + pillar, rb],
+      [rtRear + pillar, topAt(rtRear + pillar)],
+      [rtRear, rtRearY],
+    ], 0.03, 0.0015);
+    b.slab("prismPillar", kit.black, [
+      [rbFront - pillar, rb],
+      [rbFront, rb],
+      [rtFront, rtFrontY],
+      [rtFront - pillar, topAt(rtFront - pillar)],
+    ], 0.03, 0.0015);
+    b.slab("prismSaddle", kit.black, [
+      [rtRear, rtRearY - 0.004],
+      [rtFront, rtFrontY - 0.004],
+      [rtFront, rtFrontY],
+      [rtRear, rtRearY],
+    ], 0.03, 0.0012);
+    // Two cross-bolts through the clamp, nuts on the left.
     for (const z of [footRear + 0.012, footFront - 0.012] as const) {
-      b.pin("prismCrossBolt", METAL, 0.0055, 0.038, 0, boltY, z);
-      b.pin("prismBoltHead", METAL, 0.009, 0.003, 0.0185, boltY, z);
-      b.pin("prismNut", METAL, 0.0105, 0.004, -0.019, boltY, z);
+      kit.bolt("prismBolt", "right", 0.0203, rail + 0.0014, z, 0.0044, 0.003);
+      kit.bolt("prismNut", "left", -0.0203, rail + 0.0014, z, 0.0052, 0.0036);
     }
 
     // A collar round the middle step, and the controls on it as they are on
     // the real thing: capped, knurled turrets on the crown and the right flank
     // — a prism is zeroed once and left — and on the left the one control used
-    // mid-round, the illumination: a wide knurled dial on a boss, its face the
-    // battery cap with a coin slot across it.
+    // mid-round, the illumination, a wide dial with the battery under it.
     //
     // **Their height is set by the EYEPIECE**, as the green dot's are: aimed,
     // the eye sees past the dioptre ring, and anything on the body subtending
     // more than that ring stands out round the picture as a knob. So the ring
-    // is the fattest thing at the back, as a real eyepiece is, the caps stop a
-    // few millimetres proud of the collar, and the dial is thin.
+    // is the fattest thing at the back, as a real eyepiece is, and the caps and
+    // the dial stop a few millimetres proud of the collar.
     const turretZ = winZ - 0.006;
-    const rCollar = outerAt(turretZ - winZ) + 0.0025;
-    b.shell("prismCollar", black, outerAt(turretZ - winZ) * 2, 0.0025, 0.022, y, turretZ);
-    const tBody = 0.003;
-    const tCap = 0.002;
-    b.pin("prismElev", black, 0.014, tBody, 0, y + rCollar + tBody / 2, turretZ, "y");
-    knurl("prismElevCap", METAL, "y", 0, y + rCollar + tBody + tCap / 2, turretZ, 0.0056, 0.005, 14, tCap);
-    b.pin("prismWind", black, 0.014, tBody, rCollar + tBody / 2, y, turretZ, "x");
-    knurl("prismWindCap", METAL, "x", rCollar + tBody + tCap / 2, y, turretZ, 0.0056, 0.005, 14, tCap);
-    const boss = 0.0015;
-    const dial = 0.004;
-    const face = -(rCollar + boss + dial);
-    b.pin("prismIllumBoss", black, 0.015, boss, -(rCollar + boss / 2), y, turretZ, "x");
-    knurl("prismIllum", POLYMER, "x", -(rCollar + boss + dial / 2), y, turretZ, 0.0095, 0.0085, 20, dial);
-    b.pin("prismIllumCap", METAL, 0.0085, 0.001, face - 0.0005, y, turretZ, "x");
-    b.box("prismIllumSlot", black, 0.0006, 0.0012, 0.0065, face - 0.0013, y, turretZ);
+    const rCollar = rRear + 0.0025;
+    kit.band("prismCollar", kit.black, y, turretZ - 0.011, turretZ + 0.011, rRear - 0.0005, rCollar, HOUSING_SIDES);
+    kit.cap("prismElev", "up", 0, y + rCollar, turretZ, { r: 0.0066, h: 0.005, teeth: 16, foot: 0.45, crown: METAL });
+    kit.cap("prismWind", "right", rCollar, y, turretZ, { r: 0.0066, h: 0.005, teeth: 16, foot: 0.45, crown: METAL });
+    kit.cap("prismIllum", "left", -rCollar, y, turretZ, { r: 0.0096, h: 0.0062, teeth: 20, foot: 0.24, crown: METAL });
     b.merge("prism", node);
 
     // The reticle: a caret and nothing else, two arms merged into one emissive
@@ -1444,118 +1308,134 @@ export function buildOptics(
   };
 
   /**
-   * The 3.5x scope: a compact black tube in an ACOG's proportions, on a flat
-   * integral base, with a SLANT-CUT hood over the objective and a black post
-   * reticle hung near the objective end.
+   * The 3.5x scope: a Trijicon ACOG, drawn from the Army's own side-on photograph
+   * of one: a slim eyepiece, a flange screwed together round the prism, a body
+   * swelling into a bell whose HOOD is cut on a slope, furthest forward over the
+   * top of the glass, on a flat carry rail with two thumb nuts.
    *
-   * There is no glass and no post-process here — the eye genuinely looks down
-   * a hollow tube, and what it can see through it is set by the far rim. The
-   * reticle's arms are cut to just inside the cone, so they run out to the edge
-   * of the visible circle and stop.
+   * There is no post-process here — the eye genuinely looks down a hollow tube,
+   * and what it can see through it is set by the far rim. The reticle's arms are
+   * cut to just inside the cone, so they run out to the edge of the visible circle
+   * and stop.
    *
-   * The slanted front is the silhouette: the prism is a square housing, the 6x a long
-   * tube with a sunshade, and this a short body whose hood reaches furthest
-   * over the TOP of the glass and hardly at all under it — what an ACOG is at
-   * a glance. The narrow rib along its crown is the fibre housing that feeds
-   * the reticle's illumination, standing forward of the elevation cap.
+   * The housing along the crown from the elevation cap to the hood carries the
+   * FIBRE that lights a real one's reticle, and the red line of it is the first
+   * thing anybody knows an ACOG by.
    */
   const buildScope = (node: Joint): Vector3 => {
     foldedIrons(false);
+    const y = scopeY;
     const ocularZ = winZ + SCOPE_OCULAR_DZ;
-    const objectiveZ = winZ + SCOPE_OBJECTIVE_DZ;
-    const outerAt = steppedOuter(SCOPE_STEPS, scopeBore, SCOPE_WALL);
-    steppedTube("scopeTube", SCOPE_OCULAR_DZ, SCOPE_STEPS, scopeBore, SCOPE_WALL, scopeY);
-    const rOcular = outerAt(SCOPE_OCULAR_DZ);
-    const rObjective = outerAt(SCOPE_OBJECTIVE_DZ);
-    // The eyepiece: a rubber lip, a short sleeve and a fine steel line where
-    // it meets the body, all sized outward from the ocular section so none can
-    // narrow the picture. They butt end to end rather than overlapping, and
-    // nothing reaches further back than the lip — that end is what the near
-    // plane is arguing with.
-    b.shell("scopeEyeLip", RUBBER, rOcular * 2, 0.0045, 0.004, scopeY, ocularZ - 0.007, TUBE_SIDES);
-    b.shell("scopeOcular", POLYMER, rOcular * 2, 0.0035, 0.013, scopeY, ocularZ + 0.0015, TUBE_SIDES);
-    b.shell("scopeEyeTrim", METAL, rOcular * 2, 0.0025, 0.003, scopeY, ocularZ + 0.0095, TUBE_SIDES);
-    b.shell("scopeBellTrim", METAL, rObjective * 2, 0.002, 0.003, scopeY, objectiveZ - 0.0025, TUBE_SIDES);
-    // The slant-cut hood: the objective section's wall carried forward, each
-    // facet as long as its height on the ring asks — `hoodTop` over the crown,
-    // `hoodFoot` under it, and a cosine between — so its mouth is one raked
-    // plane stepped in eighteen. It stands off the objective's OUTER radius,
-    // and at its longest the cone is still inside that.
+    const [rEye, rBack, rBody, rBell] = SCOPE_STEPS.map((dz) => scopeBore(dz) / 2 + SCOPE_WALL);
+    const rHood = rBell + SCOPE_HOOD_WALL;
+    const body: readonly TurnedPoint[] = [
+      [-0.0795, rEye + 0.001],
+      [-0.0795, rEye + 0.0032],
+      [-0.0787, rEye + 0.0038],
+      [-0.0655, rEye + 0.0038],
+      [-0.0645, rEye + 0.0026],
+      [-0.0605, rEye + 0.0026],
+      [-0.0595, rEye + 0.0038],
+      [-0.0535, rEye + 0.0038],
+      [-0.0485, rBack],
+      [-0.0465, rBack],
+      [-0.0465, rBack + 0.0048],
+      [-0.0455, rBack + 0.0056],
+      [-0.0405, rBack + 0.0056],
+      [-0.0395, rBack + 0.0048],
+      [-0.0395, rBack + 0.0022],
+      [-0.0125, rBack + 0.0022],
+      [0.0025, rBody + 0.0003],
+      [0.0225, rBody + 0.0003],
+      [0.0345, rBell + 0.0002],
+      [SCOPE_OBJECTIVE_DZ - 0.0035, rBell + 0.0002],
+    ];
+    housing("scopeBody", kit.black, body, y, HOUSING_SIDES);
+    kit.bore("scopeBore", y, winZ, SCOPE_OCULAR_DZ, SCOPE_STEPS, scopeBore, TUBE_SIDES);
+    // Nothing reaches further back than the cup: that end is what the near plane is
+    // arguing with.
+    kit.eyecup("scopeCup", y, ocularZ - 0.009, ocularZ + 0.0008, rEye - 0.0006, rEye + 0.0045, scopeBore(SCOPE_STEPS[0]) / 2, TUBE_SIDES);
+    // The hood: its mouth is ONE raked plane, `hoodTop` out over the crown and
+    // `hoodFoot` under it. It stands off the objective's OUTER radius, and at its
+    // longest the cone is still inside that.
     const hoodTop = 0.026;
     const hoodFoot = 0.005;
-    const hoodWall = SCOPE_HOOD_WALL;
-    const hoodMid = rObjective + hoodWall / 2;
-    const hoodFacet = 2 * (rObjective + hoodWall) * Math.tan(Math.PI / TUBE_SIDES);
-    for (let i = 0; i < TUBE_SIDES; i++) {
-      const a = (i / TUBE_SIDES) * Math.PI * 2;
-      const len = hoodFoot + ((hoodTop - hoodFoot) * (1 + Math.cos(a))) / 2;
-      b.box(
-        "scopeHood",
-        black,
-        hoodFacet,
-        hoodWall,
-        len,
-        Math.sin(a) * hoodMid,
-        scopeY + Math.cos(a) * hoodMid,
-        objectiveZ + len / 2,
-        b.frame,
-        -a,
-      );
+    const reachOut = SCOPE_OBJECTIVE_DZ + (hoodTop + hoodFoot) / 2;
+    const slope = (hoodTop - hoodFoot) / 2 / rHood;
+    housing("scopeHood", kit.black, [
+      [SCOPE_OBJECTIVE_DZ - 0.0035, rBell],
+      [SCOPE_OBJECTIVE_DZ - 0.0035, rHood - 0.0008],
+      [SCOPE_OBJECTIVE_DZ - 0.0027, rHood],
+      [reachOut - 0.0006, rHood, slope * rHood],
+      [reachOut, rHood - 0.0006, slope * rHood],
+      [reachOut, rBell + 0.0001, slope * rBell],
+    ], y, TUBE_SIDES);
+    housing("scopeHoodBore", kit.lining, [[reachOut, rBell + 0.0001, slope * rBell], [SCOPE_OBJECTIVE_DZ, rBell + 0.0001]], y, TUBE_SIDES);
+    kit.lens("scopeLens", y, winZ + SCOPE_OBJECTIVE_DZ + 0.0002, rBell, TUBE_SIDES);
+    // The four screws the flange is drawn up by, in lugs of their own.
+    for (const a of [0.72, 2.42, -0.72, -2.42]) {
+      const [x, v] = [Math.sin(a) * (rBack + 0.0042), y + Math.cos(a) * (rBack + 0.0042)];
+      b.turned("scopeLug", kit.black, [[-0.0482, 0], [-0.0482, 0.0036], [-0.0475, 0.0042], [-0.0385, 0.0042], [-0.0375, 0.0034], [-0.036, 0]], 14, x, v, winZ);
+      b.turned("scopeLugScrew", METAL, [[-0.0487, 0], [-0.0487, 0.0024], [-0.048, 0.0024]], HEX_SIDES, x, v, winZ);
     }
-    // The fibre rib along the crown, from just forward of the elevation cap to
-    // the hood. Its underside is a straight line from one section's top to the
-    // next section's — the base's argument below, upside down: both ends stand
-    // a wall outside the cone and both are straight in z, so all of it does.
-    const ribRear = 0.012;
-    const ribFront = SCOPE_OBJECTIVE_DZ - 0.004;
-    const ribUnder = (dz: number): number => scopeY + outerAt(dz) - 0.0005;
-    const ribH = 0.005;
-    b.slab(
-      "scopeRib",
-      black,
-      [
-        [winZ + ribRear, ribUnder(ribRear)],
-        [winZ + ribFront, ribUnder(ribFront)],
-        [winZ + ribFront - 0.006, ribUnder(ribFront) + ribH],
-        [winZ + ribRear + 0.004, ribUnder(ribRear) + ribH],
-      ],
-      0.009,
-      0.0015,
-    );
-    // The base: one flat-bottomed slab whose top is a straight line from the
-    // underside of one section to the underside of another, so it FOLLOWS the
-    // taper. It cannot reach into the cone: both ends stand a wall's thickness
-    // outside it and both are straight lines in z, so everything between does.
-    // Two thumb nuts on the left, which is what clamps an ACOG to its rail.
-    const baseBottom = mount.railTop - 0.003;
-    const rearDz = -0.045;
-    const frontDz = 0.045;
-    const topRearDz = rearDz + 0.01;
-    const topFrontDz = frontDz - 0.01;
-    b.slab(
-      "scopeMount",
-      black,
-      [
-        [winZ + rearDz, baseBottom],
-        [winZ + frontDz, baseBottom],
-        [winZ + topFrontDz, scopeY - outerAt(topFrontDz)],
-        [winZ + topRearDz, scopeY - outerAt(topRearDz)],
-      ],
-      0.028,
-      0.003,
-    );
-    for (const dz of [-0.024, 0.024] as const) {
-      b.pin("scopeThumbNut", METAL, 0.013, 0.008, -0.018, mount.railTop + 0.009, winZ + dz);
-      b.pin("scopeCrossBolt", METAL, 0.006, 0.034, 0, mount.railTop + 0.004, winZ + dz);
+
+    // The fibre's housing along the crown: two rails with the red line lying between
+    // them, from the elevation cap up to the hood. Its underside follows the body, a
+    // little sunk in it.
+    const fibre: readonly ProfilePoint[] = [
+      [winZ + 0.0125, y + rBody - 0.0008],
+      [winZ + 0.0335, y + rBell - 0.0016],
+      [winZ + SCOPE_OBJECTIVE_DZ - 0.003, y + rBell - 0.0008],
+      [winZ + SCOPE_OBJECTIVE_DZ - 0.003, y + rHood + 0.0002],
+      [winZ + SCOPE_OBJECTIVE_DZ - 0.009, y + rHood + 0.0014],
+      [winZ + 0.0185, y + rBody + 0.0052],
+      [winZ + 0.0125, y + rBody + 0.0018],
+    ];
+    for (const side of [-1, 1] as const) b.slab("scopeFibreRail", kit.black, fibre, 0.0042, 0.0009, side * 0.0046);
+    const lit = fibre.map(([z, v], i): ProfilePoint => (i < 3 ? [z, v] : [z - (i === 3 ? 0.0004 : 0), v - 0.0011]));
+    b.slab("scopeFibre", kit.fibre, lit, 0.0056, 0);
+
+    // The mount. The carry rail: a clamp the length of the body, its cross-pins
+    // showing on the right and the two thumb nuts that hold it on the left.
+    kit.clamp("scopeClamp", rail, winZ - 0.046, winZ + 0.046, 0.0105);
+    for (const dz of [-0.026, 0.026] as const) {
+      kit.stud("scopePin", "right", 0.0205, rail + 0.0022, winZ + dz, 0.0038);
+      const nut = kit.out("scopeNutAt", "left", -0.0205, rail + 0.0022, winZ + dz);
+      b.turned("scopeNutNeck", METAL, [[-0.001, 0.0046], [0.0024, 0.0046]], 14, 0, 0, 0, nut);
+      b.knurl("scopeNut", kit.black, 22, 0.0092, 0.0084, 0.0022, 0.0078, nut, 0.004);
+      b.turned("scopeNutFace", kit.black, [[0.0076, 0.0078], [0.0086, 0.0066], [0.0086, 0.0044], [0.0076, 0.0034], [0.0076, 0]], 18, 0, 0, 0, nut);
     }
-    // Low caps on the crown and the right flank — a combat optic is zeroed and
-    // left, and an ACOG's adjusters sit under caps rather than in turrets.
-    const turretZ = winZ;
-    const rTurret = outerAt(0);
-    b.pin("scopeElev", black, 0.018, 0.005, 0, scopeY + rTurret + 0.0025, turretZ, "y");
-    b.pin("scopeElevCap", METAL, 0.013, 0.002, 0, scopeY + rTurret + 0.006, turretZ, "y");
-    b.pin("scopeWind", black, 0.018, 0.005, rTurret + 0.0025, scopeY, turretZ, "x");
-    b.pin("scopeWindCap", METAL, 0.013, 0.002, rTurret + 0.006, scopeY, turretZ, "x");
+    // …and the foot of the scope standing on it: a web with a flange over it that
+    // follows the body, and a long slot through where there is the height for one.
+    const under = (dz: number): number => y - reach(body, dz) + 0.0009;
+    const webTop = [-0.0345, -0.0125, 0.0025, 0.0225, 0.0345, 0.038];
+    const web: ProfilePoint[] = [
+      [winZ - 0.042, rail + 0.0095],
+      [winZ + 0.042, rail + 0.0095],
+      ...webTop.map((dz): ProfilePoint => [winZ + dz, under(dz)]).reverse(),
+    ];
+    const lowest = Math.min(...webTop.map(under));
+    const room = lowest - rail - 0.0105;
+    const slot: ProfilePoint[] = [
+      [winZ - 0.0275, rail + 0.0105 + room * 0.3],
+      [winZ - 0.0235, rail + 0.0105 + room * 0.14],
+      [winZ + 0.024, rail + 0.0105 + room * 0.14],
+      [winZ + 0.028, rail + 0.0105 + room * 0.3],
+      [winZ + 0.0245, rail + 0.0105 + room * 0.68],
+      [winZ - 0.0225, rail + 0.0105 + room * 0.74],
+    ];
+    b.slab("scopeWeb", kit.black, web, 0.0175, 0.001, 0, b.frame, room > 0.009 ? [slot] : []);
+    const flange = Math.min(0.0036, Math.max(0.0012, room * 0.3));
+    b.slab("scopeFlange", kit.black, [
+      ...webTop.map((dz): ProfilePoint => [winZ + dz, under(dz)]),
+      ...webTop.map((dz): ProfilePoint => [winZ + dz, under(dz) - flange]).reverse(),
+    ], 0.0285, 0.0005);
+
+    // Low caps on the crown and the right flank, on bosses swelling out of the body
+    // — a combat optic is zeroed and left, and an ACOG's adjusters sit under caps
+    // rather than in turrets.
+    kit.cap("scopeElev", "up", 0, y + rBody - 0.0012, winZ, { r: 0.0098, h: 0.0096, teeth: 24, foot: 0.4 });
+    kit.cap("scopeWind", "right", rBody - 0.0012, y, winZ, { r: 0.0098, h: 0.0096, teeth: 24, foot: 0.4 });
     b.merge("scope", node);
 
     // The reticle: three fine black posts with hashes, and a very small black
@@ -1583,85 +1463,120 @@ export function buildOptics(
    * separate rings, with a floating dot in a fine crosshair and two holdover
    * ticks under it.
    *
-   * Everything structural is `buildScope`'s — a stepped tube that circumscribes
-   * its own view cone, an eyepiece and a bell — and what is added is the two
-   * things a long-range optic has that a general-purpose one does not: a
-   * SUNSHADE past the objective, and turrets tall enough to be turned rather
-   * than capped and forgotten. Both are sized OUTWARD from their own section's
-   * outer radius, so neither can reach into the picture.
+   * Everything structural is `buildScope`'s — a bore that circumscribes its own
+   * view cone, an eyepiece and a bell — and what is added is the two things a
+   * long-range optic has that a general-purpose one does not: a SUNSHADE past the
+   * objective, and turrets tall enough to be turned rather than capped and
+   * forgotten. Both are sized OUTWARD from their own section's outer radius, so
+   * neither can reach into the picture.
    */
   const buildLongScope = (node: Joint): Vector3 => {
     // The rear leaf only, exactly as the scope and the prism do: at this rise a
     // standing front leaf would be a pillar in the middle of the one sight
     // picture in the game that has no field to spare.
     foldedIrons(false);
+    const y = longY;
     const ocularZ = winZ + LONG_OCULAR_DZ;
-    const objectiveZ = winZ + LONG_OBJECTIVE_DZ;
-    const outerAt = steppedOuter(LONG_STEPS, longBore, LONG_WALL);
-    steppedTube("longTube", LONG_OCULAR_DZ, LONG_STEPS, longBore, LONG_WALL, longY);
-    const rOcular = outerAt(LONG_OCULAR_DZ);
-    const rObjective = outerAt(LONG_OBJECTIVE_DZ);
-    // Rubber cup, eyepiece sleeve and the magnification ring, butted end to
-    // end. The sleeve is what makes the eyepiece the stouter end of the main
-    // tube, as a telescopic sight's is; nothing reaches further back than the
-    // cup, which is the near plane's business.
-    b.shell("longCup", RUBBER, rOcular * 2, 0.004, 0.008, longY, ocularZ - 0.01, TUBE_SIDES);
-    b.shell("longOcular", black, rOcular * 2, 0.0055, 0.034, longY, ocularZ + 0.011, TUBE_SIDES);
-    b.shell("longPower", METAL, rOcular * 2, 0.0045, 0.011, longY, ocularZ + 0.0335, TUBE_SIDES);
-    b.shell("longNeck", black, rOcular * 2, 0.003, 0.026, longY, ocularZ + 0.052, TUBE_SIDES);
-    // The bell's lip, with a silver band behind it — the accent that reads first.
-    b.shell("longBell", black, rObjective * 2, LONG_BELL_WALL, 0.02, longY, objectiveZ - 0.006, TUBE_SIDES);
-    b.shell("longBand", silver, rObjective * 2, 0.002, 0.004, longY, objectiveZ - 0.018, TUBE_SIDES);
-    // The sunshade: a plain thin tube reaching forward past the bell. It is the
-    // one part of this sight that is not about what the shooter sees through
-    // it — it is about what the sun does to the glass — and it is the cue that
-    // reads at a glance as an optic set up for one shot at long range.
-    b.shell("longShade", black, rObjective * 2 - 0.001, 0.0025, 0.036, longY, objectiveZ + 0.022, TUBE_SIDES);
-    // Two separate rings, each on a tapered tower: the tube has to stand clear
-    // of the receiver at its fattest, not at its thinnest, and a tower that
-    // narrows toward its ring is what keeps that height from reading as a block.
-    const ringWall = 0.004;
-    const baseBottom = mount.railTop - 0.003;
+    const r = LONG_STEPS.map((dz) => longBore(dz) / 2 + LONG_WALL);
+    const rEye = r[0];
+    const rBell = r[7];
+    const shade = LONG_OBJECTIVE_DZ + 0.04;
+    // The eyepiece stouter than the tube behind the turrets, a saddle for them, a
+    // straight length for the front ring, and one long cone from it to the bell. A
+    // bore step may only begin where the housing is already outside it.
+    const body: readonly TurnedPoint[] = [
+      [-0.1455, rEye + 0.001],
+      [-0.1455, rEye + 0.0046],
+      [-0.1445, rEye + 0.0055],
+      [-0.1185, rEye + 0.0055],
+      [-0.1165, rEye + 0.0038],
+      [-0.1015, rEye + 0.0038],
+      [-0.0985, r[1] - 0.001],
+      [-0.0115, r[1] - 0.001],
+      [-0.0085, r[2] - 0.0002],
+      [0.0325, r[2] - 0.0002],
+      [0.0355, r[3] - 0.0022],
+      [0.0465, r[3] - 0.0003],
+      [0.0695, r[3] - 0.0003],
+      [0.1455, r[7] - 0.0022],
+      [0.1495, rBell - 0.0002],
+      [0.1875, rBell],
+      [0.1885, rBell + LONG_BELL_WALL],
+      [0.2045, rBell + LONG_BELL_WALL],
+      [0.2055, rBell + 0.0006],
+      [0.2085, rBell + 0.0006],
+      [0.2095, rBell + LONG_BELL_WALL + 0.0004],
+      [shade - 0.0008, rBell + LONG_BELL_WALL + 0.0004],
+      [shade, rBell + LONG_BELL_WALL - 0.0004],
+      [shade, rBell - 0.0005],
+    ];
+    housing("longBody", kit.black, body, y, HOUSING_SIDES);
+    kit.bore("longBore", y, winZ, LONG_OCULAR_DZ, LONG_STEPS, longBore, TUBE_SIDES);
+    kit.eyecup("longCup", y, ocularZ - 0.014, ocularZ - 0.0052, rEye - 0.0004, rEye + 0.0042, longBore(LONG_STEPS[0]) / 2, TUBE_SIDES);
+    // The magnification ring, and a throw lever on it: the one control on this
+    // sight a shooter reaches for with the weapon still shouldered. Both are sized
+    // OUTWARD from the eyepiece's own radius: authored at a fixed x the lever can
+    // hang THROUGH the tube wall and into the sight picture, a block of metal
+    // jutting in from the right.
+    b.knurl("longPower", kit.black, 36, rEye + 0.0055, rEye + 0.0046, -0.1145, -0.1035, kit.out("longPowerAt", "front", 0, y, winZ), rEye + 0.003);
+    kit.band("longPowerLine", kit.silver, y, winZ - 0.1025, winZ - 0.1012, rEye + 0.003, rEye + 0.0046, HOUSING_SIDES, 0.0003);
+    const lever = rEye + 0.005;
+    b.slab("longLever", kit.silver, [
+      [winZ - 0.1138, y + 0.0008], [winZ - 0.1042, y + 0.0008], [winZ - 0.1052, y + 0.0072], [winZ - 0.1128, y + 0.0072],
+    ], 0.0075, 0.0012, lever + 0.003);
+    // The silver band behind the bell's lip — the accent that reads first — and
+    // the sunshade screwed in ahead of it. The shade is the one part of this sight
+    // that is not about what the shooter sees through it, it is about what the sun
+    // does to the glass, and it is the cue that reads at a glance as an optic set up
+    // for one shot at long range.
+    kit.band("longBand", kit.silver, y, winZ + 0.1905, winZ + 0.194, rBell, rBell + 0.002, HOUSING_SIDES, 0.0005);
+    housing("longShadeBore", kit.lining, [[shade, rBell - 0.0005], [LONG_OBJECTIVE_DZ, rBell - 0.0005]], y, TUBE_SIDES);
+    kit.lens("longLens", y, winZ + LONG_OBJECTIVE_DZ + 0.0002, rBell - 0.0004, TUBE_SIDES);
+    kit.groove("longGroove", y, winZ + 0.1495, winZ + 0.1505, rBell - 0.0001, HOUSING_SIDES);
+
+    // Two separate rings, each split across the middle, its cap drawn down by two
+    // screws a side, on a waisted tower and a clamp of its own.
     for (const dz of [-0.045, 0.058] as const) {
       const z = winZ + dz;
-      const rRing = outerAt(dz);
-      const baseTop = longY - rRing - ringWall + 0.0005;
-      b.slab(
-        "longRingBase",
-        METAL,
-        [
-          [z - 0.014, baseBottom],
-          [z + 0.014, baseBottom],
-          [z + 0.0075, baseTop],
-          [z - 0.0075, baseTop],
-        ],
-        0.028,
-        0.002,
-      );
-      b.pin("longRingBolt", METAL, 0.007, 0.036, 0, mount.railTop + 0.006, z);
-      b.shell("longRing", METAL, rRing * 2, ringWall, 0.015, longY, z, TUBE_SIDES);
+      const rTube = reach(body, dz);
+      const rRing = rTube + 0.0036;
+      kit.band("longRing", kit.black, y, z - 0.0075, z + 0.0075, rTube - 0.0006, rRing, HOUSING_SIDES, 0.0008);
+      kit.clamp("longClamp", rail, z - 0.0125, z + 0.0125, 0.0088);
+      kit.cradle("longTower", y, rRing - 0.0006, rail + 0.0088, z - 0.0066, z + 0.0066, { spread: 0.72, waist: 0.0112, foot: 0.0165 });
+      for (const side of [-1, 1] as const) {
+        b.box("longRingLug", kit.black, 0.0062, 0.0086, 0.0142, side * (rRing + 0.0014), y, z);
+        b.box("longRingSplit", kit.lining, 0.0066, 0.0008, 0.0146, side * (rRing + 0.0014), y, z);
+        for (const dv of [-0.0038, 0.0038]) kit.bolt("longRingScrew", "up", side * (rRing + 0.0017), y + 0.0043, z + dv, 0.0021, 0.0014, kit.silver);
+      }
+      kit.bolt("longNut", "left", -0.0203, rail + 0.0016, z, 0.0052, 0.0038);
+      kit.bolt("longClampBolt", "right", 0.0203, rail + 0.0016, z, 0.004, 0.0024);
     }
+
     // Exposed target turrets — tall, slim and silver-capped, which is the one
     // place this differs from the scope in KIND rather than in size. A capped
     // turret is a sight zeroed once and left; these are the marks a shooter
     // dials a drop into between shots, which is exactly the tempo the weapon
-    // this was drawn for is fired at.
+    // this was drawn for is fired at. So the drum is knurled over a smooth skirt
+    // with the scale cut round it.
     const turretZ = winZ + 0.012;
-    const rTurret = outerAt(0.012);
-    b.pin("longElev", black, 0.026, 0.015, 0, longY + rTurret + 0.0075, turretZ, "y");
-    b.pin("longElevCap", silver, 0.022, 0.004, 0, longY + rTurret + 0.017, turretZ, "y");
-    b.pin("longWind", black, 0.026, 0.015, rTurret + 0.0075, longY, turretZ, "x");
-    b.pin("longWindCap", silver, 0.022, 0.004, rTurret + 0.017, longY, turretZ, "x");
-    b.pin("longFocus", black, 0.028, 0.009, -(rTurret + 0.0045), longY, turretZ, "x");
-    b.pin("longFocusCap", silver, 0.014, 0.003, -(rTurret + 0.0105), longY, turretZ, "x");
-    // A throw lever on the magnification ring — the one control on this sight a
-    // shooter reaches for with the weapon still shouldered. Sized OUTWARD from
-    // the ring's own outer radius, exactly as the turrets and the sunshade
-    // are: authored at a fixed x it can hang THROUGH the tube wall and into the
-    // sight picture, a block of metal jutting in from the right.
-    const leverZ = ocularZ + 0.0335;
-    const rLever = rOcular + 0.0045;
-    b.box("longLever", silver, 0.007, 0.012, 0.008, rLever + 0.0035, longY + 0.004, leverZ);
+    const rTurret = r[2] - 0.0002;
+    const drum = (name: string, way: "up" | "right", x: number, v: number): void => {
+      const at = kit.out(`${name}At`, way, x, v, turretZ);
+      b.turned(`${name}Skirt`, kit.black, [[-0.002, 0.0142], [0.002, 0.0142], [0.0026, 0.013], [0.0062, 0.0124], [0.0062, 0.0118]], 24, 0, 0, 0, at);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const tick = b.pivot(`${name}Tick`, 0, 0, 0, 0, at);
+        tick.rotation.z = a;
+        b.box(`${name}Tick`, kit.silver, 0.0006, 0.0004, i % 4 === 0 ? 0.0028 : 0.0016, 0, 0.0128, i % 4 === 0 ? 0.0044 : 0.0038, tick);
+      }
+      b.knurl(`${name}Drum`, kit.black, 26, 0.0126, 0.0117, 0.0062, 0.0152, at);
+      b.turned(`${name}Cap`, kit.silver, [[0.0152, 0.0112], [0.0182, 0.0112], [0.019, 0.0102], [0.019, 0]], 24, 0, 0, 0, at);
+      b.turned(`${name}Socket`, kit.lining, [[0.0192, 0.0032], [0.0192, 0]], HEX_SIDES, 0, 0, 0, at);
+    };
+    drum("longElev", "up", 0, y + rTurret - 0.0006);
+    drum("longWind", "right", rTurret - 0.0006, y);
+    // The parallax knob opposite, broad and low.
+    kit.cap("longFocus", "left", -rTurret + 0.0006, y, turretZ, { r: 0.0138, h: 0.0122, teeth: 24, foot: 0.3, crown: kit.silver, slot: false });
     b.merge("longScope", node);
 
     // The reticle: a fine full crosshair, a floating centre dot, and two
