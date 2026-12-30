@@ -26,7 +26,7 @@
  * first, cover next, roofs last.
  *
  * The COLLIDERS are declared here and are plain masses; the building over them is
- * `millWalls.ts`' and `millMachines.ts`'. The roofs are flat to a round, with the hall's
+ * `boards.ts`' and `millMachines.ts`'. The roofs are flat to a round, with the hall's
  * ridge and skylight, the tram house and the stack boxed on top of them, last. The one light
  * a floor is a pendant lamp; every other lit thing glows and lights nothing.
  */
@@ -39,8 +39,6 @@ import {
   type Hole,
   type Side,
   type Structure,
-  Lay,
-  StoneBatch,
   guardSpec,
   log,
   BASALT,
@@ -54,14 +52,17 @@ import {
 } from "../core";
 import { ballMill, bench, crate, jawCrusher, launder, lineShaft, oreBin, oreCar, rails, sacks, shakingTable, type Stand } from "./millMachines";
 import {
-  type MillBatch,
+  type Boarding,
   type Pane,
+  FALU,
   LINING,
   TRIM,
   bar,
   boarded,
+  boarding,
   corner,
   footing,
+  handOver,
   icicles,
   lettered,
   mullioned,
@@ -70,7 +71,7 @@ import {
   sheeted,
   slidingDoor,
   stack,
-} from "./millWalls";
+} from "./boards";
 
 const W = 36;
 const WALL = 0.4;
@@ -136,7 +137,7 @@ function pierced(b: Build, axis: "x" | "z", fixed: number, from: number, to: num
 
 export function buildOreMill(mats: CelMaterialFactory, _p: BuildParams = {}): Structure {
   const b = new Build(mats, "oreMill");
-  const m: MillBatch = { shell: new Lay(), lay: new Lay(), rooms: new Lay(), glow: new StoneBatch(), rnd: mulberry32(0x5ca2) };
+  const m = boarding(mulberry32(0x5ca2), FALU);
   const sb = m.lay.sb;
   const { dock, tables, hall, crushers, bins } = ORE_MILL_TIERS;
   const tiers = [dock, tables, hall, crushers, bins];
@@ -212,7 +213,7 @@ export function buildOreMill(mats: CelMaterialFactory, _p: BuildParams = {}): St
 
   // --- the machinery, which is the cover -----------------------------------------
 
-  const on = (t: Tier, w: number, h: number, d: number, x: number, z: number, draw: (m: MillBatch, s: Stand) => void): void => {
+  const on = (t: Tier, w: number, h: number, d: number, x: number, z: number, draw: (m: Boarding, s: Stand) => void): void => {
     b.block({ w, h, d, x, y: t.floor + h / 2, z });
     draw(m, { x, z, floor: t.floor, w, h, d });
   };
@@ -375,8 +376,8 @@ export function buildOreMill(mats: CelMaterialFactory, _p: BuildParams = {}): St
     b.block({ w: W + 0.8, h: SLAB, d, x: 0, y: t.roof + SLAB / 2, z });
     m.rooms.sb.box(W + 0.3, SLAB - 0.02, d, 0, t.roof + SLAB / 2 - 0.01, z, LINING);
   }
-  const x0 = -half - 0.6;
-  const x1 = half + 0.6;
+  const x0 = -half - 0.63;
+  const x1 = half + 0.63;
   const eave = 0.7;
   const over = (t: Tier): number => t.roof + SLAB;
   sheeted(m, x0, x1, over(dock) - 0.42, [[dock.z0 - eave, over(dock) + 0.15], [dock.z1 - 0.15, over(dock) + 1.5]]);
@@ -457,9 +458,6 @@ export function buildOreMill(mats: CelMaterialFactory, _p: BuildParams = {}): St
   lamp(30, 1.7, 0, crushers.floor + 5.4, 24.6, crushers.roof);
   lamp(30, 1.7, 0, bins.floor + 4.2, 39, bins.roof);
 
-  m.shell.flush(b);
-  m.glow.flushGlow(b);
-  m.lay.flush(b);
-  m.rooms.flush(b);
+  handOver(m, b);
   return b;
 }

@@ -9,7 +9,7 @@
  * Never: declares a collider.
  */
 import { type V3, log, ALLOY, CONCRETE, DARK_CONCRETE, IRON, PLANK, RUST, SLAG, TEAK, TIMBER } from "../core";
-import { type MillBatch, bar, LINING, TRIM } from "./millWalls";
+import { type Boarding, bar, LINING, TRIM } from "./boards";
 
 const SACK = "#7f7862";
 const PULP = "#4a4d54";
@@ -25,7 +25,7 @@ export interface Stand {
 }
 
 /** Broken ore lying in a box: lumps, in a heap. */
-function heap(m: MillBatch, x: number, y: number, z: number, w: number, d: number, tall: number, n: number): void {
+function heap(m: Boarding, x: number, y: number, z: number, w: number, d: number, tall: number, n: number): void {
   for (let i = 0; i < n; i++) {
     const [u, v] = [m.rnd() * 2 - 1, m.rnd() * 2 - 1];
     const s = 0.22 + m.rnd() * 0.3;
@@ -34,7 +34,7 @@ function heap(m: MillBatch, x: number, y: number, z: number, w: number, d: numbe
 }
 
 /** A timber ore bin: planked, posted at the corners, strapped with iron, a gate in its foot. */
-export function oreBin(m: MillBatch, s: Stand): void {
+export function oreBin(m: Boarding, s: Stand): void {
   const sb = m.lay.sb;
   const n = 12;
   for (let i = 0; i < n; i++) {
@@ -55,7 +55,7 @@ export function oreBin(m: MillBatch, s: Stand): void {
 }
 
 /** A jaw crusher: a timber bed, the iron frame, a flywheel each side, and its hopper over it. */
-export function jawCrusher(m: MillBatch, s: Stand): void {
+export function jawCrusher(m: Boarding, s: Stand): void {
   const sb = m.lay.sb;
   const { x, z, floor: f } = s;
   // The bed, laid crosswise in three courses.
@@ -104,7 +104,7 @@ export function jawCrusher(m: MillBatch, s: Stand): void {
 }
 
 /** A ball mill: a riveted drum on two concrete piers, its girth gear guarded, its feed scoop to the north. */
-export function ballMill(m: MillBatch, s: Stand): void {
+export function ballMill(m: Boarding, s: Stand): void {
   const sb = m.lay.sb;
   const { x, z, floor: f } = s;
   const r = s.w / 2;
@@ -137,7 +137,7 @@ export function ballMill(m: MillBatch, s: Stand): void {
 }
 
 /** A shaking table: a tilted deck of riffles on a boxed frame, with a launder down its low side. */
-export function shakingTable(m: MillBatch, s: Stand): void {
+export function shakingTable(m: Boarding, s: Stand): void {
   const sb = m.lay.sb;
   const { x, z, floor: f } = s;
   sb.box(s.w - 0.24, s.h - 0.26, s.d - 0.24, x, f + (s.h - 0.26) / 2, z, TIMBER);
@@ -158,7 +158,7 @@ export function shakingTable(m: MillBatch, s: Stand): void {
 }
 
 /** Sacks of concentrate, stacked in bond on a pallet. */
-export function sacks(m: MillBatch, s: Stand): void {
+export function sacks(m: Boarding, s: Stand): void {
   const sb = m.lay.sb;
   sb.box(s.w, 0.14, s.d, s.x, s.floor + 0.07, s.z, PLANK);
   const rows = Math.round((s.h - 0.14) / 0.28);
@@ -183,7 +183,7 @@ export function sacks(m: MillBatch, s: Stand): void {
 }
 
 /** A tub on a short bogie, heaped, standing on the dock's rails. */
-export function oreCar(m: MillBatch, s: Stand): void {
+export function oreCar(m: Boarding, s: Stand): void {
   const sb = m.lay.sb;
   const { x, z, floor: f } = s;
   const top = f + s.h;
@@ -204,7 +204,7 @@ export function oreCar(m: MillBatch, s: Stand): void {
 }
 
 /** Spare liners in a crate, or a fitter's bench: the low cover round the flag. */
-export function crate(m: MillBatch, s: Stand): void {
+export function crate(m: Boarding, s: Stand): void {
   const sb = m.lay.sb;
   sb.box(s.w - 0.1, s.h - 0.04, s.d - 0.1, s.x, s.floor + s.h / 2, s.z, TIMBER);
   const n = 5;
@@ -215,7 +215,7 @@ export function crate(m: MillBatch, s: Stand): void {
   }
 }
 
-export function bench(m: MillBatch, s: Stand): void {
+export function bench(m: Boarding, s: Stand): void {
   const sb = m.lay.sb;
   sb.box(s.w - 0.16, s.h - 0.1, s.d - 0.16, s.x, s.floor + (s.h - 0.1) / 2, s.z, TIMBER);
   for (let i = 0; i < 5; i++) for (const e of [-1, 1]) {
@@ -230,7 +230,7 @@ export function bench(m: MillBatch, s: Stand): void {
 }
 
 /** A shaft along X hung from the roof, its pulleys, and a belt from each down to `to`. */
-export function lineShaft(m: MillBatch, x0: number, x1: number, y: number, z: number, roof: number, drops: readonly { x: number; r: number; to: V3 }[]): void {
+export function lineShaft(m: Boarding, x0: number, x1: number, y: number, z: number, roof: number, drops: readonly { x: number; r: number; to: V3 }[]): void {
   const iron = m.lay.m(IRON);
   log(iron, [x0, y, z], [x1, y, z], 0.07, 8);
   const n = Math.round((x1 - x0) / 4.5);
@@ -246,7 +246,7 @@ export function lineShaft(m: MillBatch, x0: number, x1: number, y: number, z: nu
 }
 
 /** A plank trough from `a` to `c`, wet with what it carries. */
-export function launder(m: MillBatch, a: V3, c: V3, w: number): void {
+export function launder(m: Boarding, a: V3, c: V3, w: number): void {
   const up = (p: V3, h: number, off = 0): V3 => [p[0] + off, p[1] + h, p[2]];
   const flat = Math.abs(c[0] - a[0]) > Math.abs(c[2] - a[2]);
   bar(m, a, c, w, LINING, 0.07);
@@ -259,7 +259,7 @@ export function launder(m: MillBatch, a: V3, c: V3, w: number): void {
 }
 
 /** The dock's rails, let into its boards so nothing trips on them. */
-export function rails(m: MillBatch, x0: number, x1: number, z: number, floor: number): void {
+export function rails(m: Boarding, x0: number, x1: number, z: number, floor: number): void {
   for (const e of [-1, 1]) m.lay.sb.box(x1 - x0, 0.05, 0.08, (x0 + x1) / 2, floor + 0.025, z + e * 0.58, ALLOY);
   const n = Math.round((x1 - x0) / 0.9);
   for (let i = 0; i <= n; i++) m.lay.sb.box(0.2, 0.024, 1.7, x0 + ((x1 - x0) * i) / n, floor + 0.012, z, DARK_CONCRETE);

@@ -96,7 +96,7 @@ import {
   buildToro,
   buildTorii,
 } from "./kit/japan";
-import { buildOreMill, buildTerraceWall } from "./kit/mining";
+import { buildBarrack, buildMinerHouse, buildOreMill, buildTerraceWall } from "./kit/mining";
 import {
   buildSilo,
   buildWell,
@@ -225,6 +225,8 @@ export const BUILDERS = {
   // The mining town — see kit/mining/index.ts, whose header owns why a building
   // that climbs a hill does it in tiers.
   oreMill: buildOreMill,
+  minerHouse: buildMinerHouse,
+  barrack: buildBarrack,
   terraceWall: buildTerraceWall,
 } as const;
 
@@ -367,7 +369,11 @@ export type BuilderKind = keyof typeof BUILDERS;
  * it stands, and beds a unit standing over a dip on a pad carried down to
  * the ground. The courtyard house seeds its door, its windows' joinery, its
  * scars and pocks, what stands on its roofline and which way its dish looks
- * off where it stands, and carries its plinth's face down to the ground.
+ * off where it stands, and carries its plinth's face down to the ground. The
+ * miner's house seeds its paint, the side its porch is on, which windows are
+ * lit, its snow and what is stood against it off where it stands, and carries
+ * its foot, its porch's and its drifts down to the ground. The barrack seeds
+ * its sashes, its ice and its snow, and carries its foot and its drifts down.
  */
 export const CONFORMS_TO_TERRAIN: ReadonlySet<BuilderKind> = new Set([
   "road",
@@ -412,6 +418,8 @@ export const CONFORMS_TO_TERRAIN: ReadonlySet<BuilderKind> = new Set([
   "crane",
   "careenedHull",
   "graves",
+  "minerHouse",
+  "barrack",
   "tent",
   "caravanserai",
   "shellBlock",

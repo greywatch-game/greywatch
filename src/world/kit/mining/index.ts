@@ -7,5 +7,7 @@
  * height (`ConquestSystem.pointAt`) and a floor over another floor would hold
  * the flag from out of sight.
  */
+export { buildBarrack } from "./barrack";
+export { buildMinerHouse } from "./minerHouse";
 export { buildOreMill } from "./oreMill";
 export { buildTerraceWall } from "./terraceWall";

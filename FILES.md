@@ -2118,9 +2118,12 @@ src/
                         #   course), jetty, boardwalk, stairs
     kit/mining/         #   the mining-town set: oreMill.ts, a mill stepping
                         #   down a hill in five tiers with a flag's hall in it
-                        #   (its plan and colliders), drawn by millWalls.ts (the
-                        #   shell: boards, windows, doors, roofs, rails) and
+                        #   (its plan and colliders), drawn in boards.ts (a
+                        #   painted timber building's words: boards, windows,
+                        #   doors, roofs and their snow, rails) and
                         #   millMachines.ts (bins, crushers, ball mills, tables);
+                        #   minerHouse.ts, a solid company house with a porch;
+                        #   barrack.ts, a mess room under a bunk room, enterable;
                         #   terraceWall.ts, the retaining wall over a step the
                         #   floor makes
     kit/harbour/        #   the volcanic-coast set, and the only one in the kit

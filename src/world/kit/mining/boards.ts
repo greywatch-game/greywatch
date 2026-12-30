@@ -1,14 +1,17 @@
 /**
- * kit/mining/millWalls.ts — The mill's shell, drawn: board-and-batten walls with their
- * studs inside, the many-paned windows, the doors and their canopies, the roofs, the
- * floors' edges and the rails. Used by `oreMill.ts` alone, which owns every size.
+ * kit/mining/boards.ts — A painted timber building, drawn: board-and-batten walls with
+ * their studs inside, windows of small panes, doors and their canopies, roofs and the snow
+ * on them, foundations and rails. The mill, the miners' houses and the barracks are all
+ * laid in these words; each owns its own sizes.
  * Part of the mining set: follows the contract in kit/core.ts.
  * Invariants: all VISUAL; whatever is on a wall is bedded on its face, and whatever
- * crosses a room is 2.4 m or more over its floor. A window drawn here is BLIND: the wall
- * behind it is whole, so its panes are lit or dark and nothing is seen through them.
- * Never: declares a collider (`oreMill.ts` does); draws from anything but the seed handed in.
+ * crosses a room is 2.4 m or more over its floor. A `mullioned` window is BLIND: the wall
+ * behind it is whole, so its panes are lit or dark and nothing is seen through them. An
+ * `openWindow` is a hole its builder has left in the colliders too.
+ * Never: declares a collider; draws from anything but the seed handed in.
  */
 import {
+  type Build,
   type Hole,
   type Side,
   type V3,
@@ -21,6 +24,7 @@ import {
   ALLOY,
   BASALT,
   BASALT_PALE,
+  BRICK,
   CASEMENT,
   IRON,
   PLANK,
@@ -29,7 +33,7 @@ import {
   TIMBER,
 } from "../core";
 
-/** The red the whole building is painted, and the white its trim is. */
+/** The red a mine paints everything, and the white its trim is. */
 export const FALU = "#6e2f28";
 export const TRIM = "#8c9192";
 /** Bare boards inside, never painted and never rained on. */
@@ -38,6 +42,8 @@ export const LINING = "#6a583d";
 const DIM = "#6b4a22";
 const LIT = "#8f5c26";
 const ICE = "#9fb6c4";
+/** Snow lying deep enough to have a side, which nothing but its own colour makes white. */
+export const SNOW = "#a9b9c6";
 
 /** Half a wall's thickness: its two leaves are this each. */
 export const LEAF = 0.2;
@@ -49,17 +55,31 @@ const hideFront = (s: Side): number => hideBack(s === "-z" ? "+z" : s === "+z" ?
 const endsAlong = (side: Side): number => (runsAlongX(side) ? 0b11 : 0b110000);
 
 /**
- * What the mill is laid into, in the order it is handed over and so drawn: the outside, then
+ * What a building is laid into, in the order it is handed over and so drawn: the outside, then
  * what stands in the rooms, then the rooms themselves. From outside the shell is what hides
  * everything, and from inside a machine hides a wall: laid the other way, every hidden room
  * is shaded and then covered.
  */
-export interface MillBatch {
+export interface Boarding {
   shell: Lay;
   lay: Lay;
   rooms: Lay;
   glow: StoneBatch;
   rnd: () => number;
+  /** The colour its boards are painted. */
+  paint: string;
+}
+
+export function boarding(rnd: () => number, paint: string): Boarding {
+  return { shell: new Lay(), lay: new Lay(), rooms: new Lay(), glow: new StoneBatch(), rnd, paint };
+}
+
+/** Hands it all over, in the order it is to be drawn. */
+export function handOver(m: Boarding, b: Build): void {
+  m.shell.flush(b);
+  m.glow.flushGlow(b);
+  m.lay.flush(b);
+  m.rooms.flush(b);
 }
 
 export interface Pane {
@@ -71,9 +91,12 @@ export interface Pane {
 
 const wide = (p: Pane, by: number): Hole => ({ u0: p.u - p.w / 2 - by, u1: p.u + p.w / 2 + by, y0: p.y - p.h / 2 - by, y1: p.y + p.h / 2 + by });
 
-/** One stretch of wall, `y0` to `y1`, less its openings: two leaves, battens outside, studs and girts inside. */
+/**
+ * One stretch of wall, `y0` to `y1`, less its openings: two leaves, battens outside, studs and
+ * girts inside. `studs` off is a wall with nothing behind it to be in, which is the outer leaf alone.
+ */
 export function boarded(
-  m: MillBatch,
+  m: Boarding,
   side: Side,
   plane: number,
   from: number,
@@ -88,8 +111,8 @@ export function boarded(
   const leaf = (u0: number, u1: number, v0: number, v1: number): void => {
     if (u1 - u0 < 0.02 || v1 - v0 < 0.02) return;
     const [u, v] = [(u0 + u1) / 2, (v0 + v1) / 2];
-    m.shell.sb.onFace(side, plane, u, v, u1 - u0, v1 - v0, LEAF, LEAF / 2, FALU, 0, 0, hideBack(side));
-    m.rooms.sb.onFace(side, plane, u, v, u1 - u0, v1 - v0, LEAF, -LEAF / 2, LINING, 0, 0, hideFront(side));
+    m.shell.sb.onFace(side, plane, u, v, u1 - u0, v1 - v0, LEAF, LEAF / 2, m.paint, 0, 0, studs ? hideBack(side) : 0);
+    if (studs) m.rooms.sb.onFace(side, plane, u, v, u1 - u0, v1 - v0, LEAF, -LEAF / 2, LINING, 0, 0, hideFront(side));
   };
   let at = from;
   for (const h of [...openings].sort((p, q) => p.u0 - q.u0)) {
@@ -106,7 +129,7 @@ export function boarded(
   const n = Math.round((to - from) / 0.46);
   for (let i = 1; i < n; i++) {
     const u = from + ((to - from) * i) / n;
-    for (const [a, c] of clear(u, 0.04)) if (c - a > 0.05) m.shell.sb.onFace(side, plane, u, (a + c) / 2, 0.07, c - a, 0.045, LEAF + 0.0225, FALU, 0, 0, hideBack(side) | ENDS_UP);
+    for (const [a, c] of clear(u, 0.04)) if (c - a > 0.05) m.shell.sb.onFace(side, plane, u, (a + c) / 2, 0.07, c - a, 0.045, LEAF + 0.0225, m.paint, 0, 0, hideBack(side) | ENDS_UP);
   }
   if (!studs) return;
   const inside: Side = side === "-z" ? "+z" : side === "+z" ? "-z" : side === "-x" ? "+x" : "-x";
@@ -122,7 +145,7 @@ export function boarded(
 }
 
 /** Four boards round an opening, proud of the battens. */
-function frame(m: MillBatch, side: Side, plane: number, h: Hole, w: number, color: string, sill = true): void {
+export function frame(m: Boarding, side: Side, plane: number, h: Hole, w: number, color: string, sill = true): void {
   const sb = m.shell.sb;
   const [u, v] = [(h.u0 + h.u1) / 2, (h.y0 + h.y1) / 2];
   const o = LEAF + 0.04;
@@ -133,7 +156,7 @@ function frame(m: MillBatch, side: Side, plane: number, h: Hole, w: number, colo
 }
 
 /** A mill window with a wall behind it: panes, bars and a frame outside, and its dark back inside. */
-export function mullioned(m: MillBatch, side: Side, plane: number, p: Pane, inside = true): void {
+export function mullioned(m: Boarding, side: Side, plane: number, p: Pane, inside = true): void {
   const sb = m.shell.sb;
   const back = hideBack(side);
   const nx = Math.max(2, Math.round(p.w / 0.42));
@@ -142,17 +165,17 @@ export function mullioned(m: MillBatch, side: Side, plane: number, p: Pane, insi
   // Ranks of panes, so one sash is lit and the next is not, and a broken one is dark.
   const dw = p.w / nx;
   const room = bright < 0.34 ? null : bright < 0.8 ? DIM : LIT;
-  if (room) m.glow.onFace(side, plane, p.u, p.y, p.w, p.h, 0.02, LEAF + 0.01, room, 0, 0, back | ENDS_UP | endsAlong(side));
-  else sb.onFace(side, plane, p.u, p.y, p.w, p.h, 0.02, LEAF + 0.01, CASEMENT, 0, 0, back | ENDS_UP | endsAlong(side));
+  if (room) m.glow.onFace(side, plane, p.u, p.y, p.w, p.h, 0.04, LEAF + 0.02, room, 0, 0, back | ENDS_UP | endsAlong(side));
+  else sb.onFace(side, plane, p.u, p.y, p.w, p.h, 0.04, LEAF + 0.02, CASEMENT, 0, 0, back | ENDS_UP | endsAlong(side));
   if (room) {
     for (let i = 0; i < nx; i++) {
       if (m.rnd() > 0.2) continue;
       const j = Math.floor(m.rnd() * ny);
-      sb.onFace(side, plane, p.u - p.w / 2 + dw * (i + 0.5), p.y - p.h / 2 + (p.h / ny) * (j + 0.5), dw, p.h / ny, 0.012, LEAF + 0.026, CASEMENT, 0, 0, back | (ENDS_UP | endsAlong(side)));
+      sb.onFace(side, plane, p.u - p.w / 2 + dw * (i + 0.5), p.y - p.h / 2 + (p.h / ny) * (j + 0.5), dw, p.h / ny, 0.012, LEAF + 0.046, CASEMENT, 0, 0, back | (ENDS_UP | endsAlong(side)));
     }
   }
-  for (let i = 1; i < nx; i++) sb.onFace(side, plane, p.u - p.w / 2 + dw * i, p.y, 0.035, p.h, 0.03, LEAF + 0.045, TRIM, 0, 0, back | ENDS_UP);
-  for (let j = 1; j < ny; j++) sb.onFace(side, plane, p.u, p.y - p.h / 2 + (p.h / ny) * j, p.w, j * 2 === ny ? 0.07 : 0.035, 0.034, LEAF + 0.049, TRIM, 0, 0, back | endsAlong(side));
+  for (let i = 1; i < nx; i++) sb.onFace(side, plane, p.u - p.w / 2 + dw * i, p.y, 0.035, p.h, 0.03, LEAF + 0.06, TRIM, 0, 0, back | ENDS_UP);
+  for (let j = 1; j < ny; j++) sb.onFace(side, plane, p.u, p.y - p.h / 2 + (p.h / ny) * j, p.w, j * 2 === ny ? 0.07 : 0.035, 0.034, LEAF + 0.064, TRIM, 0, 0, back | endsAlong(side));
   frame(m, side, plane, wide(p, 0), 0.14, TRIM);
   if (!inside) return;
   const inner: Side = side === "-z" ? "+z" : side === "+z" ? "-z" : side === "-x" ? "+x" : "-x";
@@ -167,7 +190,7 @@ export function mullioned(m: MillBatch, side: Side, plane: number, p: Pane, insi
 }
 
 /** A window that is a real hole: its frame, and what is left of the sash round the edge of it. */
-export function openWindow(m: MillBatch, side: Side, plane: number, h: Hole): void {
+export function openWindow(m: Boarding, side: Side, plane: number, h: Hole): void {
   frame(m, side, plane, h, 0.16, TRIM);
   const sb = m.shell.sb;
   const n = Math.round((h.u1 - h.u0) / 0.5);
@@ -182,7 +205,7 @@ export function openWindow(m: MillBatch, side: Side, plane: number, h: Hole): vo
 }
 
 /** A door: its frame, the leaf run back along its rail to `slide`, a canopy to carry the snow, and a lamp. */
-export function slidingDoor(m: MillBatch, side: Side, plane: number, h: Hole, slide: -1 | 1): void {
+export function slidingDoor(m: Boarding, side: Side, plane: number, h: Hole, slide: -1 | 1): void {
   const sb = m.shell.sb;
   const back = hideBack(side);
   const w = h.u1 - h.u0;
@@ -191,7 +214,7 @@ export function slidingDoor(m: MillBatch, side: Side, plane: number, h: Hole, sl
   frame(m, side, plane, h, 0.2, TRIM, false);
   const leafU = u + slide * (w + 0.3);
   const y = h.y0 + tall / 2 + 0.06;
-  sb.onFace(side, plane, leafU, y, w, tall, 0.07, LEAF + 0.13, FALU);
+  sb.onFace(side, plane, leafU, y, w, tall, 0.07, LEAF + 0.13, m.paint);
   for (const s of [-1, 1]) {
     sb.onFace(side, plane, leafU + (s * (w - 0.18)) / 2, y, 0.18, tall, 0.03, LEAF + 0.18, TRIM, 0, 0, back);
     sb.onFace(side, plane, leafU, y + (s * (tall - 0.18)) / 2, w - 0.36, 0.18, 0.03, LEAF + 0.18, TRIM, 0, 0, back);
@@ -224,14 +247,14 @@ export function slidingDoor(m: MillBatch, side: Side, plane: number, h: Hole, sl
 }
 
 /** A square member from `a` to `c`. */
-export function bar(m: MillBatch, a: V3, c: V3, thick: number, color: string, deep = thick): void {
+export function bar(m: Boarding, a: V3, c: V3, thick: number, color: string, deep = thick): void {
   const [dx, dy, dz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   const len = Math.hypot(dx, dy, dz);
   m.lay.sb.box(thick, deep, len, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2, color, { x: -Math.asin(dy / len), y: Math.atan2(dx, dz) });
 }
 
 /** Ice along an eave, hanging from `y`: longer in some stretches, and none in others. */
-export function icicles(m: MillBatch, side: Side, plane: number, from: number, to: number, y: number, most: number): void {
+export function icicles(m: Boarding, side: Side, plane: number, from: number, to: number, y: number, most: number): void {
   const o = outward(side);
   const phase = m.rnd() * 9;
   for (let u = from + 0.1; u < to; u += 0.17 + m.rnd() * 0.3) {
@@ -249,45 +272,140 @@ export function icicles(m: MillBatch, side: Side, plane: number, from: number, t
   }
 }
 
+/** A place in a roof's own frame, along its ridge and across it, as a point: `ridge` is the axis it runs along. */
+const roofed = (ridge: "x" | "z", along: number, y: number, across: number): V3 => (ridge === "x" ? [along, y, across] : [across, y, along]);
+
 /**
- * A roof drawn over a flat one: `line` is its top, as [z, y] from south to north, laid with
- * sheets along X between `x0` and `x1` and closed at both ends in the wall's red. It stands
- * on `base`, which is the collider's own top.
+ * A roof drawn over a flat one: `line` is its top, as [across, y] from one eave to the other,
+ * laid with sheets along its ridge from `u0` to `u1` and closed at both ends in the walls'
+ * paint. It stands on `base`, which is the collider's own top.
  */
-export function sheeted(m: MillBatch, x0: number, x1: number, base: number, line: readonly (readonly [number, number])[]): void {
-  const red = m.shell.m(FALU);
+export function sheeted(m: Boarding, u0: number, u1: number, base: number, line: readonly (readonly [number, number])[], ridge: "x" | "z" = "x"): void {
+  const paint = m.shell.m(m.paint);
   const T = 0.12;
+  const at = (along: number, y: number, across: number): V3 => roofed(ridge, along, y, across);
   for (const s of [-1, 1]) {
-    const x = s < 0 ? x0 + 0.35 : x1 - 0.35;
+    const x = s < 0 ? u0 + 0.35 : u1 - 0.35;
     for (let i = 0; i + 1 < line.length; i++) {
       const [[za, ya], [zb, yb]] = [line[i], line[i + 1]];
-      red.quad([x, base - 0.02, za], [x, base - 0.02, zb], [x, yb - 0.02, zb], [x, ya - 0.02, za], [s, 0, 0]);
+      paint.quad(at(x, base - 0.02, za), at(x, base - 0.02, zb), at(x, yb - 0.02, zb), at(x, ya - 0.02, za), at(s, 0, 0));
     }
   }
   const first = line[0];
   const last = line[line.length - 1];
-  for (const [p, out] of [[first, -1], [last, 1]] as const) red.quad([x0 + 0.35, base - 0.02, p[0] - out * 0.3], [x1 - 0.35, base - 0.02, p[0] - out * 0.3], [x1 - 0.35, p[1], p[0] - out * 0.3], [x0 + 0.35, p[1], p[0] - out * 0.3], [0, 0, out]);
+  for (const [p, out] of [[first, -1], [last, 1]] as const) {
+    const z = p[0] - out * 0.3;
+    paint.quad(at(u0 + 0.35, base - 0.02, z), at(u1 - 0.35, base - 0.02, z), at(u1 - 0.35, p[1], z), at(u0 + 0.35, p[1], z), at(0, 0, out));
+  }
+  const laid = (b: StoneBatch, along: number, thick: number, run: number, u: number, y: number, v: number, color: string, pitch: number, hide: number): void => {
+    if (ridge === "x") b.box(along, thick, run, u, y, v, color, { x: -pitch }, hide);
+    else b.box(run, thick, along, v, y, u, color, { z: pitch }, hide);
+  };
+  const farEnd = ridge === "x" ? 1 << 5 : 1 << 1;
   for (let i = 0; i + 1 < line.length; i++) {
     const [[za, ya], [zb, yb]] = [line[i], line[i + 1]];
     const len = Math.hypot(zb - za, yb - ya);
-    const rot = { x: -Math.asin((yb - ya) / len) };
-    const mid = [(ya + yb) / 2, (za + zb) / 2] as const;
-    m.shell.sb.box(x1 - x0, T, len, (x0 + x1) / 2, mid[0] - T / 2, mid[1], ALLOY, rot, 1 << 3);
-    m.rooms.sb.box(x1 - x0 - 0.02, 0.02, len, (x0 + x1) / 2, mid[0] - T, mid[1], LINING, rot, 1 << 2);
-    const n = Math.round((x1 - x0) / 0.95);
-    for (let k = 0; k <= n; k++) m.shell.sb.box(0.06, 0.07, len, x0 + 0.03 + ((x1 - x0 - 0.06) * k) / n, mid[0] + 0.03, mid[1], ALLOY, rot, (1 << 3) | (1 << 5));
-    // The bargeboards at each end, which are the wall's trim.
-    for (const x of [x0 - 0.02, x1 + 0.02]) m.shell.sb.box(0.06, 0.3, len + 0.02, x, mid[0] - 0.14, mid[1], TRIM, rot);
+    const pitch = Math.asin((yb - ya) / len);
+    const [y, z] = [(ya + yb) / 2, (za + zb) / 2];
+    laid(m.shell.sb, u1 - u0, T, len, (u0 + u1) / 2, y - T / 2, z, ALLOY, pitch, 1 << 3);
+    laid(m.rooms.sb, u1 - u0 - 0.02, 0.02, len, (u0 + u1) / 2, y - T, z, LINING, pitch, 1 << 2);
+    const n = Math.round((u1 - u0) / 0.95);
+    for (let k = 0; k <= n; k++) laid(m.shell.sb, 0.06, 0.07, len, u0 + 0.03 + ((u1 - u0 - 0.06) * k) / n, y + 0.03, z, ALLOY, pitch, (1 << 3) | farEnd);
+    // The bargeboards at each end, which are the walls' trim.
+    for (const x of [u0 - 0.02, u1 + 0.02]) laid(m.shell.sb, 0.06, 0.3, len + 0.02, x, y - 0.14, z, TRIM, pitch, 0);
   }
 }
 
+/**
+ * Snow lying on a slope from `eave` up to `ridgeAt`, each [across, y]: a coat a hand or two
+ * thick, thinner here and there, hanging past the eave by more in some places than others.
+ * `u0` to `u1` is how far along the ridge it lies.
+ */
+export function snowed(m: Boarding, u0: number, u1: number, eave: readonly [number, number], ridgeAt: readonly [number, number], ridge: "x" | "z", deep = 0.26): void {
+  const snow = m.shell.m(SNOW);
+  const n = Math.max(3, Math.round((u1 - u0) / 0.8));
+  const out = Math.sign(eave[0] - ridgeAt[0]);
+  const at = (along: number, y: number, across: number): V3 => roofed(ridge, along, y, across);
+  const phase = m.rnd() * 9;
+  const slope = (ridgeAt[1] - eave[1]) / Math.abs(ridgeAt[0] - eave[0]);
+  const cut = Array.from({ length: n + 1 }, (_, i) => {
+    const u = u0 + ((u1 - u0) * i) / n;
+    const wave = 0.5 + 0.5 * Math.sin(u * 1.7 + phase);
+    const end = i === 0 || i === n;
+    const thick = deep * (end ? 0.5 : 0.75 + 0.35 * wave) + 0.02;
+    const over = end ? 0 : 0.03 + 0.15 * wave + 0.06 * m.rnd();
+    const lip = eave[0] + out * over;
+    const base = eave[1] - over * slope;
+    return {
+      under: at(u, base - 0.03, lip),
+      brow: at(u, base + thick * 0.55, lip + out * 0.03),
+      top: at(u, eave[1] + thick + 0.24 * slope, eave[0] - out * 0.24),
+      crest: at(u, ridgeAt[1] + thick * 0.9, ridgeAt[0]),
+      foot: at(u, ridgeAt[1] - 0.1, ridgeAt[0]),
+    };
+  });
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [cut[i], cut[i + 1]];
+    snow.quad(a.under, b.under, b.brow, a.brow, at(0, 0.1, out));
+    snow.quad(a.brow, b.brow, b.top, a.top, at(0, 1, out * 0.6));
+    snow.quad(a.top, b.top, b.crest, a.crest, at(0, 1, out * 0.3));
+    snow.quad(a.under, b.under, b.foot, a.foot, at(0, -1, 0));
+  }
+  for (const [c, s] of [[cut[0], -1], [cut[n], 1]] as const) {
+    snow.quad(c.under, c.brow, c.top, c.foot, at(s, 0, 0));
+    snow.tri(c.top, c.crest, c.foot, at(s, 0, 0));
+  }
+}
+
+/** Snow drifted against a wall, low enough to walk through: from `from` to `to` along it, `y` the ground at a place. */
+export function drift(m: Boarding, side: Side, plane: number, from: number, to: number, y: (u: number) => number, deep = 0.7): void {
+  const snow = m.shell.m(SNOW);
+  const n = Math.max(3, Math.round((to - from) / 0.9));
+  const o = outward(side);
+  const phase = m.rnd() * 9;
+  const at = (u: number, v: number, out: number): V3 => (runsAlongX(side) ? [u, v, (plane + out) * o] : [(plane + out) * o, v, u]);
+  const rows = Array.from({ length: n + 1 }, (_, i) => {
+    const u = from + ((to - from) * i) / n;
+    const k = Math.sin((i / n) * Math.PI) ** 0.5 * (0.55 + 0.45 * Math.sin(u * 1.3 + phase));
+    return { u, tall: 0.3 * k, reach: deep * (0.35 + 0.65 * k), g: y(u) };
+  });
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [rows[i], rows[i + 1]];
+    const mid = (r: (typeof rows)[number]): V3 => at(r.u, r.g + r.tall * 0.45, r.reach * 0.45);
+    snow.quad(at(a.u, a.g + a.tall, 0), at(b.u, b.g + b.tall, 0), mid(b), mid(a), [0, 1, 0]);
+    snow.quad(mid(a), mid(b), at(b.u, b.g - 0.05, b.reach), at(a.u, a.g - 0.05, a.reach), [0, 1, 0]);
+  }
+}
+
+/** A door of boards in a wall that is whole behind it: shut, with its frame, its hinges and its latch. */
+export function shutDoor(m: Boarding, side: Side, plane: number, u: number, y0: number, w: number, tall: number, color: string): void {
+  const sb = m.shell.sb;
+  const back = hideBack(side);
+  const n = 5;
+  for (let i = 0; i < n; i++) sb.onFace(side, plane, u - w / 2 + (w * (i + 0.5)) / n, y0 + tall / 2, w / n - 0.015, tall, 0.05, LEAF + 0.025, color, 0, 0, back);
+  for (const y of [0.35, tall - 0.35]) sb.onFace(side, plane, u, y0 + y, w - 0.08, 0.13, 0.03, LEAF + 0.065, TIMBER, 0, 0, back);
+  sb.onFace(side, plane, u + w * 0.38, y0 + tall * 0.47, 0.06, 0.2, 0.06, LEAF + 0.08, IRON, 0, 0, back);
+  frame(m, side, plane, { u0: u - w / 2, u1: u + w / 2, y0, y1: y0 + tall }, 0.13, TRIM, false);
+}
+
+/** A brick stack with a snowed cap, from `y0` to `y1`. */
+export function chimney(m: Boarding, x: number, z: number, y0: number, y1: number, w = 0.62): void {
+  const sb = m.shell.sb;
+  sb.box(w, y1 - y0, w, x, (y0 + y1) / 2, z, BRICK);
+  sb.box(w + 0.12, 0.12, w + 0.12, x, y1 - 0.2, z, BRICK);
+  sb.box(w + 0.2, 0.08, w + 0.2, x, y1 + 0.02, z, BASALT_PALE);
+  for (const s of [-1, 1]) sb.box(0.08, 0.26, w * 0.7, x + s * w * 0.32, y1 + 0.18, z, IRON);
+  sb.box(w + 0.1, 0.05, w + 0.1, x, y1 + 0.33, z, IRON);
+  sb.box(w - 0.04, 0.12, w - 0.04, x, y1 + 0.41, z, SNOW);
+}
+
 /** A corner board, both faces of it. */
-export function corner(m: MillBatch, x: number, z: number, y0: number, y1: number): void {
+export function corner(m: Boarding, x: number, z: number, y0: number, y1: number): void {
   m.shell.sb.box(0.5, y1 - y0, 0.5, x - Math.sign(x) * 0.0, (y0 + y1) / 2, z, TRIM);
 }
 
 /** The foundation under a side wall: squared stone with piers against it, and a board over the joint. */
-export function footing(m: MillBatch, s: number, half: number, z0: number, z1: number, floor: number, deep: number): void {
+export function footing(m: Boarding, s: number, half: number, z0: number, z1: number, floor: number, deep: number): void {
   const side: Side = s > 0 ? "+x" : "-x";
   const sb = m.shell.sb;
   sb.onFace(side, half, (z0 + z1) / 2, floor - 0.06, z1 - z0, 0.26, 0.09, LEAF + 0.045, TRIM);
@@ -301,7 +419,7 @@ export function footing(m: MillBatch, s: number, half: number, z0: number, z1: n
 }
 
 /** A boarded rail over a guard's own box: `a` to `c` along it at height `y`, `alongX` or not. */
-export function railed(m: MillBatch, alongX: boolean, fixed: number, from: number, to: number, y: number, tall: number): void {
+export function railed(m: Boarding, alongX: boolean, fixed: number, from: number, to: number, y: number, tall: number): void {
   const sb = m.lay.sb;
   const len = to - from;
   const mid = (from + to) / 2;
@@ -319,7 +437,7 @@ export function railed(m: MillBatch, alongX: boolean, fixed: number, from: numbe
 }
 
 /** Words in painted boards on a face, `tall` high, centred on `u`. */
-export function lettered(m: MillBatch, side: Side, plane: number, u: number, y: number, tall: number, words: string): void {
+export function lettered(m: Boarding, side: Side, plane: number, u: number, y: number, tall: number, words: string): void {
   const k = tall / 5;
   const step = k * 4;
   const flip = side === "+z" || side === "-x" ? -1 : 1;
@@ -331,7 +449,7 @@ export function lettered(m: MillBatch, side: Side, plane: number, u: number, y: 
 }
 
 /** An iron stack on a roof, guyed. */
-export function stack(m: MillBatch, x: number, z: number, y0: number, y1: number, r: number): void {
+export function stack(m: Boarding, x: number, z: number, y0: number, y1: number, r: number): void {
   const iron = m.shell.m(RUST);
   const n = 10;
   const ring = (rr: number, y: number, k: number): V3 => [x + Math.sin((k / n) * Math.PI * 2) * rr, y, z + Math.cos((k / n) * Math.PI * 2) * rr];

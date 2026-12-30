@@ -318,28 +318,34 @@ for (const s of [-1, 1]) {
 // --- the town ----------------------------------------------------------------------
 
 section(placements, "The houses, a row to a terrace");
+// The barracks first, the size of three houses each: one low and one high a side, their long
+// walls along the terrace, so a floor of windows looks down the hill over the street below.
+for (const [x, z] of [[-102, 4], [102, 4], [-94, 79], [101, 78]]) must("barrack", x, z, FACES.east, undefined, { flat: 0.6 });
 /** Plots along a line of constant z, each house facing `turn`; the checks thin them. */
-function row(x0, x1, z, turn) {
-  for (let x = x0; x <= x1; x += 10.5) {
-    const params = { width: 6.5, depth: pick([6, 6.5]) };
-    place(pick(["townhouse", "cottage", "netLoft"]), Number((x + rand(-0.6, 0.6)).toFixed(1)), z, turn, params);
+function row(x0, x1, z, turn, kind = "minerHouse") {
+  for (let x = x0; x <= x1; x += 11.2) {
+    const params = kind === "netLoft" ? { width: 6.5, depth: pick([6, 6.5]) } : { width: pick([6.5, 7]), depth: 6 };
+    place(kind, Number((x + rand(-0.6, 0.6)).toFixed(1)), z, turn, params);
   }
 }
-row(-68, -22, -56.5, FACES.north);
-row(24, 68, -56.5, FACES.north);
+row(-68, -22, -57, FACES.north);
+row(27, 54, -57, FACES.north);
 row(-68, -40, -39, FACES.south);
 row(40, 68, -39, FACES.south);
-row(-52, -22, -82.5, FACES.south);
-row(24, 50, -82.5, FACES.south);
+row(-52, -22, -82.5, FACES.south, "netLoft");
+row(24, 50, -82.5, FACES.south, "netLoft");
 row(-112, -62, 4, FACES.south);
 row(64, 112, 4, FACES.south);
-row(-62, -36, 43, FACES.south);
+row(-60, -36, 45, FACES.south);
 // Two rows on a lane between them: the south one would open onto its parapet.
-row(66, 112, 37.5, FACES.north);
-row(66, 112, 52.5, FACES.south);
+row(66, 112, 37.35, FACES.north);
+row(66, 112, 53.2, FACES.south);
 row(-160, -62, 79, FACES.south);
 row(70, 108, 77, FACES.south);
-row(-120, 40, 100, FACES.south);
+// The top row, in three lengths so it is a street up there and not a rank.
+row(-120, -66, 101.6, FACES.south);
+row(-48, -14, 104, FACES.south);
+row(6, 42, 101.6, FACES.south);
 
 section(placements, "Cover on the ice");
 for (let k = 0; k < 14; k++) {
@@ -462,7 +468,7 @@ import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef 
  *
  * Both homes stand on the one terrace, so neither side climbs further than the
  * other, and each has one flag below it and one above. **A ROUGH**: the
- * buildings are other maps' standing in, there are no vehicles and
+ * church and the mine's yard are other maps' standing in, there are no vehicles and
  * no tramway. Terraces are walled, and climbed by the roads and the stairs.
  */
 const placements: Placement[] = [
