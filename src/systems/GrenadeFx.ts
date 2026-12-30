@@ -51,6 +51,7 @@ import { newRayHit, type RayWorld } from "../world/RayWorld";
 import { TerrainField } from "../world/TerrainField";
 import { BlastFx } from "./BlastFx";
 import { FirePatch } from "./FirePatch";
+import { FireSmoke } from "./FireSmoke";
 import {
   type BlastGround,
   type GrenadeSystem,
@@ -177,6 +178,8 @@ export class GrenadeFx {
    * X4.4c).
    */
   readonly blasts: BlastFx;
+  /** The smoke over whatever is burning: the fires here, and the map's barrels. */
+  readonly smoke = new FireSmoke();
   /** What a flame stands on: the same pair the flight lands on, read with this file's own buffer. */
   private rays: RayWorld | null = null;
   private terrain: TerrainField = new TerrainField();
@@ -220,9 +223,10 @@ export class GrenadeFx {
     this.terrain = terrain;
   }
 
-  /** And the colliders over it. Null while no map is installed. */
-  setWorld(rays: RayWorld | null): void {
+  /** And the colliders over it, with the map's burning barrels. Null while no map is installed. */
+  setWorld(rays: RayWorld | null, barrels: readonly Vector3Like[]): void {
     this.rays = rays;
+    this.smoke.setWorld(rays, barrels);
   }
 
   /**
@@ -276,6 +280,7 @@ export class GrenadeFx {
     }
 
     this.blasts.update(dt);
+    this.smoke.update(dt);
   }
 
   /** A blast — the six billowed layers, on `GrenadeSystem.onBlast`. */
@@ -304,11 +309,13 @@ export class GrenadeFx {
     }
     const m = CONFIG.molotov;
     this.blasts.ignite(at, m.ignition, m.smoke);
+    this.smoke.ignite(id, at);
   }
 
   /** The fire `ignite` named is out — on `GrenadeSystem.onBurntOut`. */
   burntOut(id: number): void {
     for (const set of this.fires) if (set.id === id) set.id = -1;
+    this.smoke.burntOut(id);
   }
 
   /**
@@ -323,5 +330,6 @@ export class GrenadeFx {
     }
     for (const set of this.fires) set.id = -1;
     this.blasts.reset();
+    this.smoke.reset();
   }
 }

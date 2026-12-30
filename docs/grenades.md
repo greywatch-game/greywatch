@@ -464,6 +464,15 @@ burn-out take the new fire's light away.
   `fade`**, the rim first, off two numbers a fire (`caught`, `left`) and never
   a scale on the whole. The light and the sound ride `fireStrength`. It is
   whole for as long as it hurts.
+- **It smokes for as long as it feeds** (`systems/FireSmoke.ts`,
+  `CONFIG.graphics.fireSmoke`): one winding column of the explosions' billows,
+  leaning down the wind, in the blasts' own draw and paint; a burn barrel in the
+  open has a wisp of the same (`GameMap.smokes`). **None of it is lower than a
+  standing head** (`clear`), because it stops no round and no bot's sight, so
+  smoke at body height would hide a man from a person and from nobody else. The
+  billows are drawn out along their path and overlap on one line: round and
+  apart they are floating balls. Under a roof the column stops short of it, and
+  with no room to rise there is none.
 - **The ignition is the one blast's own flash and fireball** at
   `molotov.ignition` of a frag, with its sparks and a column at
   `molotov.smoke` — and no surge and no burning fragments, because petrol going

@@ -1505,6 +1505,9 @@ src/
     FirePatch.ts        # One molotov's fire as a picture: burning ground to
                         #   the burn's own edge, laid on the real floor and
                         #   ended at walls, and the flames on it. Client only
+    FireSmoke.ts        # The smoke over a fire while it burns, a molotov's
+                        #   and a barrel's: a closed form of the clock, over
+                        #   head height, in the blasts' billows. Client only
     GrenadeFx.ts        # The grenades' PICTURE: a `GrenadeBody` per slot
                         #   (tumble, pip — two pieces of the frag's and the
                         #   bottle's kits, which it builds, drawn by our

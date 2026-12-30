@@ -624,6 +624,8 @@ export class MapBuilder {
    * what keeps the index that names a pane the same on both sides of the wire.
    */
   private panes: WorldPane[] = [];
+  /** Every scatter prop that burns in the open (`GameMap.smokes`). */
+  private smokes: Vector3[] = [];
   private paneGroups: PaneGroup[] = [];
 
   /**
@@ -748,6 +750,7 @@ export class MapBuilder {
     this.panes = [];
     this.paneGroups = [];
     this.roads = roadFootprint([], []);
+    this.smokes = [];
     this.boxIndex = emptyBoxIndex(CONFIG.map.size, 0);
     this.variants = null;
   }
@@ -883,6 +886,7 @@ export class MapBuilder {
       water: layout.water ?? [],
       grass: layout.grass ?? [],
       roads: this.roads,
+      smokes: this.smokes,
       terrain,
       dispose: () => {
         this.lighting.clear();
@@ -1716,6 +1720,7 @@ export class MapBuilder {
       // vertices and then takes the mesh away entirely, so an emitter that is
       // not recorded on this line has no second chance to be — see
       // `AmbienceSystem`.
+      if (spec.prop === "fireDrum") this.smokes.push(new Vector3(spot.x, origin.y + base, spot.z));
       if (sound) {
         this.ambience.add(
           spot.x,

@@ -1089,6 +1089,8 @@ export class Game {
   private blastBloomOf: { readonly emissiveColor: Color3; readonly alpha: number } | null = null;
   private readonly blastBloom = new Color4();
   /** `blastPull`'s scratch: the drawn batches (indices into `BlastFx.batches`) and their sort keys. */
+  /** Every batch `blastDraw` draws: the blasts', then the smoke's over whatever burns. */
+  private readonly billowBatches: readonly BillowBatch[];
   private blastDrawn = new Int32Array(0);
   private blastKeys = new Float64Array(0);
   /**
@@ -2622,15 +2624,18 @@ export class Game {
     // uploaded once, every batch `BlastFx` holds a draw, its paint the
     // factory's (`getBlast`).
     const blasts = this.grenadeFx.blasts;
+    // A burning fire's smoke with them: the same billows in the same paint.
+    this.billowBatches = [...blasts.batches, ...this.grenadeFx.smoke.batches];
+    const billows = this.billowBatches;
     const blastPaint = this.mats.getBlast();
     this.blastBloomOf = { emissiveColor: blastPaint.emissiveColor, alpha: blastPaint.alpha };
     this.blastDraw = new BlastDraw(
       this.renderer,
       blasts.shapes,
       blastPaint,
-      blasts.batches.reduce((n, b) => n + b.cap, 0),
-      blasts.batches.length,
-      (into, glowOn) => this.blastPull(into, blasts.batches, glowOn),
+      billows.reduce((n, b) => n + b.cap, 0),
+      billows.length,
+      (into, glowOn) => this.blastPull(into, billows, glowOn),
     );
     const skyLite = urlFlag("skylite") || matchMedia("(pointer: coarse)").matches;
     this.plume = new Plume(skyLite);
@@ -2640,7 +2645,7 @@ export class Game {
     const rotors = CONFIG.vehicles.wash.rotors;
     this.dustDraw = new BlastDraw(this.renderer, [wash.shape], wash.dustPaint, wash.dustCapacity, rotors, (into) => this.blastPull(into, wash.dust, false), ["WASH"]);
     this.sprayDraw = new BlastDraw(this.renderer, [wash.shape], wash.sprayPaint, wash.sprayCapacity, rotors, (into) => this.blastPull(into, wash.spray, false), ["WASH"]);
-    const batches = Math.max(blasts.batches.length, rotors);
+    const batches = Math.max(billows.length, rotors);
     this.blastDrawn = new Int32Array(batches);
     this.blastKeys = new Float64Array(batches);
     // The debris: a kit a SHARD (its vertices rewritten on every cut,
@@ -5842,7 +5847,7 @@ export class Game {
     this.combatFx.setWorld(null);
     this.grenades.setWorld(null);
     this.grenades.setTerrain(new TerrainField());
-    this.grenadeFx.setWorld(null);
+    this.grenadeFx.setWorld(null, []);
     this.grenadeFx.setTerrain(new TerrainField());
     this.antiTank.setWorld(null);
     this.antiTank.setTerrain(new TerrainField());
@@ -6145,7 +6150,7 @@ export class Game {
     this.combat.setWorld(map.rays);
     this.combatFx.setWorld(map.rays);
     this.grenades.setWorld(map.rays);
-    this.grenadeFx.setWorld(map.rays);
+    this.grenadeFx.setWorld(map.rays, map.smokes);
     // Whether a molotov that breaks on THIS screen lights anything: in a round
     // the fire is the authority's and arrives as a `blaze` event, so the
     // thrower's own local bottle flies and breaks and lights nothing — the
@@ -7228,7 +7233,7 @@ export class Game {
    */
   private drawBlasts(): void {
     if (this.plume.standing) this.plumeDraw.commit(this.glowAdmits());
-    if (anyBillow(this.grenadeFx.blasts.batches)) this.blastDraw.commit(this.glowAdmits());
+    if (anyBillow(this.billowBatches)) this.blastDraw.commit(this.glowAdmits());
     // Dust and spray have no fire in them, so nothing of theirs blooms.
     if (anyBillow(this.rotorWash.dust)) this.dustDraw.commit(false);
     if (anyBillow(this.rotorWash.spray)) this.sprayDraw.commit(false);
