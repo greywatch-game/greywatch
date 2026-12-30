@@ -2115,7 +2115,9 @@ src/
     kit/terrain.ts      #   terrace, ramp, road (and a cobbled street's kerb
                         #   course), jetty, boardwalk, stairs
     kit/mining/         #   the mining-town set: oreMill.ts, a mill stepping
-                        #   down a hill in five tiers with a flag's hall in it
+                        #   down a hill in five tiers with a flag's hall in it;
+                        #   terraceWall.ts, the retaining wall over a step the
+                        #   floor makes
     kit/harbour/        #   the volcanic-coast set, and the only one in the kit
                         #   built for a map that already shipped: one file per
                         #   building, the three small waterfront pieces together

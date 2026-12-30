@@ -173,6 +173,7 @@ export const FOOT = {
   // --- the desert kit (Sarab) -------------------------------------------------
   // The plinth stands 0.25 m proud of every wall, and the door's beam 0.35.
   oreMill: () => [-18.4, 18.4, -44.2, 44.2],
+  terraceWall: (p) => [-(p.length ?? 12) / 2, (p.length ?? 12) / 2, -0.36, 5],
 
   adobeHouse: (p) => [-(p.width ?? 10) / 2 - 0.25, (p.width ?? 10) / 2 + 0.25, -(p.depth ?? 9) / 2 - 0.35, (p.depth ?? 9) / 2 + 0.25],
   windTower: (p) => [-(p.width ?? 13) / 2 - 0.25, (p.width ?? 13) / 2 + 0.25, -(p.depth ?? 14) / 2 - 0.35, (p.depth ?? 14) / 2 + 0.25],

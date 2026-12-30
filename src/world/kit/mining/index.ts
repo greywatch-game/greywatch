@@ -8,3 +8,4 @@
  * the flag from out of sight.
  */
 export { buildOreMill } from "./oreMill";
+export { buildTerraceWall } from "./terraceWall";

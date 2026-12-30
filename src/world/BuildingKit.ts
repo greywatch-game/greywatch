@@ -96,7 +96,7 @@ import {
   buildToro,
   buildTorii,
 } from "./kit/japan";
-import { buildOreMill } from "./kit/mining";
+import { buildOreMill, buildTerraceWall } from "./kit/mining";
 import {
   buildSilo,
   buildWell,
@@ -225,6 +225,7 @@ export const BUILDERS = {
   // The mining town — see kit/mining/index.ts, whose header owns why a building
   // that climbs a hill does it in tiers.
   oreMill: buildOreMill,
+  terraceWall: buildTerraceWall,
 } as const;
 
 export type BuilderKind = keyof typeof BUILDERS;

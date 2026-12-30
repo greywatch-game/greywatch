@@ -10,17 +10,18 @@
  *
  * ## The floor is two stepped profiles and a blend
  *
- * The mountain climbs +Z out of the fjord's ice. `millGround` is the hillside
+ * The mountain climbs +Z out of the fjord's ice. `MILL` is the hillside
  * the ore mill is built for: a 4 m rise beginning at the south edge of each of
  * its tiers and finished before its north edge, so the ground is never above a
  * floor inside the building and is level with it at every side door. The same
  * profile runs on past the mill's walls, so the streets up either flank climb
- * it too. `townGround` is the rest of the town: wider terraces, with room on
+ * it too. `TOWN` is the rest of the town: wider terraces, with room on
  * each for a row of houses. The two are blended across `BLEND`.
  *
- * Nothing is steeper than `MAX_GRADE`, so a body can walk every bank. That is
- * the rough's choice and not the design's: walls that sever a terrace from the
- * one above it come with the town.
+ * **A terrace is severed from the one above it by a WALL and joined to it by a
+ * road's ramp or a flight of stairs.** The step under a wall is a bank in one
+ * grid cell, far over `MAX_GRADE`, and `terraceWall` buries it; so the gradient
+ * is held on the ROADS and under the mill's hillside, not everywhere.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -90,30 +91,45 @@ function profile(points, z) {
   return points[points.length - 1][1];
 }
 
-/** The ice, and the quay's terrace over it: both profiles share them. */
-const SHORE = [[-116, 0], [-104, 3], [-76, 3], [-64, 6]];
-/** The mine's yard and the mountain behind it, which both share too. */
-const MOUNTAIN = [[84, 28], [148, 28], [180, 38]];
+/** The rises of the mill's hillside: `[from z, to z, metres]`, every edge on a grid vertex. */
+const MILL = [[-28, -16, 4], [-12, 0, 4], [12, 24, 4], [28, 40, 4], [64, 84, 6]];
+
 /**
- * The mill's hillside. Every breakpoint is on a grid vertex (a multiple of
- * `CELL`), or the written floor would cut the corner and stand over a tier's.
+ * The town's rises. Each is a ramp from `z0` to `z1` where a road climbs it
+ * and, along its `walls`, a step in one cell with a retaining wall over it:
+ * `[x0, x1, stair]`, `stair` being where a flight goes up. The step ends where
+ * the ramp does (or at `top`), so the terrace above is the same either way.
  */
-const MILL = [
-  ...SHORE,
-  [-28, 6], [-16, 10],
-  [-12, 10], [0, 14],
-  [12, 14], [24, 18],
-  [28, 18], [40, 22],
-  [64, 22],
-  ...MOUNTAIN,
+const TOWN = [
+  { z0: -32, z1: -12, h: 6, walls: [[-164, -122, -146], [-74, -54, -64], [54, 74, 64], [122, 164, 146]] },
+  { z0: 12, z1: 32, h: 6, walls: [[-164, -128, -136], [-82, -54, -68], [54, 110, 82], [134, 164, 142]] },
+  { z0: 60, z1: 76, h: 5, top: 68, walls: [[-164, -54, -84], [70, 110, 90], [134, 164, 150]] },
+  { z0: 76, z1: 92, h: 5, top: 92, walls: [[-164, -54, -110], [70, 110, 84], [134, 164, 146]] },
 ];
-const TOWN = [...SHORE, [-32, 6], [-12, 12], [14, 12], [32, 18], [60, 18], ...MOUNTAIN.map(([z, h]) => (z === 84 ? [90, h] : [z, h]))];
+/** The quay over the ice, which both hillsides share. */
+const QUAY = { z0: -116, z1: -104, h: 3, walls: [[-36, 80, 0]] };
+/** How far past a wall's end the step takes to ease back to the ramp. */
+const EASE = 8;
 /** Where the mill's hillside gives way to the town's, in metres off the centre line. */
-const BLEND = [36, 60];
+const BLEND = [32, 52];
+
+const ramp = (z, z0, z1) => Math.max(0, Math.min(1, (z - z0) / (z1 - z0)));
+/** The height one rise has gained at a point. */
+function rise(r, x, z) {
+  let wall = 0;
+  for (const [x0, x1] of r.walls) wall = Math.max(wall, 1 - smooth(Math.max(x0 - x, x - x1, 0) / EASE));
+  const top = r.top ?? r.z1;
+  return r.h * (ramp(z, r.z0, r.z1) * (1 - wall) + ramp(z, top - CELL, top) * wall);
+}
 
 function heightAt(x, z) {
   const t = smooth((Math.abs(x) - BLEND[0]) / (BLEND[1] - BLEND[0]));
-  const h = profile(MILL, z) * (1 - t) + profile(TOWN, z) * t;
+  let mill = 0;
+  for (const [z0, z1, h] of MILL) mill += h * ramp(z, z0, z1);
+  let town = 0;
+  for (const r of TOWN) town += rise(r, x, z);
+  // What both share: the quay, the bank up to the town street, the mountain.
+  const h = rise(QUAY, x, z) + 3 * ramp(z, -76, -64) + mill * (1 - t) + town * t + 10 * ramp(z, 148, 180);
   // Drift: only where nothing is built on it, on the ice and on the mountain.
   const wild = Math.max(smooth((-112 - z) / 20), smooth((z - 150) / 20));
   return h + wild * (0.5 * vnoise(x, z, 46, 21) + 0.25 * vnoise(x, z, 17, 22));
@@ -154,14 +170,19 @@ section(placements, "The roads");
 // The town street: home to home along the terrace below the mill's dock.
 pathRoad([[-172, 0], [-122, 0], [-74, -48], [74, -48], [122, 0], [172, 0]], 6, "dirt");
 // Down to the quay from both ends of it, and along it.
-pathRoad([[-60, -48], [-60, -90], [128, -90]], 5, "dirt");
+pathRoad([[-60, -48], [-60, -90], [146, -90]], 5, "dirt");
 pathRoad([[60, -48], [60, -90]], 5, "dirt");
 // Up either flank of the mill, and across above it.
 pathRoad([[-26, -48], [-26, 54], [26, 54], [26, -48]], 5, "dirt");
+// Down the ore yard from the dock to the quay.
+pathRoad([[0, -48], [0, -90]], 6, "dirt");
 // To the church, and on into the mine road.
 pathRoad([[-122, 0], [-122, 18], [-92, 36], [-26, 36]], 5, "dirt");
 // Up to the mine's yard from the mill, and from the east home.
 pathRoad([[26, 54], [58, 54], [58, 104], [122, 104], [122, 0]], 5, "dirt");
+
+// The lane between the two east rows, which is also the east side's way across to the mill.
+pathRoad([[122, 45], [66, 45], [58, 54]], 4, "dirt");
 
 const ROADS = roadNetwork(roadDefs).footprint;
 const onRoadAt = (x, z, pad = 0) => onRoad(ROADS, x, z, pad);
@@ -203,10 +224,10 @@ const must = makeMust(place, refused);
  */
 const FLAGS = [
   { id: "A", name: "The Ship", x: -100, z: -134, r: 14, spawn: [-78, -112] },
-  { id: "B", name: "The Church", x: -92, z: 48, r: 14, spawn: [-74, 54] },
+  { id: "B", name: "The Church", x: -106, z: 48, r: 14, spawn: [-76, 54] },
   { id: "C", name: "The Mill", x: 0, z: 0, r: 12, spawn: [0, 62] },
-  { id: "D", name: "The Mine", x: 92, z: 118, r: 15, spawn: [112, 96] },
-  { id: "E", name: "The Quay", x: 98, z: -98, r: 14, spawn: [80, -80] },
+  { id: "D", name: "The Mine", x: 80, z: 114, r: 15, spawn: [106, 96] },
+  { id: "E", name: "The Quay", x: 116, z: -98, r: 14, spawn: [98, -80] },
 ];
 const HOMES = [
   { team: 0, x: -162, z: 0, yaw: "Math.PI / 2" },
@@ -224,6 +245,36 @@ for (const f of FLAGS) {
 }
 for (const h of HOMES) claim(box(h.x, h.z, 9), "low", "a home yard");
 
+section(placements, "The terraces: their walls, and a flight up each length of them");
+const STAIR_W = 2.6;
+for (const rise of [QUAY, ...TOWN]) {
+  const face = (rise.top ?? rise.z1) - CELL - 0.6;
+  const run = rise.h / 0.35;
+  // Both are measured down from the terrace they meet, not up from the ground
+  // at their feet, which on the ice is not level.
+  const lift = (x, z) => {
+    const y = Number((floorAt(x, face + CELL + 1) - rise.h - floorAt(x, z)).toFixed(2));
+    return Math.abs(y) > 0.02 ? y : undefined;
+  };
+  for (const [x0, x1, stair] of rise.walls) {
+    const gap = STAIR_W / 2 + 0.3;
+    // The flight first: its foot needs the ground, and the wall is cut round it.
+    must("stairs", stair, face - run / 2, FACES.south, { height: rise.h, width: STAIR_W }, { flat: 99, y: lift(stair, face - run / 2) });
+    const wall = (a, b, params) =>
+      must("terraceWall", (a + b) / 2, face, FACES.south, { length: b - a, height: rise.h, ...params }, { flat: 99, pad: -0.4, y: lift((a + b) / 2, face) });
+    wall(stair - gap, stair + gap, { railSide: "none" });
+    for (const [a, b] of [[x0, stair - gap], [stair + gap, x1]]) {
+      const n = Math.ceil((b - a) / 24);
+      for (let k = 0; k < n; k++) wall(a + ((b - a) * k) / n, a + ((b - a) * (k + 1)) / n);
+    }
+  }
+}
+
+section(placements, "The ore yard, open from the dock to the quay so the mill is seen from the ice");
+for (const [x, z] of [[-9, -58], [10, -64], [-11, -73], [9, -80]]) must("crates", x, z, FACES.south, undefined, { flat: 1.2 });
+must("woodpile", 13, -55, FACES.south, { length: 5 });
+must("woodpile", -10, -83, FACES.south, { length: 5 });
+
 section(placements, "A — the ship, beset in the ice");
 must("careenedHull", -108, -134, FACES.south, { length: 15 }, { flat: 1 });
 must("crates", -93, -129, FACES.south);
@@ -233,31 +284,31 @@ must("careenedHull", -84, -146, FACES.west, { length: 11 }, { flat: 1 });
 
 section(placements, "B — the church and its square");
 // Its door on the square, and its nave along the terrace rather than up the hill.
-must("chapel", -120, 52, FACES.east, undefined, { flat: 1 });
-must("well", -84, 56, FACES.south);
-must("crates", -100, 41, FACES.south);
-must("crates", -82, 45, FACES.west);
+must("chapel", -134, 52, FACES.east, undefined, { flat: 1 });
+must("well", -112, 60, FACES.south);
+must("crates", -114, 41, FACES.south);
+must("crates", -96, 45, FACES.west);
 
 section(placements, "D — the mine's yard");
-must("silo", 78, 122, FACES.south, undefined, { flat: 1 });
+must("silo", 67, 122, FACES.south, undefined, { flat: 1 });
 // Its loading front is local +Z, so this turns it to the yard.
-must("depot", 100, 137, FACES.north, { width: 24, depth: 16 });
-must("shed", 106, 112, FACES.west);
-must("crates", 84, 110, FACES.south);
-must("woodpile", 92, 109, FACES.south, { length: 5 });
-must("crates", 104, 120, FACES.west);
+must("depot", 88, 135, FACES.north, { width: 24, depth: 16 });
+must("shed", 97, 112, FACES.west);
+must("crates", 72, 110, FACES.south);
+must("woodpile", 88.8, 111, FACES.south, { length: 5 });
+must("crates", 90, 119, FACES.west);
 
 section(placements, "E — the quay");
-must("crane", 112, -99.8, FACES.south, undefined, { flat: 1 });
-must("netLoft", 90, -80, FACES.south);
-must("netLoft", 106, -80, FACES.south);
-must("crates", 88, -98, FACES.south);
-must("crates", 98, -92.0 - 14, FACES.west, undefined, { flat: 1.2 });
+must("crane", 130, -99.8, FACES.south, undefined, { flat: 1 });
+must("netLoft", 108, -80, FACES.south);
+must("netLoft", 124, -80, FACES.south);
+must("crates", 106, -98, FACES.south);
+must("crates", 116, -106, FACES.west, undefined, { flat: 1.2 });
 
 section(placements, "The homes");
 for (const s of [-1, 1]) {
   for (const z of [-8, 8]) must("shed", s * 148, z, s < 0 ? FACES.east : FACES.west);
-  must("crates", s * 144, 13, FACES.south);
+  must("crates", s * 150, 14, FACES.south);
 }
 
 // --- the town ----------------------------------------------------------------------
@@ -270,27 +321,21 @@ function row(x0, x1, z, turn) {
     place(pick(["townhouse", "cottage", "netLoft"]), Number((x + rand(-0.6, 0.6)).toFixed(1)), z, turn, params);
   }
 }
-row(-68, 68, -56.5, FACES.north);
+row(-68, -22, -56.5, FACES.north);
+row(24, 68, -56.5, FACES.north);
 row(-68, -40, -39, FACES.south);
 row(40, 68, -39, FACES.south);
-row(-50, 88, -82.5, FACES.south);
+row(-52, -22, -82.5, FACES.south);
+row(24, 50, -82.5, FACES.south);
 row(-112, -62, 4, FACES.south);
 row(64, 112, 4, FACES.south);
 row(-62, -36, 43, FACES.south);
-row(66, 112, 38, FACES.south);
-row(66, 112, 52, FACES.north);
-row(-60, 40, 96, FACES.south);
-
-section(placements, "Walls along the terraces' lips, where the look downhill is longest");
-for (const [z, spans] of [
-  [-13, [[-106, -40], [40, 106]]],
-  [33, [[66, 114]]],
-  [91.5, [[-50, 50], [68, 88]]],
-]) {
-  for (const [a, b] of spans) {
-    for (let x = a + 5; x <= b - 4; x += 14) place("stoneWall", x, z, FACES.south, { length: 8 }, { flat: 0.6, pad: 0.4 });
-  }
-}
+// Two rows on a lane between them: the south one would open onto its parapet.
+row(66, 112, 37.5, FACES.north);
+row(66, 112, 52.5, FACES.south);
+row(-160, -62, 79, FACES.south);
+row(70, 108, 77, FACES.south);
+row(-120, 40, 100, FACES.south);
 
 section(placements, "Cover on the ice");
 for (let k = 0; k < 14; k++) {
@@ -331,7 +376,8 @@ for (let j = 0; j <= CELLS; j++) {
     for (const [di, dj] of [[1, 0], [0, 1]]) {
       if (i + di > CELLS || j + dj > CELLS) continue;
       const g = Math.abs(vertex(i + di, j + dj) - h) / CELL;
-      if (g > worst) {
+      const [vx, vz] = [-HALF + i * CELL, -HALF + j * CELL];
+      if (g > worst && ((Math.abs(vx) <= 28 && vz >= -76) || onRoadAt(vx, vz, 0) || onRoadAt(vx + di * CELL, vz + dj * CELL, 0))) {
         worst = g;
         worstAt = `(${-HALF + i * CELL}, ${-HALF + j * CELL})`;
       }
@@ -339,7 +385,7 @@ for (let j = 0; j <= CELLS; j++) {
   }
   rows.push("    " + line.join(",") + ",");
 }
-if (worst > MAX_GRADE) throw new Error(`terrain: a gradient of ${worst.toFixed(3)} at ${worstAt}, against ${MAX_GRADE}`);
+if (worst > MAX_GRADE) throw new Error(`terrain: a road or the mill's hillside at a gradient of ${worst.toFixed(3)} at ${worstAt}, against ${MAX_GRADE}`);
 
 const at = (x, z) => `new Vector3(${n2(x)}, ${n2(floorAt(x, z))}, ${n2(z)})`;
 const points = FLAGS.map((f) => {
@@ -412,8 +458,8 @@ import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef 
  *
  * Both homes stand on the one terrace, so neither side climbs further than the
  * other, and each has one flag below it and one above. **A ROUGH**: the
- * buildings are other maps' standing in, there are no vehicles, and every bank
- * can be walked.
+ * buildings are other maps' standing in, there are no vehicles and
+ * no tramway. Terraces are walled, and climbed by the roads and the stairs.
  */
 const placements: Placement[] = [
 ${placements.join("\n")}
