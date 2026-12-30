@@ -89,8 +89,8 @@ export class ConquestSystem {
    * Which spawn a body takes and where inside it — the ROUND's stream
    * (`RoundRandom`, `STREAM.spawn`), one for every body on both sides, since a
    * spawn is the round's decision rather than a shooter's. Public for the
-   * other half of the same decision, `scatterSpawn`, which `SimCore` calls
-   * with it.
+   * other half of the same decision, where inside it (`SpawnGround.pick` at a
+   * flag, `scatterSpawn` at home), which `SimCore` calls with it.
    */
   readonly spawnRand: Rand;
 
@@ -425,14 +425,14 @@ function near(a: Vector3Like, b: Vector3Like, dist: number): boolean {
  * A spawn POINT scattered into a POSITION, so a whole reinforcement wave sent
  * to one point does not arrive inside itself.
  *
- * **The simulation resolves a spawn through this and nothing else** —
- * `SimCore.spawnPointFor`, offline and on the authority alike (the page asks
- * with a `deploy` and is TOLD where the body stands) — and a body is never
- * scattered again on ARRIVAL, because a client handed the authority's position must put the body
- * exactly there (see `Game.spawnPlayer`). The side that scatters is the side
- * that says where the body is, and it draws from its round stream —
- * `ConquestSystem.spawnRand`, which every caller passes — because where a body
- * stands decides the fight it walks into.
+ * A HOME spawn's, and a flag's only where the flag has no ground to give: a
+ * flag's own bodies are placed by `SpawnGround`. `SimCore.spawnPointFor` is the
+ * one caller, offline and on the authority alike (the page asks with a
+ * `deploy` and is TOLD where the body stands), and a body is never scattered
+ * again on ARRIVAL, because a client handed the authority's position must put
+ * the body exactly there (see `Game.spawnPlayer`). It draws from the round's
+ * stream (`ConquestSystem.spawnRand`) because where a body stands decides the
+ * fight it walks into.
  *
  * The position is a fresh `src/math` vector the caller owns; everything that
  * takes it reads it as `Vector3Like` (`Bot.spawn`, `SimPlayer.spawn`,

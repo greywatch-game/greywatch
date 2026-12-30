@@ -72,12 +72,6 @@ export const conquest = {
      */
     maxDetour: 1.6,
     /**
-     * Spots drawn before settling for the best of them. One enemy sees
-     * something like 40% of a flag's ground, so three or four of them leave a
-     * spot in ten hidden, and this many draws finds one.
-     */
-    tries: 24,
-    /**
      * How far off an enemy with a clear line to a spot rules it out (metres).
      * Short of the longest sightline on purpose: a body two hundred metres
      * off across an open map is not what anybody was aiming at, and every

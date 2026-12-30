@@ -20,6 +20,10 @@
  *    questions again.
  *  - Every draw is the caller's `Rand` — the round's spawn stream — so a round
  *    is still a function of its seed.
+ *  - **A watched spot is only ever used where every spot is watched**: the pick
+ *    draws without repeats until one is clear, however few are. And it DRAWS
+ *    rather than walking the list, because a walk meets a hidden corner at the
+ *    same cell every time, and that is a point to aim at again.
  *  - **A flag with a body to place always places it.** Ground that is watched
  *    everywhere answers with the spot whose nearest watcher is farthest, and
  *    only a flag with no ground, or none a body could stand on for the crowd,
@@ -59,7 +63,7 @@ const _walk = new Vector3();
 const _look = new Vector3();
 
 export class SpawnGround {
-  /** Per control point, its spots as x, y, z triples. */
+  /** Per control point, its spots as x, y, z triples, in the order `pick` last left them. */
   private readonly spots = new Map<string, Float32Array>();
   private map: GameMap | null = null;
 
@@ -107,29 +111,31 @@ export class SpawnGround {
    * A spot near flag `pointId` for a body of `team`, facing the way it would
    * walk to the flag, or null when the flag has none to give.
    *
-   * The first drawn spot no enemy can see or is close to; failing one, the
-   * drawn spot whose nearest such enemy is farthest away. Rays are asked of
-   * enemies inside `sight` only and stop at the first that settles a spot, and
-   * a body comes back a few times a second at most, so this is not a cost the
-   * step can see.
+   * The first drawn spot no enemy can see or is close to; where the flag has
+   * none, the spot whose nearest such enemy is farthest away. Nearly every pick
+   * is over in a draw or two. The rare one that goes through the whole list is
+   * kept cheap by `nearestThreat` giving a spot up at the first enemy that
+   * makes it no better than the best so far.
    */
   pick(pointId: string, team: Team, rand: Rand): SpawnPick | null {
     const spots = this.spots.get(pointId);
     if (!this.map || !spots || spots.length === 0) return null;
-    const c = CONFIG.conquest.spawnArea;
     const n = spots.length / 3;
     // Asked once, not per draw: nobody moves while a spot is being chosen.
     const foes = this.ctx.hostiles(team);
     const friends = this.ctx.hostiles(OTHER_TEAM[team]);
     let best = -1;
     let bestDanger = -1;
-    for (let t = 0; t < c.tries; t++) {
-      const i = Math.floor(rand() * n) * 3;
+    for (let t = 0; t < n; t++) {
+      // Drawn without repeats: each one is swapped down out of the way, so the
+      // rest of the list is what is left to draw from.
+      const i = t * 3;
+      swapSpots(spots, i, (t + Math.floor(rand() * (n - t))) * 3);
       const x = spots[i];
       const y = spots[i + 1];
       const z = spots[i + 2];
       if (this.crowded(foes, friends, x, y, z)) continue;
-      const danger = this.nearestThreat(team, foes, x, y, z);
+      const danger = this.nearestThreat(team, foes, x, y, z, bestDanger);
       if (danger <= bestDanger) continue;
       best = i;
       bestDanger = danger;
@@ -161,7 +167,8 @@ export class SpawnGround {
 
   /**
    * How far off the nearest enemy is that either SEES a body standing here or
-   * is near enough to be on it in a moment. Infinity when there is none.
+   * is near enough to be on it in a moment. Infinity when there is none. Stops
+   * at the first that is no farther than `beat`, the spot having lost by then.
    */
   private nearestThreat(
     team: Team,
@@ -169,17 +176,20 @@ export class SpawnGround {
     x: number,
     y: number,
     z: number,
+    beat: number,
   ): number {
     eyeOver(_spot.copyFromFloats(x, y, z), _eye);
     let nearest = Infinity;
     for (const body of foes) {
       if (!body.armoured) nearest = this.threat(body.eyePos, null, nearest);
+      if (nearest <= beat) return nearest;
     }
     // A hull watches only with somebody in it, and its crew's eye is inside
     // its own collider.
     for (const hull of this.ctx.hulls()) {
       if (hull.alive && hull.occupied && hull.team !== team) {
         nearest = this.threat(hull.eyePos, hull, nearest);
+        if (nearest <= beat) return nearest;
       }
     }
     return nearest;
@@ -210,6 +220,15 @@ export class SpawnGround {
       yaw = Math.atan2(_walk.x - pos.x, _walk.z - pos.z);
     }
     return yaw;
+  }
+}
+
+/** Exchanges the spots at offsets `a` and `b`. */
+function swapSpots(spots: Float32Array, a: number, b: number): void {
+  for (let k = 0; k < 3; k++) {
+    const held = spots[a + k];
+    spots[a + k] = spots[b + k];
+    spots[b + k] = held;
   }
 }
 

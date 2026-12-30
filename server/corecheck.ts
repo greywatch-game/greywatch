@@ -48,7 +48,8 @@
  * step and the next report leaves the reported pose's muzzle.
  *
  * Where a body comes back in at a flag is checked twice: `flagGround` asks
- * every map whether each flag has ground to give, and `flagSpawns` asks the
+ * every map whether each flag has ground to give, and whether any of it that is
+ * hidden is found with several enemies round the flag; `flagSpawns` asks the
  * person's own deploy, then puts an enemy on the flag.
  *
  * And `crashCalibration` (`sarab/crash`, FINDINGS.md 60), on botless Sarab:
@@ -1067,6 +1068,52 @@ async function flagGround(c: Checks): Promise<void> {
       c.that(
         `${def.id}: a body comes back looking down its way to the flag, not at a wall (${walled} of ${300 * m.controlPoints.length} walled)`,
         walled <= 3 * m.controlPoints.length,
+      );
+
+      // Three or four enemies standing round the flag, somewhere else for every
+      // pick. On open ground they leave very little hidden, and a body may come
+      // back in view only where they leave nothing at all.
+      let foes: Combatant[] = [];
+      const fought = new SpawnGround({
+        hostiles: (team) => (team === 0 ? foes : []),
+        hulls: () => [],
+        visible: (from, to) => !m.rays.blocked(from, to),
+      });
+      fought.build(m);
+      const eyeAt = (p: Vector3Like) => new Vector3(p.x, p.y + CONFIG.camera.eyeHeight, p.z);
+      const exposed = (p: Vector3Like) => {
+        const eye = eyeAt(p);
+        return foes.some((f) => {
+          const d = Vector3.Distance(f.eyePos, eye);
+          return d < area.enemyClear || (d <= area.sight && !m.rays.blocked(f.eyePos, eye));
+        });
+      };
+      let picks = 0;
+      let watched = 0;
+      let missed = 0;
+      for (const cp of m.controlPoints) {
+        for (let i = 0; i < 60; i++) {
+          foes = Array.from({ length: 3 + (i % 2) }, () => {
+            const position = ground.pick(cp.id, 1, rand)!.pos;
+            return { armoured: false, position, eyePos: eyeAt(position) } as unknown as Combatant;
+          });
+          const to = fought.pick(cp.id, 0, rand);
+          picks++;
+          if (to && !exposed(to.pos)) continue;
+          watched++;
+          // The same ground asked with nobody about, until it names a spot
+          // these enemies cannot see or it has had every chance to.
+          for (let k = 0; k < 8 * ground.count(cp.id); k++) {
+            if (exposed(ground.pick(cp.id, 0, rand)!.pos)) continue;
+            missed++;
+            break;
+          }
+        }
+      }
+      c.that(
+        `${def.id}: with several enemies round a flag a body comes back in view only where nothing is hidden (${watched} of ${picks} in view)`,
+        missed === 0,
+        `${missed} in view with hidden ground to spare`,
       );
       m.dispose();
     }),
