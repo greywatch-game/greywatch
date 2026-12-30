@@ -112,6 +112,8 @@ const QUAY = { z0: -116, z1: -104, h: 3, walls: [[-36, 80, 0]] };
 const ICE = -0.35;
 /** Where the icebreaker lies, her bow to the east. `PAD_Z` and `DECK` in `kit/mining/icebreaker.ts` and `shipHull.ts` are her pad's. */
 const SHIP = { x: -43, z: -141, pad: 27, deck: 6.4 };
+/** The mine's shaft, on the top terrace. */
+const SHAFT = { x: 90, z: 120 };
 /** How far past a wall's end the step takes to ease back to the ramp. */
 const EASE = 8;
 /** Where the mill's hillside gives way to the town's, in metres off the centre line. */
@@ -133,14 +135,14 @@ function heightAt(x, z) {
   let town = 0;
   for (const r of TOWN) town += rise(r, x, z);
   // What both share: the quay, the bank up to the town street, the mountain.
-  const h = rise(QUAY, x, z) + 3 * ramp(z, -76, -64) + mill * (1 - t) + town * t + 10 * ramp(z, 148, 180);
+  const h = rise(QUAY, x, z) + 3 * ramp(z, -76, -64) + mill * (1 - t) + town * t + 9 * ramp(z, 152, 180);
   const drift = 0.5 * vnoise(x, z, 46, 21) + 0.25 * vnoise(x, z, 17, 22);
   // She broke the ice she is in: level and swept round her, which her hold and her gangway stand on.
   const swept = smooth(Math.max(Math.abs(x - SHIP.x) - 44, Math.abs(z - SHIP.z) - 16, 0) / 8);
   // The fjord is level ICE with snow drifted over part of it. The environment bares whatever
   // is down at that level (`EnvironmentSpec.snow`), so where the drifts are is decided here.
   const fjord = smooth((-114 - z) / 14);
-  return h + smooth((z - 150) / 20) * drift + fjord * (ICE + swept * Math.max(0, 1.6 * (drift + 0.07)));
+  return h + smooth((z - 154) / 20) * drift + fjord * (ICE + swept * Math.max(0, 1.6 * (drift + 0.07)));
 }
 
 const vertex = (i, j) => Math.round(heightAt(-HALF + i * CELL, -HALF + j * CELL) * 100) / 100;
@@ -236,7 +238,7 @@ const FLAGS = [
   { id: "A", name: "The Ship", x: SHIP.x - SHIP.pad, z: SHIP.z, r: 8, spawn: [-50, -118] },
   { id: "B", name: "The Church", x: -106, z: 48, r: 14, spawn: [-76, 54] },
   { id: "C", name: "The Mill", x: 0, z: 0, r: 12, spawn: [0, 62] },
-  { id: "D", name: "The Mine", x: 80, z: 114, r: 15, spawn: [106, 96] },
+  { id: "D", name: "The Mine", x: 79, z: 110, r: 14, spawn: [108, 97] },
   { id: "E", name: "The Quay", x: 116, z: -98, r: 14, spawn: [98, -80] },
 ];
 const HOMES = [
@@ -250,7 +252,7 @@ must("oreMill", 0, 0, FACES.south, undefined, { flat: 99 });
 
 const box = (x, z, r) => ({ x0: x - r, x1: x + r, z0: z - r, z1: z + r });
 for (const f of FLAGS) {
-  if (f.id !== "C" && f.id !== "A") claim(box(f.x, f.z, 4), "low", `${f.name}'s flag`);
+  if (f.id === "B" || f.id === "E") claim(box(f.x, f.z, 4), "low", `${f.name}'s flag`);
   claim(box(f.spawn[0], f.spawn[1], 2.5), "low", `${f.name}'s spawn`);
 }
 for (const h of HOMES) claim(box(h.x, h.z, 9), "low", "a home yard");
@@ -306,13 +308,19 @@ must("crates", -114, 41, FACES.south);
 must("crates", -96, 45, FACES.west);
 
 section(placements, "D — the mine's yard");
-must("silo", 67, 122, FACES.south, undefined, { flat: 1 });
-// Its loading front is local +Z, so this turns it to the yard.
-must("depot", 88, 135, FACES.north, { width: 24, depth: 16 });
-must("shed", 97, 112, FACES.west);
-must("crates", 72, 110, FACES.south);
-must("woodpile", 88.8, 111, FACES.south, { length: 5 });
-must("crates", 90, 119, FACES.west);
+must("mineHead", SHAFT.x, SHAFT.z, FACES.south);
+must("windingHouse", SHAFT.x, SHAFT.z + 23.1, FACES.south);
+// The ropeway from the station by the shaft to the mill's top roof, a trestle to every third.
+{
+  const from = [SHAFT.x - 25.6, SHAFT.z - 4.2];
+  const line = [from, [51, 94], [35, 67], [15, 37]].map(([x, z]) => [Number((x - from[0]).toFixed(1)), Number((z - from[1]).toFixed(1))]);
+  for (const [x, z] of line.slice(1, -1)) claim(box(from[0] + x, from[1] + z, 2.4), "solid", "the tramway's trestle");
+  // `ORE_MILL_TIERS.bins.roof`, and the height of the frame it stands in for over that.
+  emit("tramway", ...from, FACES.south, { path: line, height: Number((MILL_BASE + 13.5 + 4 - floorAt(...from)).toFixed(2)) });
+}
+must("woodpile", 104, 118, FACES.west, { length: 5 });
+must("crates", 104, 126, FACES.south);
+must("crates", 66, 138, FACES.west);
 
 section(placements, "E — the quay");
 must("crane", 130, -99.8, FACES.south, undefined, { flat: 1 });

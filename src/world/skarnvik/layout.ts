@@ -143,12 +143,12 @@ const placements: Placement[] = [
   { kind: "crates", x: -114, z: 41 },
   { kind: "crates", x: -96, z: 45, rotY: Math.PI / 2 },
   // ===== D — the mine's yard =======================================================
-  { kind: "silo", x: 67, z: 122 },
-  { kind: "depot", x: 88, z: 135, rotY: Math.PI, params: { width: 24, depth: 16 } },
-  { kind: "shed", x: 97, z: 112, rotY: Math.PI / 2 },
-  { kind: "crates", x: 72, z: 110 },
-  { kind: "woodpile", x: 88.8, z: 111, params: { length: 5 } },
-  { kind: "crates", x: 90, z: 119, rotY: Math.PI / 2 },
+  { kind: "mineHead", x: 90, z: 120 },
+  { kind: "windingHouse", x: 90, z: 143.1 },
+  { kind: "tramway", x: 64.4, z: 115.8, params: { path: [[0, 0], [-13.4, -21.8], [-29.4, -48.8], [-49.4, -78.8]], height: 3.5 } },
+  { kind: "woodpile", x: 104, z: 118, rotY: Math.PI / 2, params: { length: 5 } },
+  { kind: "crates", x: 104, z: 126 },
+  { kind: "crates", x: 66, z: 138, rotY: Math.PI / 2 },
   // ===== E — the quay ==============================================================
   { kind: "crane", x: 130, z: -99.8 },
   { kind: "netLoft", x: 108, z: -80 },
@@ -260,7 +260,6 @@ const scatter: ScatterSpec[] = [
   { prop: "pine", x: -136.7, z: 157.8, radius: 4, count: 2, blocking: true },
   { prop: "pine", x: -135.7, z: 163, radius: 4, count: 2, blocking: true },
   { prop: "pine", x: 140.3, z: 103.5, radius: 4, count: 2, blocking: true },
-  { prop: "pine", x: 103.5, z: 154.2, radius: 4, count: 2, blocking: true },
   { prop: "pine", x: -109.8, z: 147.6, radius: 4, count: 2, blocking: true },
   { prop: "pine", x: -132.6, z: 156.4, radius: 4, count: 2, blocking: true },
   { prop: "pine", x: -38, z: 134.7, radius: 4, count: 2, blocking: true },
@@ -282,7 +281,6 @@ const scatter: ScatterSpec[] = [
   { prop: "pine", x: -131.7, z: 103.4, radius: 4, count: 2, blocking: true },
   { prop: "pine", x: 104.7, z: 169.8, radius: 4, count: 2, blocking: true },
   { prop: "pine", x: -111.2, z: -23.4, radius: 4, count: 2, blocking: true },
-  { prop: "pine", x: 83.2, z: 151.4, radius: 4, count: 2, blocking: true },
   { prop: "pine", x: -140.8, z: -59.3, radius: 4, count: 2, blocking: true },
   { prop: "pine", x: -166, z: 149.5, radius: 4, count: 2, blocking: true },
   { prop: "pine", x: 123.1, z: 146.7, radius: 4, count: 2, blocking: true },
@@ -309,7 +307,7 @@ const controlPoints: ControlPointDef[] = [
   { id: "A", name: "The Ship", pos: new Vector3(-70, 6.05, -141), radius: 8 },
   { id: "B", name: "The Church", pos: new Vector3(-106, 18, 48), radius: 14 },
   { id: "C", name: "The Mill", pos: new Vector3(0, 14.2, 0), radius: 12 },
-  { id: "D", name: "The Mine", pos: new Vector3(80, 28, 114), radius: 15 },
+  { id: "D", name: "The Mine", pos: new Vector3(79, 28, 110), radius: 14 },
   { id: "E", name: "The Quay", pos: new Vector3(116, 3, -98), radius: 14 },
 ];
 
@@ -323,7 +321,7 @@ const spawns: SpawnPointDef[] = [
   { team: null, controlPoint: "A", pos: new Vector3(-50, -0.08, -118), yaw: -2.43 },
   { team: null, controlPoint: "B", pos: new Vector3(-76, 18, 54), yaw: -1.77 },
   { team: null, controlPoint: "C", pos: new Vector3(0, 22, 62), yaw: 3.14 },
-  { team: null, controlPoint: "D", pos: new Vector3(106, 28, 96), yaw: -0.97 },
+  { team: null, controlPoint: "D", pos: new Vector3(108, 28, 97), yaw: -1.15 },
   { team: null, controlPoint: "E", pos: new Vector3(98, 3, -80), yaw: 2.36 },
 ];
 

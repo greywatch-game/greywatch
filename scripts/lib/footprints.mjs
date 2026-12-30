@@ -181,6 +181,9 @@ export const FOOT = {
   churchBell: () => [-3, 3, -3, 3],
   // The gangway (+X), the snow bank (-X), and the bow out over the ice (-Z).
   icebreaker: () => [-17.5, 10.6, -41.6, 38.2],
+  // With its flights, its station out at -X and its stays at +Z.
+  mineHead: () => [-31.4, 7.1, -12.4, 13.2],
+  windingHouse: () => [-9.5, 9.5, -8, 8],
   snowcat: () => [-1.1, 1.1, -3.7, 3.7],
   sledge: () => [-0.8, 0.8, -2.9, 1.7],
   terraceWall: (p) => [-(p.length ?? 12) / 2, (p.length ?? 12) / 2, -0.36, 5],
@@ -261,6 +264,7 @@ export const DOOR_FACES = {
   qubba: ["-z"],
   minerHouse: ["-z"],
   mineChurch: ["-z", "-x", "+x"],
+  windingHouse: ["-z", "+x", "+z"],
 };
 
 /** Kinds with a front door: the ones a door check holds to somewhere a body can walk. */

@@ -2132,6 +2132,9 @@ src/
                         #   plating, and shipParts.ts, her fittings and furniture;
                         #   snowcat.ts, a tracked carrier in two cars and the
                         #   sledges it hauls;
+                        #   mineHead.ts, a headframe with its gantry and station,
+                        #   windingHouse.ts, the engine house behind it, and
+                        #   tramway.ts, the ropeway down to the mill;
                         #   terraceWall.ts, the retaining wall over a step the
                         #   floor makes
     kit/harbour/        #   the volcanic-coast set, and the only one in the kit
