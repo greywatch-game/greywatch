@@ -73,6 +73,8 @@ export interface PipelineState {
   /** Babylon's `zOffset`, the polygon offset's FACTOR: `depthBiasSlopeScale` (the scorch's, X4.6e). */
   readonly depthBiasSlopeScale?: number;
   readonly blend?: GPUBlendState;
+  /** False writes no colour at all: a draw that is there for its DEPTH. */
+  readonly colorWrite?: boolean;
 }
 
 /** One pipeline, as asked for. */
@@ -226,7 +228,11 @@ export class PipelineCache implements CompileProgress {
       fragment: {
         module: this.module(spec.fragment),
         entryPoint: spec.fragmentEntry,
-        targets: t.colorFormats.map((format) => (s.blend ? { format, blend: s.blend } : { format })),
+        targets: t.colorFormats.map((format) => ({
+          format,
+          ...(s.blend ? { blend: s.blend } : {}),
+          ...(s.colorWrite === false ? { writeMask: 0 } : {}),
+        })),
       },
       primitive: {
         topology: s.topology ?? "triangle-list",

@@ -3196,7 +3196,7 @@ src/
                         #   the mask, the blur's, into the prepare encoder
                         #   after the prepares, with Babylon's load ops and
                         #   clear values), the FrameDraws it
-                        #   records at six points of the MAIN pass, in
+                        #   records at seven points of the MAIN pass, in
                         #   group 0's order, needing nothing in it:
                         #   before its alpha-tested meshes (the palette FIRST
                         #   in that draw, X3.6e), after every opaque surface
@@ -3682,6 +3682,7 @@ src/
                         #   keeps; the last pass dispatched direct, its threads
                         #   past the work list's length returning at once.
                         #   Nothing drawn or dispatched indirect
+    depthOnly.ts        # The pixel stage of a draw that is there for its DEPTH
     ClusterCull.ts      # The GPU cull, a VIEW of a map's tables (the main
                         #   pass's uploads them; a shadow map's and a probe
                         #   bake's read them), recorded into the host's encoder

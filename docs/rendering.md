@@ -3773,14 +3773,22 @@ change; Babylon's `resize` remade a target whatever its size). The renderer
 records the passes into the frame's encoder (Babylon's upload encoder, item 9,
 until X5.4g made it ours, `render/FrameSubmit.ts`), after the prepares, each with the load ops and clear values Babylon began it with, read
 off the device at the parent (`plans/webgpu-ref/post.mjs`' whole-frame log):
-at the draw phase's END, the frame's OPENING pass — its colour cleared to the
-frame's clear colour (`FrameHost.clearColor`; the scene's until X6.1h), its depth to 1, what
-`Scene.render`'s first bind of the camera's output target cleared — and the
-MAIN pass, the colour loaded and the depth cleared again, as the camera's
-render bound the target, both every frame the camera draws, whatever is to
-draw; then, from the same end, the MASK (`recordGlowMask`: cleared to black
-with alpha 1, the frame's depth loaded) and each pass of the BLUR
-(`glowBlurPass`: loaded, no depth). The post chain, whose passes are ours too
+at the draw phase's END the MAIN pass — its colour cleared to the frame's
+clear colour (`FrameHost.clearColor`; the scene's until X6.1h), its depth to
+1 — every frame the camera draws, whatever is to draw; then, from the same
+end, the MASK (`recordGlowMask`: cleared to black with alpha 1, the frame's
+depth READ-ONLY) and each pass of the BLUR (`glowBlurPass`: cleared, no depth).
+
+**A pass LOADS and STORES only what something reads.** A tiled GPU — every
+phone's and tablet's — draws in memory of its own, and each load and store is
+the whole attachment carried from or to main memory; a desktop's GPU barely
+notices, so no reading taken there says a pass is free. Four that carried
+something nobody read are gone: an opening pass that cleared the frame and
+stored it for the main pass to load, a depth on the canvas's pass, the mask
+storing again the depth it only tests, and a load under a draw that covers the
+whole target (the canvas's and the blur's). So **every pipeline in the glow's
+mask writes no depth** — the pass is read-only, and one that did would be
+refused. The post chain, whose passes are ours too
 since X5.4f and recorded after these in the same encoder (`ChainPasses`,
 below), reads them; `gpu.frame` and `present` kept Babylon's meaning, every
 pass inside its timer and its one submit and Babylon's RENDER encoder,
@@ -3841,7 +3849,7 @@ reaches none since X5.3d (items 6 and 10 retired).
 owner** (X3.6d; ours since X5.4e). `GlowPass` decides when (the draw phase's
 end, after the main pass) and at what size, and asks `Renderer.recordGlowMask`
 (through the `GlowDraws` `Game` hands it), which records the pass: the mask
-cleared, the frame's depth loaded, the mask's draws (`addGlowMask`, then
+cleared, the frame's depth read-only, the mask's draws (`addGlowMask`, then
 `addGlowMaskBlended`) FIRST, where Babylon's open was announced from inside its
 clear, and the late ones (`addGlowMaskLate`, the weapon's lit parts) LAST, where
 its close was announced inside its unbind — Babylon drew nothing between them
@@ -3909,9 +3917,8 @@ when the render size moves) and its pass begun as `bindFramebuffer` and
 `clear` began one — the colour cleared to the frame's clear colour, no depth,
 labelled `PostProcessRTT-<reader> - RenderPass` — whether or not its stage
 then draws; the canvas's pass is Babylon's MAIN pass — the swap chain's
-current texture, viewed as `ViewDescriptorSwapChain` described it, and a
-`depth32float` of the swap chain's size (usage 16, never cleared: nothing reads
-it, the grade writes it under `always`), both LOADED, labelled
+current texture, viewed as `ViewDescriptorSwapChain` described it, cleared to
+transparent zeros, and no depth, labelled
 `MainRenderPass` — begun EXACTLY ONCE a frame: by the last stage, or, on a
 frame no stage reached the canvas, empty at the frame's end
 (`ChainPasses.finishFrame`), where `Scene._renderFrame`'s closing
@@ -3923,16 +3930,14 @@ and cleared itself — until X5.4e made the frame and its passes ours, above),
 sized to the render size as the frame starts (`onBeforeRenderObservable`, by
 `ChainPasses`, which reads it; `PostPasses` until X5.4f) and named for the stage that reads it
 (`PostProcessRTT-celInk`, as Babylon named the ink's input: the label the
-frame's two passes wear). **The frame's OPENING pass is the frame's** (an empty
-pass, the clear) where it was the canvas's until X5.2d, and the main pass LOADS
-the colour that pass cleared. No
+frame's main pass wears). No
 Babylon `PostProcess` stood on the camera, so `_finalizeFrame` returned at once. The canvas was opened with
 `restoreDefaultFramebuffer`, as `_finalizeFrame` opened it for Babylon's last
 pass, and the last stage's draw went in through `Renderer.postStageOpened`
 (`passIs` against `canvasTargets`: the swap chain's format, the ENGINE's
 `depth32float`, written with compare `always` as Babylon's last pass wrote it,
 not flipped), until X5.4f: the canvas's pass is begun from those targets since,
-so the stage takes its pipeline by construction. **The canvas is cleared by no pass any more**: the last stage
+so the stage takes its pipeline by construction. **The canvas's own clear is never seen in a round**: the last stage
 overwrites it whole on every frame the chain draws, and on a boot frame before
 the chain's pipelines are built it holds what the swap chain hands over
 (transparent zeros) where the scene's opening clear left the clear colour —
@@ -4073,6 +4078,25 @@ reaches the blocks or the landform, so the loose props are shaded before the
 buildings that hide them, but the floor no longer is — measured at X3.5, the
 blocks drawn ahead of the landform took 4-7% off `gpu.frame` on the paths of
 Greyfen, Sarab and Cinderhaven (`FINDINGS.md` 61 holds what is left).
+
+**The world's DEPTH, first** (`WorldBlocks.drawDepth`, `render/depthOnly.ts`).
+The near blocks' shapes are laid ahead of everything lit, writing no colour, so
+a pixel is shaded for the wall that is seen and not for the four behind it. The
+bands do not do this: they order SURFACES by their middles, and in a hall every
+merged surface is in one band, drawn in whatever order it was cut. **The picture
+is the one without it, by construction**: the shape is stood back a hair, so the
+nearest surface's colour draw passes over it, a tie still going to the later
+draw. Four rules hold that. A shape is laid only where its colour WILL be drawn
+that frame, or it is a hole. It is drawn by the group's own vertex stage, or a
+leaf in the wind is laid where it is not. A pixel stage that DISCARDS (a road
+cut at its rim) is never laid. And nothing that writes a colour goes ahead of it
+(`"beforeWorld"`). It stops at `CONFIG.graphics.clusters.depthReach`: a group's
+culled list is written band by band, so its front is its nearest surfaces, and
+any front is safe to lay. The scatter is not in it, its own shapes costing about
+what they saved. Measured (4070 Ti SUPER, a tablet's settings, `gpu.frame`
+paired in one page), 1080p and then a tablet's pixels: Skarnvik's mill -24 to
+-37% and -17 to -28%, Greyfen's middle -37% and -21 to -27%, Hollowmere's 0 to
+-11%, Sarab level; and with no reach Sarab is 9-26% SLOWER.
 
 **The attachments are stated ONCE** (`render/targets.ts`, `FRAME_TARGETS`).
 A pipeline is compiled AHEAD of the frame that draws with it, so its formats
@@ -5463,6 +5487,16 @@ the frame that are load-bearing.
   swaps a colour group's material for one the factory may have minted later,
   re-orders the draws exactly as it re-ordered the queue; the materials are
   the factory's, still made, so their ids keep their relative order.
+- **Its DEPTH is laid first of all, at `"beforeWorld"`** (`ViewDraw.drawDepth`,
+  `viewDepthProgram`): the opaque parts again by a vertex stage that reads a
+  position and no more, writing no colour, so the world behind the gun — up to
+  a third of the frame — fails its depth test instead of being lit and painted
+  over. **The picture is the one without it, by construction**: the colour draw
+  stays where it was, last, and the depth is stood BACK a hair, so it passes
+  over it whatever two vertex modules round to; what is nearer than the gun
+  beats both; and what is behind it, blended surfaces included, was painted
+  over anyway. **A part's depth is laid only when its colour will be drawn that
+  frame**, or it is a hole in the world, and never under the kit card.
 - **At group 0's `"afterGroup"`**, the one draw at that point, in three runs:
   the CARD first (the last of group 0's blended queue it was), then the OPAQUE
   parts (group 1's opaque queue), then the GLASSES (its blended queue) — so the

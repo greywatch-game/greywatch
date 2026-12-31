@@ -13,7 +13,8 @@
  * colour and alpha), `VIEW_CARD` (the card's group 1: its texture),
  * `VIEW_EMISSIVE_DEFINES` and the modules: a cel variant's
  * (`viewCelProgram`, and its SKINNED twin, a hand's), the two emissive ones
- * (`viewEmissivePrograms`) and the two blended ones (`viewBlendedPrograms`).
+ * (`viewEmissivePrograms`), the two blended ones (`viewBlendedPrograms`) and
+ * the DEPTH draw's, stiff and skinned (`viewDepthProgram`).
  * Invariants: the vertex and pixel BODIES are the cel material's and the
  * emissive palette's own (`celVertex`, `celFragment`, `EMISSIVE_WORLD_VERTEX`,
  * `EMISSIVE_WORLD_SURFACE`), never restated — what is the viewmodel's here is
@@ -47,6 +48,7 @@ import { EMISSIVE_WORLD_VERTEX } from "../shaders/wgsl/emissiveWorld";
 import { FAR } from "../entities/wornEdges";
 import { CEL_VARYINGS, celFragment, MARKS_LAID, OWN_MARKS_DEFINES } from "./celFragment";
 import { CEL_ATTRIBUTES } from "./celVertex";
+import { depthOnlyFragment } from "./depthOnly";
 import { EMISSIVE_ATTRIBUTES, EMISSIVE_VARYINGS, emissiveWorld } from "./emissiveWorld";
 import { FRAME_BLOCK, FRAME_TEXTURES } from "./frame";
 import { FRAME_TARGETS, GLOW_TARGETS } from "./targets";
@@ -225,6 +227,56 @@ export interface ViewEmissivePrograms {
 export interface ViewBlendedPrograms {
   readonly glass: ViewProgram;
   readonly card: ViewProgram;
+}
+
+/** The depth draw's vertex: where the corner lands, and nothing for a pixel to read. */
+const VIEW_DEPTH_VERTEX = /* wgsl */ `
+fn viewDepthVertex() {
+  vertexOutputs.position = uniforms.viewProjection * (uniforms.world * vec4f(vertexInputs.position, 1.0));
+}
+`;
+
+/** The skinned matrix alone: what `SKIN_PRELUDE` does before it places the marks. */
+const SKIN_WORLD = `
+  let base = u32(viewMatrices[at].w);
+  let bind = u32(uv2Data[vertex].y);
+  instance.world = mat4x4f(vec4f(viewMatrices[at].xyz, 0.0), viewMatrices[at + 1u], viewMatrices[at + 2u], viewMatrices[at + 3u]) * viewBend(base, bind);`;
+
+const depthBuilt = new Map<boolean, ViewProgram>();
+
+/**
+ * The weapon's DEPTH alone, stiff or skinned, laid ahead of the world so that
+ * what the gun covers is never shaded. A module of its own, reading a position
+ * and no more, so its depth may differ from the colour draw's by a rounding:
+ * the pipeline that draws it stands it BACK (`ViewDraw`'s bias), and the
+ * colour draw, at the true depth, passes over it.
+ */
+export function viewDepthProgram(skinned: boolean): ViewProgram {
+  let program = depthBuilt.get(skinned);
+  if (program) return program;
+  program = {
+    vertex: assembleVertex(
+      {
+        label: skinned ? "view-depth-skin-vertex" : "view-depth-vertex",
+        groups: [[FRAME_BLOCK], [], VIEW_GEOMETRY],
+        attributes: [{ name: "position", type: "vec3f", from: "positionData" }],
+        varyings: [],
+        includes: {},
+        body: VIEW_DEPTH_VERTEX,
+        entry: "viewDepthVertex",
+        privates: [WORLD_PRIVATE],
+        instanced: true,
+        pull: { vertex: "vertex", decode: DECODE },
+        prelude: skinned ? SKIN_WORLD : WORLD_PRELUDE,
+        ...(skinned ? { declarations: BEND } : {}),
+      },
+      VIEW_EMISSIVE_DEFINES,
+      FRAME_TARGETS,
+    ),
+    fragment: depthOnlyFragment(),
+  };
+  depthBuilt.set(skinned, program);
+  return program;
 }
 
 const celBuilt = new Map<string, ViewProgram>();

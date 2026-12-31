@@ -5,8 +5,8 @@
  * Owns: `FrameHost`, `DrawPhaseHooks` and `PassTargets`.
  * Invariants: everything a `FrameHost` hands over is WebGPU's or plain data —
  * a device, a command encoder, formats, floats; EVERY pass of the frame is the
- * RENDERER's (`BABYLON_EXIT.md` X5.4e and X5.4f): the frame's opening clear,
- * its main pass, the glow's mask and blur (`render/FrameTargets.ts`,
+ * RENDERER's (`BABYLON_EXIT.md` X5.4e and X5.4f): its
+ * main pass, which clears it, the glow's mask and blur (`render/FrameTargets.ts`,
  * `Renderer`) and the post chain's, into its pool and the canvas
  * (`render/ChainPasses.ts`) — all recorded into `prepareEncoder` at the
  * moments the host tells (`onDrawPhase`, and the frame's own points); work

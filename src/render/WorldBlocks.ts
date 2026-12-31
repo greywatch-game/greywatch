@@ -145,6 +145,7 @@
  * the cull's list and source as well (`celVertex.ts`'s `celGeometry`);
  * every group with no scatter keeps the plain stage.
  */
+import { DEPTH_BACK, depthOnlyFragment } from "./depthOnly";
 import { CEL_MATERIAL_BLOCK, CEL_MATERIAL_TABLES, CEL_MATERIAL_TEXTURES, type CelRecipe } from "./celMaterial";
 import { celFragment } from "./celFragment";
 import { celGeometry, celVertex } from "./celVertex";
@@ -198,6 +199,7 @@ import { type DepthGroup, WorldDepth } from "./WorldDepth";
 export interface ClusterOptions {
   readonly triangles: number;
   readonly nearBands: readonly [number, number, number];
+  readonly depthReach: number;
 }
 
 /** A recipe's GPU half: its block's buffer and its group. */
@@ -272,6 +274,10 @@ interface Group {
   /** It draws scatter: its run of the instance cull's list, to its own bound. */
   scattered: boolean;
   built: BuiltPipeline | null;
+  /** Its DEPTH alone (`drawDepth`); null while it compiles, and for good where its pixel cuts holes. */
+  depth: BuiltPipeline | null;
+  /** Each member's sphere centre and its count of indices, four floats: what `nearIndices` sums. */
+  near: Float32Array;
   /** It draws nothing, and its members were handed to `onFailed`. */
   failed: boolean;
   /** The passes beside the main one its surfaces, and its instanced parts, are drawn in, together. */
@@ -386,6 +392,10 @@ export class WorldBlocks {
   private readonly inputs = createCullInputs();
   /** Whether the culls are built: until then nothing draws. */
   private culling = false;
+  /** `ClusterOptions.depthReach`, a field so a probe can price it in one page. */
+  depthReach: number;
+  /** The depth programs' group 1, which holds nothing. */
+  private depthEmpty: GPUBindGroup | null = null;
   private clusterCount = 0;
   private instanceCount = 0;
   private setCount = 0;
@@ -427,6 +437,7 @@ export class WorldBlocks {
     private readonly diagnostics: CullDiagnostics = NO_DIAGNOSTICS,
   ) {
     this.stride = listStride(options.triangles);
+    this.depthReach = options.depthReach;
   }
 
   /** Draws issued last frame — what a census of the main pass adds to Babylon's. */
@@ -606,6 +617,12 @@ export class WorldBlocks {
       if (!group.failed) this.cutGroup(group, g, parts.vertices, size.vertices[g], indices, at, cut);
       ranges.push({ start, end: at.cluster, base: group.indexBase });
       group.indexCount = at.index - group.indexBase;
+      if (group.failed || group.layer !== "blocks" || !group.material) return;
+      group.near = new Float32Array(group.members.length * 4);
+      group.members.forEach((m, k) => {
+        group.near.set(spheres.subarray(m * 4, m * 4 + 3), k * 4);
+        group.near[k * 4 + 3] = surfaces[m].geometry.indices.length;
+      });
     });
 
     const clusterCount = at.cluster;
@@ -892,6 +909,8 @@ export class WorldBlocks {
       indexCount: 0,
       scattered: false,
       built: null,
+      depth: null,
+      near: new Float32Array(0),
       failed: false,
       surfacePasses: 0,
       scatterPasses: 0,
@@ -955,7 +974,9 @@ export class WorldBlocks {
    */
   private hook(): void {
     const removes: (() => void)[] = [this.renderer.onFrame(this.prepare)];
-    if (this.groups.length > 0) removes.push(this.renderer.add(this.draw, "beforeAlphaTest"));
+    if (this.groups.length > 0) {
+      removes.push(this.renderer.add(this.drawDepth, "beforeWorld"), this.renderer.add(this.draw, "beforeAlphaTest"));
+    }
     this.unhook = () => {
       for (const remove of removes) remove();
     };
@@ -1050,6 +1071,29 @@ export class WorldBlocks {
         (err: unknown) => {
           if (generation === this.generation) this.fail(group, "has no pipeline", err);
         },
+      );
+    // A pixel stage that cuts holes cannot have its shape laid whole.
+    if (group.layer !== "blocks" || recipe.defines.includes("CEL_ROAD_CUT")) return;
+    this.renderer.pipelines
+      .get({
+        vertex: program.vertex,
+        vertexEntry: "main",
+        fragment: depthOnlyFragment(),
+        fragmentEntry: "main",
+        targets: FRAME_TARGETS,
+        state: {
+          colorWrite: false,
+          depthBias: recipe.depthBias + DEPTH_BACK,
+          depthBiasSlopeScale: 1,
+          cullMode: recipe.twoSided ? "none" : "back",
+        },
+      })
+      .then(
+        (built) => {
+          group.depth = built;
+        },
+        // Without it the group is shaded as often as it is covered, and drawn the same.
+        (err: unknown) => console.error(`world blocks: ${labelOf(group)} has no depth pipeline`, err),
       );
   }
 
@@ -1188,6 +1232,54 @@ export class WorldBlocks {
     this.cull?.dispatch(this.inputs, encoder, timing);
     this.instances?.dispatch(this.inputs, encoder, timing);
   };
+
+  /**
+   * The NEAR blocks' depth, ahead of everything lit (`depthOnly.ts`' rules):
+   * the front of each group's culled list, which is written band by band, so
+   * its first indices are its nearest surfaces' — and any front of it is safe
+   * to lay, its bound counting what the frustum dropped too. The far ones hide
+   * little and are most of a big map's triangles.
+   */
+  private readonly drawDepth = (pass: GPURenderPassEncoder, ctx: FrameContext): void => {
+    const view = this.mainView;
+    if (this.depthReach <= 0 || !this.culling || !view) return;
+    const groups = this.groups;
+    pass.setIndexBuffer(view.cull.indices, "uint32");
+    for (let g = 0; g < groups.length; g++) {
+      const group = groups[g];
+      const { depth, built } = group;
+      const geometry = view.geometry[g];
+      if (!depth || !built || !geometry || group.failed) continue;
+      const count = Math.min(group.indexCount, this.nearIndices(group));
+      if (count === 0) continue;
+      // Only where `draw` will draw its colour, or it is a hole.
+      if (!this.groupsFor(group, built, geometry, ctx.frameGroup)) continue;
+      const frame = ctx.frameGroup(depth.groups[0]);
+      const own = geometry.get(depth.groups[2]);
+      if (!frame || !own) continue;
+      this.depthEmpty ??= this.renderer.device.createBindGroup({ label: "world blocks: depth, empty", layout: depth.groups[1], entries: [] });
+      pass.setPipeline(depth.pipeline);
+      pass.setBindGroup(0, frame);
+      pass.setBindGroup(1, this.depthEmpty);
+      pass.setBindGroup(2, own);
+      pass.drawIndexed(count, 1, group.indexBase, 0, 0);
+    }
+  };
+
+  /** How many indices `group`'s surfaces within the reach hold, the frustum untested: a bound on the front of its list. */
+  private nearIndices(group: Group): number {
+    const { eye } = this.inputs;
+    const near = group.near;
+    const reach2 = this.depthReach * this.depthReach;
+    let count = 0;
+    for (let i = 0; i < near.length; i += 4) {
+      const x = near[i] - eye[0];
+      const y = near[i + 1] - eye[1];
+      const z = near[i + 2] - eye[2];
+      if (x * x + y * y + z * z < reach2) count += near[i + 3];
+    }
+    return count;
+  }
 
   /**
    * Ahead of group 0's alpha-tested meshes: the palette FIRST, when the map

@@ -102,13 +102,12 @@ export const POST_TARGETS: PassTargets = {
  * Babylon's main pass, whose colour is the swap chain's — `format`, the
  * device's preferred canvas format, which is what the engine configured the
  * context with (`main.ts` names none: `bgra8unorm` on Windows, `rgba8unorm`
- * on Android) — and whose depth is the ENGINE's own `depth32float`
- * (`stencil: false`), not the frame's (X5.2a measured it); one sample; and
+ * on Android) — with NO depth, one full-screen draw needing none; one sample; and
  * NOT flipped: the canvas is drawn the right way up. A function of the
  * format because that is the device's, not a constant of the tree's.
  */
 export function canvasTargets(format: GPUTextureFormat): PassTargets {
-  return { colorFormats: [format], depthFormat: "depth32float", sampleCount: 1, flipY: false };
+  return { colorFormats: [format], depthFormat: undefined, sampleCount: 1, flipY: false };
 }
 
 /**

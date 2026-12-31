@@ -676,7 +676,7 @@ synchronous step of the loop and a promise settles between two — in the order
 the loss owes it: the loop STOPPED, so no frame runs into what follows;
 `Renderer.dispose` (its frame buffer, the frame's targets and every texture
 `TextureMaker` made, destroyed at once); `ChainPasses.dispose` (the chain's
-pool and the canvas's depth, which are `Game`'s and which the renderer does
+pool, which are `Game`'s and which the renderer does
 not reach); `FrameSubmit.dispose` (the frame timer's queries and buffers; the
 encoder made after the last submit abandoned, never finished); and
 `LampAtlas.dispose` (`LocalShadows.dispose` releases nothing). The device is

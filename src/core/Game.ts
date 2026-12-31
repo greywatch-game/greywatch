@@ -2295,12 +2295,10 @@ export class Game {
     // lines round its lamp rather than under them, and before FXAA and
     // everything else, which treat it as part of the picture.
     this.celInk = new CelInk(this.cameraSys.camera, glow, targets);
-    // The frame's clear — its colour to the frame's clear colour and its
-    // depth, then its depth again — is our renderer's own opening pass and
-    // main pass (`Renderer.end`), and nothing else
-    // clears. The canvas's boot frames are not cleared (they show what the
-    // swap chain hands over, accepted as the picture), and every frame the
-    // chain draws its last stage overwrites the canvas whole.
+    // The frame's clear — its colour to the frame's clear colour, and its
+    // depth — is our renderer's main pass's (`Renderer.end`). The canvas's
+    // boot frames are transparent zeros (accepted as the picture), and every
+    // frame the chain draws its last stage overwrites the canvas whole.
     // FXAA: OUR draw, the post chain's stage after the ink it
     // antialiases (`shaders/Fxaa.ts`).
     this.fxaa = new Fxaa();
@@ -4574,7 +4572,7 @@ export class Game {
    * into what follows; our renderer disposed — its frame buffer, the
    * frame's targets and every texture the maker made, destroyed at once (the
    * one exception to "destroyed after the frame's submit", there being no
-   * frame after it); the chain's passes, its pool and the canvas's depth,
+   * frame after it); the chain's passes and its pool,
    * which are `Game`'s and not the renderer's; the frame's submit, its
    * timer's queries and buffers — the encoder made after the last submit
    * abandoned, never finished; and the lamps' atlas, which nothing else

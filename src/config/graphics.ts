@@ -1579,6 +1579,14 @@ export const graphics = {
      * (`BABYLON_EXIT.md`, "What this plan does not do"). Exactly three, rising.
      */
     nearBands: [24, 64, 160],
+    /**
+     * How far off a surface's middle may be, in metres, and its depth still be
+     * laid ahead of everything lit, so what it hides is never shaded; 0 is
+     * none. The end of a band above, or part of one is laid for nothing. 24 is
+     * short of the walls of a big hall, whose merged surfaces have their
+     * middles further off; with no end at all a 1500 m map is slower for it.
+     */
+    depthReach: 64,
   },
   /**
    * The cubes behind the glazing: what `ReflectionSystem` bakes per map
