@@ -2628,6 +2628,17 @@ runs the same query and calls a position deeper than `nav.bodyRadius` a noclip,
 so a body welded in a prop is one being corrected back into it every input
 tick.
 
+**A head going UP is stopped, and never pushed out** (`Player.riseUnder`, off
+`ObstacleField.ceilingAt`). The push-out takes a lintel for a wall, so a jump
+that put the head in one used to be thrown back by its nearest face: at a rail
+under a 3.2 m header, against the 3.39 a full jump needs, that was one jump in
+five. The ceiling is asked with the push-out's own circle and band, so the two
+cannot disagree about what is overhead. It is asked half a metre AHEAD too, or
+a head that rose behind a lintel is held against its face until the body is too
+low to clear the sill (Sarab's flats, whose beams hang under a higher slab). And
+the jump keeps its own clock: a head that is stopped does not end the jump,
+which dropped the body back in front of rails it had the height for.
+
 **Sampling the whole map on a half-metre grid at four standing heights is the
 WRONG test and says so loudly**: 1.2% of 914k samples disagree on Hollowmere,
 2.9% on Greyfen. Nearly all of that is an artefact of asking about positions a
