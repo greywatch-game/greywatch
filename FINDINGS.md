@@ -3422,9 +3422,9 @@ both. And seed the smoke and the fidget under `freeze`.
 
 ## 83. A desktop cannot price the trees' levels: the palm's read as nothing there and as a third more frames on a Googlebook
 
-**Status:** open for the kinds not done. The ash and the jungle palm are drawn in
-three levels by size on screen (`docs/rendering.md`, the scatter), and so is the maple,
-unread on any small GPU; the pine is not.
+**Status:** open. The ash and the jungle palm are drawn in
+three levels by size on screen (`docs/rendering.md`, the scatter), and so are the
+maple and the pine; the bamboo and the date palm are not.
 
 ### What is measured
 
@@ -3439,9 +3439,19 @@ unread on any small GPU; the pine is not.
 
 ### What is open
 
-Kurenai's maple on a small GPU: its corners fall 67-70% at four flags on `high` and 42-51%
-at two on `low`, and the desktop's `gpu.frame` stays inside its spread. The reading owed is
-Kurenai's frame rate at 6c1db754 and at the maple's commit, one device, Trees `high`.
+**Kurenai runs at 11 fps on that Googlebook, and not for its trees.** The maple's levels
+took 67-70% of the scatter's corners at four flags on `high` (42-51% at two on `low`), and
+the user read 11 fps before them (6c1db754) and 11 after (008d07d8). So what holds the map
+there is something else, unnamed: the levels were kept for when it is found. The first
+step is a `?bench=kurenai&gpu` capture on that machine beside one of Greyfen, which says
+whether the frame is the GPU's or the CPU's; then the same spot at half the render scale,
+which says whether it is pixels.
+
+The redrawn pine on a small GPU: a stand costs more corners than the tree it replaced
+(0.55 to 0.86 M on Harrowmead, 0.17 to 0.52 M on Skarnvik, Trees `high`), and Coldharbour
+and Harrowmead build 0.9-1.3 s slower on a desktop. Neither is read on a Googlebook or a
+tablet.
+
 And whether a touch device may default to Trees `high`: with levels it draws about the
-corners `low` did without them, but it still BUILDS 11.3 M scene vertices against
-6.9 M on Harrowmead.
+corners `low` did without them, but it still BUILDS some 15 M scene vertices
+against some 8 on Harrowmead, the pine counted.

@@ -905,6 +905,11 @@ export const graphics = {
    * more frames than `high` at every one of them (two runs each, agreeing to
    * half a percent) and built the round ~3.2 s sooner.
    *
+   * The pine's (`buildPine`) is ~9.3 k vertices a tree at `high`, ~7.9 k at
+   * `medium` and ~2.8 k at `low`, some six hundred of them on Harrowmead and on
+   * Coldharbour each: `high` builds those rounds 0.9-1.3 s slower than the pine
+   * of closed whorls it replaced, on a desktop.
+   *
    * The bamboo's is ~20 k vertices a stand at `high`, ~18 k at `medium` and ~12 k at
    * `low`: more than any tree, because half a dozen stands are all the maps sow.
    * A layout that wants a GROVE of it owes this a second look.
@@ -1431,7 +1436,8 @@ export const graphics = {
      *
      * At 1080 lines the ash changes at ~60 and ~160 m. The palm's are nearer
      * because Greyfen's fog ends at 78: ~33 m and ~65. The
-     * maple's are ~70 m and ~150, across a valley 240 m wide.
+     * maple's are ~70 m and ~150, across a valley 240 m wide, and the pine's
+     * ~60 and ~135.
      */
     levels: {
       dissolve: 0.2,
@@ -1439,6 +1445,7 @@ export const graphics = {
         ashTree: { mid: 240, far: 90 },
         jungleTree: { mid: 680, far: 340 },
         maple: { mid: 290, far: 140 },
+        pine: { mid: 170, far: 80 },
       },
     },
     /**

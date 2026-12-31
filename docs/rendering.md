@@ -4551,7 +4551,7 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   a gate per surface would have.
 - **A tree may be drawn in three LEVELS, picked by its size on screen**
   (`CONFIG.graphics.culling.levels`, which names the kinds, each with sizes of
-  its own; the ash, the jungle palm and the maple). A coarser level is more instanced parts of the
+  its own: the ash, the jungle palm, the maple and the pine). A coarser level is more instanced parts of the
   SAME set, each cluster naming its level (`refs.z`), so it adds no draw, no
   instance and no pipeline. `levelShares` in the cull picks, once an instance, off the sphere's
   projected diameter in CSS pixels, so a sight going up brings the leaf back.
@@ -4581,7 +4581,13 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   frond is one toothed blade. And a big triangle that moves between two levels
   is seen dissolving, so the palm's middle level keeps the near bole whole, and the maple's does.
   **Kurenai's maples**: 4.3-10.6 M to 1.3-3.3 M at four flags on `high`, and
-  3.6-4.6 M to 2.1-2.2 M at two on `low`.
+  3.6-4.6 M to 2.1-2.2 M at two on `low`. **The pine** was redrawn in sprays as
+  its levels were made, and they pay for most of it: a stand of 48 on Harrowmead
+  is 0.55 M corners with the old tree, 4.4 M with the new one drawn whole and
+  0.86 M as it ships.
+- **Snow lies on a leaf's UPPER side only** (`celSurface.ts`, `CEL_LEAF`): a
+  patch of leaf has one normal for both its sides, so the sheet's own facing is
+  asked, or a snowed crown is white from under it.
 - **A draw a group, not a draw a variant a material.** X3.4b drew one
   `drawIndexedIndirect` per part of a set, because WebGPU has no
   multi-draw-indirect: Greyfen's main pass was our 9 draws and 151
