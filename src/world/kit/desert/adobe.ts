@@ -13,6 +13,7 @@
  * imports another builder.
  */
 import type { CelMaterialFactory } from "../../../shaders/CelShader";
+import { urlFlag } from "../../../core/urlOverrides";
 import { mulberry32 } from "../../rng";
 import {
   IRON,
@@ -75,6 +76,12 @@ const DISH_AIM = 2.25;
  * fewer, larger units, and costs a house half the boxes.
  */
 const MUD_BOND: Bond = { ground: MUDBRICK_DARK, unit: MUDBRICK, course: 0.12, len: 0.36, pitch: 0.38 };
+/**
+ * `?plainhouses` — a MEASUREMENT, never a picture: every house on the map is
+ * drawn as its masses alone, at any distance, which bounds what dropping the
+ * small parts of a far one could save. Its colliders are untouched.
+ */
+const PLAIN = urlFlag("plainhouses");
 /** A box drawn by its top face alone: a mat on a floor. */
 const TOP_ONLY = 0b111011;
 /** The top of a thing whose top is another thing's to draw: a joist under a slab. */
@@ -297,12 +304,17 @@ export function buildAdobeHouse(
   };
   const wins = windows(h);
   const lay = new Lay();
-  for (const wn of wins) windowAt(lay, h, wn);
-  door(lay, h);
+  if (!PLAIN) {
+    for (const wn of wins) windowAt(lay, h, wn);
+    door(lay, h);
+  }
+  // Under `PLAIN` this draws the plinth's foot and nothing else.
   elevations(lay, h, wins, ground);
-  if (!ruined) roofline(lay, h, wins, ctx?.rotY ?? 0);
-  if (enterable) interior(lay, h, wins, kx + kept / 2);
-  if (ruined) ruin(lay, h, stub, ground);
+  if (!PLAIN) {
+    if (!ruined) roofline(lay, h, wins, ctx?.rotY ?? 0);
+    if (enterable) interior(lay, h, wins, kx + kept / 2);
+    if (ruined) ruin(lay, h, stub, ground);
+  }
 
   // The hardware first, in a batch of its own; then the masonry laid on the
   // faces; then the masses they hide.
@@ -563,7 +575,7 @@ function elevations(lay: Lay, h: House, wins: Win[], ground: (lx: number, lz: nu
     }
     if (low < -0.03) lay.sb.onFace(s, plane, 0, low / 2, 2 * half + 0.5, -low, 0.25, 0.125, MUDBRICK_DARK, 0, 0, back);
 
-    if (s === "+x" && ruined) continue;
+    if (PLAIN || (s === "+x" && ruined)) continue;
 
     // The joists' ends through the front: the roof's under the string
     // course, and the floor's between the storeys. Palm logs, and the one

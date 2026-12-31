@@ -152,6 +152,8 @@ export class UrlOverrides {
     if (!this.minimap) forced.push("minimap");
     if (this.cullMode !== "full") forced.push(this.cullMode === "none" ? "nocull" : "nofrustum");
     if (this.cullCheck) forced.push("cullcheck");
+    // Spent in `world/kit/desert/adobe.ts`; said here so a capture names it.
+    if (urlFlag("plainhouses")) forced.push("plainhouses");
     this.forcedKeys = forced;
   }
 
