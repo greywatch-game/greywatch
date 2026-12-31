@@ -48,12 +48,13 @@ const STORM_BLOCK = {
     { name: "stormEye", type: "vec4f" },
     // Toward the key light. In the eye's and the light's fourth: where the map's fog ends, and where it starts.
     { name: "stormSun", type: "vec4f" },
-    // How far the wind has carried each reading of the layer (`Sky.slideStorm`).
+    // How far the wind has carried each reading of the layer (`Sky.slideStorm`). In the
+    // last's third: how sparing the map is with the near beams (`CloudLayerSpec.shaft`).
     { name: "stormSlideA", type: "vec4f" },
     { name: "stormSlideB", type: "vec4f" },
     // The same, for the two readings the near beams are cut out of.
     { name: "stormNear", type: "vec4f" },
-    // x cover, y the heaps' and z the billows' share of it.
+    // x cover, y the heaps' and z the billows' share of it; w how sparing the map is with the far beams.
     { name: "stormShape", type: "vec4f" },
     { name: "stormDark", type: "vec4f" },
     { name: "stormDarkLow", type: "vec4f" },

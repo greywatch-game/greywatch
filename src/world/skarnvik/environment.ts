@@ -67,12 +67,13 @@ export const SkarnvikEnvironment: EnvironmentSpec = {
       stars: { color: "#e4ecff", strength: 1.4 },
       band: { color: "#7f95c4", strength: 0.08 },
       // Along the fjord, so the look up the mountain and the look out over the ice both face them.
-      aurora: { hem: "#d86fb0", body: "#4dffa8", crown: "#5a55d8", strength: 0.9, bearing: 78 },
+      aurora: { hem: "#d86fb0", body: "#4dffa8", crown: "#8a5cf0", strength: 1, bearing: 78 },
       // Little of it, and dark: a pale cloud in front of the lights is taken for them.
       cloud: { heart: "#101d2e", thin: "#22384c", silver: "#b9d6e6" },
       shape: [-0.75, 1.5, 1.5],
       strokes: 256,
-      shaft: { color: "#a9e6d5", strength: 0.18 },
+      opening: 1250,
+      shaft: { color: "#b9cffc", strength: 0.34, sparing: { far: 0.86, near: 0.16 } },
       haze: { color: "#2a4a58", strength: 1, high: "#ffffff" },
       shadow: { lit: 0.7, from: 0.35, soft: 0.3 },
     },

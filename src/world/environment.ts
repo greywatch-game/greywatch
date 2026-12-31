@@ -142,8 +142,13 @@ export interface CloudLayerSpec {
   strokes: number;
   /** Seconds of its wind already blown when it is first stood, for a map that opens on a moment of its own. Absent is its kind's (`CONFIG.sky`). */
   opening?: number;
-  /** The beams that come down through its gaps, over the sky and in the fog alike. */
-  shaft: { color: string; strength: number };
+  /**
+   * The beams that come down through its gaps, over the sky and in the fog alike. `sparing` is how much
+   * thicker the layer is to them than to the eye, for the far ones and for those that stand on the map:
+   * what an all but clear sky owes, or nothing cuts them and they are one film of light over half of it.
+   * Absent is 0.
+   */
+  shaft: { color: string; strength: number; sparing?: { far: number; near: number } };
   /**
    * The fog toward the light, how much of it shows there, what it is multiplied by up against the cloud, and
    * the power it falls away by round the compass (absent: `CONFIG.sky.storm.hazeFalloff`).

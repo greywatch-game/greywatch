@@ -159,6 +159,8 @@ export class Sky {
   private raiseLayer(storm: CloudLayerSpec, look: StormLook, kind: SkyKind, env: EnvironmentSpec, mapSize: number): void {
     const cfg = CONFIG.sky.storm;
     look.stormShape.set(storm.shape);
+    look.stormShape[3] = storm.shaft.sparing?.far ?? 0;
+    look.stormSlideB[2] = storm.shaft.sparing?.near ?? 0;
     const bearing = (storm.strokes * Math.PI) / 180;
     const run = [Math.sin(bearing), Math.cos(bearing)] as const;
     look.strokeAxis.set(run);

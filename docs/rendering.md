@@ -8398,6 +8398,13 @@ through those heights and lit by what it goes through.
   the band, which is most of them. It costs about 0.2 ms with the sky filling the frame on the RTX box. A phone's has not
   been read.
 - **Cloud in front of it is kept thin and dark**: a pale green one was taken for the lights.
+- **The moon's beams share the sky with it by being FEW** (`CloudLayerSpec.shaft.sparing`). They come
+  through the gaps in the cloud, and a sky that is nearly all gap has nothing to cut them: they were one
+  grey film over the moon's half of it, which paled the lights and brightened the night. So the layer is
+  thicker to the beams than to the eye, by one amount for the far ones and one for those that stand on the
+  map; absent is 0. They are silver, or they are taken for rays of the aurora. A change to either
+  number is judged at several moments of the drift, since one has many and the next has none, and by the
+  frame's mean brightness against the sky before it: this map may not get brighter.
 - Its waves and its slide are turned in `Sky`, in doubles, off the sky's one clock, so a match's
   clients see one aurora. It lights nothing: the green on the ground is the map's own sky fill.
 

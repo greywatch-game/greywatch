@@ -165,7 +165,7 @@ const BEAM_BLUR: f32 = ${f(S.beam.blurLite)};
 #else
 const BEAM_BLUR: f32 = ${f(S.beam.blur)};
 #endif
-/** How much light comes down through the sheet at q. */
+/** How much light comes down through the sheet at q: less than is seen of the sky there, on a map sparing with its beams. */
 fn gapAt(q: vec2f) -> f32 {
   let out = q - uniforms.stormEye.xz;
   let away = max(length(out), 1.0);
@@ -178,7 +178,7 @@ fn gapAt(q: vec2f) -> f32 {
   let thick = uniforms.stormShape.x + great * uniforms.stormShape.y * ${f(S.beam.heap)}
     + (textureSampleLevel(stormTexture, stormTextureSampler, body(q), BEAM_BLUR).r - 0.5) * uniforms.stormShape.z
     + (textureSampleLevel(stormTexture, stormTextureSampler, curl(q), BEAM_BLUR).r - 0.5) * ${f(S.beam.curl)}
-    + openedAt(high + great * ${f(S.uneven)}, warm);
+    + openedAt(high + great * ${f(S.uneven)}, warm) + uniforms.stormShape.w;
   return 1.0 - smoothstep(${f(S.beam.thin)}, ${f(S.beam.thick)}, thick);
 }
 /** The beams under the sheet's gaps, kilometres off, along a way of looking. */
@@ -219,7 +219,7 @@ fn nearAlong(ray: vec3f, l: vec3f) -> f32 {
     let key = p.xz - slope * p.y;
     let a = textureSampleLevel(stormTexture, stormTextureSampler, turned(key, 0.8192, 0.5736) / ${f(S.near.tile)} + uniforms.stormNear.xy, ${f(S.near.blur)}).r;
     let b = textureSampleLevel(stormTexture, stormTextureSampler, turned(key, -0.4226, 0.9063) / ${f(S.near.tile * S.near.second)} + uniforms.stormNear.zw, ${f(S.near.blur)}).b;
-    lit += 1.0 - smoothstep(${f(S.near.thin)}, ${f(S.near.thick)}, (a - 0.5) * ${f(S.near.group)} + (b - 0.5) * ${f(S.near.cut)});
+    lit += 1.0 - smoothstep(${f(S.near.thin)}, ${f(S.near.thick)}, (a - 0.5) * ${f(S.near.group)} + (b - 0.5) * ${f(S.near.cut)} + uniforms.stormSlideB.z);
   }
   // Under a heavy cloud there is less light to stand in them.
   let over = eye.xz + ray.xz * (nearest + deep * 0.66) + slope * BASE;
