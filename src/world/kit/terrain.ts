@@ -613,8 +613,8 @@ function kerbStone(
   az += sz * creepA;
   bx += sx * creepB;
   bz += sz * creepB;
-  const ya = site.terrain.surfaceAt(ax, az, true);
-  const yb = site.terrain.surfaceAt(bx, bz, true);
+  const ya = site.terrain.surfaceAt(ax, az);
+  const yb = site.terrain.surfaceAt(bx, bz);
   const roll = kerbRoll((ax + bx) / 2, (az + bz) / 2, k);
   const lift = site.top + KERB_PROUD - KERB_HEIGHT / 2 - site.originY - (roll * KERB_HEAVE) / 2;
   const tip = (own - 0.5) * KERB_HEAVE;

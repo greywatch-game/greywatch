@@ -1095,25 +1095,19 @@ blocks and **3,110 triangles**.
 right for a cottage and wrong for a 130 m street, which used to float at one end and
 bury itself at the other, so `terrainSlab` (in `TerrainField.ts`) tessellates the
 slab to follow the ground. It is a builder reading `BuildCtx` and still returns
-origin-local geometry, so the merge is unaffected. Three things make it work, and
-undoing any puts black holes in the cobbles:
+origin-local geometry, so the merge is unaffected. Two things make it work:
 
 - **It samples `surfaceAt`, not `heightAt`.** The floor is *drawn* as flat triangles
   across a bilinear field and the two differ by up to a quarter of a cell's twist.
-  Follow the smooth field and the road sinks under the mesh on every twisted cell —
-  and the symptom is not a sunken road but the road's own outline shell showing
-  through as black blobs, because the shell passes the depth test where the surface it
-  belongs to does not.
-- **Its cuts are the terrain's own grid lines and, between them, only the rim's one
-  line in from each edge** (`ROAD_RIM`), so a slab
-  quad coincides with a terrain quad corner for corner. Subdividing finer is strictly
-  *worse*: a mid-cell sample lands on the wrong side of the terrain's diagonal.
-  `surfaceAt(x, z, true)` — the upper envelope of the cell's two triangle planes —
-  covers samples that can't be on a grid line (the road's own edges); being convex, a
-  triangle between three of its samples is guaranteed to clear the floor.
-- **An odd quarter turn flips the diagonal.** `rotY = ±π/2` maps the local diagonal
-  onto the world *anti*-diagonal, so the road would split every cell the opposite way
-  from the ground it lies on; the quad starts one corner along.
+  Follow the smooth field and the road sinks under the mesh on every twisted cell.
+- **Every face and skirt is CUT along the floor's own triangles** (`Drape`): the grid
+  lines and each cell's diagonal. Each piece then lies in one plane of the ground and
+  rides exactly its lift over it, at any angle and any step. **Never estimate it with
+  the upper envelope** (`surfaceAt(x, z, true)`): that is safe from sinking and stands
+  off the ground by up to the cell's whole twist, which beside Skarnvik's 6 m terrace
+  walls was a corner of path 0.64 m in the air, with the snow seen under it, and 0.89 m
+  on Cinderhaven. A sample per step without the cut fails the other way, the chord
+  over a bank's crest running under it.
 
 **ALL THREE CARRIAGEWAYS ARE WORLD-MAPPED TEXTURES, and until recently only the
 street was.** A `RoadSurface` reaches exactly one place that turns it into a
@@ -1370,7 +1364,7 @@ that is not across it.
   because an island has thousands. A pad grows a piece MITRED, the shape the
   rectangle test has always grown by.
 - **It is draped the way the slab is and for the same reasons**
-  (`terrainRibbon`, `terrainFan`): upper envelope, cut to a quarter cell both
+  (`terrainRibbon`, `terrainFan`, through `Drape`), stepped at half a cell both
   ways — and not at all where `TerrainField.levelOver` says the ground under it
   is one height, which on an island whose towns stand on levelled benches is most
   junctions. No lane markings, the contoured slab's reason.
