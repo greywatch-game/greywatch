@@ -221,6 +221,8 @@ export interface WorldBox {
    * server, which needs to break the same box this one names.
    */
   glass?: true;
+  /** Mostly bare of snow on top — `BoxSpec.trodden`, and the shading bake's alone. */
+  trodden?: true;
 }
 
 /**

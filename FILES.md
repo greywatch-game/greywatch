@@ -2135,6 +2135,10 @@ src/
                         #   snowcat.ts, a tracked carrier in two cars and the
                         #   sledges it hauls;
                         #   iceRidge.ts, slabs of fjord ice gone up on edge;
+                        #   wharf.ts, a timber quay on piles over the ice, its
+                        #   cargo and dockCrane.ts, the crane on it; quayShed.ts,
+                        #   the goods shed behind; fuelTanks.ts; and goods.ts,
+                        #   sacks and racks;
                         #   mineHead.ts, a headframe with its gantry and station,
                         #   windingHouse.ts, the engine house behind it, and
                         #   tramway.ts, the ropeway down to the mill;

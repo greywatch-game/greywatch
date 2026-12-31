@@ -232,14 +232,15 @@ const must = makeMust(place, refused);
  * from the middle is the balance: 30 m further, and the west kept it unfought and won six
  * bot rounds in ten. The ring is a
  * column (`ConquestSystem.pointAt`), so C's is kept to its hall and the
- * gallery over it: 12 m is the hall's half depth.
+ * gallery over it: 12 m is the hall's half depth. E's stops short of the
+ * shed behind it, and of the way under the wharf.
  */
 const FLAGS = [
   { id: "A", name: "The Ship", x: SHIP.x - SHIP.pad, z: SHIP.z, r: 8, spawn: [-50, -118] },
   { id: "B", name: "The Church", x: -106, z: 48, r: 14, spawn: [-76, 54] },
   { id: "C", name: "The Mill", x: 0, z: 0, r: 12, spawn: [0, 62] },
   { id: "D", name: "The Mine", x: 79, z: 110, r: 14, spawn: [108, 97] },
-  { id: "E", name: "The Quay", x: 116, z: -98, r: 14, spawn: [98, -80] },
+  { id: "E", name: "The Quay", x: 116, z: -98, r: 12, spawn: [98, -80] },
 ];
 const HOMES = [
   { team: 0, x: -162, z: 0, yaw: "Math.PI / 2" },
@@ -323,11 +324,16 @@ must("crates", 104, 126, FACES.south);
 must("crates", 66, 138, FACES.west);
 
 section(placements, "E — the quay");
-must("crane", 130, -99.8, FACES.south, undefined, { flat: 1 });
-must("netLoft", 108, -80, FACES.south);
-must("netLoft", 124, -80, FACES.south);
-must("crates", 106, -98, FACES.south);
-must("crates", 116, -106, FACES.west, undefined, { flat: 1.2 });
+// The wharf's back edge is where the shore stops being level, and its deck is level with that.
+{
+  const z = QUAY.z1 - 9.5;
+  must("wharf", 116, z, FACES.south, undefined, { flat: 99, pad: 0.4, y: Number((floorAt(116, QUAY.z1 + 1) - floorAt(116, z)).toFixed(2)) });
+}
+// Behind it, the shed, out of the flag's ring but for its doors; and the oil, off at the end.
+must("quayShed", 117, -80.6, FACES.west);
+must("fuelTanks", 151, -98, FACES.south);
+must("crates", 105, -97, FACES.south);
+must("woodpile", 128, -97, FACES.west, { length: 5 });
 
 section(placements, "The homes");
 for (const s of [-1, 1]) {

@@ -4,6 +4,7 @@
  * the set's enterable houses. Part of the mining set: follows the contract in kit/core.ts.
  * Invariants: a hole in the drawing is the same hole in the colliders, because both are cut
  * from one list; a `mullioned` pane is in neither, and stops a round.
+ * No two of its holes may stand over one another: it is cut along its length, a hole at a time.
  */
 import type { Build, Hole, Side } from "../core";
 import { type Boarding, type Pane, boarded, mullioned, openWindow, slidingDoor } from "./boards";

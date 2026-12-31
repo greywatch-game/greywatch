@@ -271,6 +271,8 @@ where it is cheap.
 - **Whether the sky can reach it is the BAKE's**, and it had a channel to say it in. The wear
   ramp in the blue is only ever drawn on what is upright, so on a map with snow a face looking
   up (`CONFIG.snow.level`) carries `SNOW_OPEN` or `SNOW_SHUT` instead (`world/snowMark.ts`).
+  The top of a box its builder calls `trodden` (`BoxSpec.trodden`, a wharf's deck) carries
+  `SNOW_TRODDEN`, a share between the two: bare, with drifts of it left lying.
   Both are far under the ramp's zero, so the grime draws nothing there. **A roof is a box
   broad both ways and 0.3 m or more over the face**: a wall standing on a roof's edge is over
   that edge's corners, and counted as a roof it bared half of every tier of the ore mill. A

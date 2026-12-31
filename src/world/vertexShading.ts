@@ -148,7 +148,7 @@
  * is the honest limit of the technique on geometry this coarse, and tessellating
  * the world to sharpen it would cost far more than the effect is worth.
  */
-import { SNOW_OPEN, SNOW_SHUT } from "./snowMark";
+import { SNOW_OPEN, SNOW_SHUT, SNOW_TRODDEN } from "./snowMark";
 import { CONFIG } from "../config";
 import { isCelMaterial, type MaterialKey } from "../shaders/MaterialKey";
 import { halfDepth, slabThickness, turnX, turnZ } from "./boxGeometry";
@@ -452,6 +452,23 @@ function roofedAt(px: number, py: number, pz: number, index: Bucketed): boolean 
   return false;
 }
 
+/** How far off a trodden box's top is still that top: a plank's lift, and no kerb laid on it. */
+const TREAD = 0.1;
+
+/** Whether what is at `(x, y, z)` is the top of a `trodden` box. Those are level and few. */
+function troddenAt(px: number, py: number, pz: number, index: Bucketed): boolean {
+  const list = boxesNear(index.index, px, pz);
+  if (!list) return false;
+  for (const i of list) {
+    const box = index.index.boxes[i];
+    if (!box.trodden || Math.abs(py - box.cy - box.h / 2) > TREAD) continue;
+    const [dx, dz] = [px - box.cx, pz - box.cz];
+    const [cos, sin] = [Math.cos(box.rotY), Math.sin(box.rotY)];
+    if (Math.abs(turnX(cos, sin, dx, dz)) <= box.w / 2 + TREAD && Math.abs(turnZ(cos, sin, dx, dz)) <= box.d / 2 + TREAD) return true;
+  }
+  return false;
+}
+
 /**
  * Everything the bake reads besides one surface's own arrays: the occluders
  * bucketed ONCE for the whole map, the floor, and the config read once. Built
@@ -700,7 +717,7 @@ export function shadeVertices(
     // On a map with snow a face looking up has another answer to give, and no use for the ramp,
     // which is only ever drawn on what is upright.
     if (ctx.snow && ny > CONFIG.snow.level) {
-      colors[i * 4 + 2] = roofedAt(px, py, pz, index) ? SNOW_SHUT : SNOW_OPEN;
+      colors[i * 4 + 2] = roofedAt(px, py, pz, index) ? SNOW_SHUT : troddenAt(px, py, pz, index) ? SNOW_TRODDEN : SNOW_OPEN;
     }
     colors[i * 4 + 3] = ao;
   }

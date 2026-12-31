@@ -8,3 +8,5 @@
  */
 export const SNOW_OPEN = -4;
 export const SNOW_SHUT = -2;
+/** Open to the sky and WALKED: bare, with what has blown in lying over a part of it (`BoxSpec.trodden`). */
+export const SNOW_TRODDEN = -2.76;

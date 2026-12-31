@@ -155,6 +155,13 @@ export interface BoxSpec {
    * stale. See `MapBuilder.panes` and `systems/GlassSystem.ts`.
    */
   glass?: true;
+
+  /**
+   * Its top is walked and swept, so on a map with snow what is drawn on it is mostly bare
+   * (`world/snowMark.ts`). Read by the shading bake and nothing else: no ray, no sweep, no bake
+   * of the colliders.
+   */
+  trodden?: true;
 }
 
 /**

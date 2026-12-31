@@ -1969,6 +1969,7 @@ export class MapBuilder {
     // explicit `porous: false` on 820-odd boxes is a field in every baked
     // tuple to say nothing.
     if (box.porous) world.porous = true;
+    if (box.trodden) world.trodden = true;
     // **Glass IMPLIES porous, and on the box.** A pane is `porous` exactly — a
     // body walks into it, a round goes through — and the box is all there is
     // to say so on (the collider MESH that also said it, for the old pick
