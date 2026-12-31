@@ -383,7 +383,9 @@ const PROVING: MapDef = {
 };
 
 /**
- * Every map that can be played, in the order a picker would show them.
+ * Every map that can be played, in the order a picker shows them:
+ * smallest play square first (`MapLayout.size`), so a new map goes in by its
+ * size. A server's rotation walks this same order.
  *
  * The ternary is load-bearing and not a style: `import.meta.env.DEV` folds to a
  * literal at build time, which is what lets Rollup drop `PROVING` and, with it,
@@ -391,8 +393,8 @@ const PROVING: MapDef = {
  * filtering it at runtime, would keep both in the bundle.
  */
 export const MAPS: readonly MapDef[] = import.meta.env.DEV
-  ? [HOLLOWMERE, GREYFEN, COLDHARBOUR, HARROWMEAD, SARAB, CINDERHAVEN, KURENAI, SKARNVIK, PROVING]
-  : [HOLLOWMERE, GREYFEN, COLDHARBOUR, HARROWMEAD, SARAB, CINDERHAVEN, KURENAI, SKARNVIK];
+  ? [HOLLOWMERE, GREYFEN, KURENAI, COLDHARBOUR, SKARNVIK, HARROWMEAD, SARAB, CINDERHAVEN, PROVING]
+  : [HOLLOWMERE, GREYFEN, KURENAI, COLDHARBOUR, SKARNVIK, HARROWMEAD, SARAB, CINDERHAVEN];
 
 /** What a round starts on with nothing chosen. */
 export const DEFAULT_MAP: MapDef = HOLLOWMERE;
