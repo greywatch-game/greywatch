@@ -221,7 +221,7 @@ priced**, and there the GPU is the wall (below).
   detaches it. Measured at ~0.75 ms of GPU (`docs/rendering.md` has the per-rung
   table) — **before c81fd76 put a body-shadow sample in every tap and 2fee69c a
   cloud term**, so re-take it.
-- **The resolution itself is now a setting** (`Settings.renderScale`, five
+- **The resolution itself is now a setting** (`Settings.renderScale`, six
   rungs of the display's native pixels, the two above 1 a desktop's only,
   `Game.applyRenderScale`). Note what the
   investigation behind it turned up, because it changes what this entry means:
@@ -230,7 +230,7 @@ priced**, and there the GPU is the wall (below).
   panel every number here was being paid at a QUARTER of the display's pixels
   and upscaled by the compositor. The default derives back to that — exactly
   only at dpr 1, 1.333 and 2, since `defaultRenderScale` rounds `1 / dpr` to
-  the NEAREST rung (`core/settings.ts`) — so nothing has moved there, but 75%
+  the NEAREST rung, never under 0.5 (`core/settings.ts`) — so nothing has moved there, but 75%
   and 100% are now one keypress away. **On the desktop that cost is measured
   and is nothing**: `docs/rendering.md`, "Why the frame is draw-call bound",
   swept `setHardwareScalingLevel` across 16x the pixels on Coldharbour and the

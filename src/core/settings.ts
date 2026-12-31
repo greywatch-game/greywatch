@@ -322,19 +322,18 @@ export type Settings = {
  * and 17% MORE pixels than the CSS pixel grid, which is a cost the player can
  * spend one keypress undoing, where blur is not.
  *
- * The ladder still cannot express `1/dpr` exactly, and that is the honest limit
- * of a three-rung setting. A fourth rung, or letting the default sit off the
- * ladder, is what "exactly what shipped, on every machine" would take;
- * `CONFIG.graphics.renderScales` is where that decision lives.
+ * The ladder cannot express `1/dpr` exactly, and that is the honest limit of a
+ * setting made of rungs.
  *
- * A display past 2x has no rung near `1/dpr` either and takes the lowest one,
- * coming out sharper than before. That is the right way for the clamp to fail
- * and it only reaches phones — unchanged by this.
+ * **Never below `CONFIG.graphics.minDefaultRenderScale`**, however dense the
+ * panel: a display past 2x starts sharper than its CSS grid, and the rung under
+ * that floor is reached only by the player choosing it.
  */
 function defaultRenderScale(): RenderScale {
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
   const want = 1 / dpr;
-  const rungs = CONFIG.graphics.renderScales;
+  const floor = CONFIG.graphics.minDefaultRenderScale;
+  const rungs = CONFIG.graphics.renderScales.filter((r) => r >= floor);
   let best: RenderScale = rungs[0];
   for (const rung of rungs) {
     if (Math.abs(rung - want) < Math.abs(best - want)) best = rung;

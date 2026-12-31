@@ -4233,7 +4233,7 @@ X4.4e). **Once the card is down the cache is SEALED** (`seal`, from
 `finishBakeWait` to `teardownMap`): a compile it starts then is one nothing
 asked before the round, a hitch in play, and a DEV build warns, naming it —
 but for the one ask its asker states the seal allows (`get(spec, unsealed)`):
-a device-pixel-ratio change's new glow blur widths, up to five
+a device-pixel-ratio change's new glow blur widths, up to nine
 (`GlowBlur.declare`, X5.2b), the bloom skipped while they compile.
 
 **Every RENDER pipeline's layout is EXPLICIT**, built from the bindings the
@@ -6465,7 +6465,7 @@ all in the counter this finding is named after. Not chased.
   render scale is declared at construction** (`glowKernels`, on the round's list as
   "the glow's blur"), so a Glow or Render Scale setting changed in play compiles
   nothing; a device-pixel-ratio change declares the new ratio's kernels from
-  `Game.applyRenderScale` (up to five new widths), the one exception to the
+  `Game.applyRenderScale` (up to nine new widths), the one exception to the
   seal. The blur is skipped while they compile — no bloom for ~3 frames, where
   Babylon compiled them synchronously and drew it: a live difference the owner
   accepted on 2026-11-08 ("Our renderer's frame", above, says what it costs,
