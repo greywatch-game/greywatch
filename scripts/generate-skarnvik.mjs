@@ -247,6 +247,12 @@ const HOMES = [
   { team: 1, x: 162, z: 0, yaw: "-Math.PI / 2" },
 ];
 
+/**
+ * A side's one vehicle, on the shoulder of its home road and headed down it: past the
+ * sheds, so what deploys walks by it, and clear of the ground they deploy on.
+ */
+const PADS = HOMES.map((h) => ({ team: h.team, x: Math.sign(h.x) * 137, z: -6.4, yaw: h.yaw }));
+
 // The mill first: it is what everything else is fitted round.
 section(placements, "The mill");
 must("oreMill", 0, 0, FACES.south, undefined, { flat: 99 });
@@ -257,6 +263,11 @@ for (const f of FLAGS) {
   claim(box(f.spawn[0], f.spawn[1], 2.5), "low", `${f.name}'s spawn`);
 }
 for (const h of HOMES) claim(box(h.x, h.z, 9), "low", "a home yard");
+for (const p of PADS) {
+  claim(box(p.x, p.z, 4.2), "low", "a snow truck's pad");
+  const fall = relief(box(p.x, p.z, 2.7));
+  if (fall > 0.1) throw new Error(`a snow truck's pad at (${p.x}, ${p.z}) falls ${fall.toFixed(2)} m`);
+}
 
 section(placements, "The terraces: their walls, and a flight up each length of them");
 const STAIR_W = 2.6;
@@ -438,6 +449,8 @@ for (const f of FLAGS) {
   spawns.push(`  { team: null, controlPoint: "${f.id}", pos: ${at(...f.spawn)}, yaw: ${n2(yaw)} },`);
 }
 
+const vehicles = PADS.map((p) => `  { team: ${p.team}, pos: ${at(p.x, p.z)}, yaw: ${p.yaw}, kind: "snowTruck" },`);
+
 // --- emit ------------------------------------------------------------------------------
 
 mkdirSync(out, { recursive: true });
@@ -475,7 +488,7 @@ writeFileSync(
  * write.
  */
 import { Vector3 } from "../../math";
-import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef } from "../layout";
+import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef, VehicleSpawnDef } from "../layout";
 
 /**
  * SKARNVIK — a mining town on an arctic mountainside at night. ${PLAY} m of
@@ -496,7 +509,7 @@ import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef 
  * Both homes stand on the one terrace, so neither side climbs further than the
  * other, and each has one flag below it and one above. The mine's
  * tramway runs down to the mill's top roof, the line from one flag to the
- * next. There are no vehicles. Terraces are walled, and climbed by the roads
+ * next. Each side has a snow truck, by its home road. Terraces are walled, and climbed by the roads
  * and the stairs.
  */
 const placements: Placement[] = [
@@ -515,11 +528,16 @@ const spawns: SpawnPointDef[] = [
 ${spawns.join("\n")}
 ];
 
+const vehicles: VehicleSpawnDef[] = [
+${vehicles.join("\n")}
+];
+
 export const SkarnvikLayout: MapLayout = {
   placements,
   scatter,
   controlPoints,
   spawns,
+  vehicles,
   size: ${PLAY},
   /** The mill's worst column: the ground, a floor, a flight or the gallery, and a roof, with one over. */
   surfaces: 5,

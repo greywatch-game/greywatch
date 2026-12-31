@@ -355,7 +355,7 @@ no cover.
 
 ### Vehicles
 
-Four maps put armour on the field, one of each kind the map states per side,
+Five maps put vehicles on the field, one of each kind the map states per side,
 parked on a hardstanding in each home yard. Walk up and press **E** (X on a
 pad) to get in; the first person aboard drives, the second takes the gun, and
 **F** (Y) crosses between the two seats.
@@ -364,6 +364,8 @@ pad) to get in; the first person aboard drives, the second takes the gun, and
   cupola machine gun.
 - **Gun truck** — lighter and quicker; the gunner has the remote machine gun,
   and there is no main gun.
+- **Snow truck** — the gun truck on tracks: slower, but it turns on the spot and
+  climbs snowdrifts.
 - **Helicopter** — a gunship. The pilot flies it, climbing and descending on
   Space and Ctrl (A and B), and the gunner has the chin turret.
 

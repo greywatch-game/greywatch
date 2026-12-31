@@ -623,9 +623,9 @@ src/
     wind.ts             # The one wind: a shared bearing, and what the grass
                         #   field and the world's foliage each do with it
     teams.ts            # The two sides; index 0 is the player's
-    vehicles.ts         # `VehicleSpec` — the SHAPE of one kind — plus the three
-                        #   kinds themselves: the TANK, the gun TRUCK and the
-                        #   HELICOPTER. Each states its hull, drive, suspension,
+    vehicles.ts         # `VehicleSpec` — the SHAPE of one kind — plus the four
+                        #   kinds themselves: the TANK, the gun TRUCK, the
+                        #   SNOW TRUCK and the HELICOPTER. Each states its hull, drive, suspension,
                         #   guns, camera and engine voice; `gun: null` and
                         #   `flight: null` are the two optional blocks, and are
                         #   what `Vehicle.armed` and `Vehicle.flies` read.
@@ -1236,6 +1236,8 @@ src/
                         #   and places its nodes from them
     truckFrame.ts       # The truck's (`TRUCK_FRAME`): the wheels' extents and
                         #   the roof station's joints. `tankFrame.ts`'s rule
+    snowTruckFrame.ts   # The snow truck's (`SNOW_TRUCK_FRAME`): the truck's, its
+                        #   contacts out at the track units' end wheels
     heliFrame.ts        # The helicopter's (`HELI_FRAME`): the skids' extents
                         #   and the chin gun's joints. `tankFrame.ts`'s rule
     vehicleRig.ts       # What every vehicle's DRAWING is: the joints a hull's view
@@ -1299,6 +1301,10 @@ src/
     truckGear.ts        # A wheel, the spare, and the four corners they are hung at
     truckGun.ts         # Its weapon station: a REMOTE one, so nothing on it is for a
                         #   hand — there is no player model to put there
+    SnowTruckModel.ts   # The snow truck's RIG: the truck's cab, bed and gun on four
+                        #   track units, the front pair of which steer
+    snowTruckGear.ts    # A track unit, its belt and wheels DRIVEN as the tank's are,
+                        #   and the axles the four hang from
     HeliModel.ts        # The helicopter's RIG, an AH-1Z Viper: its joints, the
                         #   thirteen segments hung off them, which of those drop
                         #   at range, and the five clearances the drawing owes.

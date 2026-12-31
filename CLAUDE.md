@@ -1219,12 +1219,12 @@ and where each view draws it), the pool's three tiers, the joint-pose leak
 that freezes a respawned bot, the fog-wall gate shared with the LOD, the shard
 pool, and the death cam's camera hand-off.
 
-### Vehicles: three kinds, one hull, and the exceptions it is
+### Vehicles: four kinds, one hull, and the exceptions it is
 
 **A vehicle is a `Combatant` you get INSIDE, and TWO people fit.**
 `MapLayout.vehicles` is one hardstanding per vehicle — absent on three of the
 seven maps — and `Game.driving` plus `Game.drivingSeat` are the two facts the
-feature turns on. **There are THREE KINDS and no code that knows it**: a fourth
+feature turns on. **There are FOUR KINDS and no code that knows it**: a fifth
 is a block of numbers, a frame file, a model file and a row in each of TWO
 `Record<VehicleKind, …>` tables — `VEHICLE_KINDS` (what the authority builds a
 hull from) and `vehicleModels.ts` (what a client draws it with) — and **no `if`

@@ -2482,6 +2482,127 @@ export const vehicles = {
   },
 
   /**
+   * **The SNOW TRUCK: the gun truck on four track units**, for ground that is snow
+   * and ice. Every figure not remarked on is the truck's. What the tracks change:
+   *
+   * - **It turns where it stands** (`steerAtRest`), and less quickly than the truck does
+   *   on the move, so a street that ends at a terrace's wall is one it can leave.
+   * - **It climbs a drift, a kerb and a low ridge** (`climbHeight`), and still goes
+   *   round a parked car.
+   * - **It is slower everywhere**, and on its springs it is stiffer: a belt drags.
+   */
+  snowTruck: {
+    maxHealth: 550,
+    hitRadius: 2.4,
+    hull: { length: 5.4, width: 2.5, height: 2.5 },
+    /**
+     * On the gun's trunnion, and OVER the hull's box: a bot's look is stopped by that box,
+     * so a height inside it is a truck no bot can see, or shoot at.
+     */
+    cupolaHeight: 2.6,
+    drive: {
+      maxSpeed: 14,
+      reverseSpeed: 7,
+      accel: 6.8,
+      brake: 11,
+      turnRate: 0.95,
+      turnAtSpeed: 0.68,
+      steerAtRest: 1,
+      steerRollSpeed: 0,
+      steerRate: 4,
+      tiltRate: 7.5,
+      airTiltRate: 1.1,
+      tiltLimit: 0.28,
+      collideRadius: 1.6,
+      gravity: 22,
+      climbHeight: 0.8,
+      climbSlope: 0.65,
+      climbFloor: 0.5,
+      climbDrag: 0.75,
+      launchSpeed: 2,
+      probeLength: 6,
+      freeRate: 4,
+    },
+    suspension: {
+      pitchPerAccel: 0.0085,
+      rollPerAccel: 0.021,
+      accelLimit: 26,
+      stiffness: 60,
+      damping: 8,
+      progression: 2.5,
+      gunKick: 0,
+      heaveResponse: 0.28,
+      heaveStiffness: 46,
+      heaveDamping: 5.8,
+      joltLimit: 9,
+      heaveBump: 0.19,
+      heaveDroop: 0.15,
+    },
+    antenna: {
+      swayPerAccel: 0.032,
+      lagPerRate: 0.42,
+      stiffness: 150,
+      damping: 4.9,
+      bendLimit: 0.46,
+      baseShare: 0.62,
+      lagRate: 14,
+      wind: { sway: 0.07, speed: 1.1, flutter: 0.045 },
+      gunKick: 0,
+    },
+    flight: null,
+    gun: null,
+    mg: {
+      damage: 55,
+      damageFar: 26,
+      falloffNear: 70,
+      falloffFar: 190,
+      range: 210,
+      fireRate: 7.5,
+      spread: 0.018,
+      traverseRate: 3,
+      elevationRate: 2.5,
+      traverseAccel: 14,
+      elevationAccel: 12,
+      settleTime: 0.035,
+      pitchMin: -0.16,
+      pitchMax: 0.7,
+      cameraKick: 0.0046,
+      report: {
+        pitch: 0.7,
+        level: 1.25,
+        snap: 1.15,
+        weight: 1.75,
+        length: 0.85,
+        tail: 1.05,
+        actionPitch: 0.72,
+        actionVol: 1.3,
+        sample: "mountedGun",
+        mix: "mountedGun",
+      },
+    },
+    resist: {
+      bullet: 0.45,
+      blast: 0.7,
+      shell: 1,
+    },
+    crush: {
+      damage: 400,
+      minSpeed: 2.4,
+    },
+    camera: {
+      distance: 9.5,
+      anchorHeight: 1.9,
+      restPitch: -0.16,
+      pitchMin: -0.62,
+      pitchMax: 0.5,
+      lookMult: 0.8,
+      wallMargin: 0.5,
+      minDistance: 3.6,
+    },
+    engine: { mix: "snowTruckEngine", revMult: 1.4, clatter: 0.45, rotor: null },
+  },
+
+  /**
    * **The HELICOPTER, and it is four statements plus one block.**
    *
    * The house rule both other kinds follow: a kind states what it IS, and every

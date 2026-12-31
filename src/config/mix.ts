@@ -133,6 +133,7 @@ export type MixChannel =
   // --- powerplants, stated on `EngineKind` so a fourth vehicle carries its own
   | "tankEngine"
   | "truckEngine"
+  | "snowTruckEngine"
   | "heliEngine"
 
   // --- the world's own noise, stated on `AmbienceKind`
@@ -214,6 +215,7 @@ export const CHANNEL_GROUPS = {
 
   tankEngine: ["engine"],
   truckEngine: ["engine"],
+  snowTruckEngine: ["engine"],
   heliEngine: ["engine"],
 
   fire: ["ambience"],
@@ -307,6 +309,7 @@ export const channels = {
   botStep: 1,
   tankEngine: 1,
   truckEngine: 1,
+  snowTruckEngine: 1,
   heliEngine: 1,
   fire: 1,
   stream: 1,

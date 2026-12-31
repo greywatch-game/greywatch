@@ -1,4 +1,4 @@
-# Vehicles: three kinds, one hull, and everything it is an exception to
+# Vehicles: four kinds, one hull, and everything it is an exception to
 
 What a vehicle IS to each subsystem that meets one, why it is the only moving
 `solid` mesh in the game, how a driver's frame differs from a body's, and what
@@ -37,7 +37,7 @@ PICTURE (only a client builds it); see "The hull and its picture" below:
 | --- | --- |
 | `MapLayout.vehicles` | where each side's vehicles stand, and WHAT stands there. One `VehicleSpawnDef` per hardstanding; absent on two of the five shipped maps |
 | `MapLayout.vehicles` (again) | and on Sarab, THREE a side — a tank, a gun truck and a helicopter |
-| `config/vehicles.ts` | `VehicleSpec` — the shape of one kind — and the three kinds: the TANK, the gun TRUCK and the HELICOPTER |
+| `config/vehicles.ts` | `VehicleSpec` — the shape of one kind — and the four kinds: the TANK, the gun TRUCK, the SNOW TRUCK and the HELICOPTER |
 | `entities/vehicleKinds.ts` | the ONE place a kind becomes a name, a spec and a frame (no Babylon — the authority reads it), and the one place the default (a tank) is written down (`resolveKind`) |
 | `entities/tankFrame.ts`, `truckFrame.ts`, `heliFrame.ts` | each kind's `HullFrame` — the three extents the physics needs off the drawing and the offset of every joint between the collider box and a muzzle — and the drawing constants they are derived from, which the model files IMPORT |
 | `entities/vehicleModels.ts` | the client's twin of `VEHICLE_KINDS`: kind to the model that draws it, a `Record` over the same union, and every kind's drawing in both views' colours (`hullKits`) |
@@ -62,12 +62,12 @@ decides who is in what, and wires `VehicleSystem`'s two announcements. Nothing
 in `VehicleSystem` has heard of a player, and nothing in `Vehicle` has heard of a
 hardstanding.
 
-## Three kinds, and the TWO capabilities between them
+## Four kinds, and the TWO capabilities between them
 
-**There are three vehicles and no code that knows it.** `Vehicle` is handed a
+**There are four vehicles and no code that knows it.** `Vehicle` is handed a
 `VehicleSpec` and a `HullFrame` by `VehicleSystem` and never learns which kind
 it is — `CONFIG.vehicles.tank` used to be read in forty-three places in that
-file and every one of them is `this.spec` now. A fourth kind is a member of
+file and every one of them is `this.spec` now. A new kind is a member of
 `VehicleKind`, a block in `config/vehicles.ts`, a frame file, a model file and a
 row in each of TWO tables — `VEHICLE_KINDS` (name, spec, frame) and the one in
 `vehicleModels.ts` (the model) — both `Record<VehicleKind, …>`, so a kind with a
@@ -209,6 +209,23 @@ It stands on Sarab, one a side, behind each team's tank. Three maps have armour
 of any kind — Coldharbour and Harrowmead field one tank a side and say no
 `kind` at all, taking the default — and only Sarab has more than one, where the
 tank, the truck and the helicopter each stand one a side.
+
+### What the SNOW TRUCK is
+
+`CONFIG.vehicles.snowTruck`: the gun truck's body, crew and gun on four triangular track
+units, one a side on Skarnvik. It trades the truck's pace (14 m/s against 18) for a pivot
+(`steerAtRest: 1`) and a drift or a low ridge climbed (`climbHeight: 0.8`), and a parked car
+is still a wall to it. Its frame is the truck's but for `contactReach`, which goes to the
+units' end wheels (`snowTruckFrame.ts`).
+
+- **A door 3 m wide keeps it out and one 3.2 m wide does not** (`collideRadius` twice).
+  The ore mill's doors are held to 3 (`oreMill.ts`' `DOOR`): with 3.4 and 4 m doors the
+  bots parked in the hall, on the middle flag.
+- **`cupolaHeight` has to be OVER `hull.height`.** It is the point a bot's look is cast to,
+  and the hull's own box stops that look: at the truck's 2.35, under a 2.5 m box, no bot
+  sees the vehicle, and 120 rounds went by without a rocket at one. At 2.6 it is eight
+  rockets and four trucks a round, and its gun's share of the deaths went from 33% to 16%.
+  **The gun truck still has that fault** (`FINDINGS.md` 82).
 
 ## What it is drawn as, and the tracks that RUN
 
@@ -2993,7 +3010,8 @@ consumers is one whose second reader gets whatever the first left.
 `MapLayout.vehicles` is absent on Hollowmere and Greyfen, and a map that says
 nothing is unaffected — `VehicleSystem` builds nothing, costs nothing and is
 never asked anything. Coldharbour and Harrowmead state two each, one per team;
-Sarab states SIX, a tank, a gun truck and a helicopter a side. What a map owes to be able to:
+Sarab states SIX, a tank, a gun truck and a helicopter a side; Skarnvik two, a snow truck
+a side. What a map owes to be able to:
 
 - **Ground a seven-metre hull can get off.** On Coldharbour it is the two home
   yards the generator claims before anything is built — the Heights at the top
@@ -3849,7 +3867,7 @@ ray happened to find, which can be a street away.
 
 - **~~Netplay.~~ Built** — see "Armour in a match" above, which is where this
   entry used to say a hull could not cross the wire.
-- **~~One kind.~~ Three** — see "Three kinds, and the TWO capabilities between
+- **~~One kind.~~ Three** — see "Four kinds, and the TWO capabilities between
   them" above. The entry that used to stand here said that nothing in the code was
   special-cased to a tank but that nothing had been designed for two either,
   and that "the plural in these file names is aspirational as to KINDS". It is

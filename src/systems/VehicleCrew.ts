@@ -956,6 +956,12 @@ export class VehicleCrew {
       // to a detour has to be able to back out of it like any other.
       wantYaw = crew.detourYaw;
       closing = 1;
+    } else if (this.nav && !this.nav.covers(tank.position.x, tank.position.z)) {
+      // Off the play square, where no field reaches: a detour or a hull backing off a
+      // target can cross an edge that has no wall on it, and a driver with no route parks.
+      // Ahead of the target, or a fight out there is one it backs further away from.
+      wantYaw = Math.atan2(-tank.position.x, -tank.position.z);
+      closing = 1;
     } else if (target) {
       const dx = target.position.x - tank.position.x;
       const dz = target.position.z - tank.position.z;

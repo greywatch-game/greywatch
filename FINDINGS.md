@@ -3391,3 +3391,22 @@ float's own precision over the range the other way and leaves nothing here to fi
 touches every pipeline's compare and every depth bias's sign, the clears, the sky's far
 plane, the ink and the glow that read the depth, the cluster cull's projection and
 `HALF_Z_RANGE`, so it is a piece of work of its own with the reference bank under it.
+
+## 82. No bot can see the gun truck, on Sarab or Cinderhaven
+
+**Status:** open, and one number. Found on the snow truck, where it is fixed.
+
+### What is measured
+
+A bot's look is cast to a hull's `cupolaHeight`, and the hull's own box stops it: the gun
+truck's is 2.35 under a box 2.5 m high, so the look never arrives. Over 16 bot rounds of
+Sarab nothing but 92 points a round of stray bullets touched the trucks, no rocket or shell
+at all, while the tanks took 1,984 from shells; and the mounted guns, every kind's together,
+made just over half of the round's deaths. The same number on the snow truck
+(`docs/vehicles.md`) was worth 33% of the deaths against 16%.
+
+### How to settle it
+
+`CONFIG.vehicles.truck.cupolaHeight` over 2.5, as `snowTruck`'s is. It makes the truck
+mortal on two finished maps, so it owes both a set of bot rounds before and after, and
+probably its health a look.

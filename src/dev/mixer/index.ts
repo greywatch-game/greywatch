@@ -106,6 +106,7 @@ const CHANNEL_LABELS: Record<MixChannel, string> = {
   botStep: "boots — world",
   tankEngine: "tank",
   truckEngine: "truck",
+  snowTruckEngine: "snow truck",
   heliEngine: "gunship",
   fire: "fire",
   stream: "stream",
@@ -536,7 +537,7 @@ const VOICES: Partial<Record<MixChannel, ReportVoice>> = (() => {
   for (const w of Object.values(CONFIG.weapons)) {
     if (w.report.mix) out[w.report.mix] = w.report;
   }
-  for (const k of ["tank", "truck", "heli"] as const) {
+  for (const k of ["tank", "truck", "snowTruck", "heli"] as const) {
     const r = CONFIG.vehicles[k].mg.report;
     if (r.mix) out[r.mix] = r;
   }
@@ -546,7 +547,7 @@ const VOICES: Partial<Record<MixChannel, ReportVoice>> = (() => {
 /** Every powerplant, by the channel it named. Same derivation, same reason. */
 const ENGINES: Partial<Record<MixChannel, EngineKind>> = (() => {
   const out: Partial<Record<MixChannel, EngineKind>> = {};
-  for (const k of ["tank", "truck", "heli"] as const) {
+  for (const k of ["tank", "truck", "snowTruck", "heli"] as const) {
     out[CONFIG.vehicles[k].engine.mix] = CONFIG.vehicles[k].engine;
   }
   return out;
@@ -705,6 +706,7 @@ const AUDITIONS: Record<MixChannel, Audition | null> = {
 
   tankEngine: plant("tankEngine"),
   truckEngine: plant("truckEngine"),
+  snowTruckEngine: plant("snowTruckEngine"),
   heliEngine: plant("heliEngine"),
 
   fire: bed(CONFIG.audio.ambience.fire),

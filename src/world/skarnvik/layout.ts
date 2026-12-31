@@ -7,7 +7,7 @@
  * write.
  */
 import { Vector3 } from "../../math";
-import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef } from "../layout";
+import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef, VehicleSpawnDef } from "../layout";
 
 /**
  * SKARNVIK — a mining town on an arctic mountainside at night. 360 m of
@@ -28,7 +28,7 @@ import type { ControlPointDef, MapLayout, Placement, ScatterSpec, SpawnPointDef 
  * Both homes stand on the one terrace, so neither side climbs further than the
  * other, and each has one flag below it and one above. The mine's
  * tramway runs down to the mill's top roof, the line from one flag to the
- * next. There are no vehicles. Terraces are walled, and climbed by the roads
+ * next. Each side has a snow truck, by its home road. Terraces are walled, and climbed by the roads
  * and the stairs.
  */
 const placements: Placement[] = [
@@ -330,11 +330,17 @@ const spawns: SpawnPointDef[] = [
   { team: null, controlPoint: "E", pos: new Vector3(98, 3, -80), yaw: 2.36 },
 ];
 
+const vehicles: VehicleSpawnDef[] = [
+  { team: 0, pos: new Vector3(-137, 12, -6.4), yaw: Math.PI / 2, kind: "snowTruck" },
+  { team: 1, pos: new Vector3(137, 12, -6.4), yaw: -Math.PI / 2, kind: "snowTruck" },
+];
+
 export const SkarnvikLayout: MapLayout = {
   placements,
   scatter,
   controlPoints,
   spawns,
+  vehicles,
   size: 360,
   /** The mill's worst column: the ground, a floor, a flight or the gallery, and a roof, with one over. */
   surfaces: 5,

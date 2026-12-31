@@ -116,6 +116,12 @@ interface Opening {
 
 const hole = (o: Opening): Hole => ({ u0: o.at - o.w / 2, u1: o.at + o.w / 2, y0: o.y0, y1: o.y1 });
 
+/**
+ * The widest door there may be: a snow truck passes a gap twice its `drive.collideRadius`,
+ * 3.2 m, and one parked in the hall holds the flag with a gun nobody can get round.
+ */
+const DOOR = 3;
+
 /** A wall's colliders from `from` to `to` along `axis`, `y0` to `y1`, less its openings, which may not overlap. */
 function pierced(b: Build, axis: "x" | "z", fixed: number, from: number, to: number, y0: number, y1: number, holes: readonly Opening[]): void {
   const piece = (u0: number, u1: number, v0: number, v1: number): void => {
@@ -268,7 +274,7 @@ export function buildOreMill(mats: CelMaterialFactory, _p: BuildParams = {}): St
   };
   const away = (at: number): -1 | 1 => (at < 0 ? -1 : 1);
 
-  elevation("-z", dock.z0, -half, half, dock.floor, dock.roof, { doors: [door(-8, 4, dock.floor), door(8, 4, dock.floor)], slide: away }, [
+  elevation("-z", dock.z0, -half, half, dock.floor, dock.roof, { doors: [door(-8, DOOR, dock.floor), door(8, DOOR, dock.floor)], slide: away }, [
     ...blind(-2.05, 2, 1.7, -15.6, -12.6, -9.6, -6.4, -3.2, 0, 3.2, 6.4, 9.6, 12.6, 15.6),
     ...blind(-5.4, 2.4, 2, -1.7, 1.7),
   ]);
@@ -287,7 +293,7 @@ export function buildOreMill(mats: CelMaterialFactory, _p: BuildParams = {}): St
     elevation(side, x, dock.z0, dock.z1, dock.floor, dock.roof, {}, blind(-2.4, 2, 2, -41, -37.6, -34.2, -30.8));
     elevation(side, x, tables.z0, tables.z1, tables.floor, tables.roof, { doors: [door(-14.2, 2.6, tables.floor)] }, blind(1.5, 2, 2, -25.6, -22, -18.4, -14.6));
     // The hall's door is under one of the gallery's windows, so the wall is two storeys.
-    elevation(side, x, hall.z0, hall.z1, hall.floor, gallery - SLAB, { doors: [door(3, 3.4, hall.floor)] }, blind(2, 1.8, 1.7, -8.6, -4.8));
+    elevation(side, x, hall.z0, hall.z1, hall.floor, gallery - SLAB, { doors: [door(3, DOOR, hall.floor)] }, blind(2, 1.8, 1.7, -8.6, -4.8));
     elevation(side, x, hall.z0, hall.z1, gallery - SLAB, hall.roof, { windows: [window(-5, 4, sill), window(5, 4, sill)] }, blind(sill + 1.1, 1.4, 2, -9.6, 0, 9.6));
     elevation(side, x, crushers.z0, crushers.z1, crushers.floor, crushers.roof, { doors: [door(25.8, 2.6, crushers.floor)] }, blind(8.9, 2, 2.2, 14.6, 18, 21.4, 25));
     elevation(side, x, bins.z0, bins.z1, bins.floor, bins.roof, {}, blind(bins.floor + 3, 2, 2, 31, 34.4, 37.8, 41.2));

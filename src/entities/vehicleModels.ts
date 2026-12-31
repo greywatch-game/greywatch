@@ -30,6 +30,7 @@ import { CONFIG } from "../config";
 import { teamOfView } from "../core/teamView";
 import type { Team } from "./Combatant";
 import { buildHeli } from "./HeliModel";
+import { buildSnowTruck } from "./SnowTruckModel";
 import { buildTank } from "./TankModel";
 import { buildTruck } from "./TruckModel";
 import { kindOf, resolveKind, type VehicleKind } from "./vehicleKinds";
@@ -46,6 +47,7 @@ export type VehicleModel = (team: Team) => VehicleRig;
 const VEHICLE_MODELS: Record<VehicleKind, VehicleModel> = {
   tank: buildTank,
   truck: buildTruck,
+  snowTruck: buildSnowTruck,
   heli: buildHeli,
 };
 
