@@ -210,7 +210,7 @@ X5.4c retired them. **When the wait ends, our cache is SEALED**
 (`PipelineCache.seal`) until the map is torn down: a pipeline of ours compiled
 in play is a DEV warning naming it — what the list missed — with ONE exception,
 asked as one (`PipelineCache.get(spec, unsealed)`): a device-pixel-ratio
-change's new glow blur widths, up to nine, which `GlowBlur.declare` asks from
+change's new glow blur widths, up to ten, which `GlowBlur.declare` asks from
 `Game.applyRenderScale` (`BABYLON_EXIT.md` X5.2's row "pipelines"), the bloom
 skipped while they compile (`docs/rendering.md`). Two rules hold it to
 `loading`'s contract:

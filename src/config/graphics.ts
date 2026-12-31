@@ -38,10 +38,10 @@ export const graphics = {
    * threshold. A rung ADDED here is only honest while that stays true, which
    * is the first thing to check if this list ever grows one.
    */
-  renderScales: [0.35, 0.5, 0.75, 1, 1.5, 2] as const,
+  renderScales: [0.25, 0.35, 0.5, 0.75, 1, 1.5, 2] as const,
   /**
    * The lowest rung a fresh install may START at (`defaultRenderScale`). The
-   * one below it is for a very dense panel whose GPU is the limit, and is the
+   * ones below it are for a very dense panel whose GPU is the limit, and are the
    * player's to choose: by nearness to the CSS grid alone, a phone at 2.8x
    * would start there, blurred without having asked.
    */

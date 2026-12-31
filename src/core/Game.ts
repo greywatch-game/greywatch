@@ -3961,7 +3961,7 @@ export class Game {
     const scale = renderScaleThatFits(this.settings.renderScale, window.innerWidth, window.innerHeight, dpr);
     this.surface.setHardwareScalingLevel(1 / (dpr * scale));
     // The glow's blur at every rung and render scale at THIS ratio: a no-op
-    // unless the ratio moved, and then its new widths (up to nine) are the one
+    // unless the ratio moved, and then its new widths (up to ten) are the one
     // exception to the seal. The blur is skipped while they compile — no
     // bloom for ~3 frames, an accepted live difference (`render/GlowBlur.ts`,
     // `docs/rendering.md`).

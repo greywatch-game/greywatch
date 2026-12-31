@@ -26,7 +26,7 @@
  * which (`BABYLON_EXIT.md` X4.4e: every pipeline a round can use is asked
  * before the card comes down) — but for an ask its asker states the seal
  * ALLOWS (`get`'s `unsealed`: the glow blur's kernels at a new device pixel
- * ratio, X5.2's row "pipelines": up to nine widths, and the one exception),
+ * ratio, X5.2's row "pipelines": up to ten widths, and the one exception),
  * which compiles and counts as any other and says nothing; every RENDER
  * pipeline's layout is EXPLICIT, built from the bindings the modules were assembled with
  * (a `texture_depth_*` binding laid out as `"depth"`, X5.2c1),

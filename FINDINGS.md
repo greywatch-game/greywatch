@@ -221,7 +221,7 @@ priced**, and there the GPU is the wall (below).
   detaches it. Measured at ~0.75 ms of GPU (`docs/rendering.md` has the per-rung
   table) — **before c81fd76 put a body-shadow sample in every tap and 2fee69c a
   cloud term**, so re-take it.
-- **The resolution itself is now a setting** (`Settings.renderScale`, six
+- **The resolution itself is now a setting** (`Settings.renderScale`, seven
   rungs of the display's native pixels, the two above 1 a desktop's only,
   `Game.applyRenderScale`). Note what the
   investigation behind it turned up, because it changes what this entry means:

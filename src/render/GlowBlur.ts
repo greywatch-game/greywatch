@@ -42,7 +42,7 @@
  * (`createRenderPipeline`), taking the hitch and drawing the bloom on that
  * frame; ours compiles off the frame (`createRenderPipelineAsync`). So after
  * a device-pixel-ratio change in play — a browser zoom, the window moved to
- * another monitor — its new widths (up to nine) compile for ~3 frames, and
+ * another monitor — its new widths (up to ten) compile for ~3 frames, and
  * since the resize that came with the change recreated the glow's targets
  * zero-filled, the ink composes NO bloom on those frames. A ratio changed in
  * the MENU is the same difference: its widths are declared after the round's

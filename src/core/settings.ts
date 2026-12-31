@@ -326,7 +326,7 @@ export type Settings = {
  * setting made of rungs.
  *
  * **Never below `CONFIG.graphics.minDefaultRenderScale`**, however dense the
- * panel: a display past 2x starts sharper than its CSS grid, and the rung under
+ * panel: a display past 2x starts sharper than its CSS grid, and a rung under
  * that floor is reached only by the player choosing it.
  */
 function defaultRenderScale(): RenderScale {
