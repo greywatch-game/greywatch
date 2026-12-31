@@ -5,8 +5,10 @@
  * and nothing else. It returns a verdict; `Match` decides what to do about it —
  * including which verdicts are refusals and which are lids, a distinction
  * `DriveVerdict` carries and `Verdict` has no need of.
- * Invariants: pure and allocation-free — it runs once per player per input tick
- * and must not become a place that touches sockets, rosters or rounds.
+ * Invariants: allocation-free, and holding nothing of its own — it runs once per
+ * player per input tick and must not become a place that touches sockets,
+ * rosters or rounds. What it has to remember between a body's samples is the
+ * CALLER's (`BodyArc`), handed in and written only by an accepted step.
  *
  * This is what we bought instead of input replay. Clients simulate their own
  * `Player` exactly as they do offline and report where they ended up, which
@@ -50,8 +52,53 @@ const OK: Verdict = { ok: true };
  */
 const SPEED_TOLERANCE = 1.35;
 
-/** How far above the floor a player may legitimately be, in metres. */
+/**
+ * How far over whatever is under it a body may be with no questions asked, in
+ * metres. Higher than this it owes an account of itself: see `BodyArc`.
+ */
 const AIR_ALLOWANCE = 6;
+
+/**
+ * What the arc is given over a perfect one: `ARC_GRACE` seconds, because the
+ * last sample with something under it can be a whole upload older than the jump
+ * that left it, and `ARC_SLACK` metres for a stamp that sits a frame off the
+ * position it names.
+ */
+const ARC_GRACE = 0.1;
+const ARC_SLACK = 0.25;
+
+/**
+ * A body's last accepted sample, and how long it has been over a drop: the
+ * height it was last at with something within `AIR_ALLOWANCE` under it, and the
+ * seconds since. One per peer, kept by `Match` and written here.
+ *
+ * **It is what tells a fall from a flight.** A terrace on Skarnvik is 6 m with a
+ * 1.1 m parapet along it, so an honest body steps off it 7.1 m over the ground;
+ * a height alone calls that flying and holds the player on the parapet for as
+ * long as they push. A body with nothing under it may be anywhere at or below
+ * the highest jump it could have left on, and gravity brings that down through
+ * a hoverer in about a second.
+ */
+export interface BodyArc {
+  x: number;
+  y: number;
+  z: number;
+  top: number;
+  t: number;
+}
+
+/** An arc nothing has been accepted on: its first sample starts it. */
+export function newBodyArc(): BodyArc {
+  return { x: NaN, y: NaN, z: NaN, top: 0, t: 0 };
+}
+
+/** The highest a body can be `t` seconds after it was last at `top`. */
+function arcHeight(top: number, t: number): number {
+  const { jumpVelocity: v, gravity: g } = CONFIG.player;
+  // Never the rising half: a body may leave the ledge late, at any point of it.
+  const falling = Math.max(0, t - ARC_GRACE - v / g);
+  return top + (v * v) / (2 * g) - (g * falling * falling) / 2 + ARC_SLACK;
+}
 
 /** How far below it before they have fallen through the world. */
 const SINK_ALLOWANCE = 1.5;
@@ -74,12 +121,15 @@ const MAX_SPEED = CONFIG.player.moveSpeed * CONFIG.player.sprintMult;
  * when the samples ARRIVED) — a client that claims a huge `dt` would
  * otherwise buy itself a proportionally huge legal step, which is the obvious
  * way to dress a teleport up as a lag spike.
+ *
+ * `arc` is this body's own, and is written only when the step is accepted.
  */
 export function validateMove(
   map: GameMap,
   from: Vector3Like,
   to: { x: number; y: number; z: number },
   dt: number,
+  arc: BodyArc,
 ): Verdict {
   // --- speed ---
   // Horizontal only. Vertical travel is gravity and jumping, whose bounds are
@@ -102,14 +152,10 @@ export function validateMove(
   // genuinely nothing: no floor, no nav cell and four boundary colliders in
   // the way, so a position out there is a claim about a place that does not
   // exist.
-  const play = map.size / 2;
-  const half = play + map.margin;
+  const half = map.size / 2 + map.margin;
   if (Math.abs(to.x) > half || Math.abs(to.z) > half) {
     return { ok: false, reason: "solid" };
   }
-  // Outside the play square but legally so — the borderland. Kept for the
-  // height test below, which is the one check that has to know the difference.
-  const outsidePlay = Math.abs(to.x) > play || Math.abs(to.z) > play;
 
   // --- ground ---
   // The floor under the point, from the same `TerrainField` the client's own
@@ -118,37 +164,29 @@ export function validateMove(
   const floor = map.terrain.heightAt(to.x, to.z);
   if (to.y < floor - SINK_ALLOWANCE) return { ok: false, reason: "ground" };
 
-  // A ceiling on how high above the terrain a player may be is NOT checked
-  // here, and must not be: the map is full of legitimate high ground that the
-  // heightfield knows nothing about — roofs, the gatehouse, the trestle. The
-  // `AIR_ALLOWANCE` above the nearest walkable SURFACE is the meaningful test,
-  // and the nav graph is what knows where those are.
-  const surface = map.nav.surfaceAt(to.x, to.y, to.z);
-  if (surface >= 0) {
-    const standing = map.nav.heightOf(surface);
-    if (to.y > standing + AIR_ALLOWANCE) return { ok: false, reason: "ground" };
-  } else if (outsidePlay) {
-    // **The borderland has no nav cells, so it would otherwise have no ceiling
-    // at all.** The graph is built over the play square and `surfaceAt` answers
-    // -1 everywhere past it, which lands a player standing out there in this
-    // `else` — and the branch above is the only test bounding how high a client
-    // may claim to be. Out here the floor is the only thing there IS to stand
-    // on: the borderland is bare pasture by construction, no roof, no deck and
-    // nothing built, which makes the heightfield plus the same allowance exactly
-    // the right ceiling rather than an approximation of one.
-    //
-    // **It is gated on being genuinely OUTSIDE and not merely on `-1`**, which
-    // is the whole reason this is an extra term rather than the obvious `else`:
-    // inside the square a `-1` is the case the comment above exists for — a
-    // roof, a gatehouse, a trestle, legitimate high ground the graph did not
-    // record — and applying a heightfield ceiling to those would reject honest
-    // players for standing on the map.
-    //
-    // What it is worth is small and it is worth taking anyway. The leash kills
-    // anyone out here inside ten seconds whatever altitude they claim, so the
-    // hole was bounded before this line existed; what it costs is one compare on
-    // a branch almost nobody takes.
-    if (to.y > floor + AIR_ALLOWANCE) return { ok: false, reason: "ground" };
+  // How high it may be is asked of what is UNDER it, and that is the boxes the
+  // client's own ground probe stands on, never the nav graph: the graph samples
+  // one point a cell and leaves out what no bot walks, so it has no deck under
+  // half a ship's rail and no parapet along a terrace. Asked of the graph, a
+  // player walking that deck is 6.4 m over the ice and is refused every step.
+  // Past the play square there are no boxes and the floor is the answer.
+  const box = map.obstacles.groundAt(
+    to.x,
+    to.z,
+    to.y + CONFIG.player.stepHeight,
+    -Infinity,
+  );
+  const under = box !== null && box > floor ? box : floor;
+  let top = to.y;
+  let aloft = 0;
+  if (to.y > under + AIR_ALLOWANCE) {
+    // Over a drop. The arc runs on from the last accepted sample — or starts
+    // here, for a body the round has put somewhere since (a spawn, a hull it
+    // got out of), which is where `from` is not where the arc left it.
+    const running = arc.x === from.x && arc.y === from.y && arc.z === from.z;
+    top = running ? arc.top : from.y;
+    aloft = (running ? arc.t : 0) + dt;
+    if (to.y > arcHeight(top, aloft)) return { ok: false, reason: "ground" };
   }
 
   // --- solid ---
@@ -166,6 +204,11 @@ export function validateMove(
     if (slipped > CONFIG.nav.bodyRadius) return { ok: false, reason: "solid" };
   }
 
+  arc.x = to.x;
+  arc.y = to.y;
+  arc.z = to.z;
+  arc.top = top;
+  arc.t = aloft;
   return OK;
 }
 

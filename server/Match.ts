@@ -103,7 +103,7 @@ import { SimCore } from "../src/sim/SimCore";
 import { EV, EventCursor, decode, type EventKind, type RefusedItem } from "../src/sim/events";
 import { MapVote } from "./MapVote";
 import { Roster } from "./Roster";
-import { validateDrive, validateMove } from "./validate";
+import { type BodyArc, newBodyArc, validateDrive, validateMove } from "./validate";
 import { readClientMessage } from "./wire";
 import { loadSimWorld } from "./world";
 import {
@@ -337,6 +337,8 @@ interface Peer {
   arrived: number;
   lead: number;
   behind: number;
+  /** How long this peer's body has been over a drop (`validateMove`'s, which writes it). */
+  arc: BodyArc;
   /**
    * A `hullcorrect` that moved this peer's hull vertically has gone out and
    * no `drive` has yet answered it with `resync` — the one window in which
@@ -1099,6 +1101,7 @@ export class Match {
       arrived: 0,
       lead: 0,
       behind: 0,
+      arc: newBodyArc(),
       resyncOwed: false,
       budget: MESSAGE_BURST,
       budgetAt: Date.now(),
@@ -2957,7 +2960,7 @@ export class Match {
     if (player.seat >= 0) return;
 
     const [x, y, z] = msg.pos;
-    const verdict = validateMove(this.game.map, player.position, { x, y, z }, dt);
+    const verdict = validateMove(this.game.map, player.position, { x, y, z }, dt, peer.arc);
     if (!verdict.ok) {
       // Rejected: the authoritative position is unchanged, and the client is
       // told to come back to it. The sequence sent is the last one ACCEPTED, so
