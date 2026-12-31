@@ -351,15 +351,15 @@ export const PROP_BODIES: Record<ScatterSpec["prop"], PropBody> = {
   // The limbs leave it overhead and the twigs are a centimetre or two thick —
   // nothing should stop on one.
   deadTree: { w: 0.7, d: 0.7, h: 5.2, visualTop: 5.4, rooted: true },
-  // The bole only, at the width it presents around chest height — it tapers
-  // 0.68 -> 0.44 over 7.6 to 9.2 m, and the frond scars stand 0.05 m proud of
-  // that. The crown is five metres of frond starting at eight and is
-  // deliberately outside this, harder than for any other tree in the table: a
-  // grove is meant to screen a roof and not a body, and a box that held the
-  // crown would stop rounds through the open air a palm grove IS. Full bole
-  // height, so it bakes as hard cover (CoverMap's 1.7 m) the way a wall does.
-  // `visualTop` clears a frond arching over the head of the bole.
-  palm: { w: 0.66, d: 0.66, h: 7.6, visualTop: 10.4, rooted: true },
+  // The bole only, over the stubs it is armoured in, and plumb where a body or
+  // a level shot meets it: it leans by curving, up out of this box, in its
+  // upper half (`buildPalm`). The crown is a ball of frond eight metres across
+  // starting at four and is deliberately outside, harder than for any other
+  // tree in the table: a grove is meant to screen a roof and not a body, and a
+  // box that held the crown would stop rounds through the open air a palm grove
+  // IS. Full bole height, so it bakes as hard cover (CoverMap's 1.7 m) the way a
+  // wall does. `visualTop` clears the youngest frond's arch.
+  palm: { w: 0.66, d: 0.66, h: 7.6, visualTop: 11.5, rooted: true },
   // Trunk only, same as the dead tree — the crown is 3.3 m of needles and
   // stopping rounds on it would give the map its one piece of cover you can see
   // daylight through. The builder keeps the lowest tier above the 1.7 m hit

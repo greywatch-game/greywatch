@@ -910,6 +910,9 @@ export const graphics = {
    * Coldharbour each: `high` builds those rounds 0.9-1.3 s slower than the pine
    * of closed whorls it replaced, on a desktop.
    *
+   * The date palm's is ~8.0 k vertices a tree at `high`, ~6.7 k at `medium` and
+   * ~5.3 k at `low`, some two hundred of them on Sarab.
+   *
    * The bamboo's is ~20 k vertices a stand at `high`, ~18 k at `medium` and ~12 k at
    * `low`: more than any tree, because half a dozen stands are all the maps sow.
    * A layout that wants a GROVE of it owes this a second look.
@@ -1437,7 +1440,8 @@ export const graphics = {
      * At 1080 lines the ash changes at ~60 and ~160 m. The palm's are nearer
      * because Greyfen's fog ends at 78: ~33 m and ~65. The
      * maple's are ~70 m and ~150, across a valley 240 m wide, and the pine's
-     * ~60 and ~135.
+     * ~60 and ~135. The date palm's are ~55 and ~130, on a map seen across for
+     * hundreds of metres.
      */
     levels: {
       dissolve: 0.2,
@@ -1446,6 +1450,7 @@ export const graphics = {
         jungleTree: { mid: 680, far: 340 },
         maple: { mid: 290, far: 140 },
         pine: { mid: 170, far: 80 },
+        palm: { mid: 260, far: 110 },
       },
     },
     /**

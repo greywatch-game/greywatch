@@ -30,6 +30,7 @@ import { ASH_SHARED_DRAWS } from "./ash";
 import { bambooSharedDraws } from "./bamboo";
 import { BOULDER_SHARED_DRAWS } from "./boulder";
 import { mapleSharedDraws } from "./maple";
+import { PALM_SHARED_DRAWS } from "./palm";
 import { PINE_SHARED_DRAWS } from "./pine";
 
 type Replay = (rng: () => number) => void;
@@ -96,12 +97,7 @@ export const SHARED_DRAWS: Record<ScatterSpec["prop"], Replay> = {
     rng();
     spend(rng, (2 + Math.floor(rng() * 3)) * 7 + 3);
   },
-  // Height, two leans, six rings' turns, the frond count, three a frond
-  // (bearing, length, droop), and the two bunches' bearings.
-  palm: (rng) => {
-    spend(rng, 1 + 2 + 6);
-    spend(rng, (9 + Math.floor(rng() * 4)) * 3 + 2);
-  },
+  palm: fixed(PALM_SHARED_DRAWS),
   maple: (rng) => {
     mapleSharedDraws(rng);
   },

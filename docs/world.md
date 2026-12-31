@@ -192,8 +192,9 @@ road's width), and `enclosure` takes back every run it laid when it could not
 lay most of what it asked for. **And every wall belongs to something**: the
 country outside the town is farm HAMLETS on the tracks out of it — a house in
 the corner of a walled yard, placed first, the yard only if the house stood —
-walled palm gardens down both banks of the wadi with a party wall between each
-plot, and the burial ground beside the caravan road out of the west gate,
+walled gardens down both banks of the wadi with a party wall between each plot —
+a date GROVE at the foot of one in three and open crop in the rest, because palms
+sown evenly over the whole belt read as a plantation and hid the wadi — and the burial ground beside the caravan road out of the west gate,
 never in front of it and never inside the walls.
 
 **The wadi runs dry except in the three basins deep enough to have kept

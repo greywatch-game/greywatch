@@ -34,7 +34,8 @@
  * together in `small.ts`, the city's dressing in `junk.ts` and the temple
  * valley's maple and its fallen leaf in `maple.ts`. What more than one of them is built from is
  * `geometry.ts` (the shapes), `crown.ts` (the broadleaf crown the ash and the
- * maple share, and the bamboo borrows from) and `palette.ts` (the shared colours). A prop never imports
+ * maple share, and the bamboo borrows from), `frond.ts` (the two palms' feather
+ * frond) and `palette.ts` (the shared colours). A prop never imports
  * another prop.
  *
  * Scatter props for Hollowmere — the loose dressing that fills space between
