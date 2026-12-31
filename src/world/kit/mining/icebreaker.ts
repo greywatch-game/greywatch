@@ -583,22 +583,26 @@ function net(m: Boarding, out: "x" | "z", fixed: number, from: number, to: numbe
 /** The bank up her far side: snow over its own colliders' slope, its outer side broken off steep. */
 function snowbank(m: Boarding, top: number, run: number, foot: number): void {
   const snow = m.shell.m(SNOW);
-  const [ix, ox] = [-B + 0.05, -B - 5.2];
+  const ox = -B - 5.2;
   const [nx, nz] = [6, 18];
   const from = top - 4;
   const grid = Array.from({ length: nz + 1 }, (_, j) =>
     Array.from({ length: nx + 1 }, (__, i): V3 => {
       const z = from + ((foot - from) * j) / nz;
-      const x = ix + ((ox - ix) * i) / nx;
       const y = Math.min(DECK, DECK - ((z - top) * DECK) / run);
+      // Its inner edge is let into her side, which draws in toward the stern and toward the ice.
+      const ix = -halfWidth(Math.min(z, STERN - 2), y) + 0.12;
+      const x = ix + ((ox - ix) * i) / nx;
       const rough = i === 0 || j === 0 ? 0 : (m.rnd() - 0.35) * 0.12;
       return [x + (i === nx ? (m.rnd() - 0.5) * 0.24 : 0), y + rough, z];
     }),
   );
+  // A point `k` of the way down from the top edge, `out` off the side, off the end, or off both
+  // at the corner the two walls share, or they splay apart below it.
+  const down = (v: V3, k: number, out: number): V3 => [v[0] - (v[0] < ox + 0.2 ? out : 0), v[1] * (1 - k) - (k === 1 ? 0.4 : 0), v[2] - (v[2] === from ? out : 0)];
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) snow.quad(grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i], [0, 1, 0]);
     const [p, q] = [grid[j][nx], grid[j + 1][nx]];
-    const down = (v: V3, k: number, out: number): V3 => [v[0] - out, Math.max(-0.4, v[1] * (1 - k)) - (k === 1 ? 0.4 : 0), v[2]];
     snow.quad(p, q, down(q, 0.5, 0.18), down(p, 0.5, 0.18), [-1, 0.3, 0]);
     snow.quad(down(p, 0.5, 0.18), down(q, 0.5, 0.18), down(q, 1, 0.5), down(p, 1, 0.5), [-1, 0.3, 0]);
     // Blocks of the sheet, ploughed up with it.
@@ -609,5 +613,9 @@ function snowbank(m: Boarding, top: number, run: number, foot: number): void {
     }
   }
   const end = grid[0];
-  for (let i = 0; i < nx; i++) snow.quad(end[i], end[i + 1], [end[i + 1][0], -0.4, end[i + 1][2] - 0.5], [end[i][0], -0.4, end[i][2] - 0.5], [0, 0.2, -1]);
+  for (let i = 0; i < nx; i++) {
+    const [p, q] = [end[i], end[i + 1]];
+    snow.quad(p, q, down(q, 0.5, 0.18), down(p, 0.5, 0.18), [0, 0.2, -1]);
+    snow.quad(down(p, 0.5, 0.18), down(q, 0.5, 0.18), down(q, 1, 0.5), down(p, 1, 0.5), [0, 0.2, -1]);
+  }
 }
