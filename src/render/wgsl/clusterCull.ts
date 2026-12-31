@@ -162,10 +162,9 @@ export function blockKeyOf(block: string | null): number {
  *   (`PROBE_SPHERE_REACH`, `PROBE_EXCLUDE`) with its cell's side in blocks
  *   from bit 8; the cell (`blockKey`) in z; the blocks of the cell it leaves
  *   out in w, a bit each, row by row — 0 in y, z and w for every other view.
- * - word 10: the scatter's LEVELS (`ReachGate.levels`), read by the instance
- *   cull alone: the diameter in pixels under which the middle level comes in,
- *   the one under which the far does, the share of each its dissolve takes,
- *   and whether this view picks a level at all (a u32).
+ * - word 10: the share of its size a scatter LEVEL dissolves over
+ *   (`ReachGate.dissolve`), read by the instance cull alone; 0 for a view that
+ *   draws the near level whole.
  */
 export const CULL_DECLARATIONS = /* wgsl */ `
 @group(0) @binding(0) var<uniform> cull: array<vec4u, 11>;

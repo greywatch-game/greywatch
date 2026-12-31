@@ -37,6 +37,7 @@
  */
 import { CONFIG } from "../config";
 import type { CelMaterialFactory } from "../shaders/CelShader";
+import type { LevelSizes } from "../render/scatterCut";
 import type { ScatterSpec } from "./layout";
 import { Matrix, Quaternion, Vector3 } from "../math";
 import { blockCell, mergeByMaterial, type Palette } from "./merge";
@@ -91,6 +92,8 @@ export interface ScatterSet {
    * no placement is merged into a block with one.
    */
   readonly coarse: readonly (readonly Part[])[];
+  /** The sizes on screen its levels change at; null with none. */
+  readonly levels: LevelSizes | null;
   /** Each placement wearing it: its world matrix, Babylon's `m`, 16 floats. */
   readonly matrices: Float32Array;
   /** Each placement's uniform scale. */
@@ -122,10 +125,10 @@ const CLASSES: Partial<Record<Kind, { readonly count: number; of(rng: () => numb
 
 /**
  * Kinds drawn plainer with distance, whose builders take a `level`: each
- * variant is built three times, and the instance cull picks by size on screen
- * (`CONFIG.graphics.culling.levels`). Both or neither — a set has all three.
+ * variant is built three times, and the instance cull picks by size on screen,
+ * against the kind's own two sizes. A set has all three or the one.
  */
-const COARSE: ReadonlySet<Kind> = new Set<Kind>(["ashTree"]);
+const COARSE: Partial<Record<Kind, LevelSizes>> = CONFIG.graphics.culling.levels.kinds;
 
 /** 32-bit FNV-1a of a kind's name, so each kind's variants are its own. */
 function kindHash(kind: string): number {
@@ -251,6 +254,7 @@ export class ScatterVariants {
         variant: w.variant,
         parts,
         coarse,
+        levels: COARSE[w.kind] ?? null,
         matrices: Float32Array.from(w.matrices),
         scales: Float32Array.from(w.scales),
         // As `BlockMerge.add` keys the region the copy was filed under.
@@ -323,7 +327,7 @@ export class ScatterVariants {
   private make(kind: Kind, s: number): ScatterVariant {
     return {
       parts: this.build(kind, s, 0),
-      coarse: COARSE.has(kind) ? [this.build(kind, s, 1), this.build(kind, s, 2)] : [],
+      coarse: COARSE[kind] ? [this.build(kind, s, 1), this.build(kind, s, 2)] : [],
     };
   }
 

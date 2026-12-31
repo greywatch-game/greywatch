@@ -3420,22 +3420,26 @@ triangles first and can drop hidden pixels by itself, and it pays for the second
 bench draws no gun, so for that a `?profile&gpu` capture standing at one spot in a round, at
 both. And seed the smoke and the fidget under `freeze`.
 
-## 83. The ash's levels have not been read on a tablet or a phone
+## 83. The palm's levels save corners on Greyfen and no GPU time a desktop can measure; a tablet has not been read
 
-**Status:** open. The ash is drawn in three levels by size on screen
-(`docs/rendering.md`, the scatter); the palm, the maple and the pine are not.
+**Status:** open. The ash and the jungle palm are drawn in three levels by size on
+screen (`docs/rendering.md`, the scatter); the maple and the pine are not. The user
+played the ash's on their tablet and it held; no capture was kept.
 
 ### What is measured
 
-On the desktop alone, at a tablet's pixels at two of Harrowmead's flags: the
-scatter's corners a frame, and a `gpu.frame` whose spread is as wide as its saving
-on Trees `low`. With levels, `high` draws about the corners `low` does (3.4 M
-against 3.0-3.3 M), so a touch device may be able to have the full near tree.
-What `high` still costs it is the BUILD: 11.3 M scene vertices against 6.9 M.
+On the desktop alone, at a tablet's pixels, at two flags a map. Harrowmead's saving is
+real and loosely read. Greyfen's corners fall 18-21% on Trees `low` and 37-43% on `high`
+while `gpu.frame` stays inside a spread of about 20%. With no tree at all it falls 11-26%,
+so what is left to win there is mostly the trees' PIXELS, which levels do not touch.
+With levels `high` draws about the corners `low` did without them, on both maps. What
+`high` still costs a touch device is the BUILD: 11.3 M scene vertices against 6.9 M on
+Harrowmead.
 
 ### How to settle it
 
-`?bench=harrowmead&gpu` on the tablet at develop and at this, Trees on `low` and on
-`high`, after a warm-up run. If `high` holds, raise a coarse pointer's default, and
-do the palm next: Greyfen's fog ends at 78 m, so it needs its levels to change
-nearer than the ash's.
+`?bench=greyfen&gpu` on the tablet at c9763eaa (the ash's levels alone) and at this,
+Trees on `low` and on `high`, after a warm-up run. A tablet's GPU bins its triangles, so it
+may gain where a desktop does not. If it does not either, the palm's levels are worth
+only what they let `high` cost, and the maple is the better next kind: Kurenai's trees
+past 80 m were 75-90% of its scatter's corners.

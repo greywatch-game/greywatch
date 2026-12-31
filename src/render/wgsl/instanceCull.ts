@@ -32,10 +32,10 @@
  * LIST of survivors is appended to a workgroup's run at a time, in no order,
  * because it decides only which thread writes an entry, never where it
  * lands. A record of a set drawn in LEVELS is kept for the share of its level
- * drawn at the instance's size on screen (`levelShare`), which its entry
+ * drawn at the instance's size on screen (`levelShares`), which its entry
  * carries and the vertex stage dissolves it by; a view that picks none — a
  * shadow map, a lamp's face, a probe — draws the near level whole.
- * `visible` and `levelShare` are MIRRORED on the
+ * `visible` and `levelShares` are MIRRORED on the
  * CPU by `InstanceCull.bound`, which must keep whatever they keep: a test
  * here that KEEPS more (a new sway term in `grow`, a larger slack, a looser
  * gate) owes `bound` the same widening, or the plain draw stops short of a
@@ -118,7 +118,8 @@ struct Instance {
 }
 
 struct Set {
-  // start, end, the ramp weight as float bits, whether it is rigged.
+  // The diameters its middle and its far level come in under, in pixels, and
+  // its ramp weight, as float bits (0 and 0 with one level); whether it is rigged.
   head: vec4u,
 }
 
@@ -197,23 +198,21 @@ fn visible(inst: Instance) -> bool {
 }
 
 /**
- * How much of level \`level\` of \`inst\` is drawn, 0 to ENTRY_WHOLE, by the
- * sphere's projected diameter. Across a dissolve the coarser level comes in
- * whole over the first half and the finer leaves over the second, so a crown
- * is never thinner on the way.
+ * How much of each of \`inst\`'s levels is drawn — near, middle, far, 0 to
+ * ENTRY_WHOLE — by its sphere's projected diameter against its set's two
+ * sizes. Across a dissolve the coarser level comes in whole over the first
+ * half and the finer leaves over the second, so a crown is never thinner on
+ * the way.
  */
-fn levelShare(inst: Instance, level: u32) -> u32 {
-  if (level == ${LEVEL_ALWAYS}u) { return ENTRY_WHOLE; }
-  if (cull[10].w == 0u) { return select(0u, ENTRY_WHOLE, level == ${LEVEL_NEAR}u); }
-  let l = bitcast<vec3f>(cull[10].xyz);
+fn levelShares(inst: Instance) -> vec3u {
+  let sizes = bitcast<vec2f>(sets[inst.refs.x].head.xy);
+  let dissolve = bitcast<f32>(cull[10].x);
+  if (dissolve <= 0.0 || sizes.x <= 0.0) { return vec3u(ENTRY_WHOLE, 0u, 0u); }
   let px = 2.0 * inst.sphere.w * perRad() / max(distance(inst.sphere.xyz, eye()), 1.0);
-  let gone = clamp((l.xy - vec2f(px)) / (l.xy * l.z), vec2f(0.0), vec2f(1.0));
+  let gone = clamp((sizes - vec2f(px)) / (sizes * dissolve), vec2f(0.0), vec2f(1.0));
   let comes = min(2.0 * gone, vec2f(1.0));
   let stays = min(2.0 - 2.0 * gone, vec2f(1.0));
-  var share = stays.x;
-  if (level == ${LEVEL_MID}u) { share = min(comes.x, stays.y); }
-  if (level == ${LEVEL_FAR}u) { share = comes.y; }
-  return u32(ceil(share * f32(ENTRY_WHOLE)));
+  return vec3u(ceil(vec3f(stays.x, min(comes.x, stays.y), comes.y) * f32(ENTRY_WHOLE)));
 }
 
 /**
@@ -240,12 +239,16 @@ fn cullInstances(@builtin(global_invocation_id) gid: vec3u) {
   let i = gid.x;
   if (i >= itemCount()) { return; }
   let inst = instances[i];
+  // Its band, and over it each level's share, a byte each: never NONE, a band
+  // being at most 3.
   var band = NONE;
   if (visible(inst)) {
     let d = inst.sphere.xyz - eye();
     let d2 = dot(d, d);
     let b = bands2();
-    band = select(select(select(3u, 2u, d2 < b.z), 1u, d2 < b.y), 0u, d2 < b.x);
+    let s = levelShares(inst);
+    band = select(select(select(3u, 2u, d2 < b.z), 1u, d2 < b.y), 0u, d2 < b.x) |
+      (s.x << 8u) | (s.y << 16u) | (s.z << 24u);
   }
   instanceBand[i] = band;
 }
@@ -263,11 +266,13 @@ fn cullRecords(
   var slot = 0u;
   if (r < recordCount()) {
     let rec = records[r];
-    let band = instanceBand[rec.x];
-    if (band != NONE) {
+    let verdict = instanceBand[rec.x];
+    if (verdict != NONE) {
+      let band = verdict & 0xffu;
       let inst = instances[rec.x];
       let c = clusters[rec.y];
-      let share = levelShare(inst, c.refs.z);
+      let level = c.refs.z;
+      let share = select((verdict >> (level * 8u)) & 0xffu, ENTRY_WHOLE, level == ${LEVEL_ALWAYS}u);
       if (share != 0u && inView(inst, c)) {
         // The scan places its one entry.
         v[band] = 1u;

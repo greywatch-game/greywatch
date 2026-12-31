@@ -4550,10 +4550,10 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   purpose, because the fold was to move no pixel against X3.5's picture and
   a gate per surface would have.
 - **A tree may be drawn in three LEVELS, picked by its size on screen**
-  (`CONFIG.graphics.culling.levels`; the ash alone so far, `COARSE` in
-  `world/scatterVariants.ts`). A coarser level is more instanced parts of the
+  (`CONFIG.graphics.culling.levels`, which names the kinds, each with sizes of
+  its own; the ash and the jungle palm so far). A coarser level is more instanced parts of the
   SAME set, each cluster naming its level (`refs.z`), so it adds no draw, no
-  instance and no pipeline. `levelShare` in the cull picks, off the sphere's
+  instance and no pipeline. `levelShares` in the cull picks, once an instance, off the sphere's
   projected diameter in CSS pixels, so a sight going up brings the leaf back.
   Four rules hold it:
   - **The change is a dissolve by TRIANGLE, in the vertex stage**
@@ -4572,7 +4572,13 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   Harrowmead, two flags, at a tablet's pixels: the scatter's corners fell from
   6.4-6.6 M to 3.0-3.3 M a frame with Trees on `low` and from 11.2-11.7 M to
   3.4 M on `high`; a desktop's `gpu.frame` fell about 9% and about 20%, on
-  readings that spread as wide as the first.
+  readings that spread as wide as the first. **Greyfen's palms gained no GPU
+  time a desktop can measure**: 1.8-2.5 M to 1.5-2.0 M on `low`, 2.9-3.9 M to
+  1.8-2.2 M on `high`, and a `gpu.frame` level within its spread. The palm is
+  where two more rules came from. A coarser drawing must keep the near one's
+  UNBROKEN shape: fewer leaflets on a frond are loose lozenges, so the far
+  frond is one toothed blade. And a big triangle that moves between two levels
+  is seen dissolving, so the palm's middle level keeps the near bole whole.
 - **A draw a group, not a draw a variant a material.** X3.4b drew one
   `drawIndexedIndirect` per part of a set, because WebGPU has no
   multi-draw-indirect: Greyfen's main pass was our 9 draws and 151

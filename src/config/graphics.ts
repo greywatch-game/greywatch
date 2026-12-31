@@ -1419,16 +1419,26 @@ export const graphics = {
      */
     minPixels: 3,
     /**
-     * Where a tree drawn in LEVELS (`world/scatterVariants.ts`'s `COARSE`)
+     * The scatter kinds drawn in LEVELS — a kind named here has a builder that
+     * takes a `level` (`world/scatterVariants.ts`) — and where each
      * changes from one to the next: its bounding sphere's projected diameter,
      * in CSS pixels as `minPixels` is, under which the middle level starts to
      * come in and under which the far does, so a sight going up brings the
-     * leaf back. A sphere is ~1.4 times its tree's height. Each change is a
+     * leaf back. A sphere is ~1.5 times its tree's height. Each change is a
      * dissolve over the `dissolve` share of its size below it, triangle by
      * triangle. `far` must be under `mid * (1 - dissolve)`, so no tree is
      * ever drawn at three levels.
+     *
+     * At 1080 lines the ash changes at ~60 and ~160 m. The palm's are nearer
+     * because Greyfen's fog ends at 78: ~33 m and ~65.
      */
-    levels: { mid: 240, far: 90, dissolve: 0.2 },
+    levels: {
+      dissolve: 0.2,
+      kinds: {
+        ashTree: { mid: 240, far: 90 },
+        jungleTree: { mid: 680, far: 340 },
+      },
+    },
     /**
      * How a BODY leaves at the two gates that take it off whole — the
      * distance (`bodyDrawDistance`) and the size gate above — instead of

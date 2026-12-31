@@ -77,6 +77,14 @@ function withRig(data: GeometryBuffer, rig: readonly [number, number]): Geometry
   return data;
 }
 
+/**
+ * The share of a frond's leaflets its middle and its far drawing are laid
+ * with. The far one's are teeth (`toothedBlade`): laid as leaflets, so few are
+ * loose lozenges hung in the air, and a frond far off is one unbroken shape
+ * with a fringe.
+ */
+const COARSE_PINNAE = [0.7, 0.35] as const;
+
 /** How `featherBlade` lays its leaflets. */
 interface FeatherCut {
   /** How far out from the rachis, square to it, a leaflet's end reaches a
@@ -102,6 +110,8 @@ interface FeatherCut {
   /** As `BladeCut.rig`, plus `from`: how far along the whole frond the blade
    *  starts, for a blade on a stalk that bends with it. */
   rig?: { phase: number; reach: number; from: number };
+  /** Each leaflet a plain lozenge and no rachis between them, for further off. */
+  slim: boolean;
 }
 
 /**
@@ -128,7 +138,7 @@ interface FeatherCut {
  */
 function featherBlade(pts: readonly V3[], frames: readonly RachisFrame[], cut: FeatherCut, into: Sheet): void {
   const S = pts.length - 1;
-  const { reach, fold, sweep, girth, shingle, thick, ragged, rig } = cut;
+  const { reach, fold, sweep, girth, shingle, thick, ragged, rig, slim } = cut;
   const at = (f: number, out: number): [number, number] | undefined =>
     rig ? swayRig(frondBend(rig.from + (1 - rig.from) * f), rig.phase, out / rig.reach) : undefined;
   // The rib, top and underside, each one vertex for both halves: the facet
@@ -144,7 +154,7 @@ function featherBlade(pts: readonly V3[], frames: readonly RachisFrame[], cut: F
   // The rachis itself: a ribbon from the top rib down to the underside's, the
   // blade's thickness deep, so the rib is a line the ink can find between the
   // leaflets' feet, which do not cover it.
-  for (let i = 0; i < S; i++) {
+  for (let i = 0; i < S && !slim; i++) {
     sheetFace(into, top[i], top[i + 1], under[i]);
     sheetFace(into, under[i], top[i + 1], under[i + 1]);
   }
@@ -171,6 +181,16 @@ function featherBlade(pts: readonly V3[], frames: readonly RachisFrame[], cut: F
       // The round end: two corners either side of the point, drawn back.
       const tip = v3lerp(end, mid, 0.14);
       const fOut = (u: number): number => f + (u * sweep * w) / (S * v3dist(pts[i], pts[i + 1]) || 1);
+      if (slim) {
+        const l = sheetVert(into, v3add(v3add(mid, across, -half), n, -lift), axis, at(fOut(WAIST), w * WAIST));
+        const e = sheetVert(into, end, axis, at(fOut(1), w));
+        const r = sheetVert(into, v3add(v3add(mid, across, half), n, lift), axis, at(fOut(WAIST), w * WAIST));
+        for (const a of [top[i], under[i]]) {
+          sheetFace(into, a, l, e);
+          sheetFace(into, a, e, r);
+        }
+        continue;
+      }
       // Footed at ONE point on the rib, so it narrows into its stalk the way
       // a willow leaf does; it is the overlap with its neighbours that makes
       // the blade whole.
@@ -185,6 +205,46 @@ function featherBlade(pts: readonly V3[], frames: readonly RachisFrame[], cut: F
         sheetFace(into, a, q[1], q[2]);
         sheetFace(into, a, q[2], q[3]);
       }
+    }
+  });
+}
+
+/**
+ * The frond of a palm FAR OFF: `featherBlade`'s outline as one blade, whole
+ * from the rib to `NOTCH` of its reach and cut into a swept tooth an interval
+ * past that. Its top and its underside share the edge as the feather's do.
+ */
+function toothedBlade(pts: readonly V3[], frames: readonly RachisFrame[], cut: FeatherCut, into: Sheet): void {
+  const S = pts.length - 1;
+  const { reach, fold, sweep, thick, ragged, rig } = cut;
+  const NOTCH = 0.66;
+  const at = (f: number, out: number): [number, number] | undefined =>
+    rig ? swayRig(frondBend(rig.from + (1 - rig.from) * Math.min(1, f)), rig.phase, out / rig.reach) : undefined;
+  const top = pts.map((p, i) => sheetVert(into, p, frames[i].up, at(i / S, 0)));
+  const under = pts.map((p, i) =>
+    sheetVert(into, v3add(p, frames[i].up, -thick), v3add([0, 0, 0], frames[i].up, -1), at(i / S, 0)),
+  );
+  [-1, 1].forEach((s, k) => {
+    // The edge `i` intervals along, `share` of the reach out.
+    const edge = (i: number, share: number): number => {
+      const i0 = Math.min(S - 1, Math.floor(i));
+      const p = v3lerp(pts[i0], pts[i0 + 1], i - i0);
+      const { t, side, up } = frames[Math.round(i)];
+      const w = reach(i / S) * share;
+      const fall = fold + ragged[k][i0];
+      const out = v3add(v3add(v3add([0, 0, 0], side, s * w), up, -fall * w), t, sweep * w);
+      return sheetVert(into, v3add(p, out, 1), v3unit(out), at(i / S, w));
+    };
+    let from = edge(0, NOTCH);
+    for (let i = 0; i < S; i++) {
+      const tooth = edge(i + 0.5, 1.08);
+      const to = edge(i + 1, NOTCH);
+      for (const rib of [top, under]) {
+        sheetFace(into, rib[i], from, tooth);
+        sheetFace(into, rib[i], tooth, to);
+        sheetFace(into, rib[i], to, rib[i + 1]);
+      }
+      from = to;
     }
   });
 }
@@ -282,6 +342,13 @@ function featherBlade(pts: readonly V3[], frames: readonly RachisFrame[], cut: F
  * on its way to the merge, and the whole crown is three of them (`Sheet`):
  * the lit sage, the shade sage and the dead fronds.
  *
+ * `level` is how far off this drawing is for (`CONFIG.graphics.culling.levels`):
+ * 0 the tree above, 1 the middle one and 2 the far. A coarser one takes the
+ * same draws, so every frond leaves the same head on the same curve, and its
+ * leaflets are fewer and plainer, and the far one's fronds are each a single
+ * toothed blade (`toothedBlade`); the far one has no climber, and its roots and its vines are cut plainer. `detail`
+ * reaches it only as a ceiling: never more leaflets than the near one has.
+ *
  * Nothing here is scaled non-uniformly — `renderOutline` extrudes along vertex
  * normals and `GeometryBuffer.transform` does not re-normalise them, so a squashed
  * part grows a lopsided ink shell.
@@ -291,7 +358,10 @@ export function buildJungleTree(
   rng: () => number,
   sub: () => number = rng,
   detail = 1,
+  level = 0,
 ): Part {
+  const coarse = level > 0;
+  const far = level > 1;
   const bark = mats.get(JUNGLE_BARK);
   const vine = mats.get(VINE);
   const leaf = mats.getTranslucent(PALM_LEAF, CONFIG.graphics.translucency.canopy);
@@ -342,13 +412,27 @@ export function buildJungleTree(
     const w = bendAmp * Math.sin(h * bendRate + bendPhase) * Math.min(1, Math.max(0, h - 1.5) / 4);
     return { x: Math.cos(bendDir) * w, y: h + FOOT, z: Math.sin(bendDir) * w, r };
   };
-  const SIDES = 8;
-  const flute = Array.from({ length: SIDES }, () => (own() - 0.5) * 0.1);
+  const SIDES = far ? 5 : 8;
+  const flute = Array.from({ length: 8 }, () => (own() - 0.5) * 0.1).slice(0, SIDES);
+  // The middle one keeps the near bole and roots whole: their triangles are
+  // big enough that a different one coming in through them is seen. The far
+  // one's, on fewer sides, is cut inside the near one, which casts for it: so
+  // it is as much wider, and not in its own shade.
+  const stout = far ? 1.2 : 1;
+  const rings = far ? GIRTH.filter((_, i) => i !== 0 && i !== 2 && i !== 4 && i !== 6) : GIRTH;
   // It stops at 9.9 m, inside the crown head, where it once ran on to 11.2 and
   // stood through the top of its own crown: from above, a forest of green
   // plates each with a stump in the middle. The collider still runs to 11.2 —
   // in among the fronds' stalks, where nothing can tell.
-  const trunk = loft("jungle-trunk", GIRTH.map(([h]) => bole(h)), SIDES, flute);
+  const trunk = loft(
+    "jungle-trunk",
+    rings.map(([h]) => {
+      const b = bole(h);
+      return { ...b, r: b.r * stout };
+    }),
+    SIDES,
+    flute,
+  );
   trunk.position.y = -FOOT;
   trunk.material = bark;
   trunk.rotation.z = (lean - 0.5) * 0.05;
@@ -371,26 +455,25 @@ export function buildJungleTree(
     // Where it meets the ground, and where the root running on from it sinks.
     const foot = 0.75 + h * 0.12 + own() * 0.2;
     const end = foot + 0.3 + own() * 0.35;
-    const fin = prism(
-      `jungle-buttress${i}`,
-      [
-        // Inside the bole, from under the ground to above where it leaves.
-        [0.1, -0.6],
-        [0.1, h + 0.15],
-        // Where it leaves the bole, and down the curve.
-        [0.4, h],
-        [0.55, h * 0.5],
-        [0.8, h * 0.2 + 0.06],
-        [foot, 0.22],
-        // The root's tail, and down into the ground under it — deep enough to
-        // stay buried on a slope the tree does not know it stands on.
-        [end, 0.05],
-        [end - 0.08, -0.6],
-      ],
-      [0.26, 0.26, 0.24, 0.2, 0.16, 0.12, 0.07, 0.08],
-      // Inside the bole, inside the bole, and under the ground.
-      { skip: [0, 1, 7] },
-    );
+    const outline: Flat[] = [
+      // Inside the bole, from under the ground to above where it leaves.
+      [0.1, -0.6],
+      [0.1, h + 0.15],
+      // Where it leaves the bole, and down the curve.
+      [0.4, h],
+      [0.55, h * 0.5],
+      [0.8, h * 0.2 + 0.06],
+      [foot, 0.22],
+      // The root's tail, and down into the ground under it — deep enough to
+      // stay buried on a slope the tree does not know it stands on.
+      [end, 0.05],
+      [end - 0.08, -0.6],
+    ];
+    const thick = [0.26, 0.26, 0.24, 0.2, 0.16, 0.12, 0.07, 0.08];
+    // Inside the bole, inside the bole, and under the ground. The far one's
+    // curve is two straights.
+    const kept = (_: unknown, p: number): boolean => !far || p === 0 || p === 1 || p === 3 || p === 6 || p === 7;
+    const fin = prism(`jungle-buttress${i}`, outline.filter(kept), thick.filter(kept), { skip: far ? [0, 4] : [0, 1, 7] });
     fin.parent = trunk;
     fin.position.y = FOOT;
     fin.rotation.y = a;
@@ -419,9 +502,9 @@ export function buildJungleTree(
   ];
   const boss = loft(
     "jungle-boss",
-    HEAD.map(([h, r]) => ({ ...bole(h), r })),
-    7,
-    Array.from({ length: 7 }, () => (own() - 0.5) * 0.24),
+    HEAD.filter((_, i) => !far || i % 2 === 0).map(([h, r]) => ({ ...bole(h), r })),
+    far ? 5 : 7,
+    Array.from({ length: 7 }, () => (own() - 0.5) * 0.24).slice(0, far ? 5 : 7),
   );
   boss.parent = trunk;
   boss.material = vine;
@@ -488,7 +571,8 @@ export function buildJungleTree(
   // same curve sampled more coarsely, and every frond draws the full count of
   // `ragged` whatever it lays, so every draw after it in `own` is the one it
   // always was. High is the tree it was, vertex for vertex.
-  const pinnaeAt = (full: number): number => Math.max(6, Math.round(full * detail));
+  const pinnaeAt = (full: number): number =>
+    coarse ? Math.max(4, Math.round(full * Math.min(detail, COARSE_PINNAE[level - 1]))) : Math.max(6, Math.round(full * detail));
   const lit = newSheet();
   const shade = newSheet();
   const dry = newSheet();
@@ -547,7 +631,7 @@ export function buildJungleTree(
     });
     // The STALK: a round petiole, thick where it leaves the head and running
     // on into the rib.
-    const SIDES = 5;
+    const SIDES = coarse ? 3 : 5;
     for (let i = 0; i <= K; i++) {
       const r = 0.1 - (0.055 * i) / K;
       const { side, up } = frames[i];
@@ -572,7 +656,7 @@ export function buildJungleTree(
     const blade = pts.slice(K);
     // Drawn at the full count and laid at this rung's — see `pinnaeAt`.
     const ragged = [0, 1].map(() => Array.from({ length: full }, () => (own() - 0.5) * 0.3).slice(0, pinnae));
-    featherBlade(
+    (far ? toothedBlade : featherBlade)(
       blade,
       frames.slice(K),
       {
@@ -580,10 +664,11 @@ export function buildJungleTree(
         fold,
         // A dead frond's leaflets have shrivelled and fallen in along it.
         sweep: limp ? 2.2 : 1.05,
-        girth: limp ? 0.7 : 1.3,
+        girth: (limp ? 0.7 : 1.3) * (coarse ? 1.15 : 1),
         shingle: 0.45,
         thick: 0.04,
         ragged,
+        slim: coarse,
         rig: phase === undefined ? undefined : { phase, reach: W, from: along },
       },
       sheet,
@@ -655,7 +740,7 @@ export function buildJungleTree(
   // this tree at the height a player actually looks, which is what it is for.
   // Not every tree, for the veil's reason — a climber on every trunk is a
   // plantation's stakes.
-  if (own() < 0.3) {
+  if (!far && own() < 0.3) {
     const from = 0.25;
     const to = 5.5 + own() * 2.5;
     const turns = (1.1 + own() * 0.8) * (own() < 0.5 ? 1 : -1);
@@ -773,7 +858,7 @@ export function buildJungleTree(
         y: Math.max(-0.4, under - 4.05),
       });
     }
-    const veil = buildLianaVeil(mats, sub, hangs);
+    const veil = buildLianaVeil(mats, sub, hangs, coarse);
     veil.parent = trunk;
     veil.position.y = 4.05;
   }
@@ -852,6 +937,8 @@ function buildLianaVeil(
   mats: CelMaterialFactory,
   rng: () => number,
   hangs: readonly LianaHang[],
+  /** Cut for further off: half the leaves, each larger and a plain lozenge. */
+  coarse = false,
 ): Part {
   const bark = mats.get(JUNGLE_BARK);
   const vineMat = mats.get(VINE);
@@ -966,7 +1053,10 @@ function buildLianaVeil(
     for (let j = 0; j < leaves; j++) {
       const t = 0.22 + (j / leaves) * 0.62;
       const at = radial(t, t);
-      const s = 0.85 + rng() * 0.5;
+      const s = (0.85 + rng() * 0.5) * (coarse ? 1.35 : 1);
+      const turn = rng() * Math.PI;
+      const hangsAt = -(0.25 + rng() * 0.5);
+      if (coarse && j % 2 === 1) continue;
       const blade = new Part(
         "liana-leaf",
         withRig(
@@ -974,9 +1064,9 @@ function buildLianaVeil(
             [
               [0, 0],
               [0.13 * s, -0.16 * s],
-              [0.04 * s, -0.42 * s],
+              ...(coarse ? [] : [[0.04 * s, -0.42 * s] as Flat]),
               [0, -0.56 * s],
-              [-0.04 * s, -0.42 * s],
+              ...(coarse ? [] : [[-0.04 * s, -0.42 * s] as Flat]),
               [-0.13 * s, -0.16 * s],
             ],
             0.03,
@@ -986,10 +1076,10 @@ function buildLianaVeil(
       );
       blade.parent = collar;
       blade.position.set(at.x, top - drop * t, at.z);
-      blade.rotation.y = rng() * Math.PI;
+      blade.rotation.y = turn;
       // Hanging off the vine, never plumb: a leaf straight down the strand is
       // lost in it, and one held level reads as a shelf.
-      blade.rotation.x = -(0.25 + rng() * 0.5);
+      blade.rotation.x = hangsAt;
       blade.material = j === 0 ? leafLitMat : leafMat;
       marksSway(blade, "frond");
     }

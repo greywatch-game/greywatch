@@ -632,6 +632,7 @@ export class BlockHandover {
             sets: field.sets.map((set) => ({
               matrices: set.matrices,
               scales: set.scales,
+              levels: set.levels,
               keys: Uint32Array.from({ length: set.scales.length }, (_, i) =>
                 blockKey(set.blocks[i * 2], set.blocks[i * 2 + 1]),
               ),

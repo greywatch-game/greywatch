@@ -47,6 +47,14 @@ export interface InstanceSet {
    * scatter field — never the instance's own place (`ScatterSet.blocks`).
    */
   readonly keys: Uint32Array;
+  /** The sizes its levels change at; null for a set drawn one way. */
+  readonly levels: LevelSizes | null;
+}
+
+/** `CONFIG.graphics.culling.levels.kinds`: the projected diameters a set's middle and far level come in under, CSS pixels. */
+export interface LevelSizes {
+  readonly mid: number;
+  readonly far: number;
 }
 
 /** What `finish` is told about the scatter: which pieces to cut, and the sets. */
@@ -250,7 +258,7 @@ export class ScatterTables {
         u[o + 16] = s;
         u[o + 17] = set.keys[i];
       }
-      out.push({ start: at, end: at + n, ramp: this.ramp[s], rigged: this.rigged[s] });
+      out.push({ start: at, end: at + n, ramp: this.ramp[s], rigged: this.rigged[s], levels: set.levels });
     });
     return {
       instances: words,

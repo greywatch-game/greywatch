@@ -64,6 +64,7 @@ import {
 import { closeness, CullCheck, type CullCheckSpec } from "./CullCheck";
 import type { PassTiming } from "./PassTimer";
 import type { PipelineCache } from "./PipelineCache";
+import type { LevelSizes } from "./scatterCut";
 import { LIST_WORDS, SCATTER_CORNERS } from "./scatterList";
 import { CLUSTER_WORDS, SCAN_SIZE } from "./wgsl/clusterCull";
 import { INSTANCE_FORMS, INSTANCE_PROBE_WGSL } from "./wgsl/cullProbe";
@@ -87,7 +88,7 @@ export interface InstanceTables {
   readonly instances: ArrayBuffer;
   readonly instanceCount: number;
   /** Each set's instances `[start, end)`, and how far its vertices can sway. */
-  readonly sets: readonly { readonly start: number; readonly end: number; readonly ramp: number; readonly rigged: boolean }[];
+  readonly sets: readonly { readonly start: number; readonly end: number; readonly ramp: number; readonly rigged: boolean; readonly levels: LevelSizes | null }[];
   /**
    * `CLUSTER_WORDS` a cluster of an instanced part, laid out as the WGSL's
    * `Cluster` in its set's own frame: its first index into `source` in word
@@ -424,10 +425,7 @@ export class InstanceCull {
     const rampReach = f[27];
     const rigReach = f[31];
     const mask = u[36];
-    const picks = u[43] !== 0;
-    const mid = f[40];
-    const far = f[41];
-    const dissolve = f[42];
+    const dissolve = f[40];
     // The kept instances drawing each level, `LEVEL_ALWAYS` first.
     const drawing = this.drawing;
     for (let s = 0; s < sets.length; s++) {
@@ -437,6 +435,9 @@ export class InstanceCull {
       const set = sets[s];
       const sway = set.ramp * rampReach + (set.rigged ? rigReach : 0) + INSTANCE_SLACK + PLANE_SLACK;
       drawing.fill(0);
+      const picks = dissolve > 0 && set.levels !== null;
+      const mid = set.levels?.mid ?? 0;
+      const far = set.levels?.far ?? 0;
       for (let i = set.start; i < set.end; i++) {
         const o = i * INSTANCE_WORDS;
         const x = nf[o];
@@ -468,7 +469,7 @@ export class InstanceCull {
           drawing[LEVEL_NEAR]++;
           continue;
         }
-        // `levelShare` over 0, its size widened both ways.
+        // `levelShares` over 0, its size widened both ways.
         const px = (2 * r * perRad) / Math.max(Math.sqrt(d2), 1);
         const over = px * (1 + LEVEL_SLACK);
         const under = px * (1 - LEVEL_SLACK);
@@ -654,8 +655,8 @@ function setWords(sets: InstanceTables["sets"]): Uint32Array {
   const f = new Float32Array(out.buffer);
   sets.forEach((s, i) => {
     const o = i * SET_WORDS;
-    out[o] = s.start;
-    out[o + 1] = s.end;
+    f[o] = s.levels?.mid ?? 0;
+    f[o + 1] = s.levels?.far ?? 0;
     f[o + 2] = s.ramp;
     out[o + 3] = s.rigged ? 1 : 0;
   });
