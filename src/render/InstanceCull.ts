@@ -64,6 +64,7 @@ import {
 import { closeness, CullCheck, type CullCheckSpec } from "./CullCheck";
 import type { PassTiming } from "./PassTimer";
 import type { PipelineCache } from "./PipelineCache";
+import type { LevelSizes } from "./scatterCut";
 import { LIST_WORDS, SCATTER_CORNERS } from "./scatterList";
 import { CLUSTER_WORDS, SCAN_SIZE } from "./wgsl/clusterCull";
 import { INSTANCE_FORMS, INSTANCE_PROBE_WGSL } from "./wgsl/cullProbe";
@@ -73,6 +74,10 @@ import {
   instanceCullWgsl,
   INSTANCE_SLACK,
   INSTANCE_WORDS,
+  LEVEL_ALWAYS,
+  LEVEL_FAR,
+  LEVEL_MID,
+  LEVEL_NEAR,
   RECORD_WORDS,
   SET_WORDS,
 } from "./wgsl/instanceCull";
@@ -83,7 +88,7 @@ export interface InstanceTables {
   readonly instances: ArrayBuffer;
   readonly instanceCount: number;
   /** Each set's instances `[start, end)`, and how far its vertices can sway. */
-  readonly sets: readonly { readonly start: number; readonly end: number; readonly ramp: number; readonly rigged: boolean }[];
+  readonly sets: readonly { readonly start: number; readonly end: number; readonly ramp: number; readonly rigged: boolean; readonly levels: LevelSizes | null }[];
   /**
    * `CLUSTER_WORDS` a cluster of an instanced part, laid out as the WGSL's
    * `Cluster` in its set's own frame: its first index into `source` in word
@@ -116,13 +121,16 @@ const GATE_SLACK = 1e-4;
 /** The bound's size gate is asked only past this, in m²: the GPU's 1, which an f32 `d2` may round across. */
 const GATE_NEAR2 = 1.001;
 
-/** A run: its range, the passes its clusters are drawn in, and how many clusters. */
-const RUN_WORDS = 3;
+/** The bound's slack on an instance's projected diameter, a share of it: a level is counted this far past where the GPU drops it. */
+const LEVEL_SLACK = 1e-4;
+
+/** A run: its range, the passes its clusters are drawn in, how many clusters, and their level. */
+const RUN_WORDS = 4;
 
 /**
  * A map's scatter on the CPU, for the bound: the instances as floats, each
  * set's instances `[start, end)` and sway, and each set's RUNS — its
- * clusters counted by range and passes, `RUN_WORDS` a run, from
+ * clusters counted by range, passes and level, `RUN_WORDS` a run, from
  * `runStart[s]` to `runStart[s + 1]` — which every instance of the set
  * shares, a record being one cluster of every instance wearing it
  * (`scatterCut.ts`).
@@ -195,6 +203,8 @@ export class InstanceCull {
   private readonly passes: { pipeline: GPUComputePipeline; group: GPUBindGroup }[] = [];
   /** The view's name, which every buffer it makes is labelled with — the tables the first view's. */
   private readonly viewLabel: string;
+  /** `bound`'s count of a set's instances by the level they draw. */
+  private readonly drawing = new Uint32Array(4);
   /** Which tests run — `CullMode`; "full" but for a diagnostic. */
   private readonly mode: CullMode;
   /** `?cullcheck`'s reader, or null. */
@@ -415,13 +425,19 @@ export class InstanceCull {
     const rampReach = f[27];
     const rigReach = f[31];
     const mask = u[36];
+    const dissolve = f[40];
+    // The kept instances drawing each level, `LEVEL_ALWAYS` first.
+    const drawing = this.drawing;
     for (let s = 0; s < sets.length; s++) {
       const r0 = runStart[s];
       const r1 = runStart[s + 1];
       if (r0 === r1) continue;
       const set = sets[s];
       const sway = set.ramp * rampReach + (set.rigged ? rigReach : 0) + INSTANCE_SLACK + PLANE_SLACK;
-      let kept = 0;
+      drawing.fill(0);
+      const picks = dissolve > 0 && set.levels !== null;
+      const mid = set.levels?.mid ?? 0;
+      const far = set.levels?.far ?? 0;
       for (let i = set.start; i < set.end; i++) {
         const o = i * INSTANCE_WORDS;
         const x = nf[o];
@@ -448,11 +464,22 @@ export class InstanceCull {
         ) {
           continue;
         }
-        kept++;
+        drawing[LEVEL_ALWAYS]++;
+        if (!picks) {
+          drawing[LEVEL_NEAR]++;
+          continue;
+        }
+        // `levelShares` over 0, its size widened both ways.
+        const px = (2 * r * perRad) / Math.max(Math.sqrt(d2), 1);
+        const over = px * (1 + LEVEL_SLACK);
+        const under = px * (1 - LEVEL_SLACK);
+        if (over > mid * (1 - dissolve)) drawing[LEVEL_NEAR]++;
+        if (under < mid && over > far * (1 - dissolve)) drawing[LEVEL_MID]++;
+        if (under < far) drawing[LEVEL_FAR]++;
       }
-      if (kept === 0) continue;
+      if (drawing[LEVEL_ALWAYS] === 0) continue;
       for (let k = r0; k < r1; k += RUN_WORDS) {
-        if (mask === 0 || (runs[k + 1] & mask) !== 0) b[runs[k]] += kept * runs[k + 2];
+        if (mask === 0 || (runs[k + 1] & mask) !== 0) b[runs[k]] += drawing[runs[k + 3]] * runs[k + 2];
       }
     }
   }
@@ -587,8 +614,8 @@ function instanceReplay(
 
 /**
  * `tables` on the CPU for the bound: the instances as floats, and each set's
- * runs — its first instance's records counted by their cluster's range and
- * passes, which every instance of the set shares.
+ * runs — its first instance's records counted by their cluster's range, passes
+ * and level, which every instance of the set shares.
  */
 function boundTables(tables: InstanceTables): InstanceBoundTables {
   const sets = tables.sets;
@@ -599,17 +626,18 @@ function boundTables(tables: InstanceTables): InstanceBoundTables {
     if (s.end > s.start) setOf[s.start] = k;
   });
   // Each set's runs, by range and passes, in the order first met.
-  const bySet = sets.map(() => new Map<string, [number, number, number]>());
+  const bySet = sets.map(() => new Map<string, [number, number, number, number]>());
   for (let r = 0; r < records.length; r += RECORD_WORDS) {
     const s = setOf[records[r]];
     if (s < 0) continue;
     const c = records[r + 1] * CLUSTER_WORDS;
     const range = cu[c + 8];
     const passes = cu[c + 14];
-    const key = `${range}:${passes}`;
+    const level = cu[c + 10];
+    const key = `${range}:${passes}:${level}`;
     const run = bySet[s].get(key);
     if (run) run[2]++;
-    else bySet[s].set(key, [range, passes, 1]);
+    else bySet[s].set(key, [range, passes, 1, level]);
   }
   const runStart = new Uint32Array(sets.length + 1);
   const flat: number[] = [];
@@ -627,8 +655,8 @@ function setWords(sets: InstanceTables["sets"]): Uint32Array {
   const f = new Float32Array(out.buffer);
   sets.forEach((s, i) => {
     const o = i * SET_WORDS;
-    out[o] = s.start;
-    out[o + 1] = s.end;
+    f[o] = s.levels?.mid ?? 0;
+    f[o + 1] = s.levels?.far ?? 0;
     f[o + 2] = s.ramp;
     out[o + 3] = s.rigged ? 1 : 0;
   });

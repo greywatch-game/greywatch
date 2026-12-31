@@ -887,6 +887,9 @@ export const graphics = {
    * little to cover for the ones a lower rung leaves out, and no more than
    * `maxGrow`: past that they read as a few big leaves rather than a full crown.
    *
+   * Those are the NEAR ash's: further off it is drawn plainer whatever the rung
+   * (`culling.levels`).
+   *
    * The maple's is Kurenai's few hundred trees: ~15 k a tree at `high`,
    * ~12.5 k at `medium` and ~6.5 k at `low`, which is 9.3 M and 5.6 M scene
    * vertices on the map at the two ends. At four vantages in and round the
@@ -901,6 +904,11 @@ export const graphics = {
    * a desktop GPU at six vantages in and over the forest, `low` drew 4-7%
    * more frames than `high` at every one of them (two runs each, agreeing to
    * half a percent) and built the round ~3.2 s sooner.
+   *
+   * The pine's (`buildPine`) is ~9.3 k vertices a tree at `high`, ~7.9 k at
+   * `medium` and ~2.8 k at `low`, some six hundred of them on Harrowmead and on
+   * Coldharbour each: `high` builds those rounds 0.9-1.3 s slower than the pine
+   * of closed whorls it replaced, on a desktop.
    *
    * The bamboo's is ~20 k vertices a stand at `high`, ~18 k at `medium` and ~12 k at
    * `low`: more than any tree, because half a dozen stands are all the maps sow.
@@ -1415,6 +1423,31 @@ export const graphics = {
      * 0 disables it.
      */
     minPixels: 3,
+    /**
+     * The scatter kinds drawn in LEVELS — a kind named here has a builder that
+     * takes a `level` (`world/scatterVariants.ts`) — and where each
+     * changes from one to the next: its bounding sphere's projected diameter,
+     * in CSS pixels as `minPixels` is, under which the middle level starts to
+     * come in and under which the far does, so a sight going up brings the
+     * leaf back. A sphere is ~1.5 times its tree's height. Each change is a
+     * dissolve over the `dissolve` share of its size below it, triangle by
+     * triangle. `far` must be under `mid * (1 - dissolve)`, so no tree is
+     * ever drawn at three levels.
+     *
+     * At 1080 lines the ash changes at ~60 and ~160 m. The palm's are nearer
+     * because Greyfen's fog ends at 78: ~33 m and ~65. The
+     * maple's are ~70 m and ~150, across a valley 240 m wide, and the pine's
+     * ~60 and ~135.
+     */
+    levels: {
+      dissolve: 0.2,
+      kinds: {
+        ashTree: { mid: 240, far: 90 },
+        jungleTree: { mid: 680, far: 340 },
+        maple: { mid: 290, far: 140 },
+        pine: { mid: 170, far: 80 },
+      },
+    },
     /**
      * How a BODY leaves at the two gates that take it off whole — the
      * distance (`bodyDrawDistance`) and the size gate above — instead of

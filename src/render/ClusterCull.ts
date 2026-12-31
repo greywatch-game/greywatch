@@ -86,6 +86,8 @@ export interface ReachGate {
   perRad: number;
   /** The gate's smallest diameter, in pixels, squared. */
   px2: number;
+  /** The share of its size a scatter level dissolves over (`CONFIG.graphics.culling.levels`); 0 draws the near one at any size. */
+  dissolve: number;
 }
 
 /**
@@ -183,6 +185,8 @@ export interface CullInputs {
   sizeGate: boolean;
   perRad: number;
   px2: number;
+  /** `ReachGate.dissolve`, or 0 for a view that draws the near level whole: every view but the main pass's. */
+  dissolve: number;
   /** The most a ramp weight of 1, and a rigged vertex, moves this frame: 0 for a pass that draws no sway. */
   rampReach: number;
   rigReach: number;
@@ -207,6 +211,7 @@ export function createCullInputs(): CullInputs {
     sizeGate: false,
     perRad: 0,
     px2: 0,
+    dissolve: 0,
     rampReach: 0,
     rigReach: 0,
     mask: 0,
@@ -224,6 +229,7 @@ export function frameInputs(frame: FrameUniforms, gate: ReachGate, out: CullInpu
   out.sizeGate = gate.sizeGate;
   out.perRad = gate.perRad;
   out.px2 = gate.px2;
+  out.dissolve = gate.perRad > 0 ? gate.dissolve : 0;
   out.rampReach = rampReach(frame);
   out.rigReach = rigReach(frame);
   out.mask = 0;
@@ -233,8 +239,8 @@ export function frameInputs(frame: FrameUniforms, gate: ReachGate, out: CullInpu
 }
 
 /**
- * `inputs` into a cull's uniform block — `CULL_DECLARATIONS`' words 0 to 7
- * and 9; word 8 is each cull's own — then the tests `mode` turns off opened.
+ * `inputs` into a cull's uniform block — `CULL_DECLARATIONS`' words 0 to 7,
+ * 9 and 10; word 8 is each cull's own — then the tests `mode` turns off opened.
  * Both culls lay the block out alike.
  */
 export function writeInputs(inputs: CullInputs, mode: CullMode, f: Float32Array, u: Uint32Array): void {
@@ -252,6 +258,7 @@ export function writeInputs(inputs: CullInputs, mode: CullMode, f: Float32Array,
   u[37] = inputs.probe;
   u[38] = inputs.probeCell;
   u[39] = inputs.probeServed;
+  f[40] = inputs.dissolve;
   openTests(mode, f, u);
 }
 

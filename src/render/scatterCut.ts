@@ -47,6 +47,14 @@ export interface InstanceSet {
    * scatter field — never the instance's own place (`ScatterSet.blocks`).
    */
   readonly keys: Uint32Array;
+  /** The sizes its levels change at; null for a set drawn one way. */
+  readonly levels: LevelSizes | null;
+}
+
+/** `CONFIG.graphics.culling.levels.kinds`: the projected diameters a set's middle and far level come in under, CSS pixels. */
+export interface LevelSizes {
+  readonly mid: number;
+  readonly far: number;
 }
 
 /** What `finish` is told about the scatter: which pieces to cut, and the sets. */
@@ -63,6 +71,8 @@ export interface InstancedPart {
   readonly set: number;
   /** The shadow passes its clusters are drawn in (`PASS_CASTS`, `PASS_SOLID`). */
   readonly passes: number;
+  /** Which of its set's levels it draws (`LEVEL_ALWAYS` where the set has one). */
+  readonly level: number;
 }
 
 /** The records `part` makes: its clusters — runs of the most a cluster holds, as `cutClusters` cuts a part with no piece — times its set's instances. */
@@ -134,6 +144,8 @@ interface PartCluster {
   readonly base: number;
   /** Its part's shadow passes. */
   readonly passes: number;
+  /** Its part's level. */
+  readonly level: number;
 }
 
 /** The instance cull's tables, built as the cut walks its groups. */
@@ -200,7 +212,7 @@ export class ScatterTables {
       const first = this.clusters.length;
       const clusters = cutClusters(positions, local, p.geometry.colors, [], this.triangles);
       for (const cluster of clusters) {
-        this.clusters.push({ cluster, first: this.sourceAt + cluster.indexStart, range, base: vertices, passes: p.passes });
+        this.clusters.push({ cluster, first: this.sourceAt + cluster.indexStart, range, base: vertices, passes: p.passes, level: p.level });
       }
       for (let i = this.setStarts[p.set], end = i + this.sets[p.set].scales.length; i < end; i++) {
         for (let c = 0; c < clusters.length; c++) this.records.push(i, first + c);
@@ -246,7 +258,7 @@ export class ScatterTables {
         u[o + 16] = s;
         u[o + 17] = set.keys[i];
       }
-      out.push({ start: at, end: at + n, ramp: this.ramp[s], rigged: this.rigged[s] });
+      out.push({ start: at, end: at + n, ramp: this.ramp[s], rigged: this.rigged[s], levels: set.levels });
     });
     return {
       instances: words,
@@ -282,14 +294,14 @@ export class ScatterTables {
  * The instanced parts' clusters as the instance cull reads them
  * (`InstanceTables.clusters`): the same record, its first index into the
  * 16-bit source and its range in the place of a group, its part's first
- * vertex beside it, and its part's shadow passes.
+ * vertex and its level beside it, and its part's shadow passes.
  */
 function clusterWords(clusters: readonly PartCluster[]): ArrayBuffer {
   const words = new ArrayBuffer(Math.max(1, clusters.length) * CLUSTER_WORDS * 4);
   const f = new Float32Array(words);
   const u = new Uint32Array(words);
-  clusters.forEach(({ cluster, first, range, base, passes }, k) =>
-    writeCluster(f, u, k, cluster, first, [range, base, 0, 0], passes),
+  clusters.forEach(({ cluster, first, range, base, passes, level }, k) =>
+    writeCluster(f, u, k, cluster, first, [range, base, level, 0], passes),
   );
   return words;
 }

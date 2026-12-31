@@ -158,6 +158,19 @@ export interface BoughEnd extends Billow {
   tip: V3;
 }
 
+/**
+ * A clump's leaf laid for FURTHER OFF (a tree's `level`): `share` of its full
+ * patches, and never under `least`, each grown to cover the ones left out and
+ * then `grow` of that, as `patch` cuts it — and no lining unless `lined`.
+ */
+export interface CoarseLeaf {
+  readonly share: number;
+  readonly least: number;
+  readonly grow: number;
+  readonly lined: boolean;
+  readonly patch: LeafPatch;
+}
+
 /** One clump of a crown's leaf, and where the twig that carries it leaves the bough. */
 export interface Clump extends Billow {
   from: V3;
@@ -202,6 +215,7 @@ export function leafClump(
   rigAt: (p: V3, phase: number, tilt?: number, leaf?: number) => [number, number],
   lit: Sheet,
   shade: Sheet,
+  coarse: CoarseLeaf | null = null,
 ): void {
   const k = clumps[ci];
   const rnd = mulberry32((seed ^ 0x2d9e61c7) + ci * 7919);
@@ -229,15 +243,17 @@ export function leafClump(
   const storey = (k.c[1] - baseY) / (Math.max(...heights) - baseY || 1);
 
   const turn = rnd() * Math.PI * 2;
-  if (spec.lining) clumpLining(spec.lining, shade, k, turn, rnd, (q) => rigAt(q, k.phase));
+  if (spec.lining && (coarse?.lined ?? true)) clumpLining(spec.lining, shade, k, turn, rnd, (q) => rigAt(q, k.phase));
   // Sown on a Fibonacci spiral from the crest down, so the patches cover the
   // clump evenly: as many as its area wants at full detail and a share of that
   // below it, each grown to cover the gaps, and smaller on a smaller clump.
   const area = (4 * Math.PI * (k.r * k.r + k.r * k.h + k.r * k.r * spec.belly)) / 3;
   const full = Math.round(area * spec.density) + 3;
-  const n = Math.max(7, Math.round(full * detail));
+  const n = coarse ? Math.max(coarse.least, Math.round(full * coarse.share)) : Math.max(7, Math.round(full * detail));
   const size =
-    spec.reach * Math.min(CONFIG.graphics.foliage.maxGrow, Math.sqrt(full / n)) * Math.min(1, 0.72 + 0.3 * k.r);
+    spec.reach *
+    (coarse ? coarse.grow * Math.sqrt(full / n) : Math.min(CONFIG.graphics.foliage.maxGrow, Math.sqrt(full / n))) *
+    Math.min(1, 0.72 + 0.3 * k.r);
   for (let j = 0; j < n; j++) {
     const y = 1 - (2 * (j + 0.5)) / n;
     const ring = Math.sqrt(Math.max(0, 1 - y * y));
@@ -276,7 +292,7 @@ export function leafClump(
     const light = out[1] * 0.7 + storey * 0.4 + (bulge - 1) * 1.2 + (own() - 0.5) * 0.36;
     // The patch's own phase, hashed from where it is rather than drawn.
     const leaf = rigPhase(p[0] * 3.7 + p[2] * 1.3, p[1] + ci);
-    spec.patch(
+    (coarse?.patch ?? spec.patch)(
       light > 0.5 ? lit : shade,
       // Rooted back from where it was sown, so it lies over it, and one that
       // stands up has its foot in the clump.

@@ -297,6 +297,7 @@ export class WorldCulling {
     sizeGate: false,
     perRad: 0,
     px2: 0,
+    dissolve: CONFIG.graphics.culling.levels.dissolve,
   };
 
   /** Set when what a cell offers no longer matches the state above. */

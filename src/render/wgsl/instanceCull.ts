@@ -31,8 +31,12 @@
  * indirect call's arguments (`docs/rendering.md`, the Intel rule); the WORK
  * LIST of survivors is appended to a workgroup's run at a time, in no order,
  * because it decides only which thread writes an entry, never where it
- * lands. `visible` is MIRRORED on the
- * CPU by `InstanceCull.bound`, which must keep whatever it keeps: a test
+ * lands. A record of a set drawn in LEVELS is kept for the share of its level
+ * drawn at the instance's size on screen (`levelShares`), which its entry
+ * carries and the vertex stage dissolves it by; a view that picks none — a
+ * shadow map, a lamp's face, a probe — draws the near level whole.
+ * `visible` and `levelShares` are MIRRORED on the
+ * CPU by `InstanceCull.bound`, which must keep whatever they keep: a test
  * here that KEEPS more (a new sway term in `grow`, a larger slack, a looser
  * gate) owes `bound` the same widening, or the plain draw stops short of a
  * survivor and trees vanish without a word.
@@ -85,7 +89,15 @@ export const SET_WORDS = 4;
 /** A record — an instance and one cluster of it — in 32-bit words. */
 export const RECORD_WORDS = 2;
 /** The uniform block (`CULL_DECLARATIONS`' `cull`), in bytes. */
-export const INSTANCE_CULL_UNIFORM_BYTES = 160;
+export const INSTANCE_CULL_UNIFORM_BYTES = 176;
+/**
+ * A cluster's LEVEL, its record's `refs.z`: of a set drawn one way at every
+ * distance, or the near, middle or far drawing of one that has all three.
+ */
+export const LEVEL_ALWAYS = 0;
+export const LEVEL_NEAR = 1;
+export const LEVEL_MID = 2;
+export const LEVEL_FAR = 3;
 
 /**
  * The instance and set records as whole `vec4`s — `CULL_DECLARATIONS`'s rule
@@ -106,7 +118,8 @@ struct Instance {
 }
 
 struct Set {
-  // start, end, the ramp weight as float bits, whether it is rigged.
+  // The diameters its middle and its far level come in under, in pixels, and
+  // its ramp weight, as float bits (0 and 0 with one level); whether it is rigged.
   head: vec4u,
 }
 
@@ -140,14 +153,14 @@ fn rangeCount() -> u32 { return cull[8].w; }
 @group(0) @binding(4) var<storage, read_write> sums: array<vec4u>;
 @group(0) @binding(5) var<storage, read> sets: array<Set>;
 // Each instanced part's clusters, in its set's own frame: \`Cluster\` with the
-// first index into the source in lo.w, the count in hi.w, the range in refs.x
-// and its part's first vertex in its group's arrays in refs.y.
+// first index into the source in lo.w, the count in hi.w, the range in refs.x,
+// its part's first vertex in its group's arrays in refs.y, its level in refs.z.
 @group(0) @binding(6) var<storage, read> clusters: array<Cluster>;
 // Each record's instance and cluster.
 @group(0) @binding(7) var<storage, read> records: array<vec2u>;
 // A range is one group's records.
 @group(0) @binding(9) var<storage, read_write> ranges: array<Range>;
-// The LIST: each survivor's entry — instance, first source index, count, part.
+// The LIST: each survivor's entry — instance, first source index, count and share, part.
 @group(0) @binding(11) var<storage, read_write> list: array<vec4u>;
 // The WORK LIST: each surviving record, its band, its instance and its
 // cluster, in no particular order, and how many there are. Its order decides
@@ -185,6 +198,24 @@ fn visible(inst: Instance) -> bool {
 }
 
 /**
+ * How much of each of \`inst\`'s levels is drawn — near, middle, far, 0 to
+ * ENTRY_WHOLE — by its sphere's projected diameter against its set's two
+ * sizes. Across a dissolve the coarser level comes in whole over the first
+ * half and the finer leaves over the second, so a crown is never thinner on
+ * the way.
+ */
+fn levelShares(inst: Instance) -> vec3u {
+  let sizes = bitcast<vec2f>(sets[inst.refs.x].head.xy);
+  let dissolve = bitcast<f32>(cull[10].x);
+  if (dissolve <= 0.0 || sizes.x <= 0.0) { return vec3u(ENTRY_WHOLE, 0u, 0u); }
+  let px = 2.0 * inst.sphere.w * perRad() / max(distance(inst.sphere.xyz, eye()), 1.0);
+  let gone = clamp((sizes - vec2f(px)) / (sizes * dissolve), vec2f(0.0), vec2f(1.0));
+  let comes = min(2.0 * gone, vec2f(1.0));
+  let stays = min(2.0 - 2.0 * gone, vec2f(1.0));
+  return vec3u(ceil(vec3f(stays.x, min(comes.x, stays.y), comes.y) * f32(ENTRY_WHOLE)));
+}
+
+/**
  * Whether cluster \`c\` of instance \`inst\` may be in view: its box in the
  * set's frame moved by the instance's matrix to the world box around it —
  * the middle moved, the half-size through the matrix's absolute value.
@@ -208,12 +239,16 @@ fn cullInstances(@builtin(global_invocation_id) gid: vec3u) {
   let i = gid.x;
   if (i >= itemCount()) { return; }
   let inst = instances[i];
+  // Its band, and over it each level's share, a byte each: never NONE, a band
+  // being at most 3.
   var band = NONE;
   if (visible(inst)) {
     let d = inst.sphere.xyz - eye();
     let d2 = dot(d, d);
     let b = bands2();
-    band = select(select(select(3u, 2u, d2 < b.z), 1u, d2 < b.y), 0u, d2 < b.x);
+    let s = levelShares(inst);
+    band = select(select(select(3u, 2u, d2 < b.z), 1u, d2 < b.y), 0u, d2 < b.x) |
+      (s.x << 8u) | (s.y << 16u) | (s.z << 24u);
   }
   instanceBand[i] = band;
 }
@@ -231,12 +266,17 @@ fn cullRecords(
   var slot = 0u;
   if (r < recordCount()) {
     let rec = records[r];
-    let band = instanceBand[rec.x];
-    if (band != NONE) {
-      if (inView(instances[rec.x], clusters[rec.y])) {
+    let verdict = instanceBand[rec.x];
+    if (verdict != NONE) {
+      let band = verdict & 0xffu;
+      let inst = instances[rec.x];
+      let c = clusters[rec.y];
+      let level = c.refs.z;
+      let share = select((verdict >> (level * 8u)) & 0xffu, ENTRY_WHOLE, level == ${LEVEL_ALWAYS}u);
+      if (share != 0u && inView(inst, c)) {
         // The scan places its one entry.
         v[band] = 1u;
-        kept = vec4u(r, band, rec.x, rec.y);
+        kept = vec4u(r, band | (share << 8u), rec.x, rec.y);
         slot = atomicAdd(&keptHere, 1u);
       }
     }
@@ -266,11 +306,12 @@ fn expand(
 ) {
   let k = (wid.y * nw.x + wid.x) * EXPAND + li;
   if (k >= survivorTotal) { return; }
-  // The survivor's record, band, instance and cluster; its entry where the
-  // scan puts it.
+  // The survivor's record, its band under its share, its instance and its
+  // cluster; its entry where the scan puts it.
   let kept = survivors[k];
   let c = clusters[kept.w];
-  list[slotOf(kept.x, recordCount(), kept.y, ranges[c.refs.x])] = vec4u(kept.z, c.lo.w, c.hi.w, c.refs.y);
+  list[slotOf(kept.x, recordCount(), kept.y & 0xffu, ranges[c.refs.x])] =
+    vec4u(kept.z, c.lo.w, entryCount(c.hi.w, kept.y >> 8u), c.refs.y);
 }
 `;
 }

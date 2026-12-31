@@ -15,7 +15,11 @@
  * it SET is `slot * stride + corner` beneath it, `stride` being a cluster's
  * most indices, so every survivor's run is one length; an entry is the
  * survivor's instance, its cluster's first index into the source, the
- * cluster's index count and its part's first vertex in its group's arrays;
+ * cluster's index count with the SHARE of it drawn above it (`entryCount`)
+ * and its part's first vertex in its group's arrays; a share short of
+ * `ENTRY_WHOLE` leaves out whole triangles, each by a hash of itself and its
+ * instance (`entryDrops`), so a level dissolves with no fragment discarding
+ * and no other draw of the pipeline paying for it;
  * a corner past the cluster's count repeats its last, so a short cluster
  * ends in triangles of no area; a ZERO entry — a count of 0, which no
  * cluster has — draws NOTHING, every corner of it clipped before an
@@ -39,6 +43,8 @@
 
 /** A survivor's entry in the list, in 32-bit words. */
 export const LIST_WORDS = 4;
+/** An entry's share when all of its cluster is drawn. */
+export const ENTRY_WHOLE = 255;
 /** The corners a draw's scatter indices can name: everything beneath the scatter bit. */
 export const SCATTER_CORNERS = 2 ** 31;
 /** The most vertices one instanced part may hold: its source indices are 16 bits. */
@@ -66,6 +72,18 @@ const LIST_STRIDE: u32 = ${stride}u;
 fn isScatter(index: u32) -> bool { return (index & SCATTER_BIT) != 0u; }
 fn listSlot(index: u32) -> u32 { return (index & ~SCATTER_BIT) / LIST_STRIDE; }
 fn listCorner(index: u32) -> u32 { return (index & ~SCATTER_BIT) % LIST_STRIDE; }
+const ENTRY_WHOLE: u32 = ${ENTRY_WHOLE}u;
+/** An entry's third word: \`count\` indices, \`share\` of ENTRY_WHOLE of their triangles drawn. */
+fn entryCount(count: u32, share: u32) -> u32 { return count | (share << 16u); }
+/** Whether triangle \`triangle\` of the source, drawn at \`instance\`, is one a share leaves out. */
+fn entryDrops(word: u32, triangle: u32, instance: u32) -> bool {
+  let share = word >> 16u;
+  if (share >= ENTRY_WHOLE) { return false; }
+  var h = (triangle * 0x9e3779b1u) ^ (instance * 0x85ebca6bu);
+  h = (h ^ (h >> 15u)) * 0x2c1b3c6du;
+  h = h ^ (h >> 13u);
+  return h % ENTRY_WHOLE >= share;
+}
 `;
 }
 

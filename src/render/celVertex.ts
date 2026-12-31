@@ -139,7 +139,7 @@ const PLAIN_DECODE = [
  * The scatter twin's: whether the index is the scatter's, the vertex it names
  * — through the survivor's entry, the corner's source index clamped to its
  * cluster — and the instance it is drawn at (`drawnAt`, read only when
- * scattered). A zero entry — no cluster, a slot past the cull's count —
+ * scattered). A triangle its entry's share leaves out (`entryDrops`), or a zero entry — no cluster, a slot past the cull's count —
  * returns at once, its corner outside the x plane, so it is clipped under
  * either depth convention and costs one read of the list.
  */
@@ -149,11 +149,12 @@ const SCATTER_DECODE = [
   "  var drawnAt = 0u;",
   "  if (scattered) {",
   "    let entry = scatterList[listSlot(vertexIndex)];",
-  "    if (entry.z == 0u) {",
+  "    let corner = listCorner(vertexIndex);",
+  "    if (entry.z == 0u || entryDrops(entry.z, (entry.y + corner) / 3u, entry.x)) {",
   "      vertexOutputs.position = vec4f(2.0, 2.0, 2.0, 1.0);",
   "      return vertexOutputs;",
   "    }",
-  "    vertex = entry.w + sourceIndex(entry.y + min(listCorner(vertexIndex), entry.z - 1u));",
+  "    vertex = entry.w + sourceIndex(entry.y + min(corner, (entry.z & 0xffffu) - 1u));",
   "    drawnAt = entry.x;",
   "  }",
 ].join("\n");

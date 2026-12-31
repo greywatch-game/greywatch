@@ -13,11 +13,13 @@ import {
   type BoughEnd,
   type Cast,
   type Clump,
+  type CoarseLeaf,
   type CrownSpec,
   clumpShade,
   crownPart,
   fan,
   leafClump,
+  type LeafPatch,
   rigVerts,
 } from "./crown";
 import {
@@ -153,6 +155,15 @@ export const ASH_SHARED_DRAWS = 56;
  * neighbours did. 1 is the full crown; a phone's tier lays fewer, bigger
  * patches in the same clumps on the same twigs.
  *
+ * `level` is how far off this drawing is for (`world/scatterVariants.ts`'s
+ * `COARSE`): 0 the tree above, 1 the middle one and 2 the far. A coarser one
+ * takes the same draws, so it stands on the same bole, boughs and clumps and
+ * wears the same two greens in the same places, and leaves out what is under a
+ * pixel or two there: sides of the wood, the twigs, the knees, the ivy, and
+ * leaves a patch (`COARSE_LEAF`). It casts nothing — the near one casts for the
+ * tree at any distance — so it carries no `ash-shade`. `detail` does not reach
+ * it: a far tree is one tree on every rung.
+ *
  * Budgeted as DRESSING: some three hundred stand on Harrowmead, so a vertex
  * here is three hundred in the scene. Some four hundred and fifty patches a
  * tree at full detail and twenty-five vertices a patch: ~14.5 k vertices a
@@ -172,7 +183,10 @@ export function buildAshTree(
   rng: () => number,
   _sub: () => number = rng,
   detail = 1,
+  level = 0,
 ): Part {
+  const coarse = level > 0;
+  const far = level > 1;
   const bark = mats.get(ASH_BARK);
   const leaf = mats.getLeaf(ASH_LEAF, CONFIG.graphics.translucency.canopy);
   const leafLit = mats.getLeaf(ASH_LEAF_LIT, CONFIG.graphics.translucency.canopy);
@@ -224,10 +238,10 @@ export function buildAshTree(
     const w = bendAmp * Math.sin(h * bendRate + bendPhase) * Math.min(1, Math.max(0, h - 1.5) / 3);
     return { x: Math.cos(bendDir) * w, y: h + FOOT, z: Math.sin(bendDir) * w, r };
   };
-  const SIDES = 7;
+  const SIDES = far ? 4 : coarse ? 5 : 7;
   // Shallow flutes: an old ash's bark is ridged, and a section a few per cent
   // out of round is what the bands find as ridges running up the column.
-  const flute = Array.from({ length: SIDES }, () => (own() - 0.5) * 0.08);
+  const flute = Array.from({ length: 7 }, () => (own() - 0.5) * 0.08).slice(0, SIDES);
 
   // The FORK: where the boughs leave the bole, a little over head height —
   // the bare bole under a broad crown is the silhouette (see the header).
@@ -252,10 +266,16 @@ export function buildAshTree(
     return data;
   };
 
+  // A bole of fewer sides is cut inside the near one, which casts for it, and
+  // would stand half in that one's shade: so it is as much wider.
+  const stout = (h: number): Ring => {
+    const b = bole(h);
+    return coarse ? { ...b, r: b.r * (far ? 1.35 : 1.18) } : b;
+  };
   // The bole, to a little over the fork, where the boughs bury their roots.
   const boleParts: GeometryBuffer[] = [
     loftData(
-      GIRTH.filter(([h]) => h < FORK + 0.3).map(([h]) => bole(h)).concat([bole(FORK + 0.3)]),
+      GIRTH.filter(([h]) => h < FORK + 0.3 && (!coarse || h === 0 || h === 0.9)).map(([h]) => stout(h)).concat([stout(FORK + 0.3)]),
       SIDES,
       flute,
     ),
@@ -283,7 +303,7 @@ export function buildAshTree(
       // Inside the bole, and under the ground.
       { skip: [0, 5] },
     );
-    boleParts.push(placed(knee, 0, FOOT, 0, a));
+    if (!coarse) boleParts.push(placed(knee, 0, FOOT, 0, a));
   }
 
   // The CROWN's wood, every member of it rigged, and what stands at its ends.
@@ -302,7 +322,10 @@ export function buildAshTree(
     ends.push({ c: [c[0], y, c[2]], r, h, phase, stem, tip });
   };
   // A round member through `pts`, `r0` at its root and `r1` at its end.
-  const member = (pts: readonly V3[], r0: number, r1: number, sides: number, phase: number): void => {
+  // Further off it is its ends and a kink between them, on fewer sides.
+  const member = (whole: readonly V3[], r0: number, r1: number, full: number, phase: number): void => {
+    const pts = coarse ? [whole[0], whole[whole.length >> 1], whole[whole.length - 1]] : whole;
+    const sides = coarse ? 3 : full;
     const n = pts.length - 1;
     wood.push(
       rigged(
@@ -346,8 +369,10 @@ export function buildAshTree(
   wood.push(
     rigged(
       loftData(
-        leaderPts.map(([x, y, z]) => ({ x, y, z, r: bole(y - FOOT).r * 0.97 })),
-        6,
+        leaderPts
+          .filter((_, i) => !coarse || i % 2 === 0 || i === leaderPts.length - 1)
+          .map(([x, y, z]) => ({ x, y, z, r: bole(y - FOOT).r * 0.97 })),
+        far ? 3 : coarse ? 4 : 6,
       ),
       leaderPhase,
     ),
@@ -413,11 +438,12 @@ export function buildAshTree(
   const shade = newSheet();
   const clumps = clumped(ends, seed, LOWEST);
   for (const { c, r, phase, from } of clumps) {
+    if (far) break;
     const end: V3 = [c[0], c[1] - r * 0.05, c[2]];
     const mid: V3 = [from[0] * 0.45 + end[0] * 0.55, from[1] * 0.55 + end[1] * 0.45, from[2] * 0.45 + end[2] * 0.55];
     member([from, mid, end], 0.055, 0.02, 4, phase);
   }
-  clumps.forEach((_, i) => leafClump(ASH_CROWN, clumps, i, seed, detail, rigAt, lit, shade));
+  clumps.forEach((_, i) => leafClump(ASH_CROWN, clumps, i, seed, detail, rigAt, lit, shade, coarse ? COARSE_LEAF[level - 1] : null));
 
   const part = (name: string, data: GeometryBuffer[] | Sheet, material: typeof bark, sways: boolean, cast: Cast = "casts"): void =>
     crownPart(trunk, name, data, material, sways, cast);
@@ -430,7 +456,7 @@ export function buildAshTree(
   part("ash-leaf-lit", lit, leafLit, true, "none");
   part("ash-leaf", shade, leaf, true, "none");
   part("ash-boughs", wood, bark, true);
-  part("ash-shade", clumps.map((k) => clumpShade(ASH_CROWN, k, detail)), bark, false, "only");
+  if (!coarse) part("ash-shade", clumps.map((k) => clumpShade(ASH_CROWN, k, detail)), bark, false, "only");
 
   // IVY on some of the boles — the hedgerow's own climber, and the one detail
   // on this tree at the height a player actually looks. A dark stem winding up
@@ -439,7 +465,7 @@ export function buildAshTree(
   // leaf flat on bark has no sky behind it to glow against and may not drift
   // off the trunk it grips, and a matte colour goes into the block's palette
   // with the bark and costs nothing but its vertices.
-  if (own() < 0.35) {
+  if (!coarse && own() < 0.35) {
     const from = 0.1;
     const to = 2.6 + own() * 1.2;
     const turns = (0.8 + own() * 0.7) * (own() < 0.5 ? 1 : -1);
@@ -504,6 +530,47 @@ const ASH_CROWN: CrownSpec = {
   shade: { point: 0.8, hollow: 0.58, fine: 0.85 },
   patch: leafPatch,
 };
+
+/**
+ * The leaf of the ash's middle and far levels. The middle's patches are still
+ * sprays with leaves to them; the far's are three points each and the lining
+ * goes, because what is left of a clump at that size is a ragged edge, a light
+ * top and a dark belly — and a clump cut to fewer patches than its two tones
+ * need is the ball this tree was redrawn to be rid of.
+ */
+const COARSE_LEAF: readonly CoarseLeaf[] = [
+  { share: 0.42, least: 7, grow: 0.92, lined: true, patch: sprig(4, true) },
+  { share: 0.24, least: 5, grow: 0.86, lined: false, patch: sprig(3, false) },
+];
+
+/**
+ * A patch of leaf for further off (`COARSE_LEAF`): `leafPatch` cut to `leaves`
+ * points, each with a shoulder or without, in the same reach and droop.
+ */
+function sprig(leaves: number, shouldered: boolean): LeafPatch {
+  return (into, p, m, d, face, L, _plain, rnd, rig) => {
+    const side = v3cross(m, d);
+    const droop = 0.22 + rnd() * 0.2;
+    const at = (x: number, y: number, h = 0): number => {
+      const q = v3add(v3add(v3add(p, side, x * L), d, y * L), m, (h - droop * (x * x + y * y)) * L);
+      return sheetVert(into, q, face, rig(q, x * 0.8));
+    };
+    const root = at(0, 0);
+    const spread = 1.35 + rnd() * 0.25;
+    const w = spread / leaves;
+    const rim: number[] = [at(-0.42, -0.02)];
+    for (let i = 0; i < leaves; i++) {
+      const a = -spread + 2 * w * (i + 0.5) + (rnd() - 0.5) * w * 0.8;
+      const l = (0.78 + rnd() * 0.36) * (1 - 0.14 * Math.abs(a));
+      const put = (b: number, k: number, h: number): number => at(Math.sin(b) * k * 1.08, Math.cos(b) * k, h);
+      if (shouldered) rim.push(put(a - w * 0.7, l * 0.76, 0.05));
+      rim.push(put(a + (rnd() - 0.5) * w * 0.7, l, 0.1));
+      if (i + 1 < leaves) rim.push(put(a + w, 0.48 + rnd() * 0.16, 0));
+    }
+    rim.push(at(0.42, -0.02));
+    fan(into, root, rim);
+  };
+}
 
 /**
  * The CLUMPS of an ash's crown — see `buildAshTree`. Each bough's end keeps

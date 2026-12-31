@@ -192,6 +192,7 @@ import { FRAME_TARGETS, GLOW_TARGETS } from "./targets";
 import { UniformBlockBuffer } from "./UniformBlockBuffer";
 import { type AssembledAttribute, type AssembledModule, type AssembledVertex, PULLED_ATTRIBUTES } from "./wgsl/assemble";
 import { CLUSTER_WORDS, NO_BLOCK, PASS_GLOW, PASS_PROBE, SHADOW_PASSES, writeCluster } from "./wgsl/clusterCull";
+import { LEVEL_ALWAYS, LEVEL_NEAR } from "./wgsl/instanceCull";
 import type { GlowWorld } from "./WorldGlow";
 import { type DepthGroup, WorldDepth } from "./WorldDepth";
 
@@ -534,17 +535,18 @@ export class WorldBlocks {
   /**
    * Hands over one part of instance set `set` (`ScatterCut.sets`), drawn with
    * `recipe` once per surviving instance, and in the shadow passes `passes`
-   * names — or, with no recipe, in those alone (`addShade`). Its arrays are
+   * names — or, with no recipe, in those alone (`addShade`) — as the set's
+   * `level` when it has more than one. Its arrays are
    * READ at `finish`. A part lacking what its variant
    * reads cannot be drawn while its pieces are cut out of the blocks, so its
    * whole group fails at `finish`.
    */
-  addInstanced(set: number, label: string, geometry: SurfaceArrays, recipe: CelRecipe | null, passes: number): void {
+  addInstanced(set: number, label: string, geometry: SurfaceArrays, recipe: CelRecipe | null, passes: number, level: number = LEVEL_ALWAYS): void {
     const group = recipe ? this.groupFor(recipe, "blocks") : this.shadeGroup();
     const missing = missingAttribute(group, geometry);
     if (missing) group.withheld ??= `its instanced part "${label}" has no ${missing}, which its variant reads`;
     else {
-      group.instanced.push({ geometry, set, passes });
+      group.instanced.push({ geometry, set, passes, level });
       group.scatterPasses |= passes;
     }
   }
@@ -956,7 +958,11 @@ export class WorldBlocks {
       }
       if (import.meta.env.DEV) {
         let drawn = 0;
-        for (const p of group.instanced) drawn += p.geometry.indices.length * scatter.sets[p.set].scales.length;
+        for (const p of group.instanced) {
+          // The blocks hold the near level alone.
+          if (p.level > LEVEL_NEAR) continue;
+          drawn += p.geometry.indices.length * scatter.sets[p.set].scales.length;
+        }
         if (drawn !== cutIndices) {
           console.error(
             `world blocks: ${labelOf(group)} cut ${cutIndices} scatter indices ` +

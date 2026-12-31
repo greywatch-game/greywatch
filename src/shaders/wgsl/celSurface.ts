@@ -713,7 +713,15 @@ fn celSurface() -> vec4f {
   }
   #else
   #ifndef CEL_HULL
-  if (uniforms.snowParams.x > 0.0 && fragmentInputs.vBaked.y > 0.5 && nFacet.y > uniforms.snowParams.y) {
+  // A leaf's one normal is the same from under it, where none lies.
+  var fromAbove = true;
+  #ifdef CEL_LEAF
+  if (uniforms.snowParams.x > 0.0) {
+    let sheet = cross(dpdx(fragmentInputs.vFromEye), dpdy(fragmentInputs.vFromEye));
+    fromAbove = dot(sheet, fragmentInputs.vFromEye) * sheet.y < 0.0;
+  }
+  #endif
+  if (uniforms.snowParams.x > 0.0 && fragmentInputs.vBaked.y > 0.5 && nFacet.y > uniforms.snowParams.y && fromAbove) {
     let open = clamp((${SNOW_SHUT.toFixed(1)} - fragmentInputs.vBaked.z) / ${(SNOW_SHUT - SNOW_OPEN).toFixed(1)}, 0.0, 1.0);
     let cover = open * uniforms.snowParams.x
       * smoothstep(uniforms.snowParams.y, uniforms.snowParams.y + uniforms.snowParams.z, nFacet.y);

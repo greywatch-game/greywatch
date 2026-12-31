@@ -56,7 +56,7 @@ export const RANGE_WORDS = 12;
 /** A block's box, in 32-bit words (`Box` below). */
 export const BLOCK_WORDS = 8;
 /** The uniform block (`Cull` below), in bytes. */
-export const CULL_UNIFORM_BYTES = 160;
+export const CULL_UNIFORM_BYTES = 176;
 
 /**
  * The PASSES a cluster is drawn in beside the main one, one bit each, in its
@@ -140,7 +140,7 @@ export function blockKeyOf(block: string | null): number {
 }
 
 /**
- * The uniform block (`CULL_UNIFORM_BYTES`) as ten `vec4u`s of words, and the
+ * The uniform block (`CULL_UNIFORM_BYTES`) as eleven `vec4u`s of words, and the
  * cluster and block records as whole `vec4`s — the one declaration of each,
  * shared with the instance cull (`wgsl/instanceCull.ts`) and `?cullcheck`'s
  * probe (`wgsl/cullProbe.ts`). No `vec3f` beside a scalar and no scalar
@@ -162,9 +162,12 @@ export function blockKeyOf(block: string | null): number {
  *   (`PROBE_SPHERE_REACH`, `PROBE_EXCLUDE`) with its cell's side in blocks
  *   from bit 8; the cell (`blockKey`) in z; the blocks of the cell it leaves
  *   out in w, a bit each, row by row — 0 in y, z and w for every other view.
+ * - word 10: the share of its size a scatter LEVEL dissolves over
+ *   (`ReachGate.dissolve`), read by the instance cull alone; 0 for a view that
+ *   draws the near level whole.
  */
 export const CULL_DECLARATIONS = /* wgsl */ `
-@group(0) @binding(0) var<uniform> cull: array<vec4u, 10>;
+@group(0) @binding(0) var<uniform> cull: array<vec4u, 11>;
 
 fn plane(p: vec4u) -> vec4f { return bitcast<vec4f>(p); }
 fn eye() -> vec3f { return bitcast<vec3f>(cull[5].xyz); }
