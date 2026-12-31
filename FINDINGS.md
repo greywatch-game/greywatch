@@ -3419,3 +3419,23 @@ triangles first and can drop hidden pixels by itself, and it pays for the second
 `?bench=greyfen&gpu` on the tablet at both builds, after a warm-up run, for the passes; the
 bench draws no gun, so for that a `?profile&gpu` capture standing at one spot in a round, at
 both. And seed the smoke and the fidget under `freeze`.
+
+## 83. The ash's levels have not been read on a tablet or a phone
+
+**Status:** open. The ash is drawn in three levels by size on screen
+(`docs/rendering.md`, the scatter); the palm, the maple and the pine are not.
+
+### What is measured
+
+On the desktop alone, at a tablet's pixels at two of Harrowmead's flags: the
+scatter's corners a frame, and a `gpu.frame` whose spread is as wide as its saving
+on Trees `low`. With levels, `high` draws about the corners `low` does (3.4 M
+against 3.0-3.3 M), so a touch device may be able to have the full near tree.
+What `high` still costs it is the BUILD: 11.3 M scene vertices against 6.9 M.
+
+### How to settle it
+
+`?bench=harrowmead&gpu` on the tablet at develop and at this, Trees on `low` and on
+`high`, after a warm-up run. If `high` holds, raise a coarse pointer's default, and
+do the palm next: Greyfen's fog ends at 78 m, so it needs its levels to change
+nearer than the ash's.

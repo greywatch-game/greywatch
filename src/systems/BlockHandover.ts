@@ -124,6 +124,7 @@ import {
   PASS_SOLID,
   SHADOW_PASSES,
 } from "../render/wgsl/clusterCull";
+import { LEVEL_ALWAYS, LEVEL_MID, LEVEL_NEAR } from "../render/wgsl/instanceCull";
 import { WorldBlocks } from "../render/WorldBlocks";
 import type { WorldDepth } from "../render/WorldDepth";
 import type { WorldGlow } from "../render/WorldGlow";
@@ -575,6 +576,7 @@ export class BlockHandover {
     if (!this.handGlass(map)) return;
     if (field) {
       field.sets.forEach((set, s) => {
+        const near = set.coarse.length > 0 ? LEVEL_NEAR : LEVEL_ALWAYS;
         for (const part of set.parts) {
           // A part wears the block merge's palette material, so a recipe our
           // side cannot keep is one whose blocks it never took either — which
@@ -583,12 +585,20 @@ export class BlockHandover {
           // never skipped while its pieces are cut.
           const casts = this.passesOf(part.metadata, part.material);
           if (onlyCasts(part.metadata)) {
-            this.blocks.addInstanced(s, part.name, part.geometry, null, casts);
+            this.blocks.addInstanced(s, part.name, part.geometry, null, casts, near);
             continue;
           }
           const recipe = this.mats.celRecipe(part.material);
-          if (recipe) this.blocks.addInstanced(s, part.name, part.geometry, recipe, casts | PASS_PROBE);
+          if (recipe) this.blocks.addInstanced(s, part.name, part.geometry, recipe, casts | PASS_PROBE, near);
         }
+        // Its coarser drawings, in the picture alone: every other pass takes
+        // the near one, whose shadow is the tree's at any distance.
+        set.coarse.forEach((parts, k) => {
+          for (const part of parts) {
+            const recipe = this.mats.celRecipe(part.material);
+            if (recipe) this.blocks.addInstanced(s, part.name, part.geometry, recipe, 0, LEVEL_MID + k);
+          }
+        });
       });
     }
     // Every block surface is measured to the box the cull grew for its block

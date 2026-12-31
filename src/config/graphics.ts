@@ -887,6 +887,9 @@ export const graphics = {
    * little to cover for the ones a lower rung leaves out, and no more than
    * `maxGrow`: past that they read as a few big leaves rather than a full crown.
    *
+   * Those are the NEAR ash's: further off it is drawn plainer whatever the rung
+   * (`culling.levels`).
+   *
    * The maple's is Kurenai's few hundred trees: ~15 k a tree at `high`,
    * ~12.5 k at `medium` and ~6.5 k at `low`, which is 9.3 M and 5.6 M scene
    * vertices on the map at the two ends. At four vantages in and round the
@@ -1415,6 +1418,17 @@ export const graphics = {
      * 0 disables it.
      */
     minPixels: 3,
+    /**
+     * Where a tree drawn in LEVELS (`world/scatterVariants.ts`'s `COARSE`)
+     * changes from one to the next: its bounding sphere's projected diameter,
+     * in CSS pixels as `minPixels` is, under which the middle level starts to
+     * come in and under which the far does, so a sight going up brings the
+     * leaf back. A sphere is ~1.4 times its tree's height. Each change is a
+     * dissolve over the `dissolve` share of its size below it, triangle by
+     * triangle. `far` must be under `mid * (1 - dissolve)`, so no tree is
+     * ever drawn at three levels.
+     */
+    levels: { mid: 240, far: 90, dissolve: 0.2 },
     /**
      * How a BODY leaves at the two gates that take it off whole — the
      * distance (`bodyDrawDistance`) and the size gate above — instead of

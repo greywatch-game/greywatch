@@ -53,11 +53,15 @@ export type VariantBuilder = (
   rng: () => number,
   sub: () => number,
   foliage: number,
+  /** Which drawing of it: 0 the near one, then the kind's coarser ones (`COARSE`), off the same draws. */
+  level?: number,
 ) => Part;
 
 /** One variant of a kind: its parts in the prop's own frame, each at identity. */
 export interface ScatterVariant {
   readonly parts: readonly Part[];
+  /** The same prop drawn plainer, for further off: its middle level, then its far (`COARSE`); none for most kinds. */
+  readonly coarse: readonly (readonly Part[])[];
 }
 
 /** Where a scatter REGION stands: its origin in the world and its turn. */
@@ -81,6 +85,12 @@ export interface ScatterSet {
    * its placements' copies is — and only those the field was told to keep.
    */
   readonly parts: readonly Part[];
+  /**
+   * Its coarser levels, middle then far, merged as `parts` is; empty for a
+   * kind drawn one way at any distance. They are the MAIN pass's alone, and
+   * no placement is merged into a block with one.
+   */
+  readonly coarse: readonly (readonly Part[])[];
   /** Each placement wearing it: its world matrix, Babylon's `m`, 16 floats. */
   readonly matrices: Float32Array;
   /** Each placement's uniform scale. */
@@ -109,6 +119,13 @@ export interface ScatterField {
 const CLASSES: Partial<Record<Kind, { readonly count: number; of(rng: () => number): number }>> = {
   maple: { count: 4, of: mapleCrownOf },
 };
+
+/**
+ * Kinds drawn plainer with distance, whose builders take a `level`: each
+ * variant is built three times, and the instance cull picks by size on screen
+ * (`CONFIG.graphics.culling.levels`). Both or neither — a set has all three.
+ */
+const COARSE: ReadonlySet<Kind> = new Set<Kind>(["ashTree"]);
 
 /** 32-bit FNV-1a of a kind's name, so each kind's variants are its own. */
 function kindHash(kind: string): number {
@@ -211,24 +228,29 @@ export class ScatterVariants {
     const sets: ScatterSet[] = [];
     for (const w of this.worn.values()) {
       const mint = mintFrom();
-      const parts = mergeByMaterial(
-        this.of(w.kind)[w.variant].parts.map((src) => {
+      const merge = (from: readonly Part[], level: string): Part[] => mergeByMaterial(
+        from.map((src) => {
           const part = new Part(src.name, src.geometry.clone());
           part.material = src.material;
           part.metadata = src.metadata ? { ...src.metadata } : null;
           return surfaceOf(part, mint());
         }),
-        `${w.kind}${w.variant}`,
+        `${w.kind}${w.variant}${level}`,
         { palette, mint },
       )
         .map((m) => m.part)
         .filter(keep);
+      const worn = this.of(w.kind)[w.variant];
+      const parts = merge(worn.parts, "");
       if (parts.length === 0) continue;
+      const coarse = worn.coarse.map((from, k) => merge(from, k === 0 ? "-mid" : "-far"));
       for (const part of parts) shade(part);
+      for (const level of coarse) for (const part of level) shade(part);
       sets.push({
         kind: w.kind,
         variant: w.variant,
         parts,
+        coarse,
         matrices: Float32Array.from(w.matrices),
         scales: Float32Array.from(w.scales),
         // As `BlockMerge.add` keys the region the copy was filed under.
@@ -299,7 +321,15 @@ export class ScatterVariants {
 
   /** One variant: the builder off `s`, its placement taken off, merged per material. */
   private make(kind: Kind, s: number): ScatterVariant {
-    const root = this.builders[kind](this.mats, mulberry32(s), mulberry32(s ^ 0x2545f491), this.foliage);
+    return {
+      parts: this.build(kind, s, 0),
+      coarse: COARSE.has(kind) ? [this.build(kind, s, 1), this.build(kind, s, 2)] : [],
+    };
+  }
+
+  /** `make`'s one drawing of it, at `level`. */
+  private build(kind: Kind, s: number, level: number): Part[] {
+    const root = this.builders[kind](this.mats, mulberry32(s), mulberry32(s ^ 0x2545f491), this.foliage, level);
     // What `scatterRegion` used to overwrite on the root, taken off: where it
     // stands on the ground, its yaw and its scale. Its own height and its
     // lean stay, as the placement left them.
@@ -310,9 +340,9 @@ export class ScatterVariants {
     const mint = mintFrom();
     const merged = mergeByMaterial(
       flattenParts(root).map((p) => surfaceOf(p, mint())),
-      `${kind}${s.toString(16)}`,
+      `${kind}${s.toString(16)}${level > 0 ? `-${level}` : ""}`,
       { mint },
     );
-    return { parts: merged.map((m) => m.part) };
+    return merged.map((m) => m.part);
   }
 }

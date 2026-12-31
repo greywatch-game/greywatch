@@ -702,7 +702,8 @@ that cannot draw its world tells the failure it was HANDED WITH it:
 `WorldCulling`'s candidate list went with the walk (X5.4f) — and it **writes
 nothing onto any mesh**;
 a CELL is grown from the RECORDS (`GameMap.world`, whole). **The SCATTER is
-drawn ONCE**, as INSTANCES of its variants. **A block-keyed surface (a pane, a
+drawn ONCE**, as INSTANCES of its variants, and **a kind in `COARSE` in three
+LEVELS by its size on screen**, every pass but the main one taking the near. **A block-keyed surface (a pane, a
 fire) is offered only while the camera is inside the map's `fogEnd`**,
 **everything else is ELIGIBLE**, and **anything EMISSIVE is exempt** from the
 size gate. **Nothing pooled may ever be block-keyed.**

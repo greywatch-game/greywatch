@@ -86,6 +86,15 @@ export interface ReachGate {
   perRad: number;
   /** The gate's smallest diameter, in pixels, squared. */
   px2: number;
+  /** Where the scatter's levels change, on the same pixels; null draws the near one at any size. */
+  levels: ScatterLevels | null;
+}
+
+/** `CONFIG.graphics.culling.levels`: a sphere's projected diameters, and the dissolve's share of each. */
+export interface ScatterLevels {
+  readonly mid: number;
+  readonly far: number;
+  readonly dissolve: number;
 }
 
 /**
@@ -183,6 +192,8 @@ export interface CullInputs {
   sizeGate: boolean;
   perRad: number;
   px2: number;
+  /** The scatter's levels, or null for a view that draws the near one whole: every view but the main pass's. */
+  levels: ScatterLevels | null;
   /** The most a ramp weight of 1, and a rigged vertex, moves this frame: 0 for a pass that draws no sway. */
   rampReach: number;
   rigReach: number;
@@ -207,6 +218,7 @@ export function createCullInputs(): CullInputs {
     sizeGate: false,
     perRad: 0,
     px2: 0,
+    levels: null,
     rampReach: 0,
     rigReach: 0,
     mask: 0,
@@ -224,6 +236,7 @@ export function frameInputs(frame: FrameUniforms, gate: ReachGate, out: CullInpu
   out.sizeGate = gate.sizeGate;
   out.perRad = gate.perRad;
   out.px2 = gate.px2;
+  out.levels = gate.perRad > 0 ? gate.levels : null;
   out.rampReach = rampReach(frame);
   out.rigReach = rigReach(frame);
   out.mask = 0;
@@ -233,8 +246,8 @@ export function frameInputs(frame: FrameUniforms, gate: ReachGate, out: CullInpu
 }
 
 /**
- * `inputs` into a cull's uniform block — `CULL_DECLARATIONS`' words 0 to 7
- * and 9; word 8 is each cull's own — then the tests `mode` turns off opened.
+ * `inputs` into a cull's uniform block — `CULL_DECLARATIONS`' words 0 to 7,
+ * 9 and 10; word 8 is each cull's own — then the tests `mode` turns off opened.
  * Both culls lay the block out alike.
  */
 export function writeInputs(inputs: CullInputs, mode: CullMode, f: Float32Array, u: Uint32Array): void {
@@ -252,6 +265,11 @@ export function writeInputs(inputs: CullInputs, mode: CullMode, f: Float32Array,
   u[37] = inputs.probe;
   u[38] = inputs.probeCell;
   u[39] = inputs.probeServed;
+  const levels = inputs.levels;
+  f[40] = levels?.mid ?? 0;
+  f[41] = levels?.far ?? 0;
+  f[42] = levels?.dissolve ?? 0;
+  u[43] = levels ? 1 : 0;
   openTests(mode, f, u);
 }
 
