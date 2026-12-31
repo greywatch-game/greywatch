@@ -2078,18 +2078,13 @@ export const vehicles = {
      */
     hull: { length: 5.4, width: 2.5, height: 2.5 },
     /**
-     * What bots test line of sight to and aim at, and on this vehicle that is
-     * the WEAPON STATION rather than a man: the body is closed and the gun on
-     * the roof is remote, so 2.35 is the deck it turns on (`truckFrame.ts`'
-     * `DECK_Y`), over a roof at 2.25 and under a trunnion at 2.73: just inside the
-     * top of the collider box rather than just above it as the tank's is.
+     * What bots test line of sight to and aim at: the WEAPON STATION rather than a man,
+     * the body being closed and the gun on the roof remote (`truckFrame.ts`).
      *
-     * It matters more here than it does on a tank, because a station standing
-     * clear of a low roof is genuinely exposed where the tank's commander is a
-     * hatch in three feet of armour — which is the same trade `resist.bullet`
-     * makes one field down.
+     * **It is OVER the hull's box, and has to be**: a bot's look is stopped by that box, so
+     * a height inside it is a truck no bot can see or shoot at.
      */
-    cupolaHeight: 2.35,
+    cupolaHeight: 2.6,
     drive: {
       /**
        * 18 m/s is 65 km/h, and the number this vehicle exists for. Against the

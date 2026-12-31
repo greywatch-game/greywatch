@@ -225,7 +225,8 @@ units' end wheels (`snowTruckFrame.ts`).
   and the hull's own box stops that look: at the truck's 2.35, under a 2.5 m box, no bot
   sees the vehicle, and 120 rounds went by without a rocket at one. At 2.6 it is eight
   rockets and four trucks a round, and its gun's share of the deaths went from 33% to 16%.
-  **The gun truck still has that fault** (`FINDINGS.md` 82).
+  The gun truck had the same fault: over 36 bot rounds each, Sarab and Cinderhaven lost
+  0.03 and 0.06 of them a round before and 1.6 and 2.4 after, and the wins did not move.
 
 ## What it is drawn as, and the tracks that RUN
 

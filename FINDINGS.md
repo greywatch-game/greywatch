@@ -3392,21 +3392,18 @@ touches every pipeline's compare and every depth bias's sign, the clears, the sk
 plane, the ink and the glow that read the depth, the cluster cull's projection and
 `HALF_Z_RANGE`, so it is a piece of work of its own with the reference bank under it.
 
-## 82. No bot can see the gun truck, on Sarab or Cinderhaven
+## 82. No bot can see the helicopter
 
-**Status:** open, and one number. Found on the snow truck, where it is fixed.
+**Status:** open, and one number. The gun truck and the snow truck had it, and are fixed.
 
-### What is measured
-
-A bot's look is cast to a hull's `cupolaHeight`, and the hull's own box stops it: the gun
-truck's is 2.35 under a box 2.5 m high, so the look never arrives. Over 16 bot rounds of
-Sarab nothing but 92 points a round of stray bullets touched the trucks, no rocket or shell
-at all, while the tanks took 1,984 from shells; and the mounted guns, every kind's together,
-made just over half of the round's deaths. The same number on the snow truck
-(`docs/vehicles.md`) was worth 33% of the deaths against 16%.
+A bot's look is cast to a hull's `cupolaHeight` and stopped by the hull's own box: the
+helicopter's is 1.6 in a box 3.0 m high. Over 36 bot rounds each, Sarab and Cinderhaven lost
+0.03 of them a round, against 1.1 and 1.5 tanks, and the mounted guns of every kind together
+make 40% and 55% of the deaths there; how much of that is the helicopter's is not measured.
 
 ### How to settle it
 
-`CONFIG.vehicles.truck.cupolaHeight` over 2.5, as `snowTruck`'s is. It makes the truck
-mortal on two finished maps, so it owes both a set of bot rounds before and after, and
-probably its health a look.
+A point outside the box, which on a machine looked at from underneath may want to be under it
+rather than over: the box is between a man on the ground and anything on its roof. Then bot
+rounds before and after on both maps, since at 340 points it dies of one rocket and much
+rifle fire, and may need more of them.
