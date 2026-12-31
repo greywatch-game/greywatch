@@ -119,6 +119,11 @@ for (const id of ids) {
         break;
       }
       const hit = blocking.find((q) => q !== p && inside(q, x, z));
+      // A terrace's parapet across its own walk is what a front door there looks over.
+      if (hit?.kind === "terraceWall" && t >= 3) {
+        verdict = null;
+        break;
+      }
       if (hit) {
         verdict = `door opens onto the ${hit.kind} at (${hit.x.toFixed(1)}, ${hit.z.toFixed(1)}), ${t.toFixed(1)} m out`;
         level = "ERROR";

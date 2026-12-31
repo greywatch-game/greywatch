@@ -21,7 +21,7 @@
  * instead of a rig) and a model that draws them, which hands over a
  * `VehicleRig` — and everything else about it, the collider and the drive and
  * the ten ground contacts and the two seats and the chase camera and the
- * crush, is machinery that reads those two and nothing else. So a fourth kind
+ * crush, is machinery that reads those two and nothing else. So a new kind
  * is a member of `VehicleKind`, a row here, a block in `config/vehicles.ts`, a
  * frame file, a model file and a row in `vehicleModels.ts` — and both tables
  * are `Record<VehicleKind, …>`, so a kind with a row in one and not the other
@@ -56,6 +56,7 @@ import { CONFIG } from "../config";
 import type { VehicleSpec } from "../config/vehicles";
 import { HELI_FRAME } from "./heliFrame";
 import type { HullFrame } from "./hullFrame";
+import { SNOW_TRUCK_FRAME } from "./snowTruckFrame";
 import { TANK_FRAME } from "./tankFrame";
 import { TRUCK_FRAME } from "./truckFrame";
 
@@ -63,7 +64,7 @@ import { TRUCK_FRAME } from "./truckFrame";
  * What kinds of vehicle exist. A map's hardstanding names one of these, and a
  * hardstanding that names nothing is a tank.
  */
-export type VehicleKind = "tank" | "truck" | "heli";
+export type VehicleKind = "tank" | "truck" | "snowTruck" | "heli";
 
 /** One kind as the SIMULATION needs it: its name, its numbers and its joints. */
 export interface VehicleType {
@@ -96,6 +97,7 @@ export interface VehicleType {
 const VEHICLE_KINDS: Record<VehicleKind, VehicleType> = {
   tank: { name: "TANK", spec: CONFIG.vehicles.tank, frame: TANK_FRAME },
   truck: { name: "TRUCK", spec: CONFIG.vehicles.truck, frame: TRUCK_FRAME },
+  snowTruck: { name: "SNOW TRUCK", spec: CONFIG.vehicles.snowTruck, frame: SNOW_TRUCK_FRAME },
   heli: { name: "HELI", spec: CONFIG.vehicles.heli, frame: HELI_FRAME },
 };
 

@@ -143,6 +143,44 @@ export const sky = {
     slips: [0.96, 1, 1.05, 1.1],
   },
   /**
+   * The northern lights over a moonlit night (`MoonlitSpec.aurora`, `wgsl/aurora.ts`). Lengths
+   * are kilometres and their real sizes, which is what makes them stand as far off as they do.
+   */
+  aurora: {
+    /** The heights its light stands between. */
+    foot: 90,
+    crown: 300,
+    /** Each band: how far off overhead its middle runs, and its share of the light. */
+    bands: [
+      [75, 1],
+      [235, 0.8],
+      [-190, 0.7],
+    ],
+    /** The waves its line winds by: how long, how far to either side, and the seconds each takes to pass. */
+    waves: [
+      { length: 560, reach: 34, turn: 260 },
+      { length: 210, reach: 15, turn: 150 },
+      { length: 76, reach: 4.5, turn: 60 },
+    ],
+    /** How thick a band is; and the glow round it, thicker and faint. */
+    wide: 7,
+    haze: { wide: 26, share: 0.34 },
+    /** Across a tile of the great rays, and the seconds they take to slide by one. */
+    rays: 130,
+    slide: 420,
+    /** How far one ray's foot is from another's, how softly it begins, and how tall the dimmest and the brightest stand. */
+    ragged: 34,
+    soft: 34,
+    tall: [18, 75],
+    /** Between which heights over its foot a ray goes from the body's colour to the crown's. */
+    turns: [40, 130],
+    /** A tile of the stretches there is light along, and none between. */
+    stretch: 1900,
+    /** Steps up from foot to crown. */
+    climb: 18,
+    climbLite: 14,
+  },
+  /**
    * The MOONLIT night (`wgsl/nightSky.ts`), for a map whose `SkySpec.moonlit` asks for
    * one: the storm's sheet (`storm` above has its height, its tile and its drift) and its
    * `strokes`, thin and broken, over a sky with a moon and stars in it.

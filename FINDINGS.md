@@ -1773,6 +1773,10 @@ with the three dispatches stubbed out of a live page:
   a second, a fast fire) +0.3 ms. Low on Hollowmere ~0.34 ms. **The ranges are
   this box's own floor**: the stubbed baseline itself moved between 729 and
   941 fps across runs of identical configuration.
+- **An electric lamp's flicker is not a flame's** (`CONFIG.gi.flickerFrom`): a
+  2% flicker made each lamp of a house a fast light, re-bounced every frame.
+  Skarnvik, 1920x1080: the ship's mess 235 -> 369 fps, inside the mill 232 ->
+  364, the church 315 -> 448; outdoors unmoved.
 - CPU: the `gi` phase, 0.08-0.14 ms. `drawCalls` unchanged.
 - **Stillness**, on a frozen frame against a byte-identical GI-off control:
   Hollowmere 0.005% of pixels at 1/255; Sarab 0.0075% at 1/255 once settled

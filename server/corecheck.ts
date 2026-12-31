@@ -2582,6 +2582,79 @@ async function clockBound(world: World, c: Checks, route: { yaw: number; top: nu
 }
 
 /**
+ * **High ground is what a body stands ON, and a fall is not a flight**
+ * (`validateMove`'s ground check), on botless Skarnvik through `Match`:
+ *
+ * - walking the icebreaker's deck, 6.4 m over the ice where the nav graph has
+ *   no deck, is never corrected;
+ * - sprinting off a terrace's parapet, 7.1 m over the ground below, is never
+ *   corrected, stepped off or jumped off;
+ * - the same body holding its height over that drop IS, and so is one climbing.
+ */
+async function highGround(world: World, c: Checks): Promise<void> {
+  await quietly(async () => {
+    const h = new MatchHost(world.def, false);
+    await h.start(world, 0);
+    await h.deploy(homeSpawn(h, PERSON_TEAM));
+    if (!c.that("fixture — the person deployed", stepUntilSpawned(h, 120) > 0)) {
+      h.core.dispose();
+      return;
+    }
+    const p = CONFIG.player;
+    const under = (x: number, y: number, z: number) =>
+      Math.max(groundY(h, x, z), map(h).obstacles.groundAt(x, z, y + p.stepHeight, -Infinity) ?? -Infinity);
+    let seq = 5000;
+    let stamp = PEER0;
+    const dt = 1 / INPUT_HZ;
+    const run = (n: number, at: (t: number) => { x: number; y: number; z: number }): number => {
+      const from = at(0);
+      placePerson(h, from.x, from.y, from.z);
+      const before = h.transport.frames.filter((f) => f.t === "correct").length;
+      for (let i = 1; i <= n; i++) {
+        const to = at(i * dt);
+        stamp += 1000 / INPUT_HZ;
+        deliver(h, {
+          t: "move", seq: ++seq, time: stamp, pos: [to.x, to.y, to.z],
+          yaw: 0, pitch: 0, crouching: false, sprinting: true,
+        });
+        for (let k = 0; k < TICK_HZ / INPUT_HZ; k++) h.step();
+      }
+      return h.transport.frames.filter((f) => f.t === "correct").length - before;
+    };
+
+    const deck = { x: -57.5, y: 6.05, z: -133.5 };
+    if (c.that("fixture — the ship's deck is there", Math.abs(under(deck.x, deck.y, deck.z) - deck.y) < 0.02)) {
+      const n = run(40, (t) => ({ x: deck.x + 5 * t, y: deck.y, z: deck.z }));
+      c.that(`walking the icebreaker's deck is never corrected (${n} of 40)`, n === 0);
+    }
+
+    const sprint = p.moveSpeed * p.sprintMult;
+    const lip = { x: -160, y: 13.12, z: -16.4 };
+    const foot = under(lip.x, 7, lip.z - 3);
+    if (
+      c.that(
+        "fixture — a parapet over a drop past the allowance",
+        Math.abs(under(lip.x, lip.y, lip.z) - lip.y) < 0.02 && lip.y - foot > 7,
+      )
+    ) {
+      for (const [name, v] of [["stepping", 0], ["jumping", p.jumpVelocity]] as const) {
+        const n = run(30, (t) => ({
+          x: lip.x,
+          y: Math.max(foot, lip.y + v * t - (p.gravity * t * t) / 2),
+          z: lip.z - 0.21 - sprint * Math.min(t, 0.5),
+        }));
+        c.that(`${name} off a terrace's parapet is never corrected (${n} of 30)`, n === 0);
+      }
+      const hover = run(60, (t) => ({ x: lip.x, y: lip.y, z: lip.z - 0.21 - 0.5 * t }));
+      c.that(`holding that height over the drop is refused inside a second (${hover} of 60)`, hover >= 40);
+      const climb = run(60, (t) => ({ x: lip.x, y: lip.y + 3 * t, z: lip.z - 0.21 - 0.5 * t }));
+      c.that(`climbing over the drop is refused (${climb} of 60)`, climb >= 45);
+    }
+    h.core.dispose();
+  });
+}
+
+/**
  * **A correction BREAKS the reported series, and the break is not a pass**
  * (the review, item 3), on botless Sarab through `Match`:
  *
@@ -2955,6 +3028,14 @@ async function main(): Promise<void> {
   {
     const checks = new Checks("spawn ground");
     await flagGround(checks);
+    for (const r of checks.results) report(checks.tag, r);
+  }
+
+  {
+    const def = MAPS.find((m) => m.id === "skarnvik");
+    if (!def) throw new Error("no map skarnvik");
+    const checks = new Checks("skarnvik/high");
+    await highGround({ def, ...(await loadSimWorld(def)) }, checks);
     for (const r of checks.results) report(checks.tag, r);
   }
 

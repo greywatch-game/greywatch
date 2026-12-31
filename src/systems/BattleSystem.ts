@@ -1009,7 +1009,7 @@ export class BattleSystem {
       held.alive &&
       held.team === enemy &&
       Vector3.Distance(bot.position, held.position) < range &&
-      this.visible(bot.eyePos, held.eyePos)
+      this.sees(bot, held)
     ) {
       return held;
     }
@@ -1035,7 +1035,7 @@ export class BattleSystem {
     const budget = Math.min(candidates.length, CONFIG.bots.acquireRayBudget);
     for (let i = 0; i < budget; i++) {
       const c = candidates[i].c;
-      if (this.visible(bot.eyePos, c.eyePos)) return c;
+      if (this.sees(bot, c)) return c;
     }
     return null;
   }
@@ -1077,6 +1077,11 @@ export class BattleSystem {
    */
   private visible(from: Vector3Like, to: Vector3Like): boolean {
     return !this.rays?.blocked(from, to);
+  }
+
+  /** `visible`, to a combatant: a hull does not stand in the way of a look at itself. */
+  private sees(bot: Bot, c: Combatant): boolean {
+    return !this.rays?.blocked(bot.eyePos, c.eyePos, c.rayHull ?? null);
   }
 
   /**

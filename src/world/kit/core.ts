@@ -155,6 +155,13 @@ export interface BoxSpec {
    * stale. See `MapBuilder.panes` and `systems/GlassSystem.ts`.
    */
   glass?: true;
+
+  /**
+   * Its top is walked and swept, so on a map with snow what is drawn on it is mostly bare
+   * (`world/snowMark.ts`). Read by the shading bake and nothing else: no ray, no sweep, no bake
+   * of the colliders.
+   */
+  trodden?: true;
 }
 
 /**
@@ -1753,6 +1760,12 @@ export const STENCIL: Record<string, readonly (readonly [number, number, number,
   H: [[0, 0, 1, 5], [2, 0, 3, 5], [0, 2, 3, 3]],
   L: [[0, 0, 1, 5], [0, 0, 3, 1]],
   R: [[0, 0, 1, 5], [0, 4, 2.4, 5], [2, 2.6, 3, 4.6], [0, 2, 2.4, 3], [1.6, 1, 2.6, 2.2], [2, 0, 3, 1.4]],
+  A: [[0, 0, 1, 5], [2, 0, 3, 5], [0, 4, 3, 5], [0, 2, 3, 3]],
+  B: [[0, 0, 1, 5], [0, 4, 2.6, 5], [0, 2, 2.6, 3], [0, 0, 2.6, 1], [2, 0.6, 3, 2.3], [2, 2.7, 3, 4.4]],
+  K: [[0, 0, 1, 5], [1, 2, 2, 3], [1.8, 2.8, 3, 5], [1.8, 0, 3, 2.2]],
+  N: [[0, 0, 1, 5], [2, 0, 3, 5], [0.8, 2.6, 1.6, 4], [1.4, 1.2, 2.2, 2.7]],
+  U: [[0, 0, 1, 5], [2, 0, 3, 5], [0, 0, 3, 1]],
+  V: [[0, 2, 1, 5], [2, 2, 3, 5], [0.45, 1, 1.3, 2.4], [1.7, 1, 2.55, 2.4], [1, 0, 2, 1.4]],
   "0": [[0, 4, 3, 5], [0, 0, 3, 1], [0, 0, 1, 5], [2, 0, 3, 5]],
   "1": [[1, 0, 2, 5], [0.2, 3.7, 1, 4.6], [0.3, 0, 2.7, 1]],
   "2": [[0, 4, 3, 5], [2, 2, 3, 5], [0, 2, 3, 3], [0, 0, 1, 3], [0, 0, 3, 1]],

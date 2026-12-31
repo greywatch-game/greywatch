@@ -783,6 +783,8 @@ export class Vehicle implements Combatant, RayHull {
    * rocket. See `Combatant.armoured`.
    */
   readonly armoured = true;
+  /** Itself: see `Combatant.rayHull`. */
+  readonly rayHull: RayHull = this;
 
   /** Which way the hull points, in world radians. */
   yaw = 0;

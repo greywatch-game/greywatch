@@ -199,7 +199,7 @@ export function buildRoad(
     for (const j of joins) {
       const jh = 0.08 + (j.top - ROAD_TOP);
       b.groundSurface(
-        terrainFan(ctx.terrain, frame, j.x, j.z, j.xs, j.zs, j.kerb, j.top, jh),
+        terrainFan(ctx.terrain, frame, j.x, j.z, j.xs, j.zs, j.kerb, j.rim, j.top, jh),
         j.surface,
       );
     }
@@ -613,8 +613,8 @@ function kerbStone(
   az += sz * creepA;
   bx += sx * creepB;
   bz += sz * creepB;
-  const ya = site.terrain.surfaceAt(ax, az, true);
-  const yb = site.terrain.surfaceAt(bx, bz, true);
+  const ya = site.terrain.surfaceAt(ax, az);
+  const yb = site.terrain.surfaceAt(bx, bz);
   const roll = kerbRoll((ax + bx) / 2, (az + bz) / 2, k);
   const lift = site.top + KERB_PROUD - KERB_HEIGHT / 2 - site.originY - (roll * KERB_HEAVE) / 2;
   const tip = (own - 0.5) * KERB_HEAVE;

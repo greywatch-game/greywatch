@@ -2,7 +2,7 @@
  * BuildingKit.ts — Facade for the parametric structure builders. Re-exports
  * the shared types and the BUILDERS registry; the implementation lives in
  * kit/ (core.ts = Build accumulator + palette + contract, buildings/,
- * city/, desert/, harbour/, japan/, structures/,
+ * city/, desert/, harbour/, japan/, mining/, structures/,
  * terrain.ts).
  * Invariants: builders assemble AT THE ORIGIN, UNROTATED and NEVER make a
  * collider — they declare `BoxSpec`s, and MapBuilder owns the visual/collider
@@ -96,6 +96,7 @@ import {
   buildToro,
   buildTorii,
 } from "./kit/japan";
+import { buildBarrack, buildChurchBell, buildIcebreaker, buildMineChurch, buildMinerHouse, buildOreMill, buildFuelTanks, buildIceRidge, buildMineHead, buildQuayShed, buildWharf, buildSledge, buildSnowcat, buildTramway, buildWindingHouse, buildTerraceWall } from "./kit/mining";
 import {
   buildSilo,
   buildWell,
@@ -221,6 +222,24 @@ export const BUILDERS = {
   stonePagoda: buildStonePagoda,
   gardenWall: buildGardenWall,
   archBridge: buildArchBridge,
+  // The mining town — see kit/mining/index.ts, whose header owns why a building
+  // that climbs a hill does it in tiers.
+  oreMill: buildOreMill,
+  minerHouse: buildMinerHouse,
+  barrack: buildBarrack,
+  mineChurch: buildMineChurch,
+  churchBell: buildChurchBell,
+  icebreaker: buildIcebreaker,
+  snowcat: buildSnowcat,
+  sledge: buildSledge,
+  iceRidge: buildIceRidge,
+  wharf: buildWharf,
+  quayShed: buildQuayShed,
+  fuelTanks: buildFuelTanks,
+  mineHead: buildMineHead,
+  windingHouse: buildWindingHouse,
+  tramway: buildTramway,
+  terraceWall: buildTerraceWall,
 } as const;
 
 export type BuilderKind = keyof typeof BUILDERS;
@@ -362,7 +381,16 @@ export type BuilderKind = keyof typeof BUILDERS;
  * it stands, and beds a unit standing over a dip on a pad carried down to
  * the ground. The courtyard house seeds its door, its windows' joinery, its
  * scars and pocks, what stands on its roofline and which way its dish looks
- * off where it stands, and carries its plinth's face down to the ground.
+ * off where it stands, and carries its plinth's face down to the ground. The
+ * miner's house seeds its paint, the side its porch is on, which windows are
+ * lit, its snow and what is stood against it off where it stands, and carries
+ * its foot, its porch's and its drifts down to the ground. The barrack seeds
+ * its sashes, its ice and its snow, and carries its foot and its drifts down.
+ * The mine's church seeds its lit panes and its ice and the bell tower its ice,
+ * and both carry their foot and their drifts down. A sledge seeds its load, and
+ * neither it nor a snowcat asks the ground anything. A tramway cuts its trestles
+ * to the ground under each. An ice ridge seeds its slabs. A wharf's
+ * piles go down to the ground under each.
  */
 export const CONFORMS_TO_TERRAIN: ReadonlySet<BuilderKind> = new Set([
   "road",
@@ -407,6 +435,15 @@ export const CONFORMS_TO_TERRAIN: ReadonlySet<BuilderKind> = new Set([
   "crane",
   "careenedHull",
   "graves",
+  "minerHouse",
+  "barrack",
+  "mineChurch",
+  "churchBell",
+  "snowcat",
+  "sledge",
+  "iceRidge",
+  "wharf",
+  "tramway",
   "tent",
   "caravanserai",
   "shellBlock",

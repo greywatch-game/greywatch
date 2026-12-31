@@ -251,6 +251,17 @@ export interface PlayerPicture {
 const NO_OFFSET: Vector3Like = { x: 0, y: 0, z: 0 };
 
 /**
+ * What a head stops short of a lintel by, m: enough that rounding never leaves
+ * it touching, which the push-out would answer. And how far INTO one it may
+ * already be and still count as under it: a frame's step along a pitched
+ * underside brings it down to meet the head from in front.
+ */
+const HEAD_GAP = 0.001;
+const HEAD_SLACK = 0.1;
+/** How far the way it is going a rising body looks for the next lintel, m. */
+const HEAD_AHEAD = 0.5;
+
+/**
  * Bob phase of the first of the two footfalls in a stride.
  *
  * The camera's vertical bob is `sin(bobPhase * 2)`, so its two dips per cycle
@@ -1567,6 +1578,48 @@ export class Player implements Combatant {
   }
 
   /**
+   * Goes up by `rise`, or as far as whatever is overhead lets it: a head that
+   * meets a lintel stops there, its pace over the ground untouched.
+   *
+   * **`velY` is left to gravity**, so the body stays up against the lintel until
+   * the jump would have topped out and comes down no later than it would have.
+   * Taken to nothing here, a jump at a rail under a low header drops back in
+   * front of the rail it had the height for.
+   *
+   * **It is asked just ahead as well as overhead.** A lintel is often lower than
+   * the ceiling in front of it, and a head that rose past its underside is
+   * against its face: the sweep holds the body there until it has fallen too
+   * far to clear the sill.
+   *
+   * Nothing sweeps the vertical, so without this the head goes up INTO the
+   * lintel and `freeFromProps` answers it as it answers any body inside a wall,
+   * by the nearest face — which in the middle of a jump at a rail is usually
+   * back the way it came. A jump's top is 3.39 m of body and air, and a header
+   * over a rail is commonly 3.2.
+   */
+  private riseUnder(rise: number): void {
+    const pos = this.mid;
+    const e = this.ellipsoid;
+    const head = pos.y + e.y;
+    let room = head + rise;
+    const over = this.obstacles?.ceilingAt(pos.x, pos.z, e.x, head - HEAD_SLACK) ?? null;
+    if (over !== null) room = Math.min(room, over - HEAD_GAP);
+    const pace = this.momentum.speed;
+    if (pace > 0.1) {
+      const ahead = HEAD_AHEAD / pace;
+      const next =
+        this.obstacles?.ceilingAt(
+          pos.x + this.momentum.x * ahead,
+          pos.z + this.momentum.z * ahead,
+          e.x,
+          head,
+        ) ?? null;
+      if (next !== null) room = Math.min(room, next - HEAD_GAP);
+    }
+    pos.y = room - e.y;
+  }
+
+  /**
    * Pushes the body back out of anything it has ended up INSIDE, and it is the
    * only thing in a frame that moves a body without the player asking.
    *
@@ -1784,7 +1837,9 @@ export class Player implements Combatant {
       ev.jumped = true;
     }
     this.velY -= p.gravity * dt;
-    this.mid.y += this.velY * dt;
+    const rise = this.velY * dt;
+    if (rise > 0) this.riseUnder(rise);
+    else this.mid.y += rise;
 
     // Hollowmere has terraces, embankments, ramps and a hayloft, so the floor
     // is wherever the probe finds it rather than a fixed plane. Ground rising

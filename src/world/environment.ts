@@ -75,6 +75,30 @@ export interface ParticleSpec {
    */
   drift?: [number, number];
   /**
+   * It is WEATHER, and not dust lying in the air of the valley: the box rides the eye in HEIGHT
+   * too, so it falls as thick on a mountainside as at its foot, and none of it is drawn under a
+   * roof. Owes a `volume`. Absent is the band of 11 m over the map's zero.
+   */
+  falling?: boolean;
+  /**
+   * Weather blown about, on a field that is `falling`: the flakes are carried round the same
+   * eddies together, so they bunch and thin as snow does in a wind. Absent falls straight.
+   *
+   * A field with one is WRAPPED round the eye: a flake that leaves the box comes back in at the
+   * far side, so it is as thick at a run as at a stand, and its edge is faded and not a place
+   * things appear. So `volume` may be small, and all of `count` spent near.
+   */
+  flurry?: {
+    /** Metres an eddy carries a flake off its line. */
+    swing: number;
+    /** Metres across an eddy. */
+    wave: number;
+    /** Radians a second of the field's clock an eddy turns at. */
+    rate: number;
+    /** Metres each flake wavers by itself, on a beat of its own. */
+    flutter: number;
+  };
+  /**
    * The side, in metres, of a box centred on the CAMERA that the field is
    * emitted into. Absent emits into the whole map, which is what every map
    * did before this existed and what all but one still does.
@@ -118,8 +142,13 @@ export interface CloudLayerSpec {
   strokes: number;
   /** Seconds of its wind already blown when it is first stood, for a map that opens on a moment of its own. Absent is its kind's (`CONFIG.sky`). */
   opening?: number;
-  /** The beams that come down through its gaps, over the sky and in the fog alike. */
-  shaft: { color: string; strength: number };
+  /**
+   * The beams that come down through its gaps, over the sky and in the fog alike. `sparing` is how much
+   * thicker the layer is to them than to the eye, for the far ones and for those that stand on the map:
+   * what an all but clear sky owes, or nothing cuts them and they are one film of light over half of it.
+   * Absent is 0.
+   */
+  shaft: { color: string; strength: number; sparing?: { far: number; near: number } };
   /**
    * The fog toward the light, how much of it shows there, what it is multiplied by up against the cloud, and
    * the power it falls away by round the compass (absent: `CONFIG.sky.storm.hazeFalloff`).
@@ -164,6 +193,11 @@ export interface NightSpec extends CloudLayerSpec {
 export interface MoonlitSpec extends NightSpec {
   /** The moon, its seas, and its radius in degrees. */
   moon: { color: string; seas: string; radius: number };
+  /**
+   * The northern lights: the blush at a bright ray's foot, the body and the top, how strong they are, and
+   * the compass bearing they run along. Absent is a night without them.
+   */
+  aurora?: { hem: string; body: string; crown: string; strength: number; bearing: number };
 }
 
 /** A fair sky with the sun in it, and broken cloud going by (`wgsl/fairSky.ts`). */
@@ -411,6 +445,22 @@ export interface WearSpec {
 }
 
 /**
+ * Snow on a map: it lies on everything that looks up and has no roof over it, out of the bake's
+ * word for that (`world/vertexShading.ts`), and never on a road. The floor is the map's own
+ * `floorColor` and `floorSurface`, so `color` wants to be that colour.
+ */
+export interface SnowSpec {
+  color: string;
+  /** 0 to 1. */
+  amount: number;
+  /**
+   * Bare ice wherever the FLOOR is lower than `below`, in world metres, so what rises through
+   * it is a drift lying on it. A picture and nothing else: a body walks on it as on the rest.
+   */
+  ice?: { color: string; below: number };
+}
+
+/**
  * An explosion's smoke in the colours of the sky it goes up into (`wgsl/blast.ts`), so the
  * two are one painting. Chosen by eye for each map: worked out from a sky's colours they
  * come out the sky's hue and not smoke's.
@@ -574,6 +624,8 @@ export interface EnvironmentSpec {
    * the exact criticism this term exists to answer.
    */
   wear?: WearSpec;
+  /** Snow on the roofs, the walls and the trees, and the ice. Absent is a map with none. */
+  snow?: SnowSpec;
   lighting: {
     color: string;
     intensity: number;
@@ -897,6 +949,12 @@ export function applyEnvironment(
     wearColor: Color3.FromHexString(env.wear?.color ?? "#000000"),
     wearAmount: env.wear?.amount ?? 0,
     soilColor: Color3.FromHexString(env.floorColor),
+    snow: env.snow && {
+      color: Color3.FromHexString(env.snow.color),
+      amount: env.snow.amount,
+      iceColor: Color3.FromHexString(env.snow.ice?.color ?? "#000000"),
+      iceBelow: env.snow.ice?.below ?? null,
+    },
   });
   // The ground's wet sheen is the map's weather, and it is tuned against the
   // key light's elevation — which this function has just changed. Pushed here

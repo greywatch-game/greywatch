@@ -836,6 +836,11 @@ export class NavGrid {
     return this.origin + (cell + 0.5) * this.cellSize;
   }
 
+  /** Whether a place is on the play square, which is as far as the graph goes. */
+  covers(x: number, z: number): boolean {
+    return Math.max(Math.abs(x), Math.abs(z)) < -this.origin;
+  }
+
   /**
    * The walkable surface at a world position, or -1. Picks the standable height
    * nearest the given `y`, so a bot on a bridge resolves to the deck and one in

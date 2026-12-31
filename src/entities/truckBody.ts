@@ -46,7 +46,8 @@ function lip(d: Drawing, arch: readonly ProfilePoint[], s: -1 | 1, kit: TruckKit
   d.bar(arch.map(([z, y]): Point3 => [s * (wingX(y) - 0.012), y, z]), 0.036, kit.skin, 6);
 }
 
-export function drawNose(d: Drawing, fine: Drawing, kit: TruckKit): void {
+/** `flaps` is whether the sheets behind the front wheels are hung: a track unit stands where they would. */
+export function drawNose(d: Drawing, fine: Drawing, kit: TruckKit, flaps = true): void {
   /** A drawn part swept back to the corners and leant in, as the wings are. */
   const swept = (p: Point3): Point3 => [Math.abs(p[0]) < 0.6 ? p[0] : Math.sign(p[0]) * (Math.abs(p[0]) - (1.25 - wingX(p[1])) * Math.min(1, (Math.abs(p[0]) - 0.58) / 0.6)), p[1], p[2] - sweep(p[0]) * Math.max(0, Math.min(1, (p[2] - 2.12) / 0.3))];
   both((s) => {
@@ -54,8 +55,8 @@ export function drawNose(d: Drawing, fine: Drawing, kit: TruckKit): void {
     d.shapes.push([() => bent(extrude("truck-wing", wing, 0.67, 0.025, s * 0.915), swept), kit.skin]);
     lip(d, FRONT_ARCH, s, kit);
     // The flap that keeps the wheel off the doors, leaning back to the step.
-    d.plate([[1.17, 1.1], [1.04, 1.1], [0.86, 0.5], [0.93, 0.5]].flatMap(([z, y]): Point3[] => [[s * 0.97, y, z], [s * 1.236, y, z]]), kit.skin);
-    for (const [z, y] of [[0.98, 0.72], [0.94, 0.6], [1.03, 0.9]] as const) fine.bolt([s * 1.236, y, z], [s, 0, 0], kit.gunmetal, 0.034);
+    if (flaps) d.plate([[1.17, 1.1], [1.04, 1.1], [0.86, 0.5], [0.93, 0.5]].flatMap(([z, y]): Point3[] => [[s * 0.97, y, z], [s * 1.236, y, z]]), kit.skin);
+    if (flaps) for (const [z, y] of [[0.98, 0.72], [0.94, 0.6], [1.03, 0.9]] as const) fine.bolt([s * 1.236, y, z], [s, 0, 0], kit.gunmetal, 0.034);
 
     // Half the bumper: a casting cut back at its foot and its corner, with a panel let into it.
     const [front, back]: [(x: number) => number, number] = [(x) => 2.62 - (x - 0.52) * 0.4, 2.17];

@@ -723,6 +723,110 @@ export const audio = {
         { hz: 2, rate: 0.125, loop: 0.71, ringHz: 355, ringQ: 14, level: 0.14 },
       ],
     },
+
+    /**
+     * The four below are SKARNVIK's, and they are not fits: no recording stands behind one. Each
+     * is set against the rows above by its rendered loudness, and is to be judged by ear.
+     *
+     * **They are what a STANDING plant sounds like**, because nothing in it is drawn moving: a
+     * mill heard grinding over mills that do not turn is a picture and a sound in disagreement.
+     *
+     * What they do now and then is a `knocks` row, a one-shot, and never a slow `sparks` one
+     * (`KnockSpec`).
+     */
+    works: {
+      /** See `fire.mix`. */
+      mix: "works",
+      /** A hall and not a barrel: it is under everything from one end of the room to the other. */
+      range: 38,
+      refDistance: 6,
+      rolloff: 0.9,
+      level: 0.7,
+      /** The fans and the transformers, through the floor. */
+      roarHz: 90,
+      roarLevel: 0.16,
+      /** The hum's own note and its octave: narrow enough to be a pitch, wide enough to waver. */
+      bands: [
+        { hz: 100, q: 16, stages: 2, level: 1.5, breath: 0.16 },
+        { hz: 200, q: 18, stages: 2, level: 0.8, breath: 0.2 },
+        { hz: 420, q: 0.8, stages: 1, level: 0.06, breath: 0.4 },
+      ],
+      breathHz: 0.5,
+      breathRoarDepth: 0.2,
+      sparks: [],
+      knocks: [
+        /** Iron ticking as it cools. */
+        { hz: 0.6, ringHz: 2350, ringQ: 34, level: 0.1 },
+        /** A plate knocking, somewhere up in it. */
+        { hz: 0.15, ringHz: 310, ringQ: 22, level: 0.34 },
+      ],
+    },
+    /** A ship's generator below decks: a diesel at one speed, heard through plate. */
+    genset: {
+      /** See `fire.mix`. */
+      mix: "genset",
+      range: 34,
+      refDistance: 5,
+      rolloff: 0.9,
+      level: 0.7,
+      roarHz: 70,
+      roarLevel: 0.18,
+      /** Its firing note, the octave and the fifth over that, and the air at the funnel. */
+      bands: [
+        { hz: 75, q: 14, stages: 2, level: 1.7, breath: 0.1 },
+        { hz: 150, q: 16, stages: 2, level: 1.0, breath: 0.14 },
+        { hz: 225, q: 16, stages: 2, level: 0.4, breath: 0.2 },
+        { hz: 900, q: 0.6, stages: 1, level: 0.03, breath: 0.3 },
+      ],
+      breathHz: 0.9,
+      breathRoarDepth: 0.12,
+      sparks: [],
+    },
+    /** Rope and timber under a load that shifts: a ropeway standing with its buckets on. */
+    creak: {
+      /** See `fire.mix`. */
+      mix: "creak",
+      range: 26,
+      refDistance: 2.5,
+      rolloff: 1,
+      level: 0.7,
+      /** The wind in the trestle, and barely. */
+      roarHz: 160,
+      roarLevel: 0.012,
+      bands: [{ hz: 640, q: 3, stages: 2, level: 0.07, breath: 0.7 }],
+      breathHz: 0.35,
+      breathRoarDepth: 0.5,
+      /** Wood is dull and short, the rope's sheave thin and long. */
+      sparks: [],
+      knocks: [
+        { hz: 1.2, ringHz: 430, ringQ: 13, level: 0.2 },
+        { hz: 0.6, ringHz: 720, ringQ: 15, level: 0.16 },
+        { hz: 0.15, ringHz: 1480, ringQ: 60, level: 0.09 },
+      ],
+    },
+    /** Fjord ice under strain: long quiet, then a deep note that takes half a second to go. */
+    ice: {
+      /** See `fire.mix`. */
+      mix: "ice",
+      range: 42,
+      refDistance: 5,
+      rolloff: 0.8,
+      level: 0.35,
+      roarHz: 60,
+      roarLevel: 0.03,
+      /** Snow going over it. */
+      bands: [{ hz: 2600, q: 0.5, stages: 1, level: 0.012, breath: 0.9 }],
+      breathHz: 0.22,
+      breathRoarDepth: 0.5,
+      sparks: [],
+      knocks: [
+        /** The groan, which is two notes that seldom come together. */
+        { hz: 0.15, ringHz: 78, ringQ: 60, level: 0.8 },
+        { hz: 0.15, ringHz: 132, ringQ: 80, level: 0.5 },
+        /** The crack that runs, bright and gone. */
+        { hz: 0.6, ringHz: 1900, ringQ: 9, level: 0.14 },
+      ],
+    },
   },
 
   /**

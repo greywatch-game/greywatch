@@ -384,6 +384,9 @@ scripts/                      # Node tooling, run by hand or by `npm run build`,
                               #   passes in order, the waterfront derived from
                               #   where the ground meets the sea. `--probe`,
                               #   `--roads`
+  generate-skarnvik.mjs       # `npm run skarnvik`: SEEDS the arctic mining town,
+                              #   a ROUGH: a hillside stepped to the ore mill's
+                              #   tiers, five flags, stand-in buildings
   generate-kurenai.mjs        # `npm run kurenai`: SEEDS the temple valley,
                               #   240 m. `--probe`, `--plan`, `--refusals`
   lib/babylonTable.mjs        # The four copy checks' recorded answers: the
@@ -620,9 +623,9 @@ src/
     wind.ts             # The one wind: a shared bearing, and what the grass
                         #   field and the world's foliage each do with it
     teams.ts            # The two sides; index 0 is the player's
-    vehicles.ts         # `VehicleSpec` — the SHAPE of one kind — plus the three
-                        #   kinds themselves: the TANK, the gun TRUCK and the
-                        #   HELICOPTER. Each states its hull, drive, suspension,
+    vehicles.ts         # `VehicleSpec` — the SHAPE of one kind — plus the four
+                        #   kinds themselves: the TANK, the gun TRUCK, the
+                        #   SNOW TRUCK and the HELICOPTER. Each states its hull, drive, suspension,
                         #   guns, camera and engine voice; `gun: null` and
                         #   `flight: null` are the two optional blocks, and are
                         #   what `Vehicle.armed` and `Vehicle.flies` read.
@@ -1233,6 +1236,8 @@ src/
                         #   and places its nodes from them
     truckFrame.ts       # The truck's (`TRUCK_FRAME`): the wheels' extents and
                         #   the roof station's joints. `tankFrame.ts`'s rule
+    snowTruckFrame.ts   # The snow truck's (`SNOW_TRUCK_FRAME`): the truck's, its
+                        #   contacts out at the track units' end wheels
     heliFrame.ts        # The helicopter's (`HELI_FRAME`): the skids' extents
                         #   and the chin gun's joints. `tankFrame.ts`'s rule
     vehicleRig.ts       # What every vehicle's DRAWING is: the joints a hull's view
@@ -1296,6 +1301,10 @@ src/
     truckGear.ts        # A wheel, the spare, and the four corners they are hung at
     truckGun.ts         # Its weapon station: a REMOTE one, so nothing on it is for a
                         #   hand — there is no player model to put there
+    SnowTruckModel.ts   # The snow truck's RIG: the truck's cab, bed and gun on four
+                        #   track units, the front pair of which steer
+    snowTruckGear.ts    # A track unit, its belt and wheels DRIVEN as the tank's are,
+                        #   and the axles the four hang from
     HeliModel.ts        # The helicopter's RIG, an AH-1Z Viper: its joints, the
                         #   thirteen segments hung off them, which of those drop
                         #   at range, and the five clearances the drawing owes.
@@ -1742,6 +1751,8 @@ src/
                         #   a round whose world failed bakes nothing. Points a
                         #   round's glazing at its probe's recipe and cube
                         #   (X4.6e)
+    shelterMap.ts       # The roof over each metre of a map, which falling snow
+                        #   is kept out from under
     Atmosphere.ts       # The ash field: DECIDES its box, colours, rate, lives
                         #   and blend on a ParticleField of ours, rebuilt to the
                         #   capacity the map's density needs; the mote texture
@@ -2018,6 +2029,8 @@ src/
                         #   and where soot goes up it, over a fire
     burning.ts          # Which of a structure's parts burn, by the colour they
                         #   are drawn in, for the soot above
+    snowMark.ts         # What the blue channel says of a level face on a map with
+                        #   snow: open to the sky, or roofed
     vertexShading.ts    # The world's baked vertex-colour buffer, written after
                         #   every merge and before the upload: AO in the ALPHA,
                         #   the world mark in the GREEN, the wind's sway weight
@@ -2111,6 +2124,32 @@ src/
       kiln.ts           #   buildKiln — the brick bottle kiln
     kit/terrain.ts      #   terrace, ramp, road (and a cobbled street's kerb
                         #   course), jetty, boardwalk, stairs
+    kit/mining/         #   the mining-town set: oreMill.ts, a mill stepping
+                        #   down a hill in five tiers with a flag's hall in it
+                        #   (its plan and colliders), drawn in boards.ts (a
+                        #   painted timber building's words: boards, windows,
+                        #   doors, roofs and their snow, rails) and
+                        #   millMachines.ts (bins, crushers, ball mills, tables);
+                        #   minerHouse.ts, a solid company house with a porch;
+                        #   barrack.ts, a mess room under a bunk room, enterable;
+                        #   mineChurch.ts, a wooden church with a gallery over its
+                        #   door, and churchBell.ts, its bell tower standing apart;
+                        #   walls.ts, a boarded wall declared and drawn in one;
+                        #   icebreaker.ts, a research ship beset in the ice, a flag
+                        #   on her helicopter pad, with shipHull.ts, her lines and
+                        #   plating, and shipParts.ts, her fittings and furniture;
+                        #   snowcat.ts, a tracked carrier in two cars and the
+                        #   sledges it hauls;
+                        #   iceRidge.ts, slabs of fjord ice gone up on edge;
+                        #   wharf.ts, a timber quay on piles over the ice, its
+                        #   cargo and dockCrane.ts, the crane on it; quayShed.ts,
+                        #   the goods shed behind; fuelTanks.ts; and goods.ts,
+                        #   sacks and racks;
+                        #   mineHead.ts, a headframe with its gantry and station,
+                        #   windingHouse.ts, the engine house behind it, and
+                        #   tramway.ts, the ropeway down to the mill;
+                        #   terraceWall.ts, the retaining wall over a step the
+                        #   floor makes
     kit/harbour/        #   the volcanic-coast set, and the only one in the kit
                         #   built for a map that already shipped: one file per
                         #   building, the three small waterfront pieces together
@@ -2444,6 +2483,9 @@ src/
                               #   the disc, the halo and every god ray hang
                               #   over the crater
     cinderhaven/collision.ts  # GENERATED collider boxes (`npm run collision`)
+    skarnvik/                 # The eighth map, a ROUGH: layout.ts and heights.ts
+                              #   GENERATED by `npm run skarnvik`, collision.ts
+                              #   baked, environment.ts a placeholder night
     kurenai/layout.ts         # The seventh map: a temple town in a mountain
                               #   valley as the maples turn, 240 m of play
                               #   inside 440 m of ground, infantry only, 8 a
@@ -2954,6 +2996,7 @@ src/
                         #   beams' two fans; STORM_LITE is the phone's
       strokes.ts        # The brush strokes every such sky's cloud is painted in: the
                         #   compute bake of their tile, and how a sky reads it
+      aurora.ts         # The northern lights over a night: rays in bands of glowing air
       nightSky.ts       # The moonlit night: the stars, the moon and its seas, and
                         #   the storm's sheet in thin strokes in front of them; and
                         #   the night over a crater (STORM_VENT)

@@ -391,6 +391,41 @@ export class ObstacleField {
   }
 
   /**
+   * The lowest underside at or above `head` over a circle at `(x, z)`, or null
+   * with nothing up there: what a body going UP meets.
+   *
+   * The circle, the contact point and the slab are `push`'s own, so what stops
+   * a rise is exactly what `resolve` would otherwise shove the body out of
+   * sideways. A box whose underside is already below `head` is beside the body
+   * and not over it, and is a wall's business.
+   *
+   * **`radius` may not pass `MAX_RADIUS`**: this reads the one bucket.
+   */
+  ceilingAt(x: number, z: number, radius: number, head: number): number | null {
+    const cx = this.clampCell(this.toCell(x));
+    const cz = this.clampCell(this.toCell(z));
+    const bucket = this.buckets[cz * this.dim + cx];
+    if (!bucket) return null;
+
+    let best: number | null = null;
+    for (const index of bucket) {
+      const box = this.boxes[index];
+      const { lx, lz } = rotateToLocalXZ(box, x, z, this.localScratch);
+      const hw = box.w / 2;
+      const hd = halfDepth(box);
+      const ox = lx - clamp(lx, -hw, hw);
+      const oz = lz - clamp(lz, -hd, hd);
+      if (ox * ox + oz * oz >= radius * radius) continue;
+      const top = topFaceAtLocalZ(box, clampToTopFace(box, lz));
+      if (top === null) continue;
+      const under = top - slabThickness(box);
+      if (under < head) continue;
+      if (best === null || under < best) best = under;
+    }
+    return best;
+  }
+
+  /**
    * One box against one circle. Returns true when `out` was corrected.
    *
    * `floor` and `ceiling` are `wallAt`'s, term for term: a top face at or

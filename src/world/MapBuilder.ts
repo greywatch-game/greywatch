@@ -65,7 +65,7 @@ import type { AmbienceSystem } from "../systems/AmbienceSystem";
 import type { AmbienceId, AmbienceKind } from "../core/Sfx";
 import { BUILDERS, type BoxSpec, type Structure } from "./BuildingKit";
 import type { EnvironmentSpec } from "./environment";
-import { floorMaterial } from "./floorSurfaces";
+import { floorMaterial, isSoft } from "./floorSurfaces";
 import {
   isScatterRect,
   type Heightfield,
@@ -281,6 +281,10 @@ const AMBIENCE_KINDS: Record<AmbienceId, AmbienceKind> = {
   fire: CONFIG.audio.ambience.fire,
   stream: CONFIG.audio.ambience.stream,
   shore: CONFIG.audio.ambience.shore,
+  works: CONFIG.audio.ambience.works,
+  genset: CONFIG.audio.ambience.genset,
+  creak: CONFIG.audio.ambience.creak,
+  ice: CONFIG.audio.ambience.ice,
 };
 
 /** One scatter prop's measured body. See `PROP_BODIES`. */
@@ -679,6 +683,8 @@ export class MapBuilder {
   private paletteSlots = new Map<string, number>();
   /** What each slot's colour is a colour OF (`surfaceKindOf`), by the 1-based slot. */
   private paletteKinds = new Uint8Array(MAX_PALETTE + 1);
+  /** This build's map has snow on it, which the shading bake has to know (`EnvironmentSpec.snow`). */
+  private snowed = false;
   /** Every wall with relief this build has laid paint on, the scatter's first (`world/wallRuns.ts`). */
   private wallBook = new WallBook();
   /** What is behind it where it is a wall's coat (`backingOf`), by the same slot. */
@@ -911,6 +917,7 @@ export class MapBuilder {
     // The rim and the ground plane's stand-ins are the floor as far as a
     // bounce is concerned, so the valley pass records its boxes in its colour.
     this.setAlbedoHint(Color3.FromHexString(env.floorColor));
+    this.snowed = env.snow !== undefined;
     // A body's standing room plus a trunk's own half-width, which is all this
     // has to guarantee: the SHAPE of a flag's surroundings is the layout's to
     // decide (Bravo is a bare bank and Echo is a thicket), and what cannot be
@@ -958,7 +965,7 @@ export class MapBuilder {
    * (`ao.strength` 0), which leaves every block whole.
    */
   private scatterField(palette: Palette, size: number, blockSize: number): ScatterField | null {
-    const ctx = shadingContext([], new TerrainField(undefined), size);
+    const ctx = shadingContext([], new TerrainField(undefined), size, this.snowed);
     if (!ctx || !this.variants) return null;
     const identity = Matrix.Identity().m;
     return this.variants.field(
@@ -1255,7 +1262,7 @@ export class MapBuilder {
     // the whole input besides the terrain. See `world/vertexShading.ts` for
     // what each channel of the colour buffer carries and why.
     const bakeStart = performance.now();
-    const shading = record("aoBake", () => shadingContext(this.boxes, terrain, size));
+    const shading = record("aoBake", () => shadingContext(this.boxes, terrain, size, this.snowed));
     const bakedVerts = record("aoBake", () => bakeVertexShading(surfaces.map((surface) => surface.part), shading));
     if (import.meta.env.DEV) {
       console.info(
@@ -1370,7 +1377,7 @@ export class MapBuilder {
       env.floorSurface,
     );
     for (const patch of record("terrainPatches", () =>
-      terrainPatches(terrain, size, terrainBlock),
+      terrainPatches(terrain, size, terrainBlock, isSoft(env.floorSurface)),
     )) {
       // A surface of the world's record, minted before anything else so it is
       // handed over first, as its mesh was made first; the bake colours it
@@ -1437,9 +1444,9 @@ export class MapBuilder {
     for (const seg of ridgeSegments(ridge, extent, terrain)) {
       const part = new Part(`ridge-${seg.key}`, seg.data);
       if (seg.tone === "scree" || seg.tone === "rock") {
-        part.material = this.mats.get(
-          seg.tone === "scree" ? env.ridgeScreeColor : env.ridgeColor,
-        );
+        // Mountains under snow are lit as the floor they rise from is, off the same drift.
+        const hex = seg.tone === "scree" ? env.ridgeScreeColor : env.ridgeColor;
+        part.material = isSoft(env.floorSurface) ? this.mats.getSmooth(hex) : this.mats.get(hex);
       } else {
         // The woods on a rolling rim, in the near trees' own paint. They are
         // surfaces of the record like the rock, so the vertex bake gives them
@@ -1962,6 +1969,7 @@ export class MapBuilder {
     // explicit `porous: false` on 820-odd boxes is a field in every baked
     // tuple to say nothing.
     if (box.porous) world.porous = true;
+    if (box.trodden) world.trodden = true;
     // **Glass IMPLIES porous, and on the box.** A pane is `porous` exactly — a
     // body walks into it, a round goes through — and the box is all there is
     // to say so on (the collider MESH that also said it, for the old pick

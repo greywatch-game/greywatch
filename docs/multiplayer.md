@@ -143,6 +143,17 @@ because `Player.update` reads `InputManager` and `CameraSystem` directly and
 mutates some forty fields, and making it a replayable pure step is a refactor of
 the largest entity file in the game. The price is stated plainly below.
 
+**How HIGH a body may be is asked of the boxes under it, never of the nav
+graph.** The graph samples one point a cell and leaves out what no bot walks, so
+on Skarnvik it has no deck along the icebreaker's rail and no parapet on a
+terrace, and a check that read it put an honest player back twenty times a
+second for walking there. Within 6 m of what `ObstacleField.groundAt` finds —
+the client's own ground probe — a body answers for nothing. Over a longer drop
+it must be under the arc of a jump it could have left on, timed from the last
+sample that had something under it (`BodyArc`, one per peer): **a fall is
+always allowed and a hover is not**, for about a second. `npm run corecheck`'s
+`skarnvik/high` holds both halves.
+
 **And on a map with no wall, WHERE a player is allowed to be is two questions
 rather than one.** `MapLayout.borderland` (Harrowmead; see
 [`docs/world.md`](world.md)) carries the floor a margin past the play square,

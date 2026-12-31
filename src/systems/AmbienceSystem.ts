@@ -15,7 +15,7 @@
  */
 import { Vector3, type Vector3Like } from "../math";
 import { CONFIG } from "../config";
-import type { AmbienceKind, Sfx } from "../core/Sfx";
+import type { AmbienceKind, KnockSpec, Sfx } from "../core/Sfx";
 
 /**
  * One thing on the map that makes a noise: a slice of `points` (world-space
@@ -24,12 +24,21 @@ import type { AmbienceKind, Sfx } from "../core/Sfx";
  * **A fire is a PLACE and a shore is a RUN of them**, which is the one idea
  * this file gained when water arrived. See `addRun`.
  */
+/** How long until the next one: a fifth of the mean at the least, so two never stumble together. */
+function waitFor(spec: KnockSpec): number {
+  return (0.2 - 0.8 * Math.log(1 - Math.random())) / spec.hz;
+}
+
+const firstWaits = (kind: AmbienceKind): number[] => (kind.knocks ?? []).map(waitFor);
+
 interface Emitter {
   /** First triple, as an index into `points` (so `start * 3` is the x). */
   start: number;
   /** How many triples. One is an ordinary point emitter. */
   count: number;
   kind: AmbienceKind;
+  /** Seconds until each of its `knocks` is due, counted while it holds a voice. */
+  waits: number[];
 }
 
 /**
@@ -100,7 +109,7 @@ export class AmbienceSystem {
    * Append-only within a map: see the header's rule about the index.
    */
   add(x: number, y: number, z: number, kind: AmbienceKind): void {
-    this.emitters.push({ start: this.points.length / 3, count: 1, kind });
+    this.emitters.push({ start: this.points.length / 3, count: 1, kind, waits: firstWaits(kind) });
     this.points.push(x, y, z);
   }
 
@@ -115,7 +124,7 @@ export class AmbienceSystem {
   addRun(xyz: readonly number[], kind: AmbienceKind): void {
     const count = Math.floor(xyz.length / 3);
     if (count === 0) return;
-    this.emitters.push({ start: this.points.length / 3, count, kind });
+    this.emitters.push({ start: this.points.length / 3, count, kind, waits: firstWaits(kind) });
     for (let i = 0; i < count * 3; i++) this.points.push(xyz[i]);
   }
 
@@ -152,7 +161,7 @@ export class AmbienceSystem {
    * all. It matters because this runs in every state that renders, menus
    * included, on a map whose bay can hold several hundred sampled points.
    */
-  update(listener: Vector3Like, sfx: Sfx): void {
+  update(listener: Vector3Like, sfx: Sfx, dt: number): void {
     const cap = CONFIG.audio.ambience.maxVoices;
     const margin = CONFIG.audio.ambience.swapMargin;
     // The previous frame's winners, needed while the new ones are chosen: the
@@ -235,7 +244,17 @@ export class AmbienceSystem {
       this.at.x = pts[p * 3];
       this.at.y = pts[p * 3 + 1];
       this.at.z = pts[p * 3 + 2];
-      sfx.ambience(i, this.at, this.emitters[i].kind);
+      const e = this.emitters[i];
+      sfx.ambience(i, this.at, e.kind);
+      // In seconds and never a chance a frame, which would strike eight times as often at 240 Hz
+      // as at 30.
+      for (let k = 0; k < e.waits.length; k++) {
+        e.waits[k] -= dt;
+        if (e.waits[k] > 0) continue;
+        const spec = e.kind.knocks![k];
+        e.waits[k] = waitFor(spec);
+        sfx.ambienceKnock(i, e.kind, spec);
+      }
       this.held[j] = i;
     }
     this.count = n;

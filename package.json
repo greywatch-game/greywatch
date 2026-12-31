@@ -29,6 +29,7 @@
     "harrowmead": "node scripts/generate-harrowmead.mjs",
     "greyfen": "node scripts/generate-greyfen.mjs",
     "coldharbour": "node scripts/generate-coldharbour.mjs",
+    "skarnvik": "node scripts/generate-skarnvik.mjs",
     "hollowmere": "node scripts/generate-hollowmere.mjs",
     "audio": "node scripts/encode-audio.mjs",
     "audio:measure": "node scripts/measure-audio.mjs",

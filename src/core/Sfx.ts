@@ -59,6 +59,7 @@ import {
   AmbienceVoices,
   sparkThreshold,
   type AmbienceKind,
+  type KnockSpec,
 } from "./AmbienceVoices";
 import { EngineVoices, type EngineKind } from "./EngineVoices";
 import { SAMPLE_URLS, type SampleId } from "./samples";
@@ -72,6 +73,7 @@ export type {
   AmbienceId,
   AmbienceKind,
   BandSpec,
+  KnockSpec,
   SparkSpec,
   WaterAmbienceId,
 } from "./AmbienceVoices";
@@ -2311,6 +2313,11 @@ export class Sfx {
    */
   ambience(key: number, at: Vector3, kind: AmbienceKind): void {
     this.ambienceVoices.ambience(key, at, kind);
+  }
+
+  /** One thing an emitter does now and then, counted down by the caller — `AmbienceVoices.knock`. */
+  ambienceKnock(key: number, kind: AmbienceKind, spec: KnockSpec): void {
+    this.ambienceVoices.knock(key, kind, spec);
   }
 
   /** One emitter away — `AmbienceVoices.ambienceOff`. */

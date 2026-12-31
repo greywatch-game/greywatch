@@ -37,6 +37,8 @@ import type { ParticleDraw } from "../render/ParticleDraw";
 import type { ParticleField } from "../render/ParticleField";
 import { type MadeTexture, newCanvas, SAMPLING, type TextureMaker } from "../render/TextureMaker";
 import type { ParticleSpec } from "../world/environment";
+import type { WorldBox } from "../world/mapTypes";
+import { shelterMap } from "./shelterMap";
 
 /**
  * How long a mote lives. Named because the buffer is sized against the upper
@@ -76,6 +78,8 @@ export class Atmosphere {
    * field test and no spec lookup at all.
    */
   private follow: number | null = null;
+  /** Whether it follows the eye up and down as well (`ParticleSpec.falling`). */
+  private falling = false;
   private texture: MadeTexture;
 
   constructor(
@@ -154,7 +158,13 @@ export class Atmosphere {
    * Rebuilds the mote field for a room; `undefined` (or a count of zero)
    * disables it.
    */
-  apply(spec: ParticleSpec | undefined, width: number, depth: number): void {
+  apply(
+    spec: ParticleSpec | undefined,
+    width: number,
+    depth: number,
+    /** The map's boxes, whose roofs a `falling` field is kept out from under. */
+    boxes: readonly WorldBox[] = [],
+  ): void {
     if (!spec || spec.count <= 0) {
       this.system?.stop();
       return;
@@ -166,6 +176,9 @@ export class Atmosphere {
     // `emitRate * MAX_LIFE`, which is every slot a life can still be running in.
     const emitRate = spec.count / 3;
     const ps = this.fit(emitRate);
+    // Setting one empties the field, so a field that had none and wants none keeps its motes.
+    if (this.falling || spec.falling) this.draw.setShelter(ps, spec.falling ? shelterMap(boxes, width) : null);
+    this.falling = spec.falling === true;
 
     // The emit box, and which of the two shapes it is.
     //
@@ -185,8 +198,15 @@ export class Atmosphere {
     this.follow = span > 0 ? span / 2 : null;
     const hx = this.follow ?? width / 2 - 1;
     const hz = this.follow ?? depth / 2 - 1;
-    ps.minEmitBox.set(-hx, 0.2, -hz);
-    ps.maxEmitBox.set(hx, 11, hz);
+    const eddy = this.falling && this.follow !== null ? spec.flurry : undefined;
+    ps.flurry[0] = eddy?.swing ?? 0;
+    ps.flurry[1] = eddy ? (2 * Math.PI) / eddy.wave : 0;
+    ps.flurry[2] = eddy?.rate ?? 0;
+    ps.flurry[3] = eddy?.flutter ?? 0;
+    // What falls is born over the eye for the most part, and lives to pass it.
+    ps.minEmitBox.set(-hx, this.falling ? -3 : 0.2, -hz);
+    ps.maxEmitBox.set(hx, this.falling ? 13 : 11, hz);
+    if (!this.falling) ps.emitter.y = 0;
     // A field that is NOT following goes back to the origin, or a map with no
     // volume inherits wherever the last map's eye left the emitter — the
     // system is reused across installs and only rebuilt when the buffer size
@@ -247,13 +267,14 @@ export class Atmosphere {
    * would otherwise be offered whatever air the last live frame stood in —
    * which on a map big enough to need this is a hole where the dust is.
    *
-   * Only X and Z. The height band is the ground's, not the eye's — see
-   * `apply`.
+   * X and Z; the height band is the ground's and not the eye's, but for a
+   * field that is `falling` — see `apply`.
    */
   update(eye: Vector3Like): void {
     if (this.follow === null || !this.system) return;
     const at = this.system.emitter;
     at.x = eye.x;
+    if (this.falling) at.y = eye.y;
     at.z = eye.z;
   }
 

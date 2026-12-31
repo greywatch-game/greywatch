@@ -82,6 +82,8 @@ export interface ParticleCamera {
 }
 
 const NO_DEFINES: readonly string[] = [];
+/** A shelter of no cells: `shelterMap`'s four figures, and one cell nothing reads. */
+const NO_SHELTER = new Float32Array([0, 0, 0, 1, 0]);
 
 /** A field's buffers from its first update until a reset: two of them, and the groups over them. */
 interface Buffers {
@@ -101,6 +103,11 @@ type DrawValues = {
   readonly invView: Float32Array;
   readonly colorDead: Float32Array;
   readonly eyePosition: Float32Array;
+  /** The field's `flurry`, its rate already multiplied by the field's clock. */
+  readonly flurry: Float32Array;
+  /** The emit box in the world: its middle, and half its sides. */
+  readonly boxMiddle: Float32Array;
+  readonly boxHalf: Float32Array;
 };
 
 /** A field's GPU half. */
@@ -118,6 +125,8 @@ interface Slot {
   /** The draw's texture handles, the field's own record so a frame's refresh allocates nothing. */
   readonly handles: { diffuseSampler: OwnTexture };
   buffers: Buffers | null;
+  /** The roofs no mote is drawn under (`shelterMap`), or one of no cells. */
+  shelter: GPUBuffer;
   /** This frame's draw: instances, 0 for none. */
   drawCount: number;
 }
@@ -227,6 +236,9 @@ export class ParticleDraw {
       invView: this.camera.invView,
       colorDead: new Float32Array(4),
       eyePosition: this.camera.eye,
+      flurry: new Float32Array(4),
+      boxMiddle: new Float32Array(3),
+      boxHalf: new Float32Array(3),
     };
     const slot: Slot = {
       field,
@@ -244,6 +256,7 @@ export class ParticleDraw {
       values,
       handles: { diffuseSampler: texture },
       buffers: null,
+      shelter: this.shelterBuffer(name, NO_SHELTER),
       drawCount: 0,
     };
     this.fields.push(field);
@@ -261,8 +274,32 @@ export class ParticleDraw {
     slot.random[1].destroy();
     slot.params.destroy();
     slot.block.destroy();
+    slot.shelter.destroy();
     this.fields.splice(i, 1);
     this.slots.splice(i, 1);
+  }
+
+  /**
+   * The roofs a field's motes are not drawn under, or null for none. It empties the field, whose
+   * groups are over the old one. Outside the render only.
+   */
+  setShelter(field: ParticleField, map: Float32Array<ArrayBuffer> | null): void {
+    const slot = this.slotOf(field);
+    this.reset(field);
+    slot.shelter.destroy();
+    slot.shelter = this.shelterBuffer(field.name, map ?? NO_SHELTER);
+  }
+
+  private shelterBuffer(name: string, map: Float32Array<ArrayBuffer>): GPUBuffer {
+    const b = this.device.createBuffer({
+      label: `particles: ${name} shelter`,
+      size: map.byteLength,
+      usage: GPUBufferUsage.STORAGE,
+      mappedAtCreation: true,
+    });
+    new Float32Array(b.getMappedRange()).set(map);
+    b.unmap();
+    return b;
   }
 
   /**
@@ -364,6 +401,7 @@ export class ParticleDraw {
       dead[1] = c[1];
       dead[2] = c[2];
       dead[3] = c[3];
+      putFlurry(slot.values, field);
       slot.block.write(slot.values);
       const b = slot.buffers!;
       b.draw[field.targetIndex].refresh(slot.handles as TextureHandles);
@@ -420,6 +458,7 @@ export class ParticleDraw {
         [PARTICLE_INTERNALS.var]: this.internals.buffer,
         particleData: source,
         spriteData: this.sprite,
+        shelter: slot.shelter,
       });
     slot.buffers = { data: [d0, d1], update: [null, null], draw: [group(d1, "0"), group(d0, "1")] };
     field.initialized = true;
@@ -526,4 +565,24 @@ function putEmitter(f: Float32Array, wm: number, field: ParticleField): void {
   f[wm + 12] = field.emitter.x;
   f[wm + 13] = field.emitter.y;
   f[wm + 14] = field.emitter.z;
+}
+
+/** What a flurry is drawn by: its figures, its phase now, and the box it is wrapped into. */
+function putFlurry(out: DrawValues, field: ParticleField): void {
+  const f = out.flurry;
+  const mid = out.boxMiddle;
+  const half = out.boxHalf;
+  const lo = field.minEmitBox;
+  const hi = field.maxEmitBox;
+  const at = field.emitter;
+  f[0] = field.flurry[0];
+  f[1] = field.flurry[1];
+  f[2] = field.flurry[2] * field.actualFrame;
+  f[3] = field.flurry[3];
+  mid[0] = at.x + (lo.x + hi.x) / 2;
+  mid[1] = at.y + (lo.y + hi.y) / 2;
+  mid[2] = at.z + (lo.z + hi.z) / 2;
+  half[0] = (hi.x - lo.x) / 2;
+  half[1] = (hi.y - lo.y) / 2;
+  half[2] = (hi.z - lo.z) / 2;
 }

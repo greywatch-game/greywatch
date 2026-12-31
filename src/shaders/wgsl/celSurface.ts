@@ -23,6 +23,7 @@
  */
 import { CONFIG } from "../../config";
 import { BOARD_STRIDE, PAINT_PLANKED, PAINT_WRAPPED } from "../../world/paintLayout";
+import { SNOW_OPEN, SNOW_SHUT } from "../../world/snowMark";
 import { LOOSE_TILES, PAINT_METRES } from "../../world/paintTiles";
 import { BACKING_STEP, SURFACE_KINDS, type PaintedKind } from "../../world/surfaceKinds";
 
@@ -114,7 +115,9 @@ const WEAR_UNSEEN: f32 = 1.0 / 1024.0;
 // CEL_SMOOTH is the one exception, and it is for CLOTH: a sheet that bends is
 // drawn from a fine grid, and a facet per triangle of it is a lattice of
 // flickering diamonds rather than a fold. There the interpolated normal is the
-// shape, and the bands still cut it hard — they just follow the folds.
+// shape, and the bands still cut it hard — they just follow the folds. A floor
+// under snow takes it too, off normals that stop at a crease (\`terrainPatches\`):
+// wind leaves no facets in a drift.
 //
 // CEL_LEAF is the other, and it is for a crown: a patch of leaf is lit as the
 // part of its CLUMP it lies on, by the one normal its builder gave it, so a
@@ -693,6 +696,35 @@ fn celSurface() -> vec4f {
   #endif
   #endif
 
+  // What lies ON the surface, asked here because every light term below falls on it: snow fills a
+  // slate's courses and ice has no grain, so under either the light is the true facet's. A road
+  // and a floor are textured ground, which wears its own snow; a hull's blue channel is its dirt.
+  var snowLies = 0.0;
+  var iceBare = 0.0;
+  #ifdef CEL_GROUND_TEX
+  if (uniforms.iceParams.x > 0.0) {
+    let at = fragmentInputs.vPosW;
+    // Its edge is broken by where the drift is thin, and only there: level ice is at its own
+    // height to the centimetre, and a wander that reached it would speckle all of it.
+    let ragged = valueNoise(vec3f(at.xz * 1.3, 41.0)) * 0.7 + valueNoise(vec3f(at.xz * 5.0, 43.0)) * 0.3;
+    let edge = uniforms.iceParams.y + 0.12 * ragged;
+    iceBare = 1.0 - smoothstep(edge, edge + uniforms.iceParams.z, at.y);
+    n = normalize(mix(n, nFacet, iceBare));
+  }
+  #else
+  #ifndef CEL_HULL
+  if (uniforms.snowParams.x > 0.0 && fragmentInputs.vBaked.y > 0.5 && nFacet.y > uniforms.snowParams.y) {
+    let open = clamp((${SNOW_SHUT.toFixed(1)} - fragmentInputs.vBaked.z) / ${(SNOW_SHUT - SNOW_OPEN).toFixed(1)}, 0.0, 1.0);
+    let cover = open * uniforms.snowParams.x
+      * smoothstep(uniforms.snowParams.y, uniforms.snowParams.y + uniforms.snowParams.z, nFacet.y);
+    let p = fragmentInputs.vPosW;
+    let lies = valueNoise(p * 1.3) * 0.6 + valueNoise(p * 5.0) * 0.4 - 0.5;
+    snowLies = smoothstep(0.45, 0.55, cover + lies * uniforms.snowParams.w);
+    n = normalize(mix(n, nFacet, snowLies));
+  }
+  #endif
+  #endif
+
   // Baked ambient occlusion, and it multiplies the two AMBIENT terms only.
   //
   // Not the key light: the shadow map already owns what the moon can reach, and
@@ -961,6 +993,28 @@ fn celSurface() -> vec4f {
   }
   #endif
   #endif
+
+  // --- SNOW and ICE, over whatever the surface is made of (their cover is found above, before
+  // the light): settled snow has a slow swell of tone and nothing else, and ice is dark and
+  // deep where it is clear, with the pale lines it broke and froze again along.
+  if (snowLies > 0.0) {
+    base = mix(base, uniforms.snowColor * (0.94 + 0.12 * valueNoise(fragmentInputs.vPosW * 0.9)), snowLies);
+  }
+  if (iceBare > 0.0) {
+    let p = fragmentInputs.vPosW.xz;
+    let bend = vec2f(valueNoise(vec3f(p * 0.09, 3.0)), valueNoise(vec3f(p * 0.09, 9.0))) * 9.0;
+    let clear = valueNoise(vec3f(p * 0.045, 31.0)) * 0.65 + valueNoise(vec3f(p * 0.3, 37.0)) * 0.35;
+    var ice = uniforms.iceColor * mix(0.7, 1.5, smoothstep(0.3, 0.7, clear));
+    // Two sets of cracks, the long ones wide and the ones between them fine. A crack is where a
+    // slow noise crosses its middle, so its width in metres is its slope's, measured on screen.
+    let long = valueNoise(vec3f((p + bend) * 0.055, 5.0)) - 0.5;
+    let fine = valueNoise(vec3f((p - bend) * 0.17, 13.0)) - 0.5;
+    let line = max(
+      1.0 - smoothstep(0.0, 0.007 + fwidth(long), abs(long)),
+      0.5 * (1.0 - smoothstep(0.0, 0.008 + fwidth(fine), abs(fine))));
+    ice = mix(ice, uniforms.snowColor * 0.8, line * 0.7);
+    base = mix(base, ice, iceBare);
+  }
 
   // --- WEAR: the ground's dirt climbing the first metre of every wall ---
   //
@@ -1268,6 +1322,15 @@ fn celSurface() -> vec4f {
     let peak = max(max(shown.r, shown.g), max(shown.b, 0.001));
     let held = min(peak, 0.75) + 0.25 * max(peak - 0.75, 0.0) / (1.0 + max(peak - 0.75, 0.0));
     col = mix(col + room, shown * held / peak, step(0.001, uniforms.specMetal));
+  }
+
+  // Bare ice hands the sky back, by how low it is looked along: smooth, as the glazing's is,
+  // because a band's edge on a level sheet would slide with the eye.
+  if (iceBare > 0.0) {
+    let up = reflect(-viewDir, nFacet);
+    let above = mix(hazeToward(up), uniforms.skyZenithColor, smoothstep(0.0, 0.55, up.y));
+    let graze = 0.04 + 0.96 * pow(1.0 - max(dot(viewDir, nFacet), 0.0), 4.0);
+    col = mix(col, above, graze * uniforms.iceParams.x * iceBare);
   }
 
   // Toon specular: Blinn half-vector against the key light, quantized into

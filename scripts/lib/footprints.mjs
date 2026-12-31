@@ -172,6 +172,28 @@ export const FOOT = {
 
   // --- the desert kit (Sarab) -------------------------------------------------
   // The plinth stands 0.25 m proud of every wall, and the door's beam 0.35.
+  oreMill: () => [-18.4, 18.4, -44.2, 44.2],
+  // The porch and its steps stand off the front (-Z), at either end of it.
+  minerHouse: (p) => [-(p.width ?? 7) / 2 - 0.85, (p.width ?? 7) / 2 + 0.85, -(p.depth ?? 6) / 2 - 2.5, (p.depth ?? 6) / 2 + 0.85],
+  // Its gable is its front (-Z); the side door's step is on -X.
+  barrack: () => [-5.6, 5.6, -9.6, 9.6],
+  mineChurch: () => [-8.8, 8.8, -9.3, 8.8],
+  churchBell: () => [-3, 3, -3, 3],
+  // The gangway (+X), the snow bank (-X), and the bow out over the ice (-Z).
+  icebreaker: () => [-17.5, 10.6, -41.6, 38.2],
+  // With its flights, its station out at -X and its stays at +Z.
+  mineHead: () => [-31.4, 7.1, -12.4, 13.2],
+  windingHouse: () => [-9.5, 9.5, -8, 8],
+  snowcat: () => [-1.1, 1.1, -3.7, 3.7],
+  sledge: () => [-0.8, 0.8, -2.9, 1.7],
+  iceRidge: (p) => [-(p?.length ?? 7) / 2, (p?.length ?? 7) / 2, -1.6, 1.6],
+  // The flights go down to the ice at -Z; the crane's jib is over every head.
+  wharf: () => [-22.2, 22.2, -20.6, 10.5],
+  // The canopies over its doors are out of reach; the leaves are not.
+  quayShed: () => [-5.4, 5.4, -14.4, 14.4],
+  fuelTanks: () => [-8, 8, -4.6, 4.6],
+  terraceWall: (p) => [-(p.length ?? 12) / 2, (p.length ?? 12) / 2, -0.36, 5],
+
   adobeHouse: (p) => [-(p.width ?? 10) / 2 - 0.25, (p.width ?? 10) / 2 + 0.25, -(p.depth ?? 9) / 2 - 0.35, (p.depth ?? 9) / 2 + 0.25],
   windTower: (p) => [-(p.width ?? 13) / 2 - 0.25, (p.width ?? 13) / 2 + 0.25, -(p.depth ?? 14) / 2 - 0.35, (p.depth ?? 14) / 2 + 0.25],
   granary: (p) => [-(p.width ?? 8) / 2, (p.width ?? 8) / 2, -(p.depth ?? 7) / 2, (p.depth ?? 7) / 2],
@@ -246,6 +268,9 @@ export const DOOR_FACES = {
   caravanserai: ["-z"],
   mosque: ["-z", "-x", "+x"],
   qubba: ["-z"],
+  minerHouse: ["-z"],
+  mineChurch: ["-z", "-x", "+x"],
+  windingHouse: ["-z", "+x", "+z"],
 };
 
 /** Kinds with a front door: the ones a door check holds to somewhere a body can walk. */
@@ -254,5 +279,5 @@ export const DOORS = new Set(Object.keys(DOOR_FACES));
 /** Kinds whose street FRONT is local +Z rather than -Z: the city kit's shopfront, lobby and loading bays. */
 export const FRONT_PLUS_Z = new Set(Object.keys(DOOR_FACES).filter((k) => DOOR_FACES[k][0] === "+z"));
 
-/** Kinds with no door to check whose front only has to be CLEAR: a shed's door, a kiln's stoke hole. */
-export const FRONTS = new Set(["shed", "kiln"]);
+/** Kinds with no door to check whose front only has to be CLEAR: a shed's door, a kiln's stoke hole, a barrack's gable (the door it has on the street is in its side). */
+export const FRONTS = new Set(["shed", "kiln", "barrack"]);

@@ -231,6 +231,7 @@ const PLAIN_VARIANT: readonly string[] = [];
 const PALETTE_VARIANT: readonly string[] = ["CEL_PALETTE", "CEL_PAINT"];
 const GROUND_VARIANT: readonly string[] = ["CEL_GROUND_TEX"];
 const GROUND_BUMP_VARIANT: readonly string[] = ["CEL_GROUND_TEX", "CEL_BUMP"];
+const GROUND_SOFT_VARIANT: readonly string[] = [...GROUND_BUMP_VARIANT, "CEL_SMOOTH"];
 // A carriageway's rim: with soil trodden over it, and one that also crumbles. Two,
 // because a shader holding a discard writes its depth late whether it takes it or not.
 const ROAD_VARIANT: readonly string[] = ["CEL_GROUND_TEX", "CEL_BUMP", "CEL_ROAD_EDGE"];
@@ -545,6 +546,8 @@ export class CelMaterialFactory {
   // lands.
   private wearColor = new Color3(0.1, 0.1, 0.1);
   private wearAmount = 0;
+  /** The map's snow and its ice (`EnvironmentSpec.snow`); an amount of 0 is a map with neither. */
+  private snow: SnowLook = NO_SNOW;
   /** The map's `floorColor`: what is trodden over its roads (`CEL_ROAD_EDGE`). */
   private soilColor = new Color3(0.2, 0.2, 0.2);
   private mistParams = new Vector2(2.2, 0.45);
@@ -1198,7 +1201,8 @@ export class CelMaterialFactory {
   /**
    * `get` shaded off the interpolated NORMAL (`CEL_SMOOTH`) rather than the
    * triangle's facet, for a round thing drawn from a fine grid: the player's own
-   * hands and sleeves, on the soldier figure's terms (`FIGURE_CEL_DEFINES`).
+   * hands and sleeves, on the soldier figure's terms (`FIGURE_CEL_DEFINES`), and
+   * the mountains round a map whose floor is drift (`isSoft`).
    */
   getSmooth(hex: string): MaterialKey {
     const cacheKey = `\0smooth-${hex}`;
@@ -1329,17 +1333,19 @@ export class CelMaterialFactory {
       depthUnits?: number;
       /** A carriageway's: how it ends (`CONFIG.graphics.roadRim`). Its mesh carries its rim in `uv.x`. */
       rim?: { readonly eat: number; readonly blocks: number; readonly dust: number };
+      /** Shaded off its normals and not its facets: a floor whose mesh carries the drift's (`terrainPatches`). Needs `bump`. */
+      soft?: boolean;
     } = {},
   ): MaterialKey {
     const { spec, bump } = opts;
     const depthUnits = opts.depthUnits ?? 0;
     const cacheKey =
-      `\0ground-${key}${spec ? "-spec" : ""}${bump ? "-bump" : ""}` +
+      `\0ground-${key}${spec ? "-spec" : ""}${bump ? "-bump" : ""}${opts.soft ? "-soft" : ""}` +
       (depthUnits === 0 ? "" : `-proud${depthUnits}`);
     let mat = this.cache.get(cacheKey);
     if (!mat) {
       if (opts.rim && !bump) throw new Error(`getGroundTextured: "${key}" is a road with no height map`);
-      const variant = opts.rim ? (opts.rim.eat > 0 ? ROAD_CUT_VARIANT : ROAD_VARIANT) : bump ? GROUND_BUMP_VARIANT : GROUND_VARIANT;
+      const variant = opts.rim ? (opts.rim.eat > 0 ? ROAD_CUT_VARIANT : ROAD_VARIANT) : bump ? (opts.soft ? GROUND_SOFT_VARIANT : GROUND_BUMP_VARIANT) : GROUND_VARIANT;
       mat = new MaterialKey(`cel-ground-${key}`, "cel", { zOffsetUnits: depthUnits });
       this.bear(mat, variant, depthUnits);
       this.ownTexture(mat, "baseColorTex", tex);
@@ -1550,6 +1556,8 @@ export class CelMaterialFactory {
     wearColor: Color3;
     wearAmount: number;
     soilColor: Color3;
+    /** Absent: no snow and no ice. */
+    snow?: SnowLook;
   }): void {
     this.lightDir.copyFrom(env.lightDir).normalize();
     this.lightColor.copyFrom(env.lightColor);
@@ -1585,6 +1593,7 @@ export class CelMaterialFactory {
     this.wearColor = env.wearColor;
     this.wearAmount = env.wearAmount;
     this.soilColor = env.soilColor;
+    this.snow = env.snow ?? NO_SNOW;
   }
 
   /**
@@ -1689,6 +1698,13 @@ export class CelMaterialFactory {
     // straight line; see the fragment's WEAR block.
     this.wearColor.toArray(out.wearColor);
     this.soilColor.toArray(out.soilColor);
+    this.snow.color.toArray(out.snowColor);
+    out.snowParams[0] = this.snow.amount;
+    out.snowParams.set(look.snowLies, 1);
+    this.snow.iceColor.toArray(out.iceColor);
+    out.iceParams[0] = this.snow.iceBelow === null ? 0 : CONFIG.snow.ice.mirror;
+    out.iceParams[1] = this.snow.iceBelow ?? -1e6;
+    out.iceParams[2] = CONFIG.snow.ice.edge;
     out.wearParams[0] = this.wearAmount;
     out.wearParams[1] = look.wearVertical;
     out.wearParams[2] = look.wearFalloff;
@@ -2094,6 +2110,16 @@ const fogState = { color: new Color3(0.05, 0.06, 0.08), start: 24, end: 78 };
 const WORLD_CEL_NAME = "cel-world";
 
 
+/** A map's snow as the frame is filled with it. `iceBelow` null is a map with no ice. */
+interface SnowLook {
+  color: Color3;
+  amount: number;
+  iceColor: Color3;
+  iceBelow: number | null;
+}
+
+const NO_SNOW: SnowLook = { color: new Color3(1, 1, 1), amount: 0, iceColor: new Color3(0, 0, 0), iceBelow: null };
+
 const windBearing = new Vector2(
   CONFIG.wind.dir[0],
   CONFIG.wind.dir[1],
@@ -2135,6 +2161,7 @@ const surfaceLook = (() => {
     wearFalloff: w.falloff,
     wearEdgeBreak: w.edgeBreak,
     wearGrain: [1 / Math.max(0.001, w.metersPerCell), w.streak, w.contrast],
+    snowLies: [CONFIG.snow.level, CONFIG.snow.fill, CONFIG.snow.ragged],
   } as const;
 })();
 

@@ -231,6 +231,7 @@ npm run harrowmead   # `--probe`, `--refusals` every plot refused and why (a
 npm run hollowmere   #   road, the water, a slope, a door onto nothing)
 npm run greyfen      # `--at x0,z0,x1,z1` / `--point x,z` the floor, `--stands`
 npm run coldharbour  # `--probe`, `--refusals`
+npm run skarnvik     # `--probe`, `--refusals`
 ```
 
 No test suite but `corecheck`, no linter. `npm run typecheck` is the automated
@@ -642,7 +643,9 @@ bake (`world/vertexShading.ts`) runs **after every merge, before the upload**.
 **A map's GRIME is the MAP's and its ramp is not** (`EnvironmentSpec.wear`
 against `CONFIG.wear`); absent is CLEAN. **It is only on the OUTSIDE, and the
 BAKE decides that** (`wear.shelterProbe`), so **a structure that overhangs
-further than a jettied townhouse owes that step a look**.
+further than a jettied townhouse owes that step a look**. **SNOW is the MAP's too**
+(`EnvironmentSpec.snow`): on what looks up with no roof over it, which is the blue
+channel's word on a LEVEL face of such a map (`world/snowMark.ts`), and on no road.
 
 **There is ONE wind and everything that leans in it leans the same way**
 (`CONFIG.wind`). **Anything a collider stands in for may never sway.** **A sway
@@ -673,7 +676,7 @@ bake), so **a shader that hardcodes either value breaks a pass silently** — th
 EMISSIVE palette's **1** and the sky's are deliberate: do not "fix" them, nor the smoke's
 that fades into a painted sky (`wgsl/blast.ts`).
 **THE SKY IS DRAWN IN CODE, WHOLE, EVERY FRAME, AND IS IN NO BAKE AND NO MASK**
-(`systems/Sky.ts`, `render/StormSkyDraw.ts`): a STORM, a MOONLIT night, an ERUPTION or a
+(`systems/Sky.ts`, `render/StormSkyDraw.ts`): a STORM, a MOONLIT night (with the northern lights, where a map asks), an ERUPTION or a
 FAIR sky (`SkySpec`), one triangle at the far plane behind every opaque surface and ahead
 of everything blended. **Nothing on the floor writing NO depth is OPAQUE**. Its BEAMS are two
 sets: far ones on the sky alone, and near ones that stand on the map, the only ones drawn over
@@ -1216,12 +1219,12 @@ and where each view draws it), the pool's three tiers, the joint-pose leak
 that freezes a respawned bot, the fog-wall gate shared with the LOD, the shard
 pool, and the death cam's camera hand-off.
 
-### Vehicles: three kinds, one hull, and the exceptions it is
+### Vehicles: four kinds, one hull, and the exceptions it is
 
 **A vehicle is a `Combatant` you get INSIDE, and TWO people fit.**
 `MapLayout.vehicles` is one hardstanding per vehicle — absent on three of the
 seven maps — and `Game.driving` plus `Game.drivingSeat` are the two facts the
-feature turns on. **There are THREE KINDS and no code that knows it**: a fourth
+feature turns on. **There are FOUR KINDS and no code that knows it**: a fifth
 is a block of numbers, a frame file, a model file and a row in each of TWO
 `Record<VehicleKind, …>` tables — `VEHICLE_KINDS` (what the authority builds a
 hull from) and `vehicleModels.ts` (what a client draws it with) — and **no `if`

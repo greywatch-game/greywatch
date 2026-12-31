@@ -41,14 +41,11 @@ export interface TerrainPatch {
 }
 
 /**
- * How finely `terrainSlab` steps a footprint it cannot align to the grid, as a
- * fraction of a terrain cell. An off-axis slab cuts across the floor's own
- * triangles however it is sampled, so the only lever is quad size: the
- * residual falls with the square of the step, and a quarter cell puts it under
- * the centimetre a road is lifted by. Nothing on Hollowmere takes this path —
- * `hygiene` already flags placements off the quarter turns.
+ * How finely a surface laid off the grid is stepped over ground that is not
+ * level, as a fraction of a terrain cell. `Drape` is what puts it on the floor,
+ * at any step: this is how often its rim and its baked shading are sampled.
  */
-const SLAB_OFF_AXIS_STEP = 0.25;
+const SLAB_OFF_AXIS_STEP = 0.5;
 
 /** A flat rectangular footprint about to be bent onto the ground under it. */
 export interface SlabSpec {
@@ -239,12 +236,11 @@ export class TerrainField {
    * the field; anything laid ON the floor wants this.
    *
    * `ceil` returns the higher of the cell's two triangle planes instead of the
-   * one actually under (x, z). That is the upper envelope of the pair, so it
-   * is convex within the cell, so a triangle drawn between three samples of it
-   * lies above it everywhere in between — which is exactly the guarantee a
-   * slab laid on the floor needs at the samples it cannot place on a grid
-   * vertex. It costs a few millimetres of float on a twisted cell and buys
-   * "never below the ground" outright.
+   * one actually under (x, z): never below the ground, and convex within the
+   * cell. **It can stand off the floor by the cell's whole twist** — millimetres
+   * on open ground, most of a metre beside a terrace wall — so it is for a point
+   * that must only not be under the floor. Anything LAID on the floor is cut to
+   * it instead (`Drape`).
    */
   surfaceAt(x: number, z: number, ceil = false): number {
     const f = this.field;
@@ -322,6 +318,11 @@ export function terrainPatches(
    * `BABYLON_EXIT.md` X5.3c).
    */
   blockSize: number,
+  /**
+   * The ground is DRIFTED: each corner carries the normal of the ground round it rather than of
+   * its own triangles, for a floor shaded off them (`isSoft`). The shape is the same to the bit.
+   */
+  soft = false,
 ): TerrainPatch[] {
   const f = terrain.field;
   const half = size / 2;
@@ -345,7 +346,9 @@ export function terrainPatches(
       const acc = new Accum();
 
       const level = uniformHeight(f, i0, j0, i1, j1);
-      if (level !== null) {
+      if (soft && !(level !== null && levelRound(terrain, i0, j0, i1, j1, level))) {
+        acc.drifted(terrain, i0, j0, i1, j1);
+      } else if (level !== null) {
         const a = terrain.vertexAt(i0, j0);
         const b = terrain.vertexAt(i1, j1);
         acc.flatQuad(a.x, a.z, b.x, b.z, level);
@@ -387,7 +390,8 @@ export function terrainPatches(
         // The play square's own blocks are the loop above's.
         if (i0 >= 0 && i1 <= f.size && j0 >= 0 && j1 <= f.size) continue;
         const acc = new Accum();
-        acc.field(terrain, i0, j0, i1, j1);
+        if (soft) acc.drifted(terrain, i0, j0, i1, j1);
+        else acc.field(terrain, i0, j0, i1, j1);
         out.push({ key: `b${i0},${j0}`, data: acc.finish() });
       }
     }
@@ -418,6 +422,23 @@ function latticeBands(
   return out;
 }
 
+/** Whether the ground a cell past a level block is level with it, or its edge leans with what is beyond. */
+function levelRound(terrain: TerrainField, i0: number, j0: number, i1: number, j1: number, level: number): boolean {
+  for (let j = j0 - 1; j <= j1 + 1; j++) {
+    for (let i = i0 - 1; i <= i1 + 1; i++) {
+      const at = terrain.vertexAt(i, j);
+      if (terrain.heightAt(at.x, at.z) !== level) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * The cosines between which one triangle of drifted ground stops sharing its light with the next:
+ * a bank blends into its foot, and the ground at a retaining wall's head takes nothing from the drop.
+ */
+const DRIFT_CREASE = [Math.cos((50 * Math.PI) / 180), Math.cos((28 * Math.PI) / 180)] as const;
+
 /** The block's common height, or null when it is not level. */
 function uniformHeight(
   f: Heightfield,
@@ -447,22 +468,10 @@ function uniformHeight(
  * laid on it as boxes. Its `uv` is its rim (`ROAD_RIM`), each edge told apart from
  * other paving by `open`.
  *
- * Three things are what let this work at a centimetre of lift, and each of them
- * is a bug that was there before it:
- *
- * - It samples `surfaceAt`, the floor as drawn, not `heightAt`, the smooth
- *   field the floor is cut from. Follow the field and the slab sinks under the
- *   mesh on every twisted cell.
- * - Its cuts are the terrain's own grid lines and, between them, only the rim's
- *   one line in from each edge, so on a quarter turn a slab quad lies within a
- *   terrain quad. The `ceil` sampling covers the samples that cannot land on a
- *   grid line — the footprint's own edges and that one.
- * - An odd quarter turn maps the local diagonal onto the world anti-diagonal,
- *   so the quads are cut the other way round there.
- *
- * Off the quarter turns none of that alignment exists and the footprint is
- * simply stepped fine enough (SLAB_OFF_AXIS_STEP) that what is left is smaller
- * than the lift on any ground a falloff brush produces.
+ * What lets this work at a centimetre of lift is `Drape`, which cuts every quad
+ * along the floor's own triangles and samples `surfaceAt`, the floor as drawn.
+ * Follow `heightAt`, the smooth field, and the slab sinks under the mesh on
+ * every twisted cell.
  */
 export function terrainSlab(
   terrain: TerrainField,
@@ -497,9 +506,9 @@ export function terrainSlab(
     half,
   ));
 
-  // Local Y at every sample, row-major over (zs, xs), and how far in it is.
+  // How far in every sample is, row-major over (zs, xs).
   const nx = xs.length;
-  const ys: number[] = [];
+  let y0: number | null = null;
   const rim: number[] = [];
   const wxOf = (lx: number, lz: number): number => s.x + lx * cos + lz * sin;
   const wzOf = (lx: number, lz: number): number => s.z - lx * sin + lz * cos;
@@ -521,59 +530,33 @@ export function terrainSlab(
       if (south[i]) in_ = Math.min(in_, s.len / 2 + lz);
       if (north[i]) in_ = Math.min(in_, s.len / 2 - lz);
       rim.push(in_);
-      const wx = wxOf(lx, lz);
-      const wz = wzOf(lx, lz);
-      const y = terrain.surfaceAt(wx, wz, true) + s.top - s.originY;
-      if (ys.length > 0 && Math.abs(y - ys[0]) > 1e-6) level = false;
-      ys.push(y);
+      const y = terrain.surfaceAt(wxOf(lx, lz), wzOf(lx, lz));
+      if (y0 === null) y0 = y;
+      else if (Math.abs(y - y0) > 1e-6) level = false;
     }
   }
 
-  const acc = new Accum();
-  const top: number[] = [];
-  for (let k = 0; k < ys.length; k++) {
-    const i = k % nx;
-    const j = (k - i) / nx;
-    top.push(acc.vertex(xs[i], ys[k], zs[j], rim[k], 0));
-  }
-  // Which way to cut each quad. The floor splits its own cells from -X/-Z to
-  // +X/+Z in WORLD space, and an odd quarter turn maps the local diagonal onto
-  // the world anti-diagonal — so the road would split every cell the other way
-  // from the ground it is lying on and dive through it on each twist. Starting
-  // the quad one corner along flips the diagonal back; the corner order stays
-  // cyclic, so the winding is unaffected.
-  const flip = square && !straight;
-  for (let j = 0; j < zs.length - 1; j++) {
-    for (let i = 0; i < nx - 1; i++) {
-      const v = j * nx + i;
-      const [a, b, c, d] = [top[v], top[v + 1], top[v + nx + 1], top[v + nx]];
-      if (flip) acc.face(b, c, d, a);
-      else acc.face(a, b, c, d);
-    }
-  }
-
-  // Perimeter skirt, walked so that each side's outward face comes out front.
-  // Its vertices are its own rather than the top face's, so the crease stays
-  // sharp and the top keeps pointing straight up.
-  const th = s.thickness;
-  const w2 = s.w / 2;
-  const l2 = s.len / 2;
+  const drape = new Drape(terrain, s, s.top, s.thickness);
+  const at = (i: number, j: number): DrapePoint => [wxOf(xs[i], zs[j]), wzOf(xs[i], zs[j]), rim[j * nx + i]];
   const last = zs.length - 1;
   for (let j = 0; j < last; j++) {
-    const a = j * nx;
-    const b = (j + 1) * nx;
-    acc.skirt(-w2, ys[a], zs[j], -w2, ys[b], zs[j + 1], th);
-    acc.skirt(w2, ys[b + nx - 1], zs[j + 1], w2, ys[a + nx - 1], zs[j], th);
+    for (let i = 0; i < nx - 1; i++) {
+      drape.face([at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]);
+    }
+  }
+  // The skirt, each edge walked so that its outward face comes out front.
+  for (let j = 0; j < last; j++) {
+    drape.skirt(at(0, j), at(0, j + 1));
+    drape.skirt(at(nx - 1, j + 1), at(nx - 1, j));
   }
   for (let i = 0; i < nx - 1; i++) {
-    const e = last * nx;
-    acc.skirt(xs[i + 1], ys[i + 1], -l2, xs[i], ys[i], -l2, th);
-    acc.skirt(xs[i], ys[e + i], l2, xs[i + 1], ys[e + i + 1], l2, th);
+    drape.skirt(at(i + 1, 0), at(i, 0));
+    drape.skirt(at(i, last), at(i + 1, last));
   }
 
   // The skirt's normals point sideways by design, so the floor's face-up
   // assertion does not apply to this shape.
-  return { data: acc.finish(false), level };
+  return { data: drape.finish(), level };
 }
 
 /**
@@ -581,15 +564,8 @@ export function terrainSlab(
  * `-extent` to `+extent`.
  *
  * With an `axis` the footprint is on a quarter turn, so the cuts are the grid
- * lines themselves and nothing else: a slab quad then coincides with a terrain
- * quad, corner for corner and diagonal for diagonal, and the two surfaces
- * cannot cross. Splitting a cell finer would be strictly worse — the extra
- * vertices sit on the floor's *plane* only where the two triangulations agree,
- * and a mid-cell sample lands on the wrong side of the terrain's diagonal.
- *
- * Without an axis there is nothing to align to and the footprint is simply
- * stepped, which is approximate by construction; `hygiene` already nudges
- * placements onto quarter turns.
+ * lines themselves and `Drape` has only the diagonals left to make. Without one
+ * there is nothing to align to and the footprint is simply stepped.
  */
 function slabCuts(
   extent: number,
@@ -664,8 +640,7 @@ export interface DrapeSection {
 /**
  * How finely a surface laid over the box must be cut to follow the floor:
  * `SLAB_OFF_AXIS_STEP` of a cell, or not at all where the floor under it is
- * level. A path road is never aligned to the grid, so it takes the off-axis
- * half of `terrainSlab`'s argument and none of the aligned one.
+ * level.
  */
 function drapeStep(
   terrain: TerrainField,
@@ -679,23 +654,13 @@ function drapeStep(
   return f.cell * SLAB_OFF_AXIS_STEP;
 }
 
-/** World XZ into a structure's own frame — `rotateY` run backwards. */
-function toLocal(frame: DrapeFrame, wx: number, wz: number): [number, number] {
-  const c = Math.cos(frame.rotY);
-  const s = Math.sin(frame.rotY);
-  const dx = wx - frame.x;
-  const dz = wz - frame.z;
-  return [dx * c - dz * s, dx * s + dz * c];
-}
-
 /**
  * A carriageway laid along a run of cross-sections — a PATH road's strip — cut
  * to follow the ground under it, in the placement's LOCAL frame.
  *
  * `terrainSlab`'s job for a shape that bends in plan. The top face rides `top`
- * above the floor as drawn (`surfaceAt`'s upper envelope, for that function's
- * reason) and is cut finer than a quarter cell both ways wherever the ground
- * under the strip is not level; a skirt `thickness` deep hangs off both kerbs,
+ * above the floor as drawn (`Drape`), stepped by `drapeStep` wherever the
+ * ground under the strip is not level; a skirt `thickness` deep hangs off both kerbs,
  * and off each end that `caps` says is open ground rather than a junction. Its
  * `uv` is its rim, as `terrainSlab`'s is.
  */
@@ -790,54 +755,36 @@ export function terrainRibbon(
     return in_;
   };
 
-  const acc = new Accum();
+  const drape = new Drape(terrain, frame, top, thickness);
   // Column 0 is the LEFT kerb and column `across` the right.
-  const at = (row: DrapeSection, c: number): [number, number, number] => {
+  const at = (r: number, c: number): DrapePoint => {
+    const row = rows[r];
     const f = cols[c];
-    const wx = row.lx + (row.rx - row.lx) * f;
-    const wz = row.lz + (row.rz - row.lz) * f;
-    return [wx, wz, terrain.surfaceAt(wx, wz, true) + top - frame.originY];
+    return [row.lx + (row.rx - row.lx) * f, row.lz + (row.rz - row.lz) * f, rimAt(r, c)];
   };
-  const index: number[] = [];
-  rows.forEach((row, r) => {
-    for (let c = 0; c <= across; c++) {
-      const [wx, wz, y] = at(row, c);
-      const [lx, lz] = toLocal(frame, wx, wz);
-      index.push(acc.vertex(lx, y, lz, rimAt(r, c), 0));
-    }
-  });
-  const w = across + 1;
   for (let r = 0; r + 1 < rows.length; r++) {
     for (let c = 0; c < across; c++) {
-      const a = index[r * w + c];
-      const b = index[r * w + c + 1];
-      const cc = index[(r + 1) * w + c + 1];
-      const d = index[(r + 1) * w + c];
-      acc.upTri(a, b, cc);
-      acc.upTri(a, cc, d);
+      const [p, q] = [at(r, c), at(r + 1, c + 1)];
+      drape.face([p, at(r, c + 1), q]);
+      drape.face([p, q, at(r + 1, c)]);
     }
   }
 
   // Skirts, each walked with open ground on its LEFT — see `Accum.skirt`. Down
   // the left kerb forwards, back up the right one, across the start from right
   // to left and across the end from left to right.
-  const edge = (p: [number, number, number], q: [number, number, number]): void => {
-    const [ax, az] = toLocal(frame, p[0], p[1]);
-    const [bx, bz] = toLocal(frame, q[0], q[1]);
-    acc.skirt(ax, p[2], az, bx, q[2], bz, thickness);
-  };
   for (let r = 0; r + 1 < rows.length; r++) {
-    edge(at(rows[r], 0), at(rows[r + 1], 0));
-    edge(at(rows[r + 1], across), at(rows[r], across));
+    drape.skirt(at(r, 0), at(r + 1, 0));
+    drape.skirt(at(r + 1, across), at(r, across));
   }
   if (caps[0]) {
-    for (let c = across; c > 0; c--) edge(at(rows[0], c), at(rows[0], c - 1));
+    for (let c = across; c > 0; c--) drape.skirt(at(0, c), at(0, c - 1));
   }
   if (caps[1]) {
-    const last = rows[rows.length - 1];
-    for (let c = 0; c < across; c++) edge(at(last, c), at(last, c + 1));
+    const last = rows.length - 1;
+    for (let c = 0; c < across; c++) drape.skirt(at(last, c), at(last, c + 1));
   }
-  return acc.finish(false);
+  return drape.finish();
 }
 
 /**
@@ -847,7 +794,7 @@ export function terrainRibbon(
  * Over level ground it is the fan and nothing else. Otherwise the ring is cut
  * to `SLAB_OFF_AXIS_STEP` of a cell and the fan into as many rings out from the
  * centre, so no triangle is wider than the step either way. A skirt hangs from
- * each ring segment `kerb` marks as open ground, and its `uv` is its rim.
+ * each ring segment `kerb` marks, and its `uv` is its rim, off `open`.
  */
 export function terrainFan(
   terrain: TerrainField,
@@ -857,6 +804,8 @@ export function terrainFan(
   xs: readonly number[],
   zs: readonly number[],
   kerb: readonly boolean[],
+  /** Which segments have open ground past them (`RoadJoin.rim`). */
+  open: readonly boolean[],
   top: number,
   thickness: number,
 ): GeometryBuffer {
@@ -879,7 +828,7 @@ export function terrainFan(
     const run = Math.hypot(bx - ax, bz - az);
     // A mouth is cut at least twice: its corners are on open ground and its
     // middle is not, and one span between them would say it all was.
-    const m = Math.max(kerb[k] ? 1 : Math.min(4, Math.ceil(run / ROAD_RIM)), Number.isFinite(step) ? Math.ceil(run / step) : 1, 1);
+    const m = Math.max(open[k] ? 1 : Math.min(4, Math.ceil(run / ROAD_RIM)), Number.isFinite(step) ? Math.ceil(run / step) : 1, 1);
     for (let q = 0; q < m; q++) {
       px.push(ax + ((bx - ax) * q) / m);
       pz.push(az + ((bz - az) * q) / m);
@@ -895,7 +844,7 @@ export function terrainFan(
   const rimAt = (wx: number, wz: number): number => {
     let in_ = ROAD_RIM;
     for (let k = 0; k < n; k++) {
-      if (!kerb[k]) continue;
+      if (!open[k]) continue;
       const [ax, az] = [xs[k], zs[k]];
       const [ex, ez] = [xs[(k + 1) % n] - ax, zs[(k + 1) % n] - az];
       const f = Math.max(0, Math.min(1, ((wx - ax) * ex + (wz - az) * ez) / (ex * ex + ez * ez || 1)));
@@ -904,15 +853,12 @@ export function terrainFan(
     return in_;
   };
 
-  const acc = new Accum();
-  const put = (wx: number, wz: number): number => {
-    const [lx, lz] = toLocal(frame, wx, wz);
-    return acc.vertex(lx, terrain.surfaceAt(wx, wz, true) + top - frame.originY, lz, rimAt(wx, wz), 0);
-  };
+  const drape = new Drape(terrain, frame, top, thickness);
+  const put = (wx: number, wz: number): DrapePoint => [wx, wz, rimAt(wx, wz)];
   const centre = put(cx, cz);
-  // index[k][i - 1] is ring point k pulled in to the i'th ring.
-  const index: number[][] = px.map((x, k) => {
-    const col: number[] = [];
+  // spokes[k][i - 1] is ring point k pulled in to the i'th ring.
+  const spokes: DrapePoint[][] = px.map((x, k) => {
+    const col: DrapePoint[] = [];
     const rim = Math.max(0.2, 1 - ROAD_RIM / Math.max(1e-6, Math.hypot(x - cx, pz[k] - cz)));
     for (let i = 1; i <= rings; i++) {
       const f = i === rings ? 1 : (i / (rings - 1)) * rim;
@@ -922,39 +868,174 @@ export function terrainFan(
   });
   const count = px.length;
   for (let k = 0; k < count; k++) {
-    const a = index[k];
-    const b = index[(k + 1) % count];
-    acc.upTri(centre, a[0], b[0]);
+    const a = spokes[k];
+    const b = spokes[(k + 1) % count];
+    drape.face([centre, a[0], b[0]]);
     for (let i = 0; i + 1 < rings; i++) {
-      acc.upTri(a[i], a[i + 1], b[i + 1]);
-      acc.upTri(a[i], b[i + 1], b[i]);
+      drape.face([a[i], a[i + 1], b[i + 1]]);
+      drape.face([a[i], b[i + 1], b[i]]);
     }
   }
+  // Anticlockwise ring, so open ground is on the RIGHT going forwards: each
+  // panel is walked backwards to put its face outward.
   for (let k = 0; k < count; k++) {
-    if (!pk[k]) continue;
-    const k1 = (k + 1) % count;
-    // Anticlockwise ring, so open ground is on the RIGHT going forwards: walk
-    // each panel backwards to put its face outward.
-    const [ax, az] = toLocal(frame, px[k1], pz[k1]);
-    const [bx, bz] = toLocal(frame, px[k], pz[k]);
-    acc.skirt(
-      ax,
-      terrain.surfaceAt(px[k1], pz[k1], true) + top - frame.originY,
-      az,
-      bx,
-      terrain.surfaceAt(px[k], pz[k], true) + top - frame.originY,
-      bz,
-      thickness,
+    if (pk[k]) drape.skirt(spokes[(k + 1) % count][rings - 1], spokes[k][rings - 1]);
+  }
+  return drape.finish();
+}
+
+/** A point of a surface about to be laid: world XZ, and how far in from open ground it is. */
+type DrapePoint = readonly [x: number, z: number, rim: number];
+
+/** How near a line of the floor's a point is ON it, metres: no sliver is cut thinner. */
+const ON_LINE = 1e-4;
+
+/**
+ * Lays flat shapes on the floor AS DRAWN, in a structure's LOCAL frame.
+ *
+ * Every face and every skirt is CUT along the floor's own lines — the grid's
+ * and each cell's diagonal — so each piece lies within one of the floor's
+ * triangles and rides exactly `top` over it. Nothing coarser will do where the
+ * ground is steep: a chord over a bank's crest sinks under it, and an estimate
+ * safe from that stands off the ground by up to the cell's whole twist, which
+ * beside a six-metre terrace wall is a corner of road in mid-air.
+ */
+class Drape {
+  private readonly acc = new Accum();
+  /** The top's vertices by place, so the pieces of a face share theirs. */
+  private readonly seen = new Map<string, number>();
+  private readonly cell: number;
+  private readonly half: number;
+  private readonly cos: number;
+  private readonly sin: number;
+
+  constructor(
+    private readonly terrain: TerrainField,
+    private readonly frame: DrapeFrame,
+    private readonly top: number,
+    private readonly thickness: number,
+  ) {
+    const f = terrain.field;
+    this.cell = f?.cell ?? 0;
+    this.half = f ? (f.size * f.cell) / 2 : 0;
+    this.cos = Math.cos(frame.rotY);
+    this.sin = Math.sin(frame.rotY);
+  }
+
+  /** One convex face, its corners in order either way round. */
+  face(corners: readonly DrapePoint[]): void {
+    for (const piece of this.cut(corners)) {
+      const at = piece.map((p) => this.vertex(p));
+      for (let k = 2; k < at.length; k++) this.acc.upTri(at[0], at[k - 1], at[k]);
+    }
+  }
+
+  /** The skirt under one edge, walked as `Accum.skirt` asks. */
+  skirt(from: DrapePoint, to: DrapePoint): void {
+    const along = (p: DrapePoint): number => (p[0] - from[0]) * (to[0] - from[0]) + (p[1] - from[1]) * (to[1] - from[1]);
+    const stops = this.cut([from, to]).flat().sort((p, q) => along(p) - along(q));
+    for (let k = 1; k < stops.length; k++) {
+      const [p, q] = [stops[k - 1], stops[k]];
+      if (Math.hypot(q[0] - p[0], q[1] - p[1]) < ON_LINE) continue;
+      const [ax, az] = this.local(p);
+      const [bx, bz] = this.local(q);
+      this.acc.skirt(ax, this.height(p), az, bx, this.height(q), bz, this.thickness);
+    }
+  }
+
+  /** The skirt's normals point sideways by design, so the floor's face-up assertion does not apply. */
+  finish(): GeometryBuffer {
+    return this.acc.finish(false);
+  }
+
+  private height(p: DrapePoint): number {
+    return this.terrain.surfaceAt(p[0], p[1]) + this.top - this.frame.originY;
+  }
+
+  /** World XZ into the structure's own frame: `rotateY` run backwards. */
+  private local(p: DrapePoint): [number, number] {
+    const dx = p[0] - this.frame.x;
+    const dz = p[1] - this.frame.z;
+    return [dx * this.cos - dz * this.sin, dx * this.sin + dz * this.cos];
+  }
+
+  private vertex(p: DrapePoint): number {
+    const key = `${Math.round(p[0] / ON_LINE)},${Math.round(p[1] / ON_LINE)}`;
+    let v = this.seen.get(key);
+    if (v === undefined) {
+      const [x, z] = this.local(p);
+      v = this.acc.vertex(x, this.height(p), z, p[2], 0);
+      this.seen.set(key, v);
+    }
+    return v;
+  }
+
+  /** A convex shape, or a segment, in pieces that each lie in one of the floor's triangles. */
+  private cut(shape: readonly DrapePoint[]): (readonly DrapePoint[])[] {
+    let minX = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxZ = -Infinity;
+    for (const [x, z] of shape) {
+      minX = Math.min(minX, x);
+      minZ = Math.min(minZ, z);
+      maxX = Math.max(maxX, x);
+      maxZ = Math.max(maxZ, z);
+    }
+    if (this.terrain.levelOver(minX, minZ, maxX, maxZ)) return [shape];
+    const x = (p: DrapePoint): number => p[0] + this.half;
+    const z = (p: DrapePoint): number => p[1] + this.half;
+    // The diagonals are the lines x - z = k * cell, which run on from cell to cell.
+    return [x, z, (p: DrapePoint): number => x(p) - z(p)].reduce<(readonly DrapePoint[])[]>(
+      (pieces, across) => pieces.flatMap((piece) => this.slice(piece, across)),
+      [shape],
     );
   }
-  return acc.finish(false);
+
+  /** `shape` cut at every whole cell of `across`. */
+  private slice(shape: readonly DrapePoint[], across: (p: DrapePoint) => number): (readonly DrapePoint[])[] {
+    const out: (readonly DrapePoint[])[] = [];
+    const reach = Math.max(...shape.map(across));
+    let rest = shape;
+    let k = Math.floor((Math.min(...shape.map(across)) + ON_LINE) / this.cell) + 1;
+    for (; k * this.cell < reach - ON_LINE; k++) {
+      const line = k * this.cell;
+      const under: DrapePoint[] = [];
+      const over: DrapePoint[] = [];
+      rest.forEach((p, n) => {
+        const d = across(p) - line;
+        if (d < ON_LINE) under.push(p);
+        if (d > -ON_LINE) over.push(p);
+        const q = rest[(n + 1) % rest.length];
+        const e = across(q) - line;
+        // A segment's one edge is met going both ways round, and crossed once.
+        if ((d < -ON_LINE && e > ON_LINE) || (d > ON_LINE && e < -ON_LINE && rest.length > 2)) {
+          const f = d / (d - e);
+          const on: DrapePoint = [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f];
+          under.push(on);
+          over.push(on);
+        }
+      });
+      out.push(under);
+      rest = over;
+    }
+    out.push(rest);
+    return out;
+  }
 }
+
+/** The six triangles that meet at a lattice corner: the cell each is in, and which half of it. */
+const ROUND_A_CORNER: readonly (readonly [number, number, boolean])[] = [
+  [0, 0, false], [0, 0, true], [-1, 0, false], [-1, -1, false], [-1, -1, true], [0, -1, true],
+];
 
 /** Accumulates quads into one block's buffers. */
 class Accum {
   private readonly positions: number[] = [];
   private readonly uvs: number[] = [];
   private readonly indices: number[] = [];
+  /** Stated by `drifted` alone; every other shape's are its triangles'. */
+  private normals: number[] | null = null;
 
   /** One level quad spanning a whole region. */
   flatQuad(x0: number, z0: number, x1: number, z1: number, y: number): void {
@@ -1022,6 +1103,66 @@ class Accum {
       for (let i = 0; i < i1 - i0; i++) {
         const v = j * w + i;
         this.quad(v, v + 1, v + w + 1, v + w);
+      }
+    }
+  }
+
+  /**
+   * `field` with a normal of its own at every corner of every triangle: the mean of the triangles
+   * meeting there, less those past a crease from this one (`DRIFT_CREASE`). They are read off the
+   * lattice and not off this block, so two blocks agree along the edge between them; corners that
+   * come to the same normal are one vertex.
+   */
+  drifted(terrain: TerrainField, i0: number, j0: number, i1: number, j1: number): void {
+    const f = terrain.field;
+    const w = i1 - i0 + 3;
+    const high = new Float64Array(w * (j1 - j0 + 3));
+    for (let j = j0 - 1; j <= j1 + 1; j++) {
+      for (let i = i0 - 1; i <= i1 + 1; i++) {
+        const at = terrain.vertexAt(i, j);
+        const inside = f && i >= 0 && j >= 0 && i <= f.size && j <= f.size;
+        // Its own number where there is one, as `grid` takes it: interpolating at a vertex can round.
+        high[(j - j0 + 1) * w + i - i0 + 1] = inside ? f.heights[j * (f.size + 1) + i] : terrain.heightAt(at.x, at.z);
+      }
+    }
+    const h = (i: number, j: number): number => high[(j - j0 + 1) * w + i - i0 + 1];
+    const cell = terrain.vertexAt(1, 0).x - terrain.vertexAt(0, 0).x;
+    // A cell's two triangles, as `quad` cuts it: the slope of each, along X and along Z.
+    const slope = (i: number, j: number, upper: boolean): [number, number] =>
+      upper
+        ? [(h(i + 1, j + 1) - h(i, j + 1)) / cell, (h(i, j + 1) - h(i, j)) / cell]
+        : [(h(i + 1, j) - h(i, j)) / cell, (h(i + 1, j + 1) - h(i + 1, j)) / cell];
+    const normals = (this.normals ??= []);
+    const seen = new Map<string, number>();
+    const corner = (i: number, j: number, own: [number, number]): number => {
+      const length = Math.hypot(own[0], 1, own[1]);
+      let [nx, ny, nz] = [0, 0, 0];
+      for (const [di, dj, upper] of ROUND_A_CORNER) {
+        const [sx, sz] = slope(i + di, j + dj, upper);
+        const cos = (sx * own[0] + 1 + sz * own[1]) / (length * Math.hypot(sx, 1, sz));
+        const t = Math.max(0, Math.min(1, (cos - DRIFT_CREASE[0]) / (DRIFT_CREASE[1] - DRIFT_CREASE[0])));
+        const share = t * t * (3 - 2 * t);
+        nx -= sx * share;
+        ny += share;
+        nz -= sz * share;
+      }
+      const n = Math.hypot(nx, ny, nz);
+      const key = `${i},${j},${Math.round((nx / n) * 1e4)},${Math.round((nz / n) * 1e4)}`;
+      let v = seen.get(key);
+      if (v === undefined) {
+        const at = terrain.vertexAt(i, j);
+        v = this.vertex(at.x, h(i, j), at.z, at.x, at.z);
+        normals.push(nx / n, ny / n, nz / n);
+        seen.set(key, v);
+      }
+      return v;
+    };
+    for (let j = j0; j < j1; j++) {
+      for (let i = i0; i < i1; i++) {
+        const low = slope(i, j, false);
+        const up = slope(i, j, true);
+        this.indices.push(corner(i, j, low), corner(i + 1, j, low), corner(i + 1, j + 1, low));
+        this.indices.push(corner(i, j, up), corner(i + 1, j + 1, up), corner(i, j + 1, up));
       }
     }
   }
@@ -1095,7 +1236,7 @@ class Accum {
    * points sideways by design, so only the ground asserts it.
    */
   finish(facesUp = true): GeometryBuffer {
-    const normals = computeNormals(this.positions, this.indices);
+    const normals = this.normals ?? computeNormals(this.positions, this.indices);
     if (facesUp) assertFacesUp(normals);
     return new GeometryBuffer({ positions: this.positions, uvs: this.uvs, indices: this.indices, normals });
   }

@@ -262,6 +262,51 @@ arriving as one flat tone. It is keyed on position rather than on anything
 per-object because that survives the merge for free — and it is gated because a
 world-keyed term on a *moving* mesh makes it shimmer as it walks.
 
+### Snow, and the ice under it
+
+`EnvironmentSpec.snow` lays snow on everything that looks up and has no roof over it: roofs,
+wall heads, stairs, boulders and boughs. Three things have to be known and each is asked
+where it is cheap.
+
+- **Whether the sky can reach it is the BAKE's**, and it had a channel to say it in. The wear
+  ramp in the blue is only ever drawn on what is upright, so on a map with snow a face looking
+  up (`CONFIG.snow.level`) carries `SNOW_OPEN` or `SNOW_SHUT` instead (`world/snowMark.ts`).
+  The top of a box its builder calls `trodden` (`BoxSpec.trodden`, a wharf's deck) carries
+  `SNOW_TRODDEN`, a share between the two: bare, with drifts of it left lying.
+  Both are far under the ramp's zero, so the grime draws nothing there. **A roof is a box
+  broad both ways and 0.3 m or more over the face**: a wall standing on a roof's edge is over
+  that edge's corners, and counted as a roof it bared half of every tier of the ore mill. A
+  map with no snow bakes exactly what it did.
+- **How far it looks up is the fragment's**, off the TRUE facet and never a slate's relief,
+  with value noise breaking the edge, so a steep roof holds it in patches.
+- **The light is asked after the cover is**: under snow and on ice the normal goes back to the
+  facet's, or the slates' courses are lit through a hand of snow.
+
+The FLOOR is not covered, being snow already (`floorSurface: "snow"`). **That pattern has no
+shape big enough to see, and a snow map's moon owes it a height**: the key falls in bands whose
+edges are at an eighth, three, five and seven of the facet's cosine, a white floor shows which
+one every grain of it is in, and a ridge of a few centimetres or a level floor lying on an edge
+comes out as marbling or speckle. Keep `-direction.y` near a half, three quarters or one. And **a road
+never is covered**: both are textured ground, which the block leaves out. A hull is left out too, its blue channel
+being its own dirt.
+
+**A floor of snow is lit as DRIFT and not as facets** (`FloorSurface.soft`, `isSoft`): a facet
+per 4 m triangle put a lattice of diamonds over every bank, on a floor pale enough to show each
+one. The material reads the interpolated normal (`CEL_SMOOTH`) and `terrainPatches` states it: at
+each corner of each triangle the mean of those meeting there, **less any past a crease from its
+own** (`DRIFT_CREASE`), or the ground at a retaining wall's head takes the drop's normal and goes
+dark for a whole cell. They are read off the lattice and never off the block, so two blocks agree
+along their edge. **The shape does not move**: the positions and the triangles are the facets'
+own, so nothing that stands on the floor is told. The mountains round such a map take
+`getSmooth`, whose mesh already shares its corners. Every other floor keeps its facets.
+
+**The ice is wherever the floor is lower than `snow.ice.below`**, so the generator decides it
+by height: the fjord is dead level at one figure and what is raised over it is a drift. The
+edge between them wanders only upward from that figure, because level ice stands at it to the
+centimetre and a wander reaching it would speckle all of it. It is drawn dark with two sets of
+cracks and hands the sky back at a graze, unbanded for the glazing's reason. **It is a picture
+alone**: a body walks on it as on the rest.
+
 ### Frozen materials: the define set is pinned per submesh, per pass
 
 **RETIRED at `BABYLON_EXIT.md` X6.1c, and kept for its argument.** Since then
@@ -5710,6 +5755,21 @@ Babylon's counter counts none of it.
 
 ## The particles, ours: Babylon's field, ported exactly
 
+**Snow is WEATHER and the ash is not** (`ParticleSpec.falling`): its box rides the eye in height
+as well as in plan, or a town on a mountainside has it at the shore alone, the band being 11 m
+over the map's zero. And no mote of it is drawn under a roof: the draw's vertex stage reads a
+height a metre (`systems/shelterMap.ts`, the top of the highest box over each). A field that is
+not `falling` is bound a map of no cells.
+
+**And it may be BLOWN ABOUT** (`ParticleSpec.flurry`), which with the roofs is all in these modules
+that is ours and not Babylon's. It is the draw's vertex stage alone: the update steps every flake
+down its own straight line, and `blown` puts it where it is drawn. Its eddies are a function of
+the PLACE and of the field's clock, never of the flake, so neighbours go the same way and the air
+bunches and thins; a waver of each flake's own is over that. The box is WRAPPED round the eye, so
+a run does not leave the snow behind and none is spent under the floor, and what that would show
+is faded: at the box's wall, at both ends of a life, and against the eye, where one flake is a
+fog. The roof is asked of the DRAWN place. A field without one takes none of these branches.
+
 **The one GPU particle field in the game is the ash — the map's motes, embers or
 leaves (`systems/Atmosphere.ts`) — and it is our renderer's**
 (`render/ParticleDraw.ts`, `ParticleField.ts`, `particleProgram.ts`,
@@ -7458,7 +7518,9 @@ relief, shadow and light. A colour painted on the road could match none of those
 the road cannot sample the floor's texture: the bumped ground is at 16 of 16.
 
 - **`uv.x` is the distance in from open ground, metres** (`docs/world.md`), so an edge
-  beside other paving is 1.2 and is never touched.
+  beside other paving is 1.2 and is never touched. A junction's patch lies UNDER the side of a
+  road running through it, and so owes that side its rim as well (`RoadJoin.rim`, which is not
+  `kerb`): without one it showed as a ruled edge where the road over it had worn away.
 - **Blacktop goes a LUMP at a time.** The rim is a Voronoi of lumps `LUMPS` to a metre,
   and each is asked at its OWN middle whether the ground has reached it, so it is gone
   whole or not at all and the outline is the lumps' sides. Asked at the pixel, a bite has
@@ -8314,6 +8376,38 @@ mountain, about half of it the column's, and 0.45 ms facing away; the phone's, 0
 soldier stands a median 10.7 (Lab) from what is behind them, where the old sky gave 11.4: the
 difference is past 34 m, in the warm haze.
 
+### The northern lights: rays standing in a band of glowing air
+
+`MoonlitSpec.aurora` is Skarnvik's, hung behind the moonlit night's cloud and compiled in only
+there (`STORM_AURORA`, `shaders/wgsl/aurora.ts`, `CONFIG.sky.aurora`). A band winds along a line
+of three sines, its light standing from 90 km up to 300, and a ray of the eye is walked up
+through those heights and lit by what it goes through.
+
+- **A band is a VOLUME and never a surface**, by the user's word: the first was a thin sheet met
+  exactly, with a crisp coloured hem and folds that lay over one another, and it was cloth hung
+  in the sky. So a band is kilometres thick and soft, every ray in it has a foot of its own that
+  begins softly, there are gaps between them and stretches with none, and a wide faint glow
+  holds them together. **Nothing in it may be an edge that can be followed.**
+- **A step takes the thickness's INTEGRAL over it**, not its value at a point, and reads the rays
+  blurred by as much of the band's length as it goes through. **Where in the step it reads them is
+  one smooth curve** (`placeOf`), and a bend too short for a step to follow is straightened
+  (`offAt`'s `stride`); and each pixel sets out from its own place in a step, so what is left is
+  grain. Without them a band looked along is a ladder with a rung a
+  step; judge a change to it with the contrast turned up, since the rungs are faint and seen in play.
+- **The steps are spent only inside the widest bend**, and a line of sight that is never in it skips
+  the band, which is most of them. It costs about 0.2 ms with the sky filling the frame on the RTX box. A phone's has not
+  been read.
+- **Cloud in front of it is kept thin and dark**: a pale green one was taken for the lights.
+- **The moon's beams share the sky with it by being FEW** (`CloudLayerSpec.shaft.sparing`). They come
+  through the gaps in the cloud, and a sky that is nearly all gap has nothing to cut them: they were one
+  grey film over the moon's half of it, which paled the lights and brightened the night. So the layer is
+  thicker to the beams than to the eye, by one amount for the far ones and one for those that stand on the
+  map; absent is 0. They are silver, or they are taken for rays of the aurora. A change to either
+  number is judged at several moments of the drift, since one has many and the next has none, and by the
+  frame's mean brightness against the sky before it: this map may not get brighter.
+- Its waves and its slide are turned in `Sky`, in doubles, off the sky's one clock, so a match's
+  clients see one aurora. It lights nothing: the green on the ground is the map's own sky fill.
+
 ### The fair sky: broken cloud over open air, with the sun in it
 
 `SkySpec.fair` is Harrowmead's, a clear summer evening, Coldharbour's, an hour before dusk
@@ -8465,10 +8559,11 @@ DRAWING; the meter they annotate is `ConquestSystem`'s and is in
   the running one is RESAMPLED into, velocity and all, so the handover does not
   re-settle. The profiler files all of it under `zones`, and `pools.zones` (report
   version 31) counts the draws, which left `counters.drawCalls`.
-- **Cloth is the one thing shaded SMOOTH** (`getCloth`, `CEL_SMOOTH`): the cel
+- **Cloth is shaded SMOOTH** (`getCloth`, `CEL_SMOOTH`): the cel
   shader's facet normal on a grid that fine is a lattice of flickering diamonds, so a
   bending sheet takes the interpolated normal and the bands still cut hard along its
-  folds. Nothing else may use it — a coarse primitive's facets are the look.
+  folds. The player's hands, a soldier's figure and a floor of DRIFT ("Snow") share it, and
+  nothing else may — a coarse primitive's facets are the look.
 - **A pole never goes through a ceiling.** Many points are INDOORS (Hollowmere's
   chapel, barn and dock shed, a Greyfen house, three of Coldharbour's office floors),
   so `mount` casts up from the ring's own surface once at build and, if the 10 m pole

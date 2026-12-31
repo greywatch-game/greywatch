@@ -70,7 +70,7 @@ const LISTS: Partial<Record<PaintedKind, readonly string[]>> = {
   // Beams, planks, weatherboard, cedar and hinoki, stained and tarred.
   timber: [
     "#453b31", "#4a4034", "#4a3a2c", "#6a583d", "#7d776a", "#2f2620", "#5c4332",
-    "#6d5440", "#8a7048", "#2a2723",
+    "#6d5440", "#8a7048", "#2a2723", "#6e2f28", "#86693a", "#4c5f51", "#455a68", "#9a9b94",
   ],
   stone: [
     "#5a5f5c", "#4f574c", "#3d423f", "#3e4440", "#5f6461", "#726c61", "#3f444b", "#5d616a",
@@ -82,7 +82,7 @@ const LISTS: Partial<Record<PaintedKind, readonly string[]>> = {
   mud: ["#8d7757", "#6d5b41", "#7b6a51"],
   // Earth that is one thing right through: a kura's wall, a rammed garden wall, laterite.
   clay: ["#8f7552", "#5e4a37"],
-  metal: ["#4a4f54", "#2f3338", "#262a33", "#3f4b52", "#6d4130", "#5d4a3c", "#3f6055", "#6f5b3a", "#33413b", "#b6a98e"],
+  metal: ["#77756a", "#7c3128", "#8b9296", "#8a4a24", "#4a4f54", "#2f3338", "#262a33", "#3f4b52", "#6d4130", "#5d4a3c", "#3f6055", "#6f5b3a", "#33413b", "#b6a98e"],
   thatch: ["#5c5340", "#74673f", "#6a5a3f", "#4d412d", "#7f7862"],
   // A roof laid flat, slate on slate (`wgsl/celWall.ts`).
   slate: ["#33383a"],

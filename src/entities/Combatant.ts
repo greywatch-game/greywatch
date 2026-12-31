@@ -9,6 +9,7 @@
  */
 import type { Vector3Like } from "../math";
 import type { Hittable } from "../systems/CombatSystem";
+import type { RayHull } from "../world/RayWorld";
 
 /** 0 = Valeguard, 1 = Redline. Indexes into `CONFIG.teams`. */
 export type Team = 0 | 1;
@@ -50,4 +51,10 @@ export interface Combatant extends Hittable {
    * `CONFIG.antiTankBots`.
    */
   readonly armoured?: boolean;
+  /**
+   * The box this combatant is to the rays, on a vehicle alone. `eyePos` is inside it or
+   * hard by it, so whoever looks at one takes this out of the query (`RayWorld.blocked`'s
+   * `skip`), or the thing looked at hides itself.
+   */
+  readonly rayHull?: RayHull;
 }

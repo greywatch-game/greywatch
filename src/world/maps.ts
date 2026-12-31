@@ -39,6 +39,8 @@ import { ProvingEnvironment } from "./proving/environment";
 import { ProvingLayout } from "./proving/layout";
 import { SarabEnvironment } from "./sarab/environment";
 import { SarabLayout } from "./sarab/layout";
+import { SkarnvikEnvironment } from "./skarnvik/environment";
+import { SkarnvikLayout } from "./skarnvik/layout";
 
 /**
  * A map: the level data, the conditions it is seen under, and what to call it
@@ -292,6 +294,23 @@ const KURENAI: MapDef = {
 };
 
 /**
+ * Skarnvik: a mining town on an arctic mountainside at night. **360 m of play
+ * inside 600 m of ground**, 32 m from the fjord's ice to the mine, built round
+ * an ore mill that steps down the slope with the middle flag in its hall.
+ */
+const SKARNVIK: MapDef = {
+  id: "skarnvik",
+  name: "Skarnvik",
+  blurb:
+    "A mining town above a frozen fjord, by night. The mill climbs the " +
+    "mountain from the quay to the mine, and the fight goes up through it.",
+  layout: SkarnvikLayout,
+  environment: SkarnvikEnvironment,
+  heights: () => import("./skarnvik/heights"),
+  collision: () => import("./skarnvik/collision"),
+};
+
+/**
  * The proving ground: not a level, and DEV ONLY.
  *
  * `ENGINE_UPGRADE.md` S0 is what it exists for — a generated city block grid at
@@ -372,8 +391,8 @@ const PROVING: MapDef = {
  * filtering it at runtime, would keep both in the bundle.
  */
 export const MAPS: readonly MapDef[] = import.meta.env.DEV
-  ? [HOLLOWMERE, GREYFEN, COLDHARBOUR, HARROWMEAD, SARAB, CINDERHAVEN, KURENAI, PROVING]
-  : [HOLLOWMERE, GREYFEN, COLDHARBOUR, HARROWMEAD, SARAB, CINDERHAVEN, KURENAI];
+  ? [HOLLOWMERE, GREYFEN, COLDHARBOUR, HARROWMEAD, SARAB, CINDERHAVEN, KURENAI, SKARNVIK, PROVING]
+  : [HOLLOWMERE, GREYFEN, COLDHARBOUR, HARROWMEAD, SARAB, CINDERHAVEN, KURENAI, SKARNVIK];
 
 /** What a round starts on with nothing chosen. */
 export const DEFAULT_MAP: MapDef = HOLLOWMERE;
