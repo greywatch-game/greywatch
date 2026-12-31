@@ -4551,7 +4551,7 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   a gate per surface would have.
 - **A tree may be drawn in three LEVELS, picked by its size on screen**
   (`CONFIG.graphics.culling.levels`, which names the kinds, each with sizes of
-  its own; the ash and the jungle palm so far). A coarser level is more instanced parts of the
+  its own; the ash, the jungle palm and the maple). A coarser level is more instanced parts of the
   SAME set, each cluster naming its level (`refs.z`), so it adds no draw, no
   instance and no pipeline. `levelShares` in the cull picks, once an instance, off the sphere's
   projected diameter in CSS pixels, so a sight going up brings the leaf back.
@@ -4574,11 +4574,14 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   3.4 M on `high`; a desktop's `gpu.frame` fell about 9% and about 20%, on
   readings that spread as wide as the first. **Greyfen's palms gained no GPU
   time a desktop can measure**: 1.8-2.5 M to 1.5-2.0 M on `low`, 2.9-3.9 M to
-  1.8-2.2 M on `high`, and a `gpu.frame` level within its spread. The palm is
+  1.8-2.2 M on `high`, and a `gpu.frame` level within its spread — while a
+  Googlebook on `high` went from 30-40 fps to 40-55 (`FINDINGS.md` 83). The palm is
   where two more rules came from. A coarser drawing must keep the near one's
   UNBROKEN shape: fewer leaflets on a frond are loose lozenges, so the far
   frond is one toothed blade. And a big triangle that moves between two levels
-  is seen dissolving, so the palm's middle level keeps the near bole whole.
+  is seen dissolving, so the palm's middle level keeps the near bole whole, and the maple's does.
+  **Kurenai's maples**: 4.3-10.6 M to 1.3-3.3 M at four flags on `high`, and
+  3.6-4.6 M to 2.1-2.2 M at two on `low`.
 - **A draw a group, not a draw a variant a material.** X3.4b drew one
   `drawIndexedIndirect` per part of a set, because WebGPU has no
   multi-draw-indirect: Greyfen's main pass was our 9 draws and 151

@@ -1430,13 +1430,15 @@ export const graphics = {
      * ever drawn at three levels.
      *
      * At 1080 lines the ash changes at ~60 and ~160 m. The palm's are nearer
-     * because Greyfen's fog ends at 78: ~33 m and ~65.
+     * because Greyfen's fog ends at 78: ~33 m and ~65. The
+     * maple's are ~70 m and ~150, across a valley 240 m wide.
      */
     levels: {
       dissolve: 0.2,
       kinds: {
         ashTree: { mid: 240, far: 90 },
         jungleTree: { mid: 680, far: 340 },
+        maple: { mid: 290, far: 140 },
       },
     },
     /**

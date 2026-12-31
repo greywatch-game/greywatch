@@ -13,6 +13,7 @@ import { boughRig, frondBend, rigPhase } from "../sway";
 import {
   type BoughEnd,
   type Clump,
+  type CoarseLeaf,
   type CrownSpec,
   clumpShade,
   crownPart,
@@ -154,6 +155,14 @@ function crownOf(pick: number): number {
  *   the leaf one per clump, so the foliage setting (`detail`) lays fewer,
  *   bigger leaves without moving a limb.
  *
+ * `level` is how far off this drawing is for (`CONFIG.graphics.culling.levels`):
+ * 0 the tree above, 1 the middle one and 2 the far. A coarser one takes the same
+ * draws, so its pads stand on the same limbs in the same two reds, laid with
+ * fewer, larger and plainer hands (`COARSE_LEAF`). The middle one keeps the bole
+ * and the roots whole, whose triangles are big enough that others coming in
+ * through them are seen; the far one has no roots and no twigs. Neither casts:
+ * the near one does, at any distance. `detail` does not reach them.
+ *
  * Budgeted as DRESSING, a busy one: a few hundred stand in a valley 240 m
  * across. Twenty vertices a leaf, about six hundred leaves a tree at full
  * detail — ~15 k vertices a tree, ~6.5 k at a phone's rung, and a triangle is
@@ -167,7 +176,10 @@ export function buildMaple(
   rng: () => number,
   _sub: () => number = rng,
   detail = 1,
+  level = 0,
 ): Part {
+  const coarse = level > 0;
+  const far = level > 1;
   const [lz, lx, pick] = mapleSharedDraws(rng);
   const crown = crownOf(pick);
   const [shadeHex, litHex] = MAPLE_CROWNS[crown];
@@ -210,10 +222,16 @@ export function buildMaple(
     const w = bendAmp * Math.sin(h * bendRate + bendPhase) * Math.min(1, Math.max(0, h - 1.9) / 1.2);
     return { x: Math.cos(bendDir) * w, y: h, z: Math.sin(bendDir) * w, r };
   };
-  const SIDES = 7;
+  const SIDES = far ? 4 : 7;
   // Sinewy rather than ridged: an old maple's trunk is smooth bark over
   // muscle, a section a few per cent out of round held the whole height.
-  const flute = Array.from({ length: SIDES }, () => (own() - 0.5) * 0.1);
+  const flute = Array.from({ length: 7 }, () => (own() - 0.5) * 0.1).slice(0, SIDES);
+  // The far bole's fewer sides are cut inside the near one, which casts for it:
+  // so it is as much wider, and not in its own shade.
+  const stout = (h: number): Ring => {
+    const b = bole(h);
+    return far ? { ...b, r: b.r * 1.35 } : b;
+  };
 
   const forkAt = bole(FORK);
   const fork: V3 = [forkAt.x, forkAt.y, forkAt.z];
@@ -227,7 +245,7 @@ export function buildMaple(
   // The bole, to a little over the fork, where the limbs bury their roots.
   const boleParts: GeometryBuffer[] = [
     loftData(
-      GIRTH.filter(([h]) => h < FORK + 0.4).map(([h]) => bole(h)).concat([bole(FORK + 0.4)]),
+      GIRTH.filter(([h]) => h < FORK + 0.4 && (!far || h === 0 || h === 0.8)).map(([h]) => stout(h)).concat([stout(FORK + 0.4)]),
       SIDES,
       flute,
     ),
@@ -256,7 +274,7 @@ export function buildMaple(
       { skip: [0, 5] },
     );
     root.transform(Matrix.RotationY(a));
-    boleParts.push(root);
+    if (!far) boleParts.push(root);
   }
 
   // The CROWN: its wood, every member rigged, and what stands at its ends.
@@ -275,7 +293,9 @@ export function buildMaple(
     const y = Math.min(Math.max(c[1], LOWEST + h * 0.8), 6.35 - h * 1.1);
     ends.push({ c: [c[0], y, c[2]], r, h, phase, stem, tip });
   };
-  const member = (pts: readonly V3[], r0: number, r1: number, sides: number, phase: number): void => {
+  const member = (whole: readonly V3[], r0: number, r1: number, full: number, phase: number): void => {
+    const pts = far ? [whole[0], whole[whole.length >> 1], whole[whole.length - 1]] : whole;
+    const sides = coarse ? 3 : full;
     const n = pts.length - 1;
     wood.push(
       rigged(
@@ -368,11 +388,12 @@ export function buildMaple(
   const shade = newSheet();
   const clumps = tiered(ends, seed, LOWEST);
   for (const { c, r, phase, from } of clumps) {
+    if (far) break;
     const end: V3 = [c[0], c[1] - r * 0.02, c[2]];
     const mid: V3 = [from[0] * 0.45 + end[0] * 0.55, from[1] * 0.55 + end[1] * 0.45, from[2] * 0.45 + end[2] * 0.55];
     member([from, mid, end], 0.045, 0.016, 4, phase);
   }
-  clumps.forEach((_, i) => leafClump(MAPLE_CROWN, clumps, i, seed, detail, rigAt, lit, shade));
+  clumps.forEach((_, i) => leafClump(MAPLE_CROWN, clumps, i, seed, detail, rigAt, lit, shade, coarse ? COARSE_LEAF[level - 1] : null));
 
   const trunk = new Part("maple-trunk", boleParts[0].merge(boleParts.slice(1)));
   trunk.material = bark;
@@ -384,7 +405,7 @@ export function buildMaple(
   crownPart(trunk, "maple-leaf-lit", lit, leafMat(litHex), true, "none");
   crownPart(trunk, "maple-leaf", shade, leafMat(shadeHex), true, "none");
   crownPart(trunk, "maple-limbs", wood, bark, true);
-  crownPart(trunk, "maple-shade", clumps.map((k) => clumpShade(MAPLE_CROWN, k, detail)), bark, false, "only");
+  if (!coarse) crownPart(trunk, "maple-shade", clumps.map((k) => clumpShade(MAPLE_CROWN, k, detail)), bark, false, "only");
   return trunk;
 }
 
@@ -406,6 +427,15 @@ const MAPLE_CROWN: CrownSpec = {
   shade: { point: 0.9, hollow: 0.4, fine: 0 },
   patch: hand,
 };
+
+/**
+ * The leaf of the maple's middle and far levels: hands of five lobes still at
+ * the middle, and at the far of three, long enough that a pad keeps its points.
+ */
+const COARSE_LEAF: readonly CoarseLeaf[] = [
+  { share: 0.46, least: 6, grow: 0.9, lined: false, patch: (into, p, m, d, face, L, _plain, rnd, rig) => layHand(LOBES, 1, into, p, m, d, face, L, rnd, rig) },
+  { share: 0.22, least: 4, grow: 0.86, lined: false, patch: (into, p, m, d, face, L, _plain, rnd, rig) => layHand(FAR_LOBES, 0, into, p, m, d, face, L, rnd, rig) },
+];
 
 /**
  * The CLUMPS of a maple's crown — see `buildMaple`. Each limb's end keeps one
@@ -455,6 +485,13 @@ const LOBES: readonly Flat[] = [
   [1.62, 0.6],
 ];
 
+/** What is left of `LOBES` far off: three, broad, the outer two for the four they stand in for. */
+const FAR_LOBES: readonly Flat[] = [
+  [-1.2, 0.85],
+  [0, 1],
+  [1.2, 0.85],
+];
+
 /**
  * One leaf of a Japanese maple (`buildMaple`), a patch of its own (`LeafPatch`):
  * a HAND of five lobes cut most of the way to the stalk, each broadest past its
@@ -474,6 +511,22 @@ function hand(
   rnd: () => number,
   rig: (q: V3, tilt: number) => [number, number],
 ): void {
+  layHand(LOBES, plain ? 1 : 2, into, p, m, d, face, L, rnd, rig);
+}
+
+/** `hand`, of `lobes`, each with `shoulders` of them: 2, 1, or 0 for a plain point. */
+function layHand(
+  lobes: readonly Flat[],
+  shoulders: number,
+  into: Sheet,
+  p: V3,
+  m: V3,
+  d: V3,
+  face: V3,
+  L: number,
+  rnd: () => number,
+  rig: (q: V3, tilt: number) => [number, number],
+): void {
   const side = v3cross(m, d);
   const droop = 0.14 + rnd() * 0.22;
   const turn = (rnd() - 0.5) * 0.6;
@@ -487,13 +540,14 @@ function hand(
   };
   const hub = at(0, 0, 0);
   const rim: number[] = [];
-  LOBES.forEach(([a0, l0], i) => {
+  lobes.forEach(([a0, l0], i) => {
     const a = a0 + (rnd() - 0.5) * 0.18;
     const l = l0 * (0.88 + rnd() * 0.26);
-    rim.push(at(a - 0.24, l * 0.6, 0.02), at(a, l, 0));
-    if (!plain) rim.push(at(a + 0.24, l * 0.6, 0.02));
+    if (shoulders > 0) rim.push(at(a - 0.24, l * 0.6, 0.02));
+    rim.push(at(a, l, 0));
+    if (shoulders > 1) rim.push(at(a + 0.24, l * 0.6, 0.02));
     // The notch to the next lobe; after the last is the gap the stalk enters by.
-    if (i + 1 < LOBES.length) rim.push(at((a0 + LOBES[i + 1][0]) / 2, 0.3 + rnd() * 0.06, 0.05));
+    if (i + 1 < lobes.length) rim.push(at((a0 + lobes[i + 1][0]) / 2, 0.3 + rnd() * 0.06, 0.05));
   });
   fan(into, hub, rim);
 }

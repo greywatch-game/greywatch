@@ -3420,26 +3420,28 @@ triangles first and can drop hidden pixels by itself, and it pays for the second
 bench draws no gun, so for that a `?profile&gpu` capture standing at one spot in a round, at
 both. And seed the smoke and the fidget under `freeze`.
 
-## 83. The palm's levels save corners on Greyfen and no GPU time a desktop can measure; a tablet has not been read
+## 83. A desktop cannot price the trees' levels: the palm's read as nothing there and as a third more frames on a Googlebook
 
-**Status:** open. The ash and the jungle palm are drawn in three levels by size on
-screen (`docs/rendering.md`, the scatter); the maple and the pine are not. The user
-played the ash's on their tablet and it held; no capture was kept.
+**Status:** open for the kinds not done. The ash and the jungle palm are drawn in
+three levels by size on screen (`docs/rendering.md`, the scatter), and so is the maple,
+unread on any small GPU; the pine is not.
 
 ### What is measured
 
-On the desktop alone, at a tablet's pixels, at two flags a map. Harrowmead's saving is
-real and loosely read. Greyfen's corners fall 18-21% on Trees `low` and 37-43% on `high`
-while `gpu.frame` stays inside a spread of about 20%. With no tree at all it falls 11-26%,
-so what is left to win there is mostly the trees' PIXELS, which levels do not touch.
-With levels `high` draws about the corners `low` did without them, on both maps. What
-`high` still costs a touch device is the BUILD: 11.3 M scene vertices against 6.9 M on
-Harrowmead.
+- **A Googlebook, Greyfen, Trees `high`** (the user, 2026-12-31, by the frame rate on
+  screen, no capture kept): 30-40 fps at c9763eaa, before the palm's levels, and 40-55
+  at 6c1db754, with them. Nothing else a frame draws differs between the two.
+- **The desktop, the same change**: the scatter's corners down 37-43% on `high` and
+  18-21% on `low`, at two flags and a tablet's pixels, and `gpu.frame` level inside a
+  spread of about 20%. So a level is judged on a small GPU, never on the 4070.
+- **The ash's on Harrowmead**: about 9% of the desktop's `gpu.frame` on `low` and 20% on
+  `high`, loosely read. The user played it on their tablet and it held.
 
-### How to settle it
+### What is open
 
-`?bench=greyfen&gpu` on the tablet at c9763eaa (the ash's levels alone) and at this,
-Trees on `low` and on `high`, after a warm-up run. A tablet's GPU bins its triangles, so it
-may gain where a desktop does not. If it does not either, the palm's levels are worth
-only what they let `high` cost, and the maple is the better next kind: Kurenai's trees
-past 80 m were 75-90% of its scatter's corners.
+Kurenai's maple on a small GPU: its corners fall 67-70% at four flags on `high` and 42-51%
+at two on `low`, and the desktop's `gpu.frame` stays inside its spread. The reading owed is
+Kurenai's frame rate at 6c1db754 and at the maple's commit, one device, Trees `high`.
+And whether a touch device may default to Trees `high`: with levels it draws about the
+corners `low` did without them, but it still BUILDS 11.3 M scene vertices against
+6.9 M on Harrowmead.
