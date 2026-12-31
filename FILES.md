@@ -2334,6 +2334,8 @@ src/
                         #   `leafClump`), what casts for one (`clumpShade`),
                         #   `crownPart` and `rigVerts`, which the bamboo
                         #   borrows
+      frond.ts          #   `layFrond`: the feather frond both palms are
+                        #   crowned with, and its two blades, near and far
       deadTree.ts       #   buildDeadTree — the stag-headed snag
       pine.ts           #   buildPine — the spruce-habit conifer
       ash.ts            #   buildAshTree — the hedgerow ash, where its

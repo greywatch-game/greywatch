@@ -1239,7 +1239,7 @@ share one branch, one sway and one decode with two sets of numbers.
 
 **The other layers stay on the ramp, and a builder that moves one across owes
 the rig on every vertex of every mesh it marks**, the merge key keeping a rigged
-group apart from a ramped one. The pine's whorls and the date palm's fronds are
+group apart from a ramped one. The pine's whorls are
 candidates; the hung cloth is the case `FINDINGS.md` 33 was waiting for.
 
 The clock is `CelMaterialFactory.updateWind`, advanced from
@@ -4551,7 +4551,7 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   a gate per surface would have.
 - **A tree may be drawn in three LEVELS, picked by its size on screen**
   (`CONFIG.graphics.culling.levels`, which names the kinds, each with sizes of
-  its own: the ash, the jungle palm, the maple and the pine). A coarser level is more instanced parts of the
+  its own: the ash, the jungle palm, the date palm, the maple and the pine). A coarser level is more instanced parts of the
   SAME set, each cluster naming its level (`refs.z`), so it adds no draw, no
   instance and no pipeline. `levelShares` in the cull picks, once an instance, off the sphere's
   projected diameter in CSS pixels, so a sight going up brings the leaf back.
@@ -4584,7 +4584,9 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   3.6-4.6 M to 2.1-2.2 M at two on `low`. **The pine** was redrawn in sprays as
   its levels were made, and they pay for most of it: a stand of 48 on Harrowmead
   is 0.55 M corners with the old tree, 4.4 M with the new one drawn whole and
-  0.86 M as it ships.
+  0.86 M as it ships. **Sarab's date palm** was redrawn with its levels too: ~8.0 k
+  vertices near, ~5.0 k in the middle and ~1.6 k far on `high`, where the tree of
+  planks it replaced was ~0.6 k at any distance.
 - **Snow lies on a leaf's UPPER side only** (`celSurface.ts`, `CEL_LEAF`): a
   patch of leaf has one normal for both its sides, so the sheet's own facing is
   asked, or a snowed crown is white from under it.

@@ -123,6 +123,12 @@ const MAX_GRADE = 0.4;
  */
 const { rng, rand, randInt, pick, chance, rnd } = seeded(0x53415241);
 
+/**
+ * How many palms a region sows of the `n` it drew, `lo` or `hi`. The draw is
+ * kept and thinned after, or everything drawn past it would move.
+ */
+const few = (n, lo, hi) => (n % 2 === 0 ? lo : hi);
+
 // --- the floor ---------------------------------------------------------------
 
 /**
@@ -1000,7 +1006,7 @@ function enclosure(x0, x1, z0, z1, opts = {}) {
 function rubble(x, z, r, count) {
   scatter.push(
     `  { prop: "rubble", x: ${n2(x)}, z: ${n2(z)}, radius: ${n2(r)}, count: ${count}, ` +
-      `scale: [0.8, 1.25], blocking: true, clearance: 1.1 },`,
+      `scale: [0.8, 1.25], blocking: true, clearance: 1.3 },`,
   );
 }
 
@@ -1245,7 +1251,7 @@ function special(kind, r, cx, cz, style) {
     }
     scatter.push(
       `  { prop: "palm", x: ${n2(cx + rand(-3, 3))}, z: ${n2(cz + rand(-3, 3))}, radius: ${n2(Math.min(w, d) / 3)}, ` +
-        `count: ${randInt(1, 3)}, scale: [0.95, 1.2], blocking: true, clearance: 3.0 },`,
+        `count: ${few(randInt(1, 3), 1, 2)}, scale: [0.95, 1.2], blocking: true, clearance: 3.0 },`,
     );
     return true;
   }
@@ -1263,7 +1269,7 @@ function special(kind, r, cx, cz, style) {
     });
     scatter.push(
       `  { prop: "palm", x: ${n2(cx)}, z: ${n2(cz)}, width: ${n2(w - 4)}, depth: ${n2(d - 4)}, ` +
-        `count: ${randInt(3, 6)}, scale: [0.9, 1.2], blocking: true, clearance: 3.0 },`,
+        `count: ${few(randInt(3, 6), 2, 3)}, scale: [0.9, 1.2], blocking: true, clearance: 3.0 },`,
     );
     return true;
   }
@@ -1754,13 +1760,16 @@ placements.push(
       gates: [[TELL.z, gate], br],
     });
   }
-  for (const [x, z, w, d] of [
-    [breachS[0], TELL.z - id, breachS[1] + 3, 6],
-    [TELL.x - ih, breachW[0], 6, breachW[1] + 3],
-    [TELL.x + ih, breachE[0], 6, breachE[1] + 3],
+  // The south breach is the widest and has the most of its wall lying in it.
+  // A count here re-rolls every field after it, which can tilt the round: a
+  // change owes `simulate` over ~100 seeds (`FINDINGS.md` 84).
+  for (const [x, z, w, d, heaps] of [
+    [breachS[0], TELL.z - id, breachS[1] + 3, 6, 6],
+    [TELL.x - ih, breachW[0], 6, breachW[1] + 3, 5],
+    [TELL.x + ih, breachE[0], 6, breachE[1] + 3, 5],
   ]) {
     scatter.push(
-      `  { prop: "rubble", x: ${n2(x)}, z: ${n2(z)}, width: ${n2(w)}, depth: ${n2(d)}, count: 5, scale: [0.8, 1.3], clearance: 0.9 },`,
+      `  { prop: "rubble", x: ${n2(x)}, z: ${n2(z)}, width: ${n2(w)}, depth: ${n2(d)}, count: ${heaps}, scale: [0.8, 1.3], clearance: 0.9 },`,
     );
   }
   // Two bastions on the north corners, behind the hall: the solid towers a
@@ -1848,9 +1857,9 @@ placements.push(
     for (const sz of [-1, 1]) {
       scatter.push(
         `  { prop: "palm", x: ${n2(TELL.x + sx * (TELL.hw + mid))}, z: ${n2(TELL.z + sz * (TELL.hd / 2 + 4))}, ` +
-          `width: 5, depth: ${n2(TELL.hd - 10)}, count: ${randInt(4, 6)}, scale: [0.85, 1.15], blocking: true, clearance: 2.6 },`,
+          `width: 5, depth: ${n2(TELL.hd - 10)}, count: ${few(randInt(4, 6), 1, 2)}, scale: [0.85, 1.15], blocking: true, clearance: 2.6 },`,
         `  { prop: "palm", x: ${n2(TELL.x + sx * (TELL.hw / 2 + 4))}, z: ${n2(TELL.z + sz * (TELL.hd + mid))}, ` +
-          `width: ${n2(TELL.hw - 10)}, depth: 5, count: ${randInt(4, 6)}, scale: [0.85, 1.15], blocking: true, clearance: 2.6 },`,
+          `width: ${n2(TELL.hw - 10)}, depth: 5, count: ${few(randInt(4, 6), 1, 2)}, scale: [0.85, 1.15], blocking: true, clearance: 2.6 },`,
       );
     }
   }
@@ -2386,10 +2395,10 @@ placements.push(
   "  // between itself and the water. One long wall along the top of each belt,",
   "  // with a gate into every plot; a party wall between each plot and the",
   "  // next, run from that wall down the bank to the bed; and the plot open at",
-  "  // the bottom, where the water is drawn. Palms in every plot and a pump",
+  "  // the bottom, where the water is drawn. A date grove at the foot of one plot",
+  "  // in three, open crop and a shade palm by the gate in the rest, and a pump",
   "  // house or a gardener's lodge in some — so the bank is somewhere you cross",
-  "  // under cover, through a garden, rather than two hundred metres of sand",
-  "  // with lengths of wall standing in it.",
+  "  // from wall to grove to wall, rather than two hundred metres of sand.",
 );
 /**
  * One belt: a top wall along X at `top` from `x0` to `x1`, the plots between
@@ -2440,10 +2449,23 @@ function gardenBelt(top, x0, x1, dir) {
     const d = Math.abs(far - near);
     if (w < 8 || d < 8) continue;
     const cx = (p0 + p1) / 2;
-    scatter.push(
-      `  { prop: "palm", x: ${n2(cx)}, z: ${n2(cz)}, width: ${n2(w)}, depth: ${n2(d)}, ` +
-        `count: ${Math.max(6, Math.min(22, Math.round((w * d) / 75)))}, scale: [0.85, 1.25], blocking: true, clearance: 2.6 },`,
-    );
+    // One plot in three is a date GROVE, and its palms stand together at the
+    // foot of it where the water is drawn; the rest are open crop with a palm
+    // or two for shade by the gate. A belt planted end to end is a plantation,
+    // and gives nobody a grove to make for.
+    const grove = i % 3 === 1;
+    const deep = Math.min(d, 20);
+    if (grove) {
+      scatter.push(
+        `  { prop: "palm", x: ${n2(cx)}, z: ${n2(far - dir * (deep / 2))}, width: ${n2(Math.min(w, 20))}, depth: ${n2(deep)}, ` +
+          `count: 8, scale: [0.85, 1.25], blocking: true, clearance: 2.6 },`,
+      );
+    } else {
+      scatter.push(
+        `  { prop: "palm", x: ${n2(gates[i][0] + (i % 2 === 0 ? 5 : -5))}, z: ${n2(near + dir * 7)}, radius: 3, ` +
+          `count: ${1 + (i % 2)}, scale: [0.9, 1.2], blocking: true, clearance: 2.6 },`,
+      );
+    }
     GARDEN_GRASS.push(`  { x: ${n2(cx)}, z: ${n2(cz)}, width: ${n2(w)}, depth: ${n2(d)}, density: 0.5, height: 0.75 },`);
     // The plot's own building: a pump house down by the water where it is
     // drawn, or a gardener's lodge just inside the gate. Refused where the
@@ -2637,7 +2659,7 @@ function orchard(x, z, turn, W, D) {
   }
   scatter.push(
     `  { prop: "palm", x: ${n2(x)}, z: ${n2(z)}, width: ${n2(w - 3.4)}, depth: ${n2(d - 3.4)}, ` +
-      `count: ${Math.max(4, Math.round((w * d) / 70))}, scale: [0.85, 1.2], blocking: true, clearance: 2.6 },`,
+      `count: ${Math.max(4, Math.round((w * d) / 110))}, scale: [0.85, 1.2], blocking: true, clearance: 2.6 },`,
   );
   GARDEN_GRASS.push(`  { x: ${n2(x)}, z: ${n2(z)}, width: ${n2(w - 2)}, depth: ${n2(d - 2)}, density: 0.45, height: 0.7 },`);
   return true;
@@ -2900,24 +2922,33 @@ for (let i = 0; i < 14; i++) {
 
 section(scatter, "the palm groves");
 scatter.push(
-  "  // Along the wadi, where the water is. A palm screens nothing at head height",
+  "  // Along the wadi, in clumps, where the water is. A palm screens nothing at head height",
   "  // and everything at fifteen metres, so a grove is a place worth crossing",
   "  // rather than a wall to walk around — and the only cover in the bed is the",
   "  // boles, which is what makes the wadi a route and not a trench.",
 );
-for (let i = -3; i <= 3; i++) {
-  const x = i * 62 + 14;
-  const z = wadiZ(x);
+// CLUMPS and not a run: one at each end of a pool, where the water is, and one
+// in each long bare stretch between, set off the bed's middle toward
+// alternate banks, so whoever walks it goes from cover to cover.
+for (const [x, off, count] of [
+  [-250, 4, 4],
+  [-150, -5, 5],
+  [-98, 12, 4],
+  [-20, -10, 4],
+  [4, 7, 4],
+  [118, -5, 5],
+  // Either side of the highway, on the bank a body comes down to the Crossing.
+  [174, 21, 5],
+  [208, 20, 5],
+  [216, -8, 4],
+  [296, 5, 5],
+]) {
   scatter.push(
-    `  { prop: "palm", x: ${n2(x)}, z: ${n2(Number(z.toFixed(1)))}, width: 54, depth: 40, ` +
-      `count: ${randInt(7, 11)}, scale: [0.85, 1.2], blocking: true, clearance: 2.6 },`,
+    `  { prop: "palm", x: ${n2(x)}, z: ${n2(Number((wadiZ(x) + off).toFixed(1)))}, radius: 6.5, ` +
+      `count: ${count}, scale: [0.85, 1.25], blocking: true, clearance: 2.6 },`,
   );
 }
 scatter.push(
-  `  { prop: "palm", x: ${n2(-175)}, z: ${n2(Number(wadiZ(-175).toFixed(1)))}, radius: 26, ` +
-    `count: 8, scale: [0.85, 1.15], blocking: true, clearance: 2.6 },`,
-  `  { prop: "palm", x: ${n2(196)}, z: ${n2(Number(wadiZ(196).toFixed(1)))}, radius: 26, ` +
-    `count: 8, scale: [0.85, 1.15], blocking: true, clearance: 2.6 },`,
   // The square's own: one palm a corner, the biggest thing growing in the
   // middle of the town.
   `  { prop: "palm", x: ${n2(SQUARE.x0 + 16)}, z: ${n2(SQUARE.z0 + 4)}, radius: 3, count: 1, ` +
@@ -3104,17 +3135,11 @@ scatter.push(
 // point re-rolls every field below it.
 section(scatter, "the water");
 scatter.push(
-  "  // The dates, round the two places on this map where the water is at the",
-  "  // surface rather than six feet under it. Held OFF the wet ground by hand —",
+  "  // The dates round the reservoir, a corner at a time. Held OFF the wet ground by hand —",
   "  // `scatterRegion` stands a prop on the floor and knows nothing about the",
   "  // rects in `water`, so a region drawn across a pool puts palms in it.",
 );
-for (const px of [216, 302]) {
-  scatter.push(
-    `  { prop: "palm", x: ${n2(px)}, z: ${n2(Number(wadiZ(px).toFixed(1)))}, radius: 16, ` +
-      `count: ${randInt(5, 8)}, scale: [0.85, 1.2], blocking: true, clearance: 2.6 },`,
-  );
-}
+// (The bed's own pools have theirs among the wadi's clumps, above.)
 for (const [sx, sz] of [
   [-1, -1],
   [1, -1],

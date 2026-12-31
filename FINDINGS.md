@@ -3424,7 +3424,7 @@ both. And seed the smoke and the fidget under `freeze`.
 
 **Status:** open. The ash and the jungle palm are drawn in
 three levels by size on screen (`docs/rendering.md`, the scatter), and so are the
-maple and the pine; the bamboo and the date palm are not.
+maple, the pine and the date palm; the bamboo is not.
 
 ### What is measured
 
@@ -3455,3 +3455,31 @@ tablet.
 And whether a touch device may default to Trees `high`: with levels it draws about the
 corners `low` did without them, but it still BUILDS some 15 M scene vertices
 against some 8 on Harrowmead, the pine counted.
+
+## 84. On Sarab, how the loose dressing falls moves the round by as much as a design change does
+
+**Status:** open. One scatter count changed re-rolls every field after it, the blocking
+boulders among them, and that alone swings who wins.
+
+### What is measured
+
+Bots only, `simulate` at difficulty 1, the same 96 seeds each, Valeguard to Redline:
+
+| layout | won |
+| --- | --- |
+| 566 palms, as it was | 47-49 |
+| the same 566, re-rolled by the new palm's shorter draw | 52-44 |
+| that, and one heap of rubble more in the citadel's south breach | 34-62 |
+| 199 palms | 62-34 |
+| 207 palms, two clumps more at the highway's crossing | 61-35 |
+| that, and the one heap more | 47-49 |
+| that, the loose heaps held 1.4 m off a wall, not 1.1 | 62-34 |
+| the same at 1.3 m: **what ships**, 205 palms | 52-44 |
+
+So a tilt read off one roll is not the design's until a second roll shows it too.
+
+### What is open
+
+Which boulders do it is not known. The honest fix is dressing that does not decide a
+round: the blocking fields on the routes between flags placed by hand, or a stream of its
+own for each region, so one count moves one field.

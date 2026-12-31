@@ -1,7 +1,7 @@
 /**
  * props/jungleTree.ts — buildJungleTree, the jungle palm, and buildLianaVeil,
- * the curtain it hangs from its crown, with the feather blade its fronds are
- * laid as. Part of the scatter set: follows the contract in `./index.ts`.
+ * the curtain it hangs from its crown. Its fronds are laid by `./frond.ts`.
+ * Part of the scatter set: follows the contract in `./index.ts`.
  */
 import { floats, GeometryBuffer } from "../../geometry/buffer";
 import { createBox, createCylinder } from "../../geometry/primitives";
@@ -16,20 +16,12 @@ import {
   newSheet,
   prism,
   prismData,
-  type RachisFrame,
-  rachisFrames,
   type Ring,
   type Sheet,
   sheetData,
-  sheetFace,
-  sheetVert,
   type V3,
-  v3add,
-  v3cross,
-  v3dist,
-  v3lerp,
-  v3unit,
 } from "./geometry";
+import { layFrond } from "./frond";
 import { JUNGLE_BARK, LEAF, VINE } from "./palette";
 
 // The jungle palm's crown, and the veil hung from it: the same two values as
@@ -84,170 +76,6 @@ function withRig(data: GeometryBuffer, rig: readonly [number, number]): Geometry
  * with a fringe.
  */
 const COARSE_PINNAE = [0.7, 0.35] as const;
-
-/** How `featherBlade` lays its leaflets. */
-interface FeatherCut {
-  /** How far out from the rachis, square to it, a leaflet's end reaches a
-   *  fraction `f` of the way along the blade. */
-  reach: (f: number) => number;
-  /** How far each leaflet's end falls below the rib, per metre of reach. */
-  fold: number;
-  /** How far forward each leaflet's end lies, per metre of reach: 1 lays
-   *  every leaflet along the frond at 45 degrees, whatever its length. */
-  sweep: number;
-  /** A leaflet's width at its widest, as a share of the room its foot has
-   *  along the rachis: over 1 and each one overlaps the next like a shingle. */
-  girth: number;
-  /** How far the half of a leaflet toward the frond's tip stands above its
-   *  foot and the half toward the stalk below, per metre of its width: what
-   *  puts each leaflet OVER the next one out where they overlap, so the two
-   *  never share a plane, and creases it down its midrib. */
-  shingle: number;
-  /** How far under the top's rib the underside's runs, at the blade's foot. */
-  thick: number;
-  /** Extra fall per leaflet, `[side][leaflet]`, so no two lie in one plane. */
-  ragged: readonly (readonly number[])[];
-  /** As `BladeCut.rig`, plus `from`: how far along the whole frond the blade
-   *  starts, for a blade on a stalk that bends with it. */
-  rig?: { phase: number; reach: number; from: number };
-  /** Each leaflet a plain lozenge and no rachis between them, for further off. */
-  slim: boolean;
-}
-
-/**
- * A FEATHER blade — the jungle palm's frond: one LEAFLET per interval a side,
- * each its own narrow leaf rather than a tooth cut in a shared blade.
- *
- * A leaflet leaves the rachis across the whole of its interval, so the rachis
- * is drawn by the leaflets' own feet and the frond never parts along it, but
- * it swells to its widest a little under halfway out and closes to a ROUND
- * end, so between every pair there is a long lens of sky. Each is creased
- * down its midrib (`keel`), and each falls its own way (`ragged`), so the
- * bands give every leaflet a lit half and a shade half and the ink finds
- * every one of them — the reference's look, where a frond is read as forty
- * separate leaves.
- *
- * **The top and the underside SHARE every vertex but the rib**, which is
- * what makes this cheaper than `pinnateBlade` for twice the leaves. The cel
- * shader shades a FACET and asks the interpolated normal only which way the
- * facet faces, so a shared vertex is given a normal that takes no side: the
- * leaflet's own axis, which lies in every face that leaflet has. Every face
- * also has a rib vertex, top or underside, and that is what decides it. One
- * colour per frond, then, the underside included; it is darker for facing
- * the ground, as a leaf is.
- */
-function featherBlade(pts: readonly V3[], frames: readonly RachisFrame[], cut: FeatherCut, into: Sheet): void {
-  const S = pts.length - 1;
-  const { reach, fold, sweep, girth, shingle, thick, ragged, rig, slim } = cut;
-  const at = (f: number, out: number): [number, number] | undefined =>
-    rig ? swayRig(frondBend(rig.from + (1 - rig.from) * f), rig.phase, out / rig.reach) : undefined;
-  // The rib, top and underside, each one vertex for both halves: the facet
-  // shades, so the crease between the halves needs no normal of its own, and
-  // the blade's own up and down are all a face here is asked.
-  const top: number[] = [];
-  const under: number[] = [];
-  for (let i = 0; i <= S; i++) {
-    const { up } = frames[i];
-    top.push(sheetVert(into, pts[i], up, at(i / S, 0)));
-    under.push(sheetVert(into, v3add(pts[i], up, -thick * (1 - 0.7 * (i / S))), v3add([0, 0, 0], up, -1), at(i / S, 0)));
-  }
-  // The rachis itself: a ribbon from the top rib down to the underside's, the
-  // blade's thickness deep, so the rib is a line the ink can find between the
-  // leaflets' feet, which do not cover it.
-  for (let i = 0; i < S && !slim; i++) {
-    sheetFace(into, top[i], top[i + 1], under[i]);
-    sheetFace(into, under[i], top[i + 1], under[i + 1]);
-  }
-  [-1, 1].forEach((s, k) => {
-    for (let i = 0; i < S; i++) {
-      const f = i / S;
-      const { t, side, up } = frames[i];
-      const p = pts[i];
-      const w = reach(f);
-      const fall = fold + ragged[k][i];
-      const end = v3add(v3add(v3add(p, side, s * w), up, -fall * w), t, sweep * w);
-      const axis = v3unit(v3add(end, p, -1));
-      // Square to the leaflet in its own plane, toward the frond's tip.
-      const n = v3unit(v3add(up, side, s * fall));
-      let across = v3unit(v3cross(n, axis));
-      if (across[0] * t[0] + across[1] * t[1] + across[2] * t[2] < 0) across = v3add([0, 0, 0], across, -1);
-      // The room its foot has, square to the leaflet: the interval it leaves
-      // the rachis across, foreshortened by the sweep.
-      const room = v3dist(pts[i], pts[i + 1]) * Math.abs(across[0] * t[0] + across[1] * t[1] + across[2] * t[2]);
-      const half = (room * girth) / 2;
-      const lift = shingle * half;
-      const WAIST = 0.4;
-      const mid = v3lerp(p, end, WAIST);
-      // The round end: two corners either side of the point, drawn back.
-      const tip = v3lerp(end, mid, 0.14);
-      const fOut = (u: number): number => f + (u * sweep * w) / (S * v3dist(pts[i], pts[i + 1]) || 1);
-      if (slim) {
-        const l = sheetVert(into, v3add(v3add(mid, across, -half), n, -lift), axis, at(fOut(WAIST), w * WAIST));
-        const e = sheetVert(into, end, axis, at(fOut(1), w));
-        const r = sheetVert(into, v3add(v3add(mid, across, half), n, lift), axis, at(fOut(WAIST), w * WAIST));
-        for (const a of [top[i], under[i]]) {
-          sheetFace(into, a, l, e);
-          sheetFace(into, a, e, r);
-        }
-        continue;
-      }
-      // Footed at ONE point on the rib, so it narrows into its stalk the way
-      // a willow leaf does; it is the overlap with its neighbours that makes
-      // the blade whole.
-      const q = [
-        sheetVert(into, v3add(v3add(mid, across, -half), n, -lift), axis, at(fOut(WAIST), w * WAIST)),
-        sheetVert(into, v3add(tip, across, -half * 0.42), axis, at(fOut(0.95), w * 0.95)),
-        sheetVert(into, v3add(tip, across, half * 0.42), axis, at(fOut(0.95), w * 0.95)),
-        sheetVert(into, v3add(v3add(mid, across, half), n, lift), axis, at(fOut(WAIST), w * WAIST)),
-      ];
-      for (const a of [top[i], under[i]]) {
-        sheetFace(into, a, q[0], q[1]);
-        sheetFace(into, a, q[1], q[2]);
-        sheetFace(into, a, q[2], q[3]);
-      }
-    }
-  });
-}
-
-/**
- * The frond of a palm FAR OFF: `featherBlade`'s outline as one blade, whole
- * from the rib to `NOTCH` of its reach and cut into a swept tooth an interval
- * past that. Its top and its underside share the edge as the feather's do.
- */
-function toothedBlade(pts: readonly V3[], frames: readonly RachisFrame[], cut: FeatherCut, into: Sheet): void {
-  const S = pts.length - 1;
-  const { reach, fold, sweep, thick, ragged, rig } = cut;
-  const NOTCH = 0.66;
-  const at = (f: number, out: number): [number, number] | undefined =>
-    rig ? swayRig(frondBend(rig.from + (1 - rig.from) * Math.min(1, f)), rig.phase, out / rig.reach) : undefined;
-  const top = pts.map((p, i) => sheetVert(into, p, frames[i].up, at(i / S, 0)));
-  const under = pts.map((p, i) =>
-    sheetVert(into, v3add(p, frames[i].up, -thick), v3add([0, 0, 0], frames[i].up, -1), at(i / S, 0)),
-  );
-  [-1, 1].forEach((s, k) => {
-    // The edge `i` intervals along, `share` of the reach out.
-    const edge = (i: number, share: number): number => {
-      const i0 = Math.min(S - 1, Math.floor(i));
-      const p = v3lerp(pts[i0], pts[i0 + 1], i - i0);
-      const { t, side, up } = frames[Math.round(i)];
-      const w = reach(i / S) * share;
-      const fall = fold + ragged[k][i0];
-      const out = v3add(v3add(v3add([0, 0, 0], side, s * w), up, -fall * w), t, sweep * w);
-      return sheetVert(into, v3add(p, out, 1), v3unit(out), at(i / S, w));
-    };
-    let from = edge(0, NOTCH);
-    for (let i = 0; i < S; i++) {
-      const tooth = edge(i + 0.5, 1.08);
-      const to = edge(i + 1, NOTCH);
-      for (const rib of [top, under]) {
-        sheetFace(into, rib[i], from, tooth);
-        sheetFace(into, rib[i], tooth, to);
-        sheetFace(into, rib[i], to, rib[i + 1]);
-      }
-      from = to;
-    }
-  });
-}
 
 /**
  * Jungle palm: a buttressed, fluted bole running bare for two storeys into a
@@ -576,15 +404,8 @@ export function buildJungleTree(
   const lit = newSheet();
   const shade = newSheet();
   const dry = newSheet();
-  const stalkRing: number[] = [];
-  // One frond out along bearing `a` from `from`, into `sheet`: a bare STALK
-  // `stalk` metres long, then a blade `len` long with `full` leaflets a side
-  // at full detail and `pinnaeAt(full)` on this rung,
-  // the rachis leaving at elevation `e0` and turning to `e1` at the tip, the
-  // turn gathered toward the tip by `curl` (1 is a circular arc). `W` is the
-  // longest leaflet's reach square to the rachis, `fold` how hard the leaflets
-  // hang from it, `roll` the blade's turn about it at the foot and `twist` how
-  // much further it has turned by the tip. Returns the rachis.
+  // One frond (`layFrond`) of `full` leaflets a side at full detail and
+  // `pinnaeAt(full)` on this rung, out along `a` from `from`, into `sheet`.
   const frond = (
     a: number,
     from: V3,
@@ -601,80 +422,33 @@ export function buildJungleTree(
     sheet: Sheet,
     phase?: number,
     limp = false,
-  ): V3[] => {
-    const K = 3;
-    const pinnae = pinnaeAt(full);
-    const total = stalk + len;
-    const pts: V3[] = [from];
-    let run = 0;
-    for (let i = 0; i < K + pinnae; i++) {
-      const d = i < K ? stalk / K : len / pinnae;
-      const u = (run + d / 2) / total;
-      run += d;
-      const e = e0 + (e1 - e0) * Math.pow(u, curl);
-      const p = pts[pts.length - 1];
-      pts.push([
-        p[0] + Math.sin(a) * Math.cos(e) * d,
-        p[1] + Math.sin(e) * d,
-        p[2] + Math.cos(a) * Math.cos(e) * d,
-      ]);
-    }
-    const along = stalk / total;
-    // The blade TWISTS onto its side toward the tip, as a king palm's does:
-    // held flat where it leaves the stalk, it is near edge-up by the end, so a
-    // frond seen from the side is a whole feather rather than a fringe.
-    const frames = rachisFrames(pts, a, roll).map(({ t, side, up }, i): RachisFrame => {
-      const r = twist * Math.pow(Math.max(0, i - K) / pinnae, 1.5);
-      const c = Math.cos(r);
-      const sn = Math.sin(r);
-      return { t, side: v3add(v3add([0, 0, 0], side, c), up, sn), up: v3add(v3add([0, 0, 0], up, c), side, -sn) };
-    });
-    // The STALK: a round petiole, thick where it leaves the head and running
-    // on into the rib.
-    const SIDES = coarse ? 3 : 5;
-    for (let i = 0; i <= K; i++) {
-      const r = 0.1 - (0.055 * i) / K;
-      const { side, up } = frames[i];
-      const rig = phase === undefined ? undefined : swayRig(frondBend((along * i) / K), phase, 0);
-      for (let j = 0; j < SIDES; j++) {
-        const th = (j / SIDES) * Math.PI * 2;
-        const n = v3add(v3add([0, 0, 0], side, Math.cos(th)), up, Math.sin(th));
-        stalkRing.push(sheetVert(sheet, v3add(pts[i], n, r), n, rig));
-      }
-    }
-    for (let i = 0; i < K; i++) {
-      for (let j = 0; j < SIDES; j++) {
-        const q = i * SIDES + j;
-        const q1 = i * SIDES + ((j + 1) % SIDES);
-        sheetFace(sheet, stalkRing[q], stalkRing[q + SIDES], stalkRing[q1]);
-        sheetFace(sheet, stalkRing[q1], stalkRing[q + SIDES], stalkRing[q1 + SIDES]);
-      }
-    }
-    stalkRing.length = 0;
-    // The blade: its longest leaflets a third of the way out, long still at
-    // its foot and running out to a short point — the feather's outline.
-    const blade = pts.slice(K);
-    // Drawn at the full count and laid at this rung's — see `pinnaeAt`.
-    const ragged = [0, 1].map(() => Array.from({ length: full }, () => (own() - 0.5) * 0.3).slice(0, pinnae));
-    (far ? toothedBlade : featherBlade)(
-      blade,
-      frames.slice(K),
+  ): V3[] =>
+    layFrond(
       {
-        reach: (f) => W * Math.max(0.12, Math.pow(Math.sin(Math.PI * (0.18 + 0.82 * f)), 0.7) * (1 - 0.35 * f)),
+        a,
+        from,
+        stalk,
+        len,
+        e0,
+        e1,
+        curl,
+        W,
         fold,
+        roll,
+        twist,
+        phase,
+        pinnae: pinnaeAt(full),
+        // Drawn at the full count and laid at this rung's — see `pinnaeAt`.
+        ragged: [0, 1].map(() => Array.from({ length: full }, () => (own() - 0.5) * 0.3)),
+        stalkR: [0.1, 0.055],
         // A dead frond's leaflets have shrivelled and fallen in along it.
         sweep: limp ? 2.2 : 1.05,
-        girth: (limp ? 0.7 : 1.3) * (coarse ? 1.15 : 1),
+        girth: limp ? 0.7 : 1.3,
         shingle: 0.45,
-        thick: 0.04,
-        ragged,
-        slim: coarse,
-        rig: phase === undefined ? undefined : { phase, reach: W, from: along },
+        level,
       },
       sheet,
     );
-    return pts;
-  };
 
   // Where the older fronds ended up, for the veil's hang points below: a
   // liana hangs from foliage that EXISTS rather than from a radius that hopes
