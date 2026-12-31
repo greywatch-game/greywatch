@@ -34,9 +34,8 @@
  * (`plans/webgpu-ref/post.mjs`): Babylon's quad (`float32x2` at stride 8, the
  * quad `(1,1) (-1,1) (-1,-1) (1,-1)`, `uint16` `0,1,2,0,2,3`,
  * `drawIndexed(6, 1, 0, 0, 0)`), cull none, no blend, write mask 15, group 0
- * EMPTY and everything in group 1 — into the canvas with the ENGINE's
- * `depth32float` written, compare `always` (`canvasTargets`), and into a
- * texture with no depth (`POST_TARGETS`); `Internals` is Babylon's
+ * EMPTY and everything in group 1 — with no depth, into the canvas
+ * (`canvasTargets`) as into a texture (`POST_TARGETS`); `Internals` is Babylon's
  * `UBDontInvertY` into the canvas (+1) and `UBInvertY` into a texture (-1),
  * then the render height; a stage draws into the pass its owner BEGAN for it,
  * made from exactly those targets (`render/ChainPasses.ts`, `BABYLON_EXIT.md`
@@ -50,7 +49,7 @@
  * shadow map re-made by a quality change or handed between its owners).
  * Never: imports Babylon; begins a pass — the `PostPassOwner` begins every
  * one (`ChainPasses`), and `record` ends each once its stage has drawn; draws
- * a stage that is not `active()`; reads the canvas or its depth.
+ * a stage that is not `active()`; reads the canvas.
  * Contract: `docs/rendering.md`, "Our renderer's frame".
  *
  * WHAT KEEPS THE DOOR OPEN (X5.2, "Keep the door open for the GPU side").
@@ -166,9 +165,8 @@ const QUAD_USAGE = 168; // GPUBufferUsage.VERTEX (32) | STORAGE (128) | COPY_DST
 const INDEX_USAGE = 152; // GPUBufferUsage.INDEX (16) | STORAGE (128) | COPY_DST (8)
 const UNIFORM_USAGE = 72; // GPUBufferUsage.UNIFORM (64) | COPY_DST (8)
 
-/** Babylon's post-process pipeline state: cull none, no blend; into the canvas the engine's depth is written, compare `always`. */
-const CANVAS_STATE: PipelineState = { cullMode: "none", depthWrite: true, depthCompare: "always" };
-const POOL_STATE: PipelineState = { cullMode: "none" };
+/** Babylon's post-process pipeline state, into either target: cull none, no blend, no depth. */
+const STAGE_STATE: PipelineState = { cullMode: "none" };
 
 /** One stage's own state. */
 interface StageState {
@@ -342,7 +340,7 @@ export class PostChain {
       fragment: f,
       fragmentEntry: "main",
       targets: kind === CANVAS ? this.canvas : POST_TARGETS,
-      state: kind === CANVAS ? CANVAS_STATE : POOL_STATE,
+      state: STAGE_STATE,
       vertexBuffers: QUAD_LAYOUT,
     };
     return this.renderer.pipelines.get(spec, unsealed).then(

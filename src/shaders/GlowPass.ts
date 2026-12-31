@@ -34,7 +34,7 @@
  *
  * - **No schedule to move.** The mask is a target nothing else renders; it is
  *   rendered once, from the end of the draw phase, where the depth is final.
- * - **No clear to replace.** Colour only, the depth loaded: the mask's pass is
+ * - **No clear to replace.** Colour only, the depth read-only: the mask's pass is
  *   our renderer's (`BABYLON_EXIT.md` X5.4e), begun with exactly those ops.
  *   (While it was Babylon's, an observer on the target's clear replaced the
  *   default, installed once on a texture nothing else recreated.)

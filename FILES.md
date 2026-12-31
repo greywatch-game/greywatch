@@ -3196,7 +3196,7 @@ src/
                         #   the mask, the blur's, into the prepare encoder
                         #   after the prepares, with Babylon's load ops and
                         #   clear values), the FrameDraws it
-                        #   records at six points of the MAIN pass, in
+                        #   records at seven points of the MAIN pass, in
                         #   group 0's order, needing nothing in it:
                         #   before its alpha-tested meshes (the palette FIRST
                         #   in that draw, X3.6e), after every opaque surface

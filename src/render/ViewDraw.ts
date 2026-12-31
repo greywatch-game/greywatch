@@ -38,7 +38,14 @@
  * vertex module — and only the opaque, unlit, glowing parts: the weapon IS
  * the stage, so its mask is drawn in every state, the kit screen's included,
  * which is the glow's stage rule stated by the draw (a glass and the card are
- * never in it: `noGlow`); the opaque parts write depth and blend nothing; a
+ * never in it: `noGlow`); the opaque parts write depth and blend nothing, and
+ * their DEPTH is laid first of all (`"beforeWorld"`, `drawDepth`), so the world
+ * behind the gun fails its test before it is shaded: stood BACK a hair, so the
+ * colour draw at its own place passes over it and the picture is the one with
+ * no such draw — whatever is nearer than the gun still beats both, whatever is
+ * behind it was painted over anyway — and laid only for a part whose colour WILL
+ * be drawn this frame, or it is a hole; none under the kit card, which covers
+ * the world; a
  * GLASS is blended as Babylon's `ALPHA_COMBINE` blends — colour (SRC_ALPHA,
  * ONE_MINUS_SRC_ALPHA), alpha (ONE, ONE), so the coverage channel takes its
  * alpha and the ink behind a lens is attenuated by it — writes no depth,
@@ -88,6 +95,7 @@ import {
   VIEW_GLASS,
   VIEW_GLOW,
   viewBlendedPrograms,
+  viewDepthProgram,
   viewCelDefines,
   viewCelProgram,
   viewEmissivePrograms,
@@ -148,6 +156,13 @@ const GLASS_BLEND: GPUBlendState = {
   color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
   alpha: { srcFactor: "one", dstFactor: "one", operation: "add" },
 };
+
+/**
+ * The depth draw's state: no colour, stood back by 256 steps of the depth
+ * buffer and its slope — under a millimetre at arm's length, and far over what
+ * two vertex modules can disagree by.
+ */
+const DEPTH_STATE: PipelineState = { colorWrite: false, depthBias: 256, depthBiasSlopeScale: 1 };
 
 /** `ALPHA_REPLACE_COLOR`'s factors (mode 21): what the kit card blends by. */
 const CARD_BLEND: GPUBlendState = {
@@ -226,6 +241,11 @@ export class ViewDraw {
   private mask: BuiltPipeline | null = null;
   private glass: BuiltPipeline | null = null;
   private card: BuiltPipeline | null = null;
+  /** The depth draw's two, stiff and skinned. */
+  private depthStiff: BuiltPipeline | null = null;
+  private depthSkinned: BuiltPipeline | null = null;
+  /** The depth programs' group 1, which holds nothing. */
+  private depthEmpty: GPUBindGroup | null = null;
   /** Every cel pipeline asked, by `celKey`. */
   private readonly cels = new Map<string, CelPipeline>();
   /** Every recipe drawn so far. */
@@ -420,6 +440,8 @@ export class ViewDraw {
     const emissive = viewEmissivePrograms();
     const blended = viewBlendedPrograms();
     const asks: Promise<boolean>[] = [
+      this.ask(viewDepthProgram(false), FRAME_TARGETS, DEPTH_STATE, (b) => (this.depthStiff = b)),
+      this.ask(viewDepthProgram(true), FRAME_TARGETS, DEPTH_STATE, (b) => (this.depthSkinned = b)),
       this.ask(emissive.main, FRAME_TARGETS, undefined, (b) => (this.emissive = b)),
       // No depth written: every pixel's depth is the main pass's, which the
       // same vertex module wrote.
@@ -449,6 +471,7 @@ export class ViewDraw {
       renderer.onFrame(this.prepare),
       // Counted only on a frame something was committed (`Renderer.begin`
       // skips a frame with nothing of ours: the menu with no kit screen).
+      renderer.add(this.drawDepth, "beforeWorld", () => this.pending && this.instances > 0),
       renderer.add(this.draw, "afterGroup", () => this.pending && this.instances > 0),
       renderer.onRefused(this.refused),
       // LAST in the mask, after everything of Babylon's, where its group 1
@@ -669,6 +692,49 @@ export class ViewDraw {
     if (this.anyMasked) {
       this.pull(this.glow, n);
       queue.writeBuffer(this.glowBuffer, 0, this.glow, 0, n * 4);
+    }
+  };
+
+  /**
+   * The opaque parts' depth, ahead of the world (the header): each by a cheap
+   * vertex stage and no colour, and only where `draw` will draw its colour.
+   */
+  private readonly drawDepth = (pass: GPURenderPassEncoder, ctx: FrameContext): void => {
+    const stiff = this.depthStiff;
+    const skinned = this.depthSkinned;
+    if (!this.ours || this.cards > 0 || !stiff || !skinned) return;
+    let bound: BuiltPipeline | null = null;
+    for (let k = this.cards; k < this.glassFrom; k++) {
+      const s = this.segment[k];
+      const recipe = this.recipes[k];
+      let colour: BuiltPipeline | null;
+      let group: HostBindGroup;
+      if (recipe === null) {
+        if (!this.unlit[s]) continue;
+        colour = this.emissive;
+        group = this.emissiveGroup;
+      } else {
+        // A biased part's own depth is not where this would lay it.
+        if (recipe.depthBias !== 0) continue;
+        const slot = this.materials.get(recipe)!;
+        colour = (this.skinned[s] ? slot.skinned : slot.stiff)?.built ?? null;
+        group = slot.group;
+      }
+      if (!colour || !ctx.frameGroup(colour.groups[0]) || !group.get(colour.groups[1])) continue;
+      if (!this.geometry.get(colour.groups[2])) continue;
+      const built = this.skinned[s] ? skinned : stiff;
+      if (built !== bound) {
+        const frame = ctx.frameGroup(built.groups[0]);
+        const geometry = this.geometry.get(built.groups[2]);
+        if (!frame || !geometry) return;
+        this.depthEmpty ??= this.device.createBindGroup({ label: "view: depth, empty", layout: built.groups[1], entries: [] });
+        pass.setPipeline(built.pipeline);
+        pass.setBindGroup(0, frame);
+        pass.setBindGroup(1, this.depthEmpty);
+        pass.setBindGroup(2, geometry);
+        bound = built;
+      }
+      pass.draw(this.count[s], 1, this.first[s], k);
     }
   };
 

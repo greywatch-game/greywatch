@@ -716,7 +716,7 @@ changed in one is changed in both.** **A body LEAVES by a FADE at both edges, a 
 map's draw distance only — never a pop** (`WorldCulling.bodyFade`,
 `hullFade`). **A draw is a RANK of every body or hull.** **The WEAPON is a
 SEGMENT of one kit, every part**, drawn at the END of group 0 for the SESSION,
-and no group above 0 holds anything. **So are the effect pools' PIECES and the
+its DEPTH laid first so the world behind it is never shaded, and no group above 0 holds anything. **So are the effect pools' PIECES and the
 bullet MARKS** (`render/PoolDraw.ts`, `entities/pieces.ts`); **so is every
 blast BILLOW** (`render/BlastDraw.ts`) **and every glass SHARD and rubble
 CHUNK** (`systems/poseView.ts`), and every FIRE (`FlameDraw`, in no bake) —
@@ -738,8 +738,9 @@ stands on the camera**. **The FRAME and its passes are OURS**
 made as Babylon made it), **every pass of the frame is recorded into the
 frame's ONE encoder, submitted once** (`render/FrameSubmit.ts`, X5.4g) and
 no Babylon encoder or scene exists, so **nothing
-clears but our passes**, **the frame's opening pass is the frame's** (its
-colour the frame's `clearColor`, the environment's), and **the
+clears but our passes**, **the frame's MAIN pass is what clears it** (its
+colour the frame's `clearColor`, the environment's), **a pass loads and stores
+only what something reads** (a tablet pays memory for each), and **the
 canvas's pass is begun EXACTLY ONCE a frame** — by the chain's last stage, or
 empty at the frame's end (`ChainPasses.finishFrame`), as Babylon's render
 began its main pass.

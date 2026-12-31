@@ -1,7 +1,7 @@
 /**
  * render/Renderer.ts — Our renderer: the device, the frame's uniforms and
  * their buffer, the pipeline cache, the frame's own targets and passes — the
- * opening clear, the main pass, the glow's mask and its blur (`BABYLON_EXIT.md`
+ * main pass, the glow's mask and its blur (`BABYLON_EXIT.md`
  * X5.4e) — and the draws it records into them. (The post chain's passes,
  * which the HOST opened and this queued a stage's draw into until X5.4f, are
  * our renderer's too: `render/ChainPasses.ts` begins them and the chain draws
@@ -11,7 +11,7 @@
  * of every program, `FrameContext.frameGroup`, handed to a prepare as to a
  * draw), the `PipelineCache`, the frame's targets (`targets`, `FrameTargets`)
  * and the descriptors of the passes it records into them, the `FrameDraw`s at
- * each of the six points they may be drawn at and those drawn in the glow's
+ * each of the seven points they may be drawn at and those drawn in the glow's
  * mask — first (`addGlowMask`, and behind those `addGlowMaskBlended`) or last
  * (`addGlowMaskLate`) — each with the predicate that
  * says whether it has anything to draw this frame (`Active`), the
@@ -48,12 +48,13 @@
  * (`gpu.cull`); without one, timing costs the frame one null test;
  * **the frame's passes are recorded into that same encoder, after the
  * prepares, as Babylon began them** (`BABYLON_EXIT.md` X5.4e, read off the
- * device at its BEFORE): at the draw phase's END the opening pass (the
- * frame's colour cleared to the host's clear colour, its depth to 1) and the
- * main pass (the colour loaded, the depth cleared again), every frame the
+ * device at its BEFORE) but for what a pass LOADS and STORES, which is only
+ * what something reads: at the draw phase's END the main pass (the frame's
+ * colour cleared to the host's clear colour, its depth to 1), every frame the
  * camera draws, whatever is to draw; then, asked by `GlowPass` from the same
  * end, the mask (`recordGlowMask`: cleared to black with alpha 1, the frame's
- * depth loaded) and the blur's passes (`glowBlurPass`, each loaded) — so the
+ * depth READ-ONLY, so every mask pipeline writes none) and the blur's passes
+ * (`glowBlurPass`, each cleared, its one draw covering it) — so the
  * post chain, whose passes `ChainPasses` begins in the same encoder after
  * these (X5.4f; the host opened them on the encoder it submits after this
  * one until then), reads them, and `gpu.frame` and `present` keep Babylon's
@@ -82,10 +83,13 @@
  * pass of the frame's anywhere but the host's prepare encoder.
  * Contract: `docs/rendering.md`, "Our renderer's frame".
  *
- * WHERE A DRAW LANDS, at one of six points of the main pass, five of them
+ * WHERE A DRAW LANDS, at one of seven points of the main pass, five of them
  * named for rendering group 0 (the world) as Babylon's queues ordered it
  * (`DrawPoint`), which come in this order in every frame, recorded together at
  * the end of the draw phase (`end`):
+ * - `"beforeWorld"`: ahead of everything. It is the weapon's DEPTH alone
+ *   (`ViewDraw`), so what the gun covers fails its depth test before it is
+ *   shaded; nothing that writes a colour goes here.
  * - `"beforeAlphaTest"`: after the group's opaque meshes and before its
  *   ALPHA-TESTED ones — or, in a frame with none of those, immediately ahead
  *   of `"opaque"`. An opaque draw that something at `"opaque"`
@@ -215,6 +219,7 @@ export interface RendererOptions {
 
 /** Where in the main pass a `FrameDraw` is drawn — see the header. */
 export type DrawPoint =
+  | "beforeWorld"
   | "beforeAlphaTest"
   | "afterSurfaces"
   | "opaque"
@@ -260,6 +265,7 @@ export class Renderer {
   /** In the order added, one list per point. Arrays, so a frame's walk allocates no iterator. */
   private readonly beforeAlpha: FrameDraw[] = [];
   private readonly surfaced: FrameDraw[] = [];
+  private readonly first: FrameDraw[] = [];
   private readonly opaque: FrameDraw[] = [];
   private readonly particles: FrameDraw[] = [];
   private readonly blended: FrameDraw[] = [];
@@ -267,6 +273,7 @@ export class Renderer {
   /** Each list's predicates, index for index (null: always active). */
   private readonly beforeAlphaActive: (Active | null)[] = [];
   private readonly surfacedActive: (Active | null)[] = [];
+  private readonly firstActive: (Active | null)[] = [];
   private readonly opaqueActive: (Active | null)[] = [];
   private readonly particlesActive: (Active | null)[] = [];
   private readonly blendedActive: (Active | null)[] = [];
@@ -303,25 +310,19 @@ export class Renderer {
   /** The frame's clear colour this frame (`FrameHost.clearColor`), written in place. */
   private readonly clearValue: GPUColorDict = { r: 0, g: 0, b: 0, a: 1 };
   /**
-   * The frame's two passes and the mask's, as Babylon began them (X5.4e's
-   * BEFORE, `plans/webgpu-ref/post.mjs`), each a descriptor made once and
-   * re-pointed at its targets' views every frame. The OPENING pass clears the
-   * frame's colour to the frame's clear colour and its depth to 1, where
-   * `Scene.render`'s first bind cleared the camera's output target
-   * (`_clearFrameBuffer`); the MAIN pass loads that colour and clears the depth
-   * again, as the camera's render bound the target and cleared its depth.
+   * The main pass and the mask's, each a descriptor made once and re-pointed
+   * at its targets' views every frame. A tiled GPU pays for every LOAD and
+   * STORE with a trip to memory, so a pass clears what it does not read and
+   * stores only what is read after it.
    */
-  private readonly clearColour: GPURenderPassColorAttachment;
-  private readonly clearDepth: GPURenderPassDepthStencilAttachment;
-  private readonly clearPass: GPURenderPassDescriptor;
   private readonly mainColour: GPURenderPassColorAttachment;
   private readonly mainDepth: GPURenderPassDepthStencilAttachment;
   private readonly mainPass: GPURenderPassDescriptor;
-  /** The mask's: its colour cleared to black, alpha 1 (`GlowPass`' old `NEUTRAL`), the frame's depth LOADED. */
+  /** The mask's: its colour cleared to black, alpha 1 (`GlowPass`' old `NEUTRAL`), the frame's depth READ-ONLY: tested, never stored again. */
   private readonly maskColour: GPURenderPassColorAttachment;
   private readonly maskDepth: GPURenderPassDepthStencilAttachment;
   private readonly maskPass: GPURenderPassDescriptor;
-  /** A pass of the glow's blur: its target LOADED, no depth (`glowBlurPass`). */
+  /** A pass of the glow's blur: its target cleared, no depth (`glowBlurPass`). */
   private readonly blurColour: GPURenderPassColorAttachment;
   private readonly blurPass: GPURenderPassDescriptor;
 
@@ -358,8 +359,8 @@ export class Renderer {
     };
     // A view of `null` until the first frame points each at its target.
     const nothing = null as unknown as GPUTextureView;
-    this.clearColour = { view: nothing, clearValue: this.clearValue, loadOp: "clear", storeOp: "store" };
-    this.clearDepth = {
+    this.mainColour = { view: nothing, clearValue: this.clearValue, loadOp: "clear", storeOp: "store" };
+    this.mainDepth = {
       view: nothing,
       depthClearValue: 1,
       depthLoadOp: "clear",
@@ -367,24 +368,15 @@ export class Renderer {
       depthReadOnly: false,
       stencilReadOnly: false,
     };
-    this.clearPass = { label: "", colorAttachments: [this.clearColour], depthStencilAttachment: this.clearDepth };
-    this.mainColour = { view: nothing, loadOp: "load", storeOp: "store" };
-    this.mainDepth = { ...this.clearDepth };
     this.mainPass = { label: "", colorAttachments: [this.mainColour], depthStencilAttachment: this.mainDepth };
     this.maskColour = { view: nothing, clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: "clear", storeOp: "store" };
-    this.maskDepth = {
-      view: nothing,
-      depthLoadOp: "load",
-      depthStoreOp: "store",
-      depthReadOnly: false,
-      stencilReadOnly: false,
-    };
+    this.maskDepth = { view: nothing, depthReadOnly: true };
     this.maskPass = {
       label: this.targets.mask.passLabel,
       colorAttachments: [this.maskColour],
       depthStencilAttachment: this.maskDepth,
     };
-    this.blurColour = { view: nothing, loadOp: "load", storeOp: "store" };
+    this.blurColour = { view: nothing, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" };
     this.blurPass = { label: "", colorAttachments: [this.blurColour] };
     this.hook = host.onDrawPhase({ begin: this.begin, end: this.end });
   }
@@ -395,6 +387,8 @@ export class Renderer {
    */
   add(draw: FrameDraw, at: DrawPoint = "afterGroup", active?: Active): () => void {
     switch (at) {
+      case "beforeWorld":
+        return hang(this.first, this.firstActive, draw, active);
       case "beforeAlphaTest":
         return hang(this.beforeAlpha, this.beforeAlphaActive, draw, active);
       case "afterSurfaces":
@@ -532,9 +526,8 @@ export class Renderer {
 
   /**
    * A pass of the glow's BLUR, recorded now into the host's prepare encoder:
-   * `target` LOADED and stored, no depth, as Babylon's `bindFramebuffer` began
-   * one with nothing to clear (`render/GlowBlur.ts`, `BABYLON_EXIT.md` X5.2b,
-   * X5.4e), `run` its one draw. Asked by `GlowBlur` only once its draw can be
+   * `target` cleared and stored, no depth (`render/GlowBlur.ts`), `run` its one
+   * draw, which covers the whole target. Asked by `GlowBlur` only once its draw can be
    * made, so a pass whose program is not built is not begun at all, as
    * Babylon began none that drew nothing. Reads no frame of ours, so it is
    * recorded whether or not `begin` filled one.
@@ -550,6 +543,8 @@ export class Renderer {
 
   dispose(): void {
     this.hook.dispose();
+    this.first.length = 0;
+    this.firstActive.length = 0;
     this.beforeAlpha.length = 0;
     this.surfaced.length = 0;
     this.opaque.length = 0;
@@ -586,6 +581,7 @@ export class Renderer {
     // nothing of ours committed skips everything below, and the next frame
     // that has something fills, uploads and refreshes in full.
     this.filled =
+      anyActive(this.first, this.firstActive) ||
       anyActive(this.beforeAlpha, this.beforeAlphaActive) ||
       anyActive(this.surfaced, this.surfacedActive) ||
       anyActive(this.opaque, this.opaqueActive) ||
@@ -615,18 +611,14 @@ export class Renderer {
   };
 
   /**
-   * The draw phase's END (`FrameHost.onDrawPhase`): the frame's OPENING pass —
-   * its colour cleared to the frame's clear colour, its depth to 1 — and then
-   * its MAIN pass, recorded now into the host's prepare encoder after the
-   * prepares `begin` recorded there, with every point told in its order: the
-   * opening clear and the main pass are what Babylon began on its render
-   * encoder for the camera's output target (`Scene._clearFrameBuffer` at
-   * `Scene.render`'s first bind, then the camera's render, which cleared the
-   * depth again), on every frame the camera drew, whatever was queued
-   * (`BABYLON_EXIT.md` X5.4e). The draws are RECORDED in place of queued, where
+   * The draw phase's END (`FrameHost.onDrawPhase`): the frame's MAIN pass — its
+   * colour cleared to the frame's clear colour, its depth to 1 — recorded now
+   * into the host's prepare encoder after the prepares `begin` recorded there,
+   * with every point told in its order, on every frame the camera draws,
+   * whatever is queued. The draws are RECORDED in place of queued, where
    * Babylon ran its queue: the moment the next pass of the frame began, which
    * was the glow's mask's, right behind this. A frame `begin` did not fill
-   * still clears and opens the main pass, as Babylon's did; a frame whose
+   * still opens the main pass, and so clears; a frame whose
    * targets are not made yet (no `ChainPasses.prepareFrame` has sized them)
    * records nothing, and is a refusal if something was to draw.
    */
@@ -641,20 +633,18 @@ export class Renderer {
     this.refused = false;
     this.host.clearColor(this.clearValue);
     const label = t.frameLabel;
-    this.clearColour.view = t.frame.view;
-    this.clearDepth.view = t.depth.view;
-    this.clearPass.label = label;
     this.mainColour.view = t.frame.view;
     this.mainDepth.view = t.depth.view;
     this.mainPass.label = label;
     const encoder = this.host.prepareEncoder();
-    encoder.beginRenderPass(this.clearPass).end();
     const pass = encoder.beginRenderPass(this.mainPass);
     if (filled) {
-      // The six points in their order (the header):
+      // The seven points in their order (the header): `"beforeWorld"`,
       // `"beforeAlphaTest"` and `"afterSurfaces"`, `"opaque"` and
       // `"particles"`, `"beforeBlended"`, and `"afterGroup"` — each list
       // asked through its own field, so an instrument may wrap one.
+      const first = this.first;
+      for (let i = 0; i < first.length; i++) first[i](pass, this.ctx);
       if (this.beforeAlpha.length + this.surfaced.length > 0) this.runBeforeAlpha(pass);
       if (this.opaque.length + this.particles.length > 0) this.runOpaque(pass);
       if (this.blended.length > 0) this.runBlended(pass);

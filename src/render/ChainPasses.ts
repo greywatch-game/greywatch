@@ -9,10 +9,7 @@
  * Owns: `ChainPasses` — the pool (one target a pass POSITION, as `PostPasses`
  * made one a `RenderTargetTexture`: `rgba8unorm`, one level, one sample, `2d`,
  * usage 23, viewed whole, zeros when made, remade when the render size moves;
- * named for the stage that READS it, `PostProcessRTT-<label>`), the canvas's
- * DEPTH (`depth32float`, the swap chain's size, usage `RENDER_ATTACHMENT` 16,
- * viewed as Babylon viewed its engine's depth: what the engine's main pass
- * carried), the descriptors of the two kinds of pass, and whether this frame
+ * named for the stage that READS it, `PostProcessRTT-<label>`), the descriptors of the two kinds of pass, and whether this frame
  * has begun the canvas's.
  * Invariants:
  * - **A pool pass is begun as Babylon's `bindFramebuffer` and `clear` began
@@ -25,24 +22,20 @@
  *   the swap chain's current texture (`getCurrentTexture`, on the context
  *   the boot configured — the canvas's one `webgpu` context, `main.ts`,
  *   Babylon's engine's until `BABYLON_EXIT.md` X5.4h) viewed as
- *   `ViewDescriptorSwapChain` described it, LOADED and stored; the canvas's
- *   depth LOADED and stored, no stencil; labelled `MainRenderPass`. It is begun
+ *   `ViewDescriptorSwapChain` described it, cleared to the transparent zeros a
+ *   swap chain hands over and stored, with NO depth — a load is a trip to memory
+ *   on a tiled GPU, and the one draw covers it all; labelled `MainRenderPass`. It is begun
  *   EXACTLY ONCE a frame, as Babylon's was: by the chain's last stage
  *   (`openCanvas`), or — on a frame no stage reached the canvas — at the
  *   frame's end (`finishFrame`), where `Scene._renderFrame`'s closing
- *   `restoreDefaultFramebuffer` began it with nothing to draw. The canvas's
- *   depth is never cleared: Babylon's engine cleared its own when it made it
- *   (a resize's `_initializeMainAttachments`, until X5.4h stopped constructing
- *   the engine and its depth with it), and nothing reads it — the grade
- *   writes it under `always` (`PostChain`).
+ *   `restoreDefaultFramebuffer` began it with nothing to draw.
  * - Every pass is recorded into the host's prepare encoder (`FrameHost
  *   .prepareEncoder`), after the frame's own, and ENDED by the call that
  *   asked for it (`PostChain.record`) before the next is begun; nothing here
  *   allocates on a frame but the swap chain's view (Babylon made one a frame
  *   too); a texture this replaces is destroyed after the frame's submit
  *   (`FrameHost.afterSubmit`), never inside a frame that may still bind it —
- *   the one exception being `dispose`, which destroys the pool and the
- *   canvas's depth AT ONCE, and removes its end-of-frame observer, because it
+ *   the one exception being `dispose`, which destroys the pool AT ONCE, and removes its end-of-frame observer, because it
  *   is a TEARDOWN with no frame after it (as `FrameTargets.dispose` is). Its
  *   one caller is a lost device's teardown (`Game.deviceLost`, X5.4i), right
  *   after `Renderer.dispose`, between frames, after the last submit, the loop
@@ -55,8 +48,7 @@
  * ## Licence
  *
  * The pass, texture and view descriptors are restated from Babylon.js 9.28
- * (`Engines/webgpuEngine.pure.js`: `ViewDescriptorSwapChain`, the main depth
- * texture and its view `_initializeMainAttachments` made, and the passes
+ * (`Engines/webgpuEngine.pure.js`: `ViewDescriptorSwapChain`, and the passes
  * `_startRenderTargetRenderPass` and `_startMainRenderPass` began;
  * `Engines/WebGPU/webgpuTextureManager.js`: a render target's texture and
  * view, `createTexture` and `createGPUTextureForInternalTexture`), which is
@@ -64,9 +56,8 @@
  * https://www.apache.org/licenses/LICENSE-2.0). "Babylon.js — Copyright 2023
  * The Babylon.js team" (its NOTICE). Changes from the original: plain
  * descriptors begun by our renderer on the frame's one encoder, the labels
- * our own or Babylon's without its frame counters, and the canvas's depth
- * made at the swap chain's size when its pass first needs it and never
- * cleared.
+ * our own or Babylon's without its frame counters, and the canvas's pass
+ * cleared where it was loaded, without the engine's depth.
  */
 import type { FrameHost } from "./frameHost";
 import { FrameTarget, type FrameTargets } from "./FrameTargets";
@@ -90,11 +81,6 @@ export class ChainPasses implements PostPassOwner {
   private readonly pool: FrameTarget[] = [];
   /** Each pool target's pass label, by the stage that reads it — made once a stage, never per frame. */
   private readonly labels = new Map<PostStage, string>();
-  /** The canvas's depth, at the swap chain's size. */
-  private depthTexture: GPUTexture | null = null;
-  private depthView: GPUTextureView | null = null;
-  private depthWidth = 0;
-  private depthHeight = 0;
   /** Whether this frame has begun the canvas's pass. */
   private canvasBegun = false;
   private readonly retired: GPUTexture[] = [];
@@ -104,7 +90,6 @@ export class ChainPasses implements PostPassOwner {
   private readonly poolColour: GPURenderPassColorAttachment;
   private readonly poolPass: GPURenderPassDescriptor;
   private readonly canvasColour: GPURenderPassColorAttachment;
-  private readonly canvasDepth: GPURenderPassDepthStencilAttachment;
   private readonly canvasPass: GPURenderPassDescriptor;
 
   constructor(
@@ -118,13 +103,8 @@ export class ChainPasses implements PostPassOwner {
     const nothing = null as unknown as GPUTextureView;
     this.poolColour = { view: nothing, clearValue: this.clearValue, loadOp: "clear", storeOp: "store" };
     this.poolPass = { label: "", colorAttachments: [this.poolColour] };
-    this.canvasColour = { view: nothing, loadOp: "load", storeOp: "store" };
-    this.canvasDepth = { view: nothing, depthLoadOp: "load", depthStoreOp: "store" };
-    this.canvasPass = {
-      label: "MainRenderPass",
-      colorAttachments: [this.canvasColour],
-      depthStencilAttachment: this.canvasDepth,
-    };
+    this.canvasColour = { view: nothing, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: "clear", storeOp: "store" };
+    this.canvasPass = { label: "MainRenderPass", colorAttachments: [this.canvasColour] };
     this.afterSubmit = host.afterSubmit(this.destroyRetired);
   }
 
@@ -136,11 +116,6 @@ export class ChainPasses implements PostPassOwner {
   /** Pool target `slot`, or null before a pass first used it — for the probe's adapter. */
   poolTarget(slot: number): FrameTarget | null {
     return this.pool[slot] ?? null;
-  }
-
-  /** The canvas's depth texture, or null before the first canvas pass — for the probe's adapter. */
-  get canvasDepthTexture(): GPUTexture | null {
-    return this.depthTexture;
   }
 
   /**
@@ -209,48 +184,15 @@ export class ChainPasses implements PostPassOwner {
       t.texture = null;
       t.view = null;
     }
-    this.depthTexture?.destroy();
-    this.depthTexture = null;
-    this.depthView = null;
     this.destroyRetired();
   }
 
   private beginCanvas(): GPURenderPassEncoder {
     this.canvasBegun = true;
     const swap = this.context.getCurrentTexture();
-    if (!this.depthTexture || this.depthWidth !== swap.width || this.depthHeight !== swap.height) this.makeDepth(swap);
     SWAP_CHAIN_VIEW.format = swap.format;
     this.canvasColour.view = swap.createView(SWAP_CHAIN_VIEW);
-    this.canvasDepth.view = this.depthView!;
     return this.host.prepareEncoder().beginRenderPass(this.canvasPass);
-  }
-
-  /** The canvas's depth at the swap chain's size, as `_initializeMainAttachments` made the engine's. */
-  private makeDepth(swap: GPUTexture): void {
-    if (this.depthTexture) this.retired.push(this.depthTexture);
-    const w = swap.width;
-    const h = swap.height;
-    const texture = this.device.createTexture({
-      label: `canvas depth ${w}x${h}`,
-      size: { width: w, height: h, depthOrArrayLayers: 1 },
-      mipLevelCount: 1,
-      sampleCount: 1,
-      dimension: "2d",
-      format: "depth32float",
-      // `RENDER_ATTACHMENT` (16), as Babylon's: named at the call, never at
-      // the module's top level (`docs/build.md`).
-      usage: GPUTextureUsage.RENDER_ATTACHMENT,
-    });
-    this.depthTexture = texture;
-    this.depthView = texture.createView({
-      label: `canvas depth ${w}x${h} view`,
-      dimension: "2d",
-      format: "depth32float",
-      mipLevelCount: 1,
-      arrayLayerCount: 1,
-    });
-    this.depthWidth = w;
-    this.depthHeight = h;
   }
 
   /** `t` at `width` x `height`: made at the first ask, remade (zeros) when the size moved. */

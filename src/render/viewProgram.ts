@@ -13,7 +13,8 @@
  * colour and alpha), `VIEW_CARD` (the card's group 1: its texture),
  * `VIEW_EMISSIVE_DEFINES` and the modules: a cel variant's
  * (`viewCelProgram`, and its SKINNED twin, a hand's), the two emissive ones
- * (`viewEmissivePrograms`) and the two blended ones (`viewBlendedPrograms`).
+ * (`viewEmissivePrograms`), the two blended ones (`viewBlendedPrograms`) and
+ * the DEPTH draw's, stiff and skinned (`viewDepthProgram`).
  * Invariants: the vertex and pixel BODIES are the cel material's and the
  * emissive palette's own (`celVertex`, `celFragment`, `EMISSIVE_WORLD_VERTEX`,
  * `EMISSIVE_WORLD_SURFACE`), never restated — what is the viewmodel's here is
@@ -225,6 +226,76 @@ export interface ViewEmissivePrograms {
 export interface ViewBlendedPrograms {
   readonly glass: ViewProgram;
   readonly card: ViewProgram;
+}
+
+/** The depth draw's vertex: where the corner lands, and nothing for a pixel to read. */
+const VIEW_DEPTH_VERTEX = /* wgsl */ `
+fn viewDepthVertex() {
+  vertexOutputs.position = uniforms.viewProjection * (uniforms.world * vec4f(vertexInputs.position, 1.0));
+}
+`;
+
+/** Its pixel, which the pipeline writes nowhere (`PipelineState.colorWrite`). */
+const VIEW_DEPTH_SURFACE = /* wgsl */ `
+fn viewDepthSurface() -> vec4f {
+  return vec4f(0.0);
+}
+`;
+
+/** The skinned matrix alone: what `SKIN_PRELUDE` does before it places the marks. */
+const SKIN_WORLD = `
+  let base = u32(viewMatrices[at].w);
+  let bind = u32(uv2Data[vertex].y);
+  instance.world = mat4x4f(vec4f(viewMatrices[at].xyz, 0.0), viewMatrices[at + 1u], viewMatrices[at + 2u], viewMatrices[at + 3u]) * viewBend(base, bind);`;
+
+const depthBuilt = new Map<boolean, ViewProgram>();
+
+/**
+ * The weapon's DEPTH alone, stiff or skinned, laid ahead of the world so that
+ * what the gun covers is never shaded. A module of its own, reading a position
+ * and no more, so its depth may differ from the colour draw's by a rounding:
+ * the pipeline that draws it stands it BACK (`ViewDraw`'s bias), and the
+ * colour draw, at the true depth, passes over it.
+ */
+export function viewDepthProgram(skinned: boolean): ViewProgram {
+  let program = depthBuilt.get(skinned);
+  if (program) return program;
+  program = {
+    vertex: assembleVertex(
+      {
+        label: skinned ? "view-depth-skin-vertex" : "view-depth-vertex",
+        groups: [[FRAME_BLOCK], [], VIEW_GEOMETRY],
+        attributes: [{ name: "position", type: "vec3f", from: "positionData" }],
+        varyings: [],
+        includes: {},
+        body: VIEW_DEPTH_VERTEX,
+        entry: "viewDepthVertex",
+        privates: [WORLD_PRIVATE],
+        instanced: true,
+        pull: { vertex: "vertex", decode: DECODE },
+        prelude: skinned ? SKIN_WORLD : WORLD_PRELUDE,
+        ...(skinned ? { declarations: BEND } : {}),
+      },
+      VIEW_EMISSIVE_DEFINES,
+      FRAME_TARGETS,
+    ),
+    fragment: assembleFragment(
+      {
+        label: "view-depth-fragment",
+        // Group 0 is the cel fragment's whole group, unread, so the frame's
+        // one bind group serves this pipeline too.
+        groups: [[FRAME_BLOCK, ...FRAME_TEXTURES]],
+        varyings: [],
+        includes: {},
+        body: VIEW_DEPTH_SURFACE,
+        surface: "viewDepthSurface",
+      },
+      VIEW_EMISSIVE_DEFINES,
+      FRAME_TARGETS,
+    ),
+  };
+  depthBuilt.set(skinned, program);
+  return program;
 }
 
 const celBuilt = new Map<string, ViewProgram>();

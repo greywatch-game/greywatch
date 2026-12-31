@@ -3391,3 +3391,27 @@ float's own precision over the range the other way and leaves nothing here to fi
 touches every pipeline's compare and every depth bias's sign, the clears, the sky's far
 plane, the ink and the glow that read the depth, the cluster cull's projection and
 `HALF_Z_RANGE`, so it is a piece of work of its own with the reference bank under it.
+
+## 82. What the passes' loads and the gun's depth are worth on a tablet is not measured
+
+**Status:** open. The picture is proven the same; the saving is read on a desktop alone.
+
+### What is measured
+
+A pass loads and stores only what something reads, and the gun's depth is laid ahead of the
+world (`docs/rendering.md`). On the 4070 Ti SUPER, `gpu.frame` at 1920x1080 on Harrowmead with
+the gun's depth on against off, in one page: down 2-7% in most of 28 poses, more in some, up in
+two, on a clock that was not held and with other work on the GPU, so the sign is worth more than
+the size. The two kit screens, which draw none, read level. The loads and stores were not timed:
+a desktop's GPU hardly pays for them.
+
+**The bank cannot say a row with a fire in it is unmoved.** `FireSmoke` draws on `Math.random`
+and `freeze` does not hold it, nor a resting hand's fidget (`viewHands.ts`), so 27 of Hollowmere's
+and Cinderhaven's 37 rows differ between two runs of ONE tree, as do `greyfen-treeline` and the
+rifle at the hip now and then.
+
+### How to settle it
+
+`?bench=greyfen&gpu` on the tablet at both builds, after a warm-up run, for the passes; the
+bench draws no gun, so for that a `?profile&gpu` capture standing at one spot in a round, at
+both. And seed the smoke and the fidget under `freeze`.
