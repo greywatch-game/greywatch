@@ -18,7 +18,7 @@ import type { Joint } from "./rigJoints";
 import { drawBed, drawNose, WHIP_FEET } from "./truckBody";
 import { drawCab } from "./truckCab";
 import { SNOW_TRUCK_FRAME } from "./snowTruckFrame";
-import { drawAxles, drawUnit, UNIT_LOCK, unitLinks } from "./snowTruckGear";
+import { drawAxles, drawUnit, TREAD_SINK, UNIT_LOCK, unitLinks } from "./snowTruckGear";
 import { AXLE_Z, TRACK_X } from "./truckFrame";
 import { drawGun, drawStation } from "./truckGun";
 import { TRUCK_KITS, truckPaints } from "./truckKit";
@@ -64,15 +64,18 @@ export function buildSnowTruck(team: Team): VehicleRig {
 
   // The units and the axles lie on the ground they found, and the body moves against them.
   const hull = tree.add("snow-truck-hull", root);
+  // Pressed into the snow on a joint of its own: the simulation replays the guns off `hull`,
+  // which must stay where the frame says.
+  const running = joint("snow-truck-running", hull, [0, -TREAD_SINK, 0]);
   const units = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([side, end], i) => {
-    const at = joint(`snow-truck-unit${i}`, hull, [side * TRACK_X, 0, end * AXLE_Z]);
+    const at = joint(`snow-truck-unit${i}`, running, [side * TRACK_X, 0, end * AXLE_Z]);
     const [d, fine] = [new Drawing(), new Drawing()];
     drawUnit(d, fine, side < 0 ? -1 : 1, kit);
     return { at, steers: end > 0, segments: [hang(`snow-truck-unit${i}-m`, at, d), hang(`snow-truck-unit${i}-fine`, at, fine)] };
   });
   const gear = new Drawing();
   drawAxles(gear, kit);
-  hang("snow-truck-gear", hull, gear);
+  hang("snow-truck-gear", running, gear);
 
   const sprung = tree.add("snow-truck-sprung", hull);
   {

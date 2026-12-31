@@ -1,7 +1,7 @@
 /**
  * snowTruckGear.ts — What the SNOW TRUCK runs on: a track unit, bolted on where a wheel
  * was, and the axles the four of them are hung from.
- * Owns: `drawUnit`, `drawAxles`, `unitLinks`, `HUB_Y` and `UNIT_LOCK`.
+ * Owns: `drawUnit`, `drawAxles`, `unitLinks`, `HUB_Y`, `TREAD_SINK` and `UNIT_LOCK`.
  * Invariants:
  * - **A unit is a TRIANGLE**: a toothed wheel on the hub at its head, and a long flat run
  *   on the ground between two end wheels. Apart from each other, the four say truck; one
@@ -13,7 +13,8 @@
  *   gap (`GAP`): nothing on the axle's middle may stand out past a wheel's hub.
  * - Its head clears the arch by more than the springs give (`heaveBump`), so a bigger hub
  *   wheel or a higher `HUB_Y` owes that sum again.
- * - It is drawn about its own axle on the ground: `y = 0` is the ground and `z = 0` the axle.
+ * - It is drawn about its own axle, standing on the tips of its tread: `y = 0` is those tips
+ *   and `z = 0` the axle. The model hangs it `TREAD_SINK` lower.
  * Never: poses anything.
  */
 import type { Point3 } from "./facet";
@@ -27,6 +28,12 @@ import type { HullDrive } from "./vehicleRig";
 
 /** How high the hub is, which the unit turns on. */
 export const HUB_Y = 0.75;
+/**
+ * How far the running gear is let down into the ground: the tread's depth, so that the belt
+ * lies ON the snow. Stood on the tips of its blocks, lit snow shows between them and the
+ * truck reads as floating.
+ */
+export const TREAD_SINK = 0.056;
 /** How far a front unit steers: less than a wheel, being longer. */
 export const UNIT_LOCK = 0.24;
 
