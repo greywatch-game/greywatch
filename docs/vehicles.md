@@ -221,12 +221,30 @@ units' end wheels (`snowTruckFrame.ts`).
 - **A door 3 m wide keeps it out and one 3.2 m wide does not** (`collideRadius` twice).
   The ore mill's doors are held to 3 (`oreMill.ts`' `DOOR`): with 3.4 and 4 m doors the
   bots parked in the hall, on the middle flag.
-- **`cupolaHeight` has to be OVER `hull.height`.** It is the point a bot's look is cast to,
-  and the hull's own box stops that look: at the truck's 2.35, under a 2.5 m box, no bot
-  sees the vehicle, and 120 rounds went by without a rocket at one. At 2.6 it is eight
-  rockets and four trucks a round, and its gun's share of the deaths went from 33% to 16%.
-  The gun truck had the same fault: over 36 bot rounds each, Sarab and Cinderhaven lost
-  0.03 and 0.06 of them a round before and 1.6 and 2.4 after, and the wins did not move.
+
+### A bot's look leaves out the hull it is AT
+
+A bot sees a hull by a ray to its `eyePos`, the cupola or the cabin, and that point is inside
+the hull's own box or a hand over it: so the box stopped the look, and a vehicle hid itself.
+`BattleSystem.sees` takes the target's box out of the query (`Combatant.rayHull`, which is
+`RayWorld.blocked`'s `skip`), and anything new that looks AT a hull owes the same.
+
+It was found on the snow truck, at which no bot fired a rocket in 120 rounds. A point over the
+box was tried first and is only half of it: a look climbing from a man's eye still goes in
+under the box's edge from near by, which is how the tank was half hidden too. In bot rounds,
+the mounted guns' share of the deaths with the truck's point raised, and with this:
+
+| | raised | the look's own | lost a round, both sides |
+| --- | --- | --- | --- |
+| Sarab | 40% | 8% | 1.7 tanks, 1.5 trucks, 1.0 helicopters |
+| Cinderhaven | 56% | 12% | 2.0, 2.0, 2.0 |
+| Skarnvik | 16% | 8% | 4.9 snow trucks |
+| Coldharbour | 13% | 6% | 1.3 tanks |
+| Harrowmead | 25% | 10% | 2.8 tanks |
+
+The helicopter is worn down by rifles and seldom hit by a rocket, which is flown at where it
+was. **A CREW's look does not do this** (`VehicleCrew.acquire`): armour outranks bodies there,
+and a tank that saw a helicopter would lay a gun on it that cannot climb to it.
 
 ## What it is drawn as, and the tracks that RUN
 

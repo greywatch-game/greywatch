@@ -2080,9 +2080,8 @@ export const vehicles = {
     /**
      * What bots test line of sight to and aim at: the WEAPON STATION rather than a man,
      * the body being closed and the gun on the roof remote (`truckFrame.ts`).
-     *
-     * **It is OVER the hull's box, and has to be**: a bot's look is stopped by that box, so
-     * a height inside it is a truck no bot can see or shoot at.
+     * It may stand in the hull's box or over it: a look leaves out the hull it is at
+     * (`Combatant.rayHull`).
      */
     cupolaHeight: 2.6,
     drive: {
@@ -2490,10 +2489,7 @@ export const vehicles = {
     maxHealth: 550,
     hitRadius: 2.4,
     hull: { length: 5.4, width: 2.5, height: 2.5 },
-    /**
-     * On the gun's trunnion, and OVER the hull's box: a bot's look is stopped by that box,
-     * so a height inside it is a truck no bot can see, or shoot at.
-     */
+    /** On the gun, as the truck's is. */
     cupolaHeight: 2.6,
     drive: {
       maxSpeed: 14,
