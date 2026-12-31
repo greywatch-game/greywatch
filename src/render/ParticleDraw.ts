@@ -103,6 +103,11 @@ type DrawValues = {
   readonly invView: Float32Array;
   readonly colorDead: Float32Array;
   readonly eyePosition: Float32Array;
+  /** The field's `flurry`, its rate already multiplied by the field's clock. */
+  readonly flurry: Float32Array;
+  /** The emit box in the world: its middle, and half its sides. */
+  readonly boxMiddle: Float32Array;
+  readonly boxHalf: Float32Array;
 };
 
 /** A field's GPU half. */
@@ -231,6 +236,9 @@ export class ParticleDraw {
       invView: this.camera.invView,
       colorDead: new Float32Array(4),
       eyePosition: this.camera.eye,
+      flurry: new Float32Array(4),
+      boxMiddle: new Float32Array(3),
+      boxHalf: new Float32Array(3),
     };
     const slot: Slot = {
       field,
@@ -393,6 +401,7 @@ export class ParticleDraw {
       dead[1] = c[1];
       dead[2] = c[2];
       dead[3] = c[3];
+      putFlurry(slot.values, field);
       slot.block.write(slot.values);
       const b = slot.buffers!;
       b.draw[field.targetIndex].refresh(slot.handles as TextureHandles);
@@ -556,4 +565,24 @@ function putEmitter(f: Float32Array, wm: number, field: ParticleField): void {
   f[wm + 12] = field.emitter.x;
   f[wm + 13] = field.emitter.y;
   f[wm + 14] = field.emitter.z;
+}
+
+/** What a flurry is drawn by: its figures, its phase now, and the box it is wrapped into. */
+function putFlurry(out: DrawValues, field: ParticleField): void {
+  const f = out.flurry;
+  const mid = out.boxMiddle;
+  const half = out.boxHalf;
+  const lo = field.minEmitBox;
+  const hi = field.maxEmitBox;
+  const at = field.emitter;
+  f[0] = field.flurry[0];
+  f[1] = field.flurry[1];
+  f[2] = field.flurry[2] * field.actualFrame;
+  f[3] = field.flurry[3];
+  mid[0] = at.x + (lo.x + hi.x) / 2;
+  mid[1] = at.y + (lo.y + hi.y) / 2;
+  mid[2] = at.z + (lo.z + hi.z) / 2;
+  half[0] = (hi.x - lo.x) / 2;
+  half[1] = (hi.y - lo.y) / 2;
+  half[2] = (hi.z - lo.z) / 2;
 }

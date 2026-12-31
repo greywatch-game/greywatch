@@ -25,6 +25,8 @@
  * functions every WGSL effect gets, none of which its `main` calls); the
  * clip-space y is flipped by `internals.yFactor_`, as Babylon's processor wrote
  * it, -1 into the frame's texture.
+ * What is OURS in the draw's vertex stage is `roofed` (a `falling` field's shelter) and `blown` with
+ * `blownShare` (its flurry); a field with neither draws as Babylon's.
  * Never: imports Babylon (`src/render/` imports this, and the build gate walks
  * it); is assembled (`render/wgsl/assemble.ts`) — these are whole modules, not
  * shared bodies; changes an expression without the bank's `exact.mjs` and the
@@ -182,6 +184,9 @@ struct LeftOver {
   invView : mat4x4f,
   colorDead : vec4f,
   eyePosition : vec3f,
+  flurry : vec4f,
+  boxMiddle : vec3f,
+  boxHalf : vec3f,
 };
 @group(0) @binding(0) var<uniform> uniforms : LeftOver;
 struct Internals {
@@ -199,6 +204,31 @@ fn roofed(at: vec3f) -> bool {
   let c = vec2i(floor((at.xz - vec2f(shelter[0], shelter[1])) / shelter[3]));
   if (any(c < vec2i(0)) || any(c >= vec2i(n))) { return false; }
   return at.y < shelter[4 + c.y * n + c.x];
+}
+
+// Ours and not Babylon's: where a flurry has a flake (\`ParticleSpec.flurry\`), and how much of
+// it is drawn there. The box is wrapped round, so what blows out of one side is in at the other.
+// The eddies are a function of the PLACE, so flakes near each other go the same way; \`seed\` is
+// the flake's own, for the waver that is not shared.
+fn blown(at: vec3f, seed: vec2f) -> vec3f {
+  let f = uniforms.flurry;
+  let lo = uniforms.boxMiddle - uniforms.boxHalf;
+  let side = 2.0 * uniforms.boxHalf;
+  let home = lo + fract((at - lo) / side) * side;
+  let a = home * f.y;
+  let t = f.z;
+  let eddy = vec3f(
+    sin(a.z + a.y * 0.7 + t) + 0.5 * sin(a.z * 2.3 - a.x * 1.1 - t * 1.7),
+    0.5 * sin(a.x * 1.3 + a.z * 0.9 - t * 1.2),
+    cos(a.x - a.y * 0.6 + t * 0.8) + 0.5 * cos(a.x * 1.9 + a.z * 1.2 + t * 1.5));
+  let own = seed.x * 6.2832 + t * (1.5 + 1.5 * seed.y);
+  return home + eddy * f.x + vec3f(sin(own), 0.0, cos(own * 0.83)) * f.w;
+}
+// Nothing at the box's wall, where it wraps, nor against the eye, where one flake is a fog.
+fn blownShare(at: vec3f) -> f32 {
+  let wall = abs(at - uniforms.boxMiddle) / uniforms.boxHalf;
+  let near = distance(at, uniforms.eyePosition);
+  return (1.0 - smoothstep(0.75, 0.98, max(wall.x, max(wall.y, wall.z)))) * smoothstep(0.7, 2.2, near);
 }
 
 fn particleBasePosition()->vec3f {
@@ -223,11 +253,20 @@ fn main(@builtin(vertex_index) vertexIndex : u32, @builtin(instance_index) insta
   vertexInputs.angle = particleData[p + 20u];
   vertexInputs.offset = vec2f(spriteData[s], spriteData[s + 1u]);
   vertexInputs.uv = vec2f(spriteData[s + 2u], spriteData[s + 3u]);
+  let flurried = uniforms.flurry.x > 0.0;
+  if (flurried) {
+    vertexInputs.position = blown(vertexInputs.position, fract(vec2f(particleData[p + 8u], particleData[p + 9u])));
+  }
 
 let shouldCullParticle: bool=vertexInputs.life>0.0 && vertexInputs.age>=vertexInputs.life;
 vertexOutputs.vUV=vertexInputs.uv;
 let ratio: f32=min(1.0,vertexInputs.age/vertexInputs.life);
 vertexOutputs.vColor=vertexInputs.color*vec4f(1.0-ratio)+uniforms.colorDead*vec4f(ratio);
+  if (flurried) {
+    // Whole for the middle of its life, where Babylon's is born whole and fades from there.
+    let whole = smoothstep(0.0, 0.12, ratio) * (1.0 - smoothstep(0.8, 1.0, ratio));
+    vertexOutputs.vColor = vec4f(vertexInputs.color.rgb, min(1.0, vertexInputs.color.a * 2.0) * whole * blownShare(vertexInputs.position));
+  }
 let cornerPos: vec2f=(vertexInputs.offset-uniforms.translationPivot)*vertexInputs.size.yz*vertexInputs.size.x;
 var rotatedCorner: vec4f;
 rotatedCorner.w=0.0;

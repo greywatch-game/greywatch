@@ -81,6 +81,24 @@ export interface ParticleSpec {
    */
   falling?: boolean;
   /**
+   * Weather blown about, on a field that is `falling`: the flakes are carried round the same
+   * eddies together, so they bunch and thin as snow does in a wind. Absent falls straight.
+   *
+   * A field with one is WRAPPED round the eye: a flake that leaves the box comes back in at the
+   * far side, so it is as thick at a run as at a stand, and its edge is faded and not a place
+   * things appear. So `volume` may be small, and all of `count` spent near.
+   */
+  flurry?: {
+    /** Metres an eddy carries a flake off its line. */
+    swing: number;
+    /** Metres across an eddy. */
+    wave: number;
+    /** Radians a second of the field's clock an eddy turns at. */
+    rate: number;
+    /** Metres each flake wavers by itself, on a beat of its own. */
+    flutter: number;
+  };
+  /**
    * The side, in metres, of a box centred on the CAMERA that the field is
    * emitted into. Absent emits into the whole map, which is what every map
    * did before this existed and what all but one still does.

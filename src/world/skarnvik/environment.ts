@@ -41,8 +41,18 @@ export const SkarnvikEnvironment: EnvironmentSpec = {
     rimIntensity: 0.3,
     shadowWindow: 150,
   },
-  // Snow, coming down slowly.
-  particles: { color: "#dfe8f2", emissive: false, count: 2200, size: 0.11, riseSpeed: -0.6, volume: 90, falling: true },
+  // Snow, in flurries, down the one wind (`CONFIG.wind.dir`).
+  particles: {
+    color: "#dfe8f2",
+    emissive: false,
+    count: 6800,
+    size: 0.095,
+    riseSpeed: -1.4,
+    drift: [3.9, 3.15],
+    volume: 50,
+    falling: true,
+    flurry: { swing: 0.9, wave: 9, rate: 1.7, flutter: 0.12 },
+  },
   smoke: { deep: "#151b29", shade: "#252d3e", body: "#465066", lit: "#838fa8", away: "#26344e" },
   sky: {
     zenithColor: "#0a1428",

@@ -5758,9 +5758,17 @@ Babylon's counter counts none of it.
 **Snow is WEATHER and the ash is not** (`ParticleSpec.falling`): its box rides the eye in height
 as well as in plan, or a town on a mountainside has it at the shore alone, the band being 11 m
 over the map's zero. And no mote of it is drawn under a roof: the draw's vertex stage reads a
-height a metre (`systems/shelterMap.ts`, the top of the highest box over each), which is the one
-thing in these modules that is ours and not Babylon's. A field that is not `falling` is bound a
-map of no cells.
+height a metre (`systems/shelterMap.ts`, the top of the highest box over each). A field that is
+not `falling` is bound a map of no cells.
+
+**And it may be BLOWN ABOUT** (`ParticleSpec.flurry`), which with the roofs is all in these modules
+that is ours and not Babylon's. It is the draw's vertex stage alone: the update steps every flake
+down its own straight line, and `blown` puts it where it is drawn. Its eddies are a function of
+the PLACE and of the field's clock, never of the flake, so neighbours go the same way and the air
+bunches and thins; a waver of each flake's own is over that. The box is WRAPPED round the eye, so
+a run does not leave the snow behind and none is spent under the floor, and what that would show
+is faded: at the box's wall, at both ends of a life, and against the eye, where one flake is a
+fog. The roof is asked of the DRAWN place. A field without one takes none of these branches.
 
 **The one GPU particle field in the game is the ash — the map's motes, embers or
 leaves (`systems/Atmosphere.ts`) — and it is our renderer's**

@@ -198,6 +198,11 @@ export class Atmosphere {
     this.follow = span > 0 ? span / 2 : null;
     const hx = this.follow ?? width / 2 - 1;
     const hz = this.follow ?? depth / 2 - 1;
+    const eddy = this.falling && this.follow !== null ? spec.flurry : undefined;
+    ps.flurry[0] = eddy?.swing ?? 0;
+    ps.flurry[1] = eddy ? (2 * Math.PI) / eddy.wave : 0;
+    ps.flurry[2] = eddy?.rate ?? 0;
+    ps.flurry[3] = eddy?.flutter ?? 0;
     // What falls is born over the eye for the most part, and lives to pass it.
     ps.minEmitBox.set(-hx, this.falling ? -3 : 0.2, -hz);
     ps.maxEmitBox.set(hx, this.falling ? 13 : 11, hz);

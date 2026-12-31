@@ -99,6 +99,11 @@ export class ParticleField {
   updateSpeed = 0.01;
   /** A pre-warm step's length, in frames at the field's own speed. */
   preWarmStepOffset = 1;
+  /**
+   * Ours and not Babylon's: the eddies a field is drawn blown about by (metres of swing, radians
+   * a metre, radians a second, metres of flutter). All 0 is none, and the draw is Babylon's.
+   */
+  readonly flurry = [0, 0, 0, 0];
   /** Emitted on the next update past the rate, then spent; -1 is none. */
   manualEmitCount = -1;
 
