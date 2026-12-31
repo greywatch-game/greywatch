@@ -3682,6 +3682,7 @@ src/
                         #   keeps; the last pass dispatched direct, its threads
                         #   past the work list's length returning at once.
                         #   Nothing drawn or dispatched indirect
+    depthOnly.ts        # The pixel stage of a draw that is there for its DEPTH
     ClusterCull.ts      # The GPU cull, a VIEW of a map's tables (the main
                         #   pass's uploads them; a shadow map's and a probe
                         #   bake's read them), recorded into the host's encoder

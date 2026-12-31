@@ -716,7 +716,8 @@ changed in one is changed in both.** **A body LEAVES by a FADE at both edges, a 
 map's draw distance only — never a pop** (`WorldCulling.bodyFade`,
 `hullFade`). **A draw is a RANK of every body or hull.** **The WEAPON is a
 SEGMENT of one kit, every part**, drawn at the END of group 0 for the SESSION,
-its DEPTH laid first so the world behind it is never shaded, and no group above 0 holds anything. **So are the effect pools' PIECES and the
+its DEPTH laid first so the world behind it is never shaded, **as the NEAR
+blocks' is** (`render/depthOnly.ts`: a shape is laid only where its colour will be drawn), and no group above 0 holds anything. **So are the effect pools' PIECES and the
 bullet MARKS** (`render/PoolDraw.ts`, `entities/pieces.ts`); **so is every
 blast BILLOW** (`render/BlastDraw.ts`) **and every glass SHARD and rubble
 CHUNK** (`systems/poseView.ts`), and every FIRE (`FlameDraw`, in no bake) —
@@ -731,8 +732,7 @@ post chain — the ink, FXAA, the shafts, a stage a rung, the blur and the
 grade** (`render/PostChain.ts`, X5.2c1 to X5.2d: a host of DECLARED stages,
 the first reading the frame, the last active one given the canvas, any other
 a pool target of its own), whose passes are OURS (`render/ChainPasses.ts`,
-X5.4f: the pool and the canvas's pass — the swap chain's texture, with a depth
-of its own — begun as Babylon began them), and **no Babylon `PostProcess`
+X5.4f: the pool and the canvas's pass, the swap chain's texture), and **no Babylon `PostProcess`
 stands on the camera**. **The FRAME and its passes are OURS**
 (`render/FrameTargets.ts`, X5.4e: the frame, its depth, the glow's six, each
 made as Babylon made it), **every pass of the frame is recorded into the

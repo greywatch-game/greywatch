@@ -3410,6 +3410,10 @@ and `freeze` does not hold it, nor a resting hand's fidget (`viewHands.ts`), so 
 and Cinderhaven's 37 rows differ between two runs of ONE tree, as do `greyfen-treeline` and the
 rifle at the hip now and then.
 
+The near blocks' depth is laid ahead too (`WorldBlocks.drawDepth`), priced on that same desktop
+(`docs/rendering.md`, "The world's DEPTH, first"). **A tablet's GPU may gain less**: it bins its
+triangles first and can drop hidden pixels by itself, and it pays for the second set of them.
+
 ### How to settle it
 
 `?bench=greyfen&gpu` on the tablet at both builds, after a warm-up run, for the passes; the

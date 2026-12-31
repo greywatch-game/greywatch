@@ -48,6 +48,7 @@ import { EMISSIVE_WORLD_VERTEX } from "../shaders/wgsl/emissiveWorld";
 import { FAR } from "../entities/wornEdges";
 import { CEL_VARYINGS, celFragment, MARKS_LAID, OWN_MARKS_DEFINES } from "./celFragment";
 import { CEL_ATTRIBUTES } from "./celVertex";
+import { depthOnlyFragment } from "./depthOnly";
 import { EMISSIVE_ATTRIBUTES, EMISSIVE_VARYINGS, emissiveWorld } from "./emissiveWorld";
 import { FRAME_BLOCK, FRAME_TEXTURES } from "./frame";
 import { FRAME_TARGETS, GLOW_TARGETS } from "./targets";
@@ -235,13 +236,6 @@ fn viewDepthVertex() {
 }
 `;
 
-/** Its pixel, which the pipeline writes nowhere (`PipelineState.colorWrite`). */
-const VIEW_DEPTH_SURFACE = /* wgsl */ `
-fn viewDepthSurface() -> vec4f {
-  return vec4f(0.0);
-}
-`;
-
 /** The skinned matrix alone: what `SKIN_PRELUDE` does before it places the marks. */
 const SKIN_WORLD = `
   let base = u32(viewMatrices[at].w);
@@ -279,20 +273,7 @@ export function viewDepthProgram(skinned: boolean): ViewProgram {
       VIEW_EMISSIVE_DEFINES,
       FRAME_TARGETS,
     ),
-    fragment: assembleFragment(
-      {
-        label: "view-depth-fragment",
-        // Group 0 is the cel fragment's whole group, unread, so the frame's
-        // one bind group serves this pipeline too.
-        groups: [[FRAME_BLOCK, ...FRAME_TEXTURES]],
-        varyings: [],
-        includes: {},
-        body: VIEW_DEPTH_SURFACE,
-        surface: "viewDepthSurface",
-      },
-      VIEW_EMISSIVE_DEFINES,
-      FRAME_TARGETS,
-    ),
+    fragment: depthOnlyFragment(),
   };
   depthBuilt.set(skinned, program);
   return program;

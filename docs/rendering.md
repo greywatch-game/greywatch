@@ -4079,6 +4079,25 @@ buildings that hide them, but the floor no longer is — measured at X3.5, the
 blocks drawn ahead of the landform took 4-7% off `gpu.frame` on the paths of
 Greyfen, Sarab and Cinderhaven (`FINDINGS.md` 61 holds what is left).
 
+**The world's DEPTH, first** (`WorldBlocks.drawDepth`, `render/depthOnly.ts`).
+The near blocks' shapes are laid ahead of everything lit, writing no colour, so
+a pixel is shaded for the wall that is seen and not for the four behind it. The
+bands do not do this: they order SURFACES by their middles, and in a hall every
+merged surface is in one band, drawn in whatever order it was cut. **The picture
+is the one without it, by construction**: the shape is stood back a hair, so the
+nearest surface's colour draw passes over it, a tie still going to the later
+draw. Four rules hold that. A shape is laid only where its colour WILL be drawn
+that frame, or it is a hole. It is drawn by the group's own vertex stage, or a
+leaf in the wind is laid where it is not. A pixel stage that DISCARDS (a road
+cut at its rim) is never laid. And nothing that writes a colour goes ahead of it
+(`"beforeWorld"`). It stops at `CONFIG.graphics.clusters.depthReach`: a group's
+culled list is written band by band, so its front is its nearest surfaces, and
+any front is safe to lay. The scatter is not in it, its own shapes costing about
+what they saved. Measured (4070 Ti SUPER, a tablet's settings, `gpu.frame`
+paired in one page), 1080p and then a tablet's pixels: Skarnvik's mill -24 to
+-37% and -17 to -28%, Greyfen's middle -37% and -21 to -27%, Hollowmere's 0 to
+-11%, Sarab level; and with no reach Sarab is 9-26% SLOWER.
+
 **The attachments are stated ONCE** (`render/targets.ts`, `FRAME_TARGETS`).
 A pipeline is compiled AHEAD of the frame that draws with it, so its formats
 must be known ahead. What the frame draws into is NOT the canvas: it is the

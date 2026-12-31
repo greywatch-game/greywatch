@@ -87,9 +87,10 @@
  * named for rendering group 0 (the world) as Babylon's queues ordered it
  * (`DrawPoint`), which come in this order in every frame, recorded together at
  * the end of the draw phase (`end`):
- * - `"beforeWorld"`: ahead of everything. It is the weapon's DEPTH alone
- *   (`ViewDraw`), so what the gun covers fails its depth test before it is
- *   shaded; nothing that writes a colour goes here.
+ * - `"beforeWorld"`: ahead of everything. It is DEPTH alone — the
+ *   weapon's (`ViewDraw`) and the near blocks' (`WorldBlocks`), so what they
+ *   cover fails its depth test before it is shaded; nothing that writes a
+ *   colour goes here.
  * - `"beforeAlphaTest"`: after the group's opaque meshes and before its
  *   ALPHA-TESTED ones — or, in a frame with none of those, immediately ahead
  *   of `"opaque"`. An opaque draw that something at `"opaque"`
