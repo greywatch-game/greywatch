@@ -1745,6 +1745,8 @@ src/
                         #   a round whose world failed bakes nothing. Points a
                         #   round's glazing at its probe's recipe and cube
                         #   (X4.6e)
+    shelterMap.ts       # The roof over each metre of a map, which falling snow
+                        #   is kept out from under
     Atmosphere.ts       # The ash field: DECIDES its box, colours, rate, lives
                         #   and blend on a ParticleField of ours, rebuilt to the
                         #   capacity the map's density needs; the mote texture
@@ -2132,6 +2134,7 @@ src/
                         #   plating, and shipParts.ts, her fittings and furniture;
                         #   snowcat.ts, a tracked carrier in two cars and the
                         #   sledges it hauls;
+                        #   iceRidge.ts, slabs of fjord ice gone up on edge;
                         #   mineHead.ts, a headframe with its gantry and station,
                         #   windingHouse.ts, the engine house behind it, and
                         #   tramway.ts, the ropeway down to the mill;

@@ -75,6 +75,12 @@ export interface ParticleSpec {
    */
   drift?: [number, number];
   /**
+   * It is WEATHER, and not dust lying in the air of the valley: the box rides the eye in HEIGHT
+   * too, so it falls as thick on a mountainside as at its foot, and none of it is drawn under a
+   * roof. Owes a `volume`. Absent is the band of 11 m over the map's zero.
+   */
+  falling?: boolean;
+  /**
    * The side, in metres, of a box centred on the CAMERA that the field is
    * emitted into. Absent emits into the whole map, which is what every map
    * did before this existed and what all but one still does.

@@ -41,6 +41,7 @@ import harrowmeadShot from "../../shots/harrowmead.avif?url";
 import greyfenShot from "../../shots/greyfen.avif?url";
 import hollowmereShot from "../../shots/hollowmere.avif?url";
 import kurenaiShot from "../../shots/kurenai.avif?url";
+import skarnvikShot from "../../shots/skarnvik.avif?url";
 
 /**
  * Where the camera stood for one of these pictures.
@@ -80,6 +81,13 @@ export interface MapShot {
  * re-frame has to preserve and the numbers alone do not say it.
  */
 export const MAP_SHOTS: Readonly<Record<string, MapShot>> = {
+  // Off the icebreaker's bow, from over the ice: the ship lit up on the left, the mill climbing
+  // the hill on the right with its windows burning, the aurora hung over both. **The frame to
+  // preserve is the ship AND the mill**: either alone is a harbour or a village.
+  skarnvik: {
+    url: skarnvikShot,
+    vantage: { pos: [26, 4, -164], target: [-34, 14, -104], fov: 58 },
+  },
   // The chapel on its hill, seen from Church Lane where it climbs out of the
   // village: a lit cottage, the churchyard wall, the spire against the stars.
   hollowmere: {

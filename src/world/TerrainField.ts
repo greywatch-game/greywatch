@@ -872,7 +872,7 @@ export function terrainRibbon(
  * Over level ground it is the fan and nothing else. Otherwise the ring is cut
  * to `SLAB_OFF_AXIS_STEP` of a cell and the fan into as many rings out from the
  * centre, so no triangle is wider than the step either way. A skirt hangs from
- * each ring segment `kerb` marks as open ground, and its `uv` is its rim.
+ * each ring segment `kerb` marks, and its `uv` is its rim, off `open`.
  */
 export function terrainFan(
   terrain: TerrainField,
@@ -882,6 +882,8 @@ export function terrainFan(
   xs: readonly number[],
   zs: readonly number[],
   kerb: readonly boolean[],
+  /** Which segments have open ground past them (`RoadJoin.rim`). */
+  open: readonly boolean[],
   top: number,
   thickness: number,
 ): GeometryBuffer {
@@ -904,7 +906,7 @@ export function terrainFan(
     const run = Math.hypot(bx - ax, bz - az);
     // A mouth is cut at least twice: its corners are on open ground and its
     // middle is not, and one span between them would say it all was.
-    const m = Math.max(kerb[k] ? 1 : Math.min(4, Math.ceil(run / ROAD_RIM)), Number.isFinite(step) ? Math.ceil(run / step) : 1, 1);
+    const m = Math.max(open[k] ? 1 : Math.min(4, Math.ceil(run / ROAD_RIM)), Number.isFinite(step) ? Math.ceil(run / step) : 1, 1);
     for (let q = 0; q < m; q++) {
       px.push(ax + ((bx - ax) * q) / m);
       pz.push(az + ((bz - az) * q) / m);
@@ -920,7 +922,7 @@ export function terrainFan(
   const rimAt = (wx: number, wz: number): number => {
     let in_ = ROAD_RIM;
     for (let k = 0; k < n; k++) {
-      if (!kerb[k]) continue;
+      if (!open[k]) continue;
       const [ax, az] = [xs[k], zs[k]];
       const [ex, ez] = [xs[(k + 1) % n] - ax, zs[(k + 1) % n] - az];
       const f = Math.max(0, Math.min(1, ((wx - ax) * ex + (wz - az) * ez) / (ex * ex + ez * ez || 1)));

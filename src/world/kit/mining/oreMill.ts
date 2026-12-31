@@ -451,6 +451,9 @@ export function buildOreMill(mats: CelMaterialFactory, _p: BuildParams = {}): St
     sb.box(0.36, 0.14, 0.36, x, y + 0.29, z, IRON);
     sb.box(0.03, roof - y - 0.3, 0.03, x, (roof + y + 0.3) / 2, z, IRON);
   };
+  // What is still switched on in it, up among the shafts of the hall and of the crushers.
+  b.sound("works", 0, hall.floor + 5, 0);
+  b.sound("works", 0, crushers.floor + 3, 22);
   lamp(30, 1.7, 0, dock.floor + 4.4, -36, dock.roof);
   lamp(30, 1.7, 0, tables.floor + 4.4, -20, tables.roof);
   lamp(34, 2, -8, hall.floor + 5.6, 2, hall.roof);

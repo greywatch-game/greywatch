@@ -281,6 +281,10 @@ const AMBIENCE_KINDS: Record<AmbienceId, AmbienceKind> = {
   fire: CONFIG.audio.ambience.fire,
   stream: CONFIG.audio.ambience.stream,
   shore: CONFIG.audio.ambience.shore,
+  works: CONFIG.audio.ambience.works,
+  genset: CONFIG.audio.ambience.genset,
+  creak: CONFIG.audio.ambience.creak,
+  ice: CONFIG.audio.ambience.ice,
 };
 
 /** One scatter prop's measured body. See `PROP_BODIES`. */

@@ -82,6 +82,8 @@ export interface ParticleCamera {
 }
 
 const NO_DEFINES: readonly string[] = [];
+/** A shelter of no cells: `shelterMap`'s four figures, and one cell nothing reads. */
+const NO_SHELTER = new Float32Array([0, 0, 0, 1, 0]);
 
 /** A field's buffers from its first update until a reset: two of them, and the groups over them. */
 interface Buffers {
@@ -118,6 +120,8 @@ interface Slot {
   /** The draw's texture handles, the field's own record so a frame's refresh allocates nothing. */
   readonly handles: { diffuseSampler: OwnTexture };
   buffers: Buffers | null;
+  /** The roofs no mote is drawn under (`shelterMap`), or one of no cells. */
+  shelter: GPUBuffer;
   /** This frame's draw: instances, 0 for none. */
   drawCount: number;
 }
@@ -244,6 +248,7 @@ export class ParticleDraw {
       values,
       handles: { diffuseSampler: texture },
       buffers: null,
+      shelter: this.shelterBuffer(name, NO_SHELTER),
       drawCount: 0,
     };
     this.fields.push(field);
@@ -261,8 +266,32 @@ export class ParticleDraw {
     slot.random[1].destroy();
     slot.params.destroy();
     slot.block.destroy();
+    slot.shelter.destroy();
     this.fields.splice(i, 1);
     this.slots.splice(i, 1);
+  }
+
+  /**
+   * The roofs a field's motes are not drawn under, or null for none. It empties the field, whose
+   * groups are over the old one. Outside the render only.
+   */
+  setShelter(field: ParticleField, map: Float32Array<ArrayBuffer> | null): void {
+    const slot = this.slotOf(field);
+    this.reset(field);
+    slot.shelter.destroy();
+    slot.shelter = this.shelterBuffer(field.name, map ?? NO_SHELTER);
+  }
+
+  private shelterBuffer(name: string, map: Float32Array<ArrayBuffer>): GPUBuffer {
+    const b = this.device.createBuffer({
+      label: `particles: ${name} shelter`,
+      size: map.byteLength,
+      usage: GPUBufferUsage.STORAGE,
+      mappedAtCreation: true,
+    });
+    new Float32Array(b.getMappedRange()).set(map);
+    b.unmap();
+    return b;
   }
 
   /**
@@ -420,6 +449,7 @@ export class ParticleDraw {
         [PARTICLE_INTERNALS.var]: this.internals.buffer,
         particleData: source,
         spriteData: this.sprite,
+        shelter: slot.shelter,
       });
     slot.buffers = { data: [d0, d1], update: [null, null], draw: [group(d1, "0"), group(d0, "1")] };
     field.initialized = true;

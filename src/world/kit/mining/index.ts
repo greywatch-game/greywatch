@@ -11,6 +11,7 @@ export { buildBarrack } from "./barrack";
 export { buildChurchBell } from "./churchBell";
 export { buildIcebreaker } from "./icebreaker";
 export { buildSledge, buildSnowcat } from "./snowcat";
+export { buildIceRidge } from "./iceRidge";
 export { buildMineHead } from "./mineHead";
 export { buildTramway } from "./tramway";
 export { buildWindingHouse } from "./windingHouse";

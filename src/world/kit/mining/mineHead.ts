@@ -303,6 +303,8 @@ export function buildMineHead(mats: CelMaterialFactory, _p: BuildParams = {}): S
     sb.box(0.46, 0.07, 0.46, x, y + 0.2, z, IRON);
     m.glow.box(0.3, 0.14, 0.3, x, y + 0.1, z, WINDOW_LIGHT);
   };
+  b.sound("creak", 0, HEAD_DECK + 5, 0);
+  b.sound("creak", ROPEWAY.x, HEAD_DECK + 3, 0);
   lamp(16, 1.9, 2.9, top - 0.5, 0);
   lamp(18, 1.8, -22.6, HEAD_DECK + 2.9, -0.6);
   lamp(26, 2.2, 0, HEAD_DECK - 0.35, -HOUSE - 0.6);

@@ -120,6 +120,7 @@ export function buildWindingHouse(mats: CelMaterialFactory, _p: BuildParams = {}
     sb.box(0.5, 0.08, 0.5, x, y + 0.2, z, IRON);
     m.glow.box(0.3, 0.14, 0.3, x, y + 0.1, z, WINDOW_LIGHT);
   };
+  b.sound("works", 6.4, 1.2, DRUM.z);
   lamp(22, 2.6, -4, EAVE - 0.9, -1.5);
   lamp(14, 1.6, 3, LOFT - 0.6, 5.4);
   handOver(m, b);

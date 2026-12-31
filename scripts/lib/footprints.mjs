@@ -186,6 +186,7 @@ export const FOOT = {
   windingHouse: () => [-9.5, 9.5, -8, 8],
   snowcat: () => [-1.1, 1.1, -3.7, 3.7],
   sledge: () => [-0.8, 0.8, -2.9, 1.7],
+  iceRidge: (p) => [-(p?.length ?? 7) / 2, (p?.length ?? 7) / 2, -1.6, 1.6],
   terraceWall: (p) => [-(p.length ?? 12) / 2, (p.length ?? 12) / 2, -0.36, 5],
 
   adobeHouse: (p) => [-(p.width ?? 10) / 2 - 0.25, (p.width ?? 10) / 2 + 0.25, -(p.depth ?? 9) / 2 - 0.35, (p.depth ?? 9) / 2 + 0.25],

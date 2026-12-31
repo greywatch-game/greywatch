@@ -376,10 +376,10 @@ for (let k = 0; k < 14; k++) {
 
 const clear = (x, z, r) => !overlaps(box(x, z, r), 0.5) && !footOnRoad(box(x, z, r));
 // Pressure ridges in the ice.
-for (let k = 0; k < 40; k++) {
-  const x = rand(-164, 164);
-  const z = rand(-170, -120);
-  if (clear(x, z, 4)) disc("boulder", x, z, 4, 2, ", blocking: true");
+for (let k = 0; k < 70; k++) {
+  const x = Number(rand(-164, 164).toFixed(1));
+  const z = Number(rand(-170, -121).toFixed(1));
+  place("iceRidge", x, z, pick([0, 0, 1, 2, 2, 3]), { length: pick([5, 6.5, 8, 9.5]) }, { pad: 4, flat: 0.7 });
 }
 // Spruce, thin in the town and thick on the mountain.
 for (let k = 0; k < 170; k++) {

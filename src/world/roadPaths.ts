@@ -387,6 +387,12 @@ export interface RoadJoin {
    * along a through road's kerb, which that road already skirts.
    */
   kerb: boolean[];
+  /**
+   * Per ring segment: whether there is open ground past it, which is every one but the caps. Not
+   * `kerb`: a through road skirts its own side, and this patch lies under that side all the same,
+   * so it has to wear away where the road over it does.
+   */
+  rim: boolean[];
 }
 
 /** What a layout's roads resolve to. */
@@ -959,10 +965,12 @@ function resolve(x: number, z: number, arms: Arm[]): RoadJoin | null {
   const xs: number[] = [];
   const zs: number[] = [];
   const kerb: boolean[] = [];
-  const put = (px: number, pz: number, k: boolean): void => {
+  const rim: boolean[] = [];
+  const put = (px: number, pz: number, k: boolean, open = true): void => {
     xs.push(px);
     zs.push(pz);
     kerb.push(k);
+    rim.push(open);
   };
   for (let k = 0; k < n; k++) {
     const i = arms[k];
@@ -971,7 +979,7 @@ function resolve(x: number, z: number, arms: Arm[]): RoadJoin | null {
     const nix = -i.az;
     const niz = i.ax;
     // The cap: across the arm at its reach, never a kerb.
-    put(x - nix * i.hw + i.ax * i.e, z - niz * i.hw + i.az * i.e, false);
+    put(x - nix * i.hw + i.ax * i.e, z - niz * i.hw + i.az * i.e, false, false);
     const lx = x + nix * i.hw + i.ax * i.e;
     const lz = z + niz * i.hw + i.az * i.e;
     switch (gap.kind) {
@@ -1018,5 +1026,5 @@ function resolve(x: number, z: number, arms: Arm[]): RoadJoin | null {
   }
   if (area / 2 < 0.01) return null;
   const surface = best(arms).road.surface;
-  return { surface, top: roadTop(surface) + ROAD_JOIN_LIFT, x, z, xs, zs, kerb };
+  return { surface, top: roadTop(surface) + ROAD_JOIN_LIFT, x, z, xs, zs, kerb, rim };
 }

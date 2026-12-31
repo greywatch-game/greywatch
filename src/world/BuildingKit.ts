@@ -96,7 +96,7 @@ import {
   buildToro,
   buildTorii,
 } from "./kit/japan";
-import { buildBarrack, buildChurchBell, buildIcebreaker, buildMineChurch, buildMinerHouse, buildOreMill, buildMineHead, buildSledge, buildSnowcat, buildTramway, buildWindingHouse, buildTerraceWall } from "./kit/mining";
+import { buildBarrack, buildChurchBell, buildIcebreaker, buildMineChurch, buildMinerHouse, buildOreMill, buildIceRidge, buildMineHead, buildSledge, buildSnowcat, buildTramway, buildWindingHouse, buildTerraceWall } from "./kit/mining";
 import {
   buildSilo,
   buildWell,
@@ -232,6 +232,7 @@ export const BUILDERS = {
   icebreaker: buildIcebreaker,
   snowcat: buildSnowcat,
   sledge: buildSledge,
+  iceRidge: buildIceRidge,
   mineHead: buildMineHead,
   windingHouse: buildWindingHouse,
   tramway: buildTramway,
@@ -385,7 +386,7 @@ export type BuilderKind = keyof typeof BUILDERS;
  * The mine's church seeds its lit panes and its ice and the bell tower its ice,
  * and both carry their foot and their drifts down. A sledge seeds its load, and
  * neither it nor a snowcat asks the ground anything. A tramway cuts its trestles
- * to the ground under each.
+ * to the ground under each. An ice ridge seeds its slabs.
  */
 export const CONFORMS_TO_TERRAIN: ReadonlySet<BuilderKind> = new Set([
   "road",
@@ -436,6 +437,7 @@ export const CONFORMS_TO_TERRAIN: ReadonlySet<BuilderKind> = new Set([
   "churchBell",
   "snowcat",
   "sledge",
+  "iceRidge",
   "tramway",
   "tent",
   "caravanserai",

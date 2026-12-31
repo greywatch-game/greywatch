@@ -61,7 +61,7 @@ const BREATH_WANDER_HZ = 1;
  * which is a `Record` over this union for the reason `WEAPON_BUILDERS` and
  * the optics table are: a second kind does not compile half-added.
  */
-export type AmbienceId = "fire" | "stream" | "shore";
+export type AmbienceId = "fire" | "stream" | "shore" | "works" | "genset" | "creak" | "ice";
 
 /**
  * The two ways a body of WATER is heard, and the reason there are two of them
@@ -142,6 +142,29 @@ export interface AmbienceKind {
    * `buildAmbience`.
    */
   sparks: readonly SparkSpec[];
+  /**
+   * What it does NOW AND THEN: a knock, a creak, a groan. Absent is none. A one-shot and no part
+   * of the graph: `AmbienceSystem` counts each row down and `knock` strikes it.
+   */
+  knocks?: readonly KnockSpec[];
+}
+
+/**
+ * One family of thing heard less than about once a second, out of an emitter that holds a voice.
+ *
+ * **Not a `SparkSpec` read slowly**, for `docs/audio.md`'s rule and for a measured reason: at a
+ * rate low enough to be rare, two neighbouring samples of the noise that both stand near full
+ * scale hold the gate open the whole way between them, and one event in twenty-six rang twelve
+ * times as loud as the rest.
+ */
+export interface KnockSpec {
+  /** How many a second, on average. */
+  hz: number;
+  /** The note it rings, before each one's own few per cent, and how long: `ringQ` cycles or so. */
+  ringHz: number;
+  ringQ: number;
+  /** The loudest one's peak, as a share of its kind's `level`. */
+  level: number;
 }
 
 /**
@@ -359,6 +382,25 @@ export class AmbienceVoices {
     p.positionX.value = at.x;
     p.positionY.value = at.y;
     p.positionZ.value = at.z;
+  }
+
+  /**
+   * One of an emitter's `knocks`, struck now, through its own voice — so it is where the emitter
+   * is and as loud as its kind, and an emitter with no voice makes none. A one-shot under the
+   * voice cap like any other: a firefight is not kept waiting for a creak.
+   */
+  knock(key: number, kind: AmbienceKind, spec: KnockSpec): void {
+    if (this.core.paused) return;
+    const voice = this.voices.get(key);
+    const bus = this.core.bus(kind.mix, "ambience");
+    if (!voice || !bus) return;
+    const hz = spec.ringHz * (0.95 + Math.random() * 0.1);
+    const vol = spec.level * (0.25 + 0.75 * Math.random());
+    // A resonator of this Q is 40 dB down in 1.5 Q cycles.
+    const dur = Math.max(0.03, (1.5 * spec.ringQ) / hz);
+    this.core.tone(bus, hz, dur, "sine", vol, 1, voice.out);
+    // What struck it, over in a few milliseconds.
+    this.core.burst(bus, { dur: Math.min(0.02, dur), vol: vol * 0.5, type: "bandpass", freq: hz * 1.8, q: 1.2, out: voice.out });
   }
 
   /** One emitter: out of range, or beaten to its slot. */

@@ -191,6 +191,15 @@ textureOutputHeight_: f32,
 @group(0) @binding(1) var<uniform> internals : Internals;
 @group(0) @binding(2) var<storage, read> particleData : array<f32>;
 @group(0) @binding(3) var<storage, read> spriteData : array<f32>;
+@group(0) @binding(6) var<storage, read> shelter : array<f32>;
+
+// Ours and not Babylon's: whether there is a roof over a place (\`systems/shelterMap.ts\`).
+fn roofed(at: vec3f) -> bool {
+  let n = i32(shelter[2]);
+  let c = vec2i(floor((at.xz - vec2f(shelter[0], shelter[1])) / shelter[3]));
+  if (any(c < vec2i(0)) || any(c >= vec2i(n))) { return false; }
+  return at.y < shelter[4 + c.y * n + c.x];
+}
 
 fn particleBasePosition()->vec3f {
 return vertexInputs.position+uniforms.worldOffset;
@@ -230,7 +239,7 @@ rotatedCorner.y+=uniforms.translationPivot.y;
 let viewPosition: vec4f=uniforms.view*vec4f(particleBasePosition(),1.0)+rotatedCorner;
 vertexOutputs.vPositionW=(uniforms.invView*viewPosition).xyz;
 vertexOutputs.position=uniforms.projection*viewPosition;
-if (shouldCullParticle) {vertexOutputs.position=vec4f(0.0,0.0,2.0,1.0);
+if (shouldCullParticle || roofed(particleBasePosition())) {vertexOutputs.position=vec4f(0.0,0.0,2.0,1.0);
 vertexOutputs.vColor=vec4f(0.0);
 vertexOutputs.vUV=vec2f(0.0);
 vertexOutputs.vPositionW=vec3f(0.0);

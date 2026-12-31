@@ -477,6 +477,11 @@ export function buildIcebreaker(mats: CelMaterialFactory, _p: BuildParams = {}):
     inside.box(0.42, 0.08, 0.42, x, y + 0.2, z, IRON);
     m.glow.box(0.3, 0.12, 0.3, x, y + 0.1, z, WINDOW_LIGHT);
   };
+  // Her generator, below and at the funnel's head, and the ice that has her, at her bow and her quarter.
+  b.sound("genset", 0, 2, 8);
+  b.sound("genset", 0, ROOF + 4, 7.6);
+  b.sound("ice", 0, 0, -34);
+  b.sound("ice", B, 0, 14);
   lamp(20, 1.9, 2, 5.4, -5);
   lamp(24, 2.9, 0.6, DECK + 2.5, -1);
   lamp(16, 1.8, 0.4, UPPER + 2.5, 4);

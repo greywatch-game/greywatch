@@ -297,9 +297,6 @@ const KURENAI: MapDef = {
  * Skarnvik: a mining town on an arctic mountainside at night. **360 m of play
  * inside 600 m of ground**, 32 m from the fjord's ice to the mine, built round
  * an ore mill that steps down the slope with the middle flag in its hall.
- *
- * A ROUGH: its ground, its mill and its flags are to be played, and the
- * buildings round them are other maps' standing in.
  */
 const SKARNVIK: MapDef = {
   id: "skarnvik",

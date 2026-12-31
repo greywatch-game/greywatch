@@ -802,6 +802,19 @@ the caller's own gait phase… never by a timer in here"*), and the countdown ha
 to be in seconds rather than a per-frame probability — a per-frame chance fires
 eight times as often at 240 Hz as at 30.
 
+**A kind may state some, and they are still one-shots** (`AmbienceKind.knocks`): the plate that
+knocks in a mill, a ropeway's creak, the groan of fjord ice. `AmbienceSystem` counts each row down
+in seconds while the emitter holds a voice, and `AmbienceVoices.knock` strikes it through that
+voice, so it is where the emitter is and counted against `maxVoices` like any other. **Never a
+`sparks` row read slowly**: at a playback rate low enough to be rare, two neighbouring samples of
+the noise near full scale hold the gate open the whole way between them, and one event in
+twenty-six rang twelve times as loud as the rest.
+
+**Skarnvik's four (`works`, `genset`, `creak`, `ice`) are not fits**, there being no recording
+behind them. They were set by rendering against the rows above, at the plateau: the fire is 0.027
+rms, a mill's hum and a ship's generator 0.011, the ice 0.010 and a creak 0.004. They are what a
+STANDING plant sounds like, because nothing in it is drawn moving.
+
 ## The mixer: two faders over every sound, and what each tier is for
 
 `CONFIG.mix` ([`src/config/mix.ts`](../src/config/mix.ts)) is two tables that

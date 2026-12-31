@@ -4900,7 +4900,7 @@ export class Game {
       this.cameraSys.forwardToRef(this.listenerForward),
     );
     this.pushHullEngines(fleetStepped);
-    this.pushAmbience();
+    this.pushAmbience(dt);
     this.prof.end(P.audio);
     // In every state too, and AFTER the switch above rather than inside any of
     // its arms: what decides whether the board is up is the state this frame
@@ -6097,7 +6097,7 @@ export class Game {
     // off the world the handover handed our bake above — the last build's
     // queue emptied.
     this.reflections.build(map);
-    this.atmosphere.apply(environment.particles, map.size, map.size);
+    this.atmosphere.apply(environment.particles, map.size, map.size, map.colliderBoxes);
     // And what the map's WATER reflects, which is the same bake from a second
     // set of points — handed in as a callback rather than reached for, and
     // called from INSIDE the build because a probe has to stand where the
@@ -9484,8 +9484,8 @@ export class Game {
    * After the listener above, so the ranking and the panners agree with the
    * ear the frame has already placed.
    */
-  private pushAmbience(): void {
-    this.ambience.update(this.cameraSys.camera.position, this.sfx);
+  private pushAmbience(dt: number): void {
+    this.ambience.update(this.cameraSys.camera.position, this.sfx, dt);
   }
 
   /**

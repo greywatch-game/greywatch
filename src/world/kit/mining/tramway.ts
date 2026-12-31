@@ -65,6 +65,7 @@ export function buildTramway(mats: CelMaterialFactory, p: BuildParams = {}, ctx?
       }
     }
     if (i) {
+      if (i + 1 < line.length) b.sound("creak", x, y, z);
       // The head: a beam across, with a saddle for each rope.
       const [l, r] = [side(x, y - 0.35, z, -2.2), side(x, y - 0.35, z, 2.2)];
       bar(m, l, r, 0.3, TIMBER, 0.4);

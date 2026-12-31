@@ -5753,6 +5753,13 @@ Babylon's counter counts none of it.
 
 ## The particles, ours: Babylon's field, ported exactly
 
+**Snow is WEATHER and the ash is not** (`ParticleSpec.falling`): its box rides the eye in height
+as well as in plan, or a town on a mountainside has it at the shore alone, the band being 11 m
+over the map's zero. And no mote of it is drawn under a roof: the draw's vertex stage reads a
+height a metre (`systems/shelterMap.ts`, the top of the highest box over each), which is the one
+thing in these modules that is ours and not Babylon's. A field that is not `falling` is bound a
+map of no cells.
+
 **The one GPU particle field in the game is the ash — the map's motes, embers or
 leaves (`systems/Atmosphere.ts`) — and it is our renderer's**
 (`render/ParticleDraw.ts`, `ParticleField.ts`, `particleProgram.ts`,
@@ -7501,7 +7508,9 @@ relief, shadow and light. A colour painted on the road could match none of those
 the road cannot sample the floor's texture: the bumped ground is at 16 of 16.
 
 - **`uv.x` is the distance in from open ground, metres** (`docs/world.md`), so an edge
-  beside other paving is 1.2 and is never touched.
+  beside other paving is 1.2 and is never touched. A junction's patch lies UNDER the side of a
+  road running through it, and so owes that side its rim as well (`RoadJoin.rim`, which is not
+  `kerb`): without one it showed as a ruled edge where the road over it had worn away.
 - **Blacktop goes a LUMP at a time.** The rim is a Voronoi of lumps `LUMPS` to a metre,
   and each is asked at its OWN middle whether the ground has reached it, so it is gone
   whole or not at all and the outline is the lumps' sides. Asked at the pixel, a bite has

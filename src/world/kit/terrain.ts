@@ -199,7 +199,7 @@ export function buildRoad(
     for (const j of joins) {
       const jh = 0.08 + (j.top - ROAD_TOP);
       b.groundSurface(
-        terrainFan(ctx.terrain, frame, j.x, j.z, j.xs, j.zs, j.kerb, j.top, jh),
+        terrainFan(ctx.terrain, frame, j.x, j.z, j.xs, j.zs, j.kerb, j.rim, j.top, jh),
         j.surface,
       );
     }

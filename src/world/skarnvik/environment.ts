@@ -42,7 +42,7 @@ export const SkarnvikEnvironment: EnvironmentSpec = {
     shadowWindow: 150,
   },
   // Snow, coming down slowly.
-  particles: { color: "#dfe8f2", emissive: false, count: 4000, size: 0.07, riseSpeed: -0.6 },
+  particles: { color: "#dfe8f2", emissive: false, count: 2200, size: 0.11, riseSpeed: -0.6, volume: 90, falling: true },
   smoke: { deep: "#151b29", shade: "#252d3e", body: "#465066", lit: "#838fa8", away: "#26344e" },
   sky: {
     zenithColor: "#0a1428",

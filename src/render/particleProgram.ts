@@ -4,7 +4,7 @@
  * modules Babylon compiled (`shaders/wgsl/particles.ts`).
  * Owns: the draw's group (`PARTICLE_GROUP`: Babylon's `LeftOver` block, its
  * `Internals`, the particle buffer and the sprite buffer the attributes are
- * pulled from, the field's texture) and its blocks (`PARTICLE_BLOCK`,
+ * pulled from, the field's texture, and the roofs it is kept out from under) and its blocks (`PARTICLE_BLOCK`,
  * `PARTICLE_INTERNALS`, for `UniformBlockBuffer`); `ParticleBlend` and
  * `PARTICLE_BLENDS` (the two modes a field may draw in, with Babylon's
  * factors); `PARTICLE_SPRITE` (the four corners); the `SimParams` size and the
@@ -61,13 +61,14 @@ export const PARTICLE_INTERNALS = {
   ],
 } as const satisfies Binding;
 
-/** The draw's group 0, in binding order: 0, 1, 2, 3, then the texture's sampler (4) and view (5). */
+/** The draw's group 0, in binding order: 0, 1, 2, 3, then the texture's sampler (4) and view (5), and the shelter (6). */
 export const PARTICLE_GROUP = [
   PARTICLE_BLOCK,
   PARTICLE_INTERNALS,
   { kind: "storage", name: "particleData", type: "array<f32>" },
   { kind: "storage", name: "spriteData", type: "array<f32>" },
   { kind: "sampled", name: "diffuseSampler", type: "texture_2d<f32>" },
+  { kind: "storage", name: "shelter", type: "array<f32>" },
 ] as const satisfies readonly Binding[];
 
 /** The four corners, offset then uv, as `_initialize`'s sprite buffer holds them. */
@@ -128,7 +129,7 @@ const binding = (
   type: string,
 ): AssembledBinding => ({ group: 0, binding: b, kind, name, type });
 
-/** The draw's vertex module: the two blocks and the two buffers. */
+/** The draw's vertex module: the two blocks and the three buffers. */
 const VERTEX: ShaderSource = {
   label: "particles-render-vertex",
   code: PARTICLE_RENDER_VERTEX,
@@ -137,6 +138,7 @@ const VERTEX: ShaderSource = {
     binding(1, "uniform", "internals", "Internals"),
     binding(2, "storage", "particleData", "array<f32>"),
     binding(3, "storage", "spriteData", "array<f32>"),
+    binding(6, "storage", "shelter", "array<f32>"),
   ],
 };
 

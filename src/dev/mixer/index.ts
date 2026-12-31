@@ -110,6 +110,10 @@ const CHANNEL_LABELS: Record<MixChannel, string> = {
   fire: "fire",
   stream: "stream",
   shore: "shore",
+  works: "mill hum",
+  genset: "ship's generator",
+  creak: "ropeway creak",
+  ice: "fjord ice",
   thunder: "thunder",
   hitmarker: "hitmarker",
   headshot: "headshot",
@@ -706,6 +710,10 @@ const AUDITIONS: Record<MixChannel, Audition | null> = {
   fire: bed(CONFIG.audio.ambience.fire),
   stream: bed(CONFIG.audio.ambience.stream),
   shore: bed(CONFIG.audio.ambience.shore),
+  works: bed(CONFIG.audio.ambience.works),
+  genset: bed(CONFIG.audio.ambience.genset),
+  creak: bed(CONFIG.audio.ambience.creak),
+  ice: bed(CONFIG.audio.ambience.ice),
   thunder: ({ sfx }) => {
     sfx.thunder(900);
   },
