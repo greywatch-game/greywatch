@@ -564,6 +564,8 @@ export class HUD {
   private lastSwap: string | null = null;
   /** The marker's last position, as the string that was written. "" is hidden. */
   private lastMarker = "";
+  /** Where the gun marker stands, in shares of the screen, or null while it is down. */
+  gunMarkerAt: { x: number; y: number } | null = null;
   /**
    * Where the hit confirmation is being drawn, as the string that was written.
    *
@@ -1883,6 +1885,7 @@ export class HUD {
     if (!show) {
       if (this.lastMarker !== "") {
         this.lastMarker = "";
+        this.gunMarkerAt = null;
         this.gunMarker.classList.add("hidden");
         // Back to the middle of the screen, which is where a body on foot
         // points its own weapon. Inside the transition guard on purpose: this
@@ -1897,6 +1900,7 @@ export class HUD {
     if (key === this.lastMarker) return;
     if (this.lastMarker === "") this.gunMarker.classList.remove("hidden");
     this.lastMarker = key;
+    this.gunMarkerAt = { x: x!, y };
     this.gunMarker.style.left = `${(x! * 100).toFixed(2)}%`;
     this.gunMarker.style.top = `${(y * 100).toFixed(2)}%`;
     // THE HIT CONFIRMATION GOES WHERE THE GUN IS, and it is written from here

@@ -20,8 +20,7 @@ server/               # The authoritative match server. Node, no Babylon (the
   Match.ts            #   One match: fixed-step loop, snapshots, the gates on
                       #   what a client may claim, round rotation. Its clock
                       #   free-runs on the server or is an OWNER's (`owned`:
-                      #   advance/hold/begin/close, its map's own roster, the
-                      #   owner's respawn clock, a deploy answered while held,
+                      #   advance/hold/begin/close, its map's own roster,
                       #   seatless WATCHERS (`watch`), no vote, no rotation,
                       #   no idle retire; `timing` and `hear` for the owner's
                       #   profiler and fight fold). The welcome names the
@@ -600,7 +599,7 @@ src/
                         #   The one config file a tool rewrites (F4)
     graphics.ts         # Render pipeline knobs + pooled effects (graphics,
                         #   effects)
-    hud.ts              # Minimap, damage arcs and the pause card's refresh
+    hud.ts              # Minimap, damage arcs, the squad's marks and the pause card's refresh
                         #   in a match (minimap, damageIndicator, pauseCard)
     net.ts              # The wire's own numbers: the socket path, the
                         #   interpolation delay and clock window, the reconnect
@@ -685,8 +684,8 @@ src/
                         #   player, their hull and their gun are PREDICTED
                         #   here and reported. The authority questions are
                         #   `remoteRound`/`localRound` (`NetSession.local`):
-                        #   restart, map, difficulty, and whether a pause or
-                        #   the deploy screen holds the world. The bench joins
+                        #   restart, map, difficulty, and whether a pause
+                        #   holds the world. The bench joins
                         #   its own match as a WATCHER and reads the fight
                         #   hash back over the owner channel.
                         #   Constructor is construction only; wiring is
@@ -1321,7 +1320,11 @@ src/
                         #   A TURRET and not a door gun: nothing may promise a
                         #   body standing at it
     callsigns.ts        # What to call an AI on the scoreboard: roster index ->
-                        #   phonetic name, derived on both sides, never sent
+                        #   phonetic name, derived on both sides, never sent;
+                        #   `bodyName`, which every screen names a body through
+    squads.ts           # Who is in a squad with whom: a run of four slots in a
+                        #   team's block, one rule for the core and the page;
+                        #   and the words for whether one may be spawned on
     Bot.ts              # Bot FSM (advance/hunt/engage/takeCover/suppressed/
                         #   retreat/capture) + movement, aim, magazine, peek.
                         #   Simulation only: src/math, no rig, no Babylon;
@@ -1455,7 +1458,9 @@ src/
                         #   what a bot's flag means to it (`zoneFor`), and
                         #   `scatterSpawn` — the core asks all three.
                         #   Babylon-free; a scattered spawn is `src/math`'s
-    SpawnGround.ts      # Where round a flag a body comes back in: each
+    SpawnGround.ts      # Where round a flag, or beside a squadmate
+                        #   (`pickBeside`; `openBeside` asks without
+                        #   drawing), a body comes back in: each
                         #   flag's standable spots, found once a round, and
                         #   the draw that refuses one an enemy can see. The
                         #   core's alone; home spawns stay `scatterSpawn`'s
@@ -2537,6 +2542,9 @@ src/
                         #   score feed, damage arcs, +
                         #   .paused/.editing/.dying. NO crosshair: the fitted
                         #   sight is the only aim mark in the game
+    SquadHud.ts         # The player's squadmates in the field: a mark over each
+      squad.css         #   body, never near the middle of the screen or with a
+                        #   sight up, and a strip of names under the minimap
     Scoreboard.ts       # The Tab board, a screen whose lifetime is the ROUND's
       scoreboard.css    #   (pushed from tick on playing, dying and deploy), set
                         #   on the FRONT END's unit: the two reinforcement
@@ -2618,7 +2626,8 @@ src/
     DeployScreen.ts     # The between-lives screen, a TITLE SCREEN for the
       deploy.css        #   POSITION the cursor is on: its name set large over
                         #   the round's tickets and flags, a column of position
-                        #   plates, the kit plate (L/Y) and a Deploy plate that
+                        #   plates over a row of SQUADMATE tiles (dimmed with
+                        #   the reason when one cannot be used), the kit plate (L/Y) and a Deploy plate that
                         #   fills over the reinforcement clock, the map's PLAN
                         #   as the stage, an intel plate (the position and the
                         #   round), Pause in the system corner. The plan is

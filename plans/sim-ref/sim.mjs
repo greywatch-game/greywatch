@@ -25,11 +25,10 @@
  *   order; a line it has never printed is reported as NEW and is not a
  *   failure, since a step may add assertions (X2.5c C3 adds a run through the
  *   local transport).
- * - `bench.json` — the benchmark's seven fight hashes (`?bench=<map>`,
+ * - `bench.json` — the benchmark's fight hashes, one a map (`?bench=<map>`,
  *   `bench.fight.hash`). A browser with a GPU is needed to read one, so this
  *   script does not run the benchmark: `--bench f.json` grades an `--out` file
- *   from `plans/webgpu-ref/bench.mjs` (`VERIFYING.md` says how to run it off a
- *   static build), and `--bank --bench f.json` banks one.
+ *   from `plans/webgpu-ref/bench.mjs` (`VERIFYING.md` says how to run it), and `--bank --bench f.json` banks one.
  *
  * **The event lists themselves are NOT banked** — about 0.8 MB a map — only
  * their fingerprints. When one moves, the first differing line is what names

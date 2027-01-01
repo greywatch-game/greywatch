@@ -26,6 +26,7 @@
  * fields precisely so that swapping in a binary encoder later is a change to
  * `encode`/`decode` and to nothing that calls them.
  */
+import type { MateState } from "../entities/squads";
 import type { DamageKind } from "../systems/CombatSystem";
 import type { ScoreKind } from "../systems/ScoreBook";
 import type { DeathCause } from "../systems/killRules";
@@ -304,6 +305,17 @@ export interface EntityState {
    * what it drew before the field existed, so no `PROTOCOL_VERSION` bump.
    */
   crouch?: number;
+  /**
+   * Under fire: hit, or a round close by, in the last few seconds
+   * (`CONFIG.conquest.squadSpawn.underFire`). Present (true) only while it is,
+   * and only on a body of the RECEIVER's own side (`Match.sendSnapshot`).
+   * It shows a squadmate in trouble while you are ALIVE (`SquadHud`); whether one
+   * may be come back in on is `SquadMessage`'s, and nothing reads this for it.
+   *
+   * Additive: an older client ignores it, and an older server never sends it and
+   * never honours `DeployMessage.mate` either.
+   */
+  pinned?: boolean;
 }
 
 /**
@@ -1211,6 +1223,25 @@ export interface PingsMessage {
 }
 
 /**
+ * A dead person's squadmates, and whether each may be come back in on right now
+ * (`DeployMessage.mate`), by roster slot. Every squadmate in the round is in it,
+ * so a deploy screen's list is this message and nothing else.
+ *
+ * **Addressed, and only while the person it is for is dead**: it is the deploy
+ * screen's, and whether a mate has hidden ground near them is where the enemy is
+ * looking, which is nobody's to know who is not choosing. Sent when it changes,
+ * asked a few times a second (`Match.squads`).
+ *
+ * The core judges the ask again when it is spent. Additive, no
+ * `PROTOCOL_VERSION` bump: a server that never sends one honours no `mate`
+ * either, and a client that has heard none offers none.
+ */
+export interface SquadMessage {
+  t: "squad";
+  mates: { i: number; s: MateState }[];
+}
+
+/**
  * Every mine on the field, whole.
  *
  * **Sent only when the set changes**, which is `ScoresMessage`'s cadence and
@@ -1288,6 +1319,7 @@ export type ServerMessage =
   | Snapshot
   | EventsMessage
   | ScoresMessage
+  | SquadMessage
   | PingsMessage
   | MinesMessage
   | Correction
@@ -1505,6 +1537,17 @@ export interface DeployMessage {
   t: "deploy";
   /** Index into `GameMap.spawns` — see above; not an index into the offer. */
   spawn: number;
+  /**
+   * The roster slot of a SQUADMATE to come back in beside, tried before `spawn`.
+   *
+   * A claim like the index above and judged the same way, when it is spent: the
+   * same squad, alive, on foot, not under fire, with hidden ground near them
+   * (`SimCore.squadmateFor`, `SpawnGround.pickBeside`). Refused, the body comes
+   * back where `spawn` says. A client sends -1 there with it, which names no
+   * spawn and so means "anywhere": an older server, which ignores this field,
+   * then picks for the player. Additive, no `PROTOCOL_VERSION` bump.
+   */
+  mate?: number;
   /**
    * The kit this body comes back with — `Join.weapon` and `Join.equipment`
    * again, and resolved on the authority by the same two lookups.

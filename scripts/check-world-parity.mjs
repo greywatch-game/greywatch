@@ -31,7 +31,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { launchClient } from "./browser.mjs";
+import { holdDeploy, launchClient } from "./browser.mjs";
 import { DEV_MAPS, MAPS, root } from "./collision-hash.mjs";
 import { startDevServer } from "./dev-server.mjs";
 // The frame — its index, its draws, its readiness — through the ONE frame
@@ -157,6 +157,7 @@ async function inspectClient(browser, url, id) {
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => Boolean(window.__celshock), null, { timeout: 60_000 });
 
+    await page.evaluate(holdDeploy);
     const fingerprint = await page.evaluate(async (deadlineMs) => {
       const g = window.__celshock;
       g.startRound();

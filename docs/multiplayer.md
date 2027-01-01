@@ -89,7 +89,7 @@ stepped by `Vehicle.update` off the player's sticks and reported as `drive` (a
 gunner's ring as `gunner`), the authority posing its copy — no message carries a
 stick. What being OWNED changes is the match's, never the door's: the owner
 steps its clock (`advance`, `hold`), begins each round with its own seed and
-difficulty, holds the respawn clock (`hostHoldsRespawn`), plays its one map's
+difficulty, plays its one map's
 own roster and never rotates. So there is ONE host of the round a person
 plays, `Match`, wherever it runs, and the page draws what it relays
 (`docs/game.md`).
@@ -505,6 +505,38 @@ body that is dead until it asks. The server holds an EARLY ask rather than
 refusing it, for the mirror reason: the client's countdown is the one the player
 watches and it legitimately reaches zero a trip ahead of the server's.
 
+### A SQUADMATE may be asked for instead, and is refused under fire
+
+`DeployMessage.mate` names a roster slot, tried before `spawn`. It is a claim like
+the index, and the core judges it when the request is SPENT
+(`SimCore.squadmateFor`, the one copy): a different body of the same squad
+(`entities/squads.ts`), a person or a bot, alive, fielded, on foot, and **not
+under fire** — hit, or a round close by, in the last
+`CONFIG.conquest.squadSpawn.underFire` seconds (`underFireT`, one clock a body,
+set by the blow and by `CombatSystem.onNearMiss`). Firing at somebody does not
+count. No bot's thinking reads that clock: in `BotMemory` it would be a search.
+
+**The ground is `SpawnGround.pickBeside`'s**: every spot within a short WALK of
+the mate (`NavGrid.walkAround`, a flood off the graph's links, since a body that
+moves has no flow field), asked what a flag's spots are asked. **The one
+difference is that it never settles**: where every spot is watched or has an enemy
+close, a flag gives its safest and a squadmate gives nothing.
+
+**A refusal costs the position and never the reinforcement**: the body comes back
+where `spawn` says. A client sends -1 there, so a server too old to know `mate`
+picks for the player, and neither field moves `PROTOCOL_VERSION`.
+
+**What the page may say beforehand is `SquadMessage`**: each squadmate in the round
+and `open`, `down`, `hull`, `fire` or `exposed`, by the same questions the ask is
+judged by (`SimCore.squadOutlook`, which draws from no stream, so a fight is the
+same whoever is looking at a deploy screen). It is addressed, and sent only to a
+person who is DEAD: `exposed` is a fact about where enemies are looking.
+`Match.squads` asks on the first snapshot of a death and five times a second after
+it, 0.2 to 0.3 ms a time and 1 ms at worst on the dev box, and sends what changed.
+`corecheck` holds it to the answer the ask then gets. `EntityState.pinned` says under fire alone,
+to that body's own side (`Match.sendSnapshot`): whom the other side's rounds are
+finding is theirs to guess.
+
 ### The KIT rides the deploy, because it is chosen more than once
 
 **A player picks a loadout at the menu and then picks it again on every death,
@@ -672,10 +704,8 @@ calls `leaveMatch` and `this.net` is null in every state that reads back as one.
 A `paused` netplay round IS running, which is the whole difference between a lid
 here and a lid offline.
 
-**The scoreboard is up on that screen too, and it is a match feature more than
-an offline one.** Offline the deploy screen is a couple of seconds; in a match it
-is where a player spends every reinforcement clock of every death, watching a
-round they are not in — the exact moment "how is this going" is worth asking.
+**The scoreboard is up on that screen too.** It is where a player spends every
+reinforcement clock of every death, watching a round they are not in — the exact moment "how is this going" is worth asking.
 `Game.pushScoreboard` runs from `tick` for `playing`, `dying` and `deploy`
 alike, so the panel follows the round rather than the weapon in your hands.
 
@@ -1237,27 +1267,20 @@ than a lobby:
 - **A step that throws reaches the owner**, out of `advance`, rather than
   `abandon`ing the match as the server's loop does: the owner is the one with
   somewhere to say so, and it is the one that closes the match.
-- **The RESPAWN clock is the owner's** (X2.5c C4): the core is built with
-  `hostHoldsRespawn`, as the page's own core was before C4, so a `deploy` is
-  honoured the moment it is submitted rather than once the core's reinforcement
-  clock runs out. Whoever owns the world's clock owns this one: the page holds
-  the world under its deploy screen and counts the respawn down there, so a
-  reinforcement clock that stepped only when the owner advanced would hold the
-  deploy hostage to a world the page is deliberately not moving. One door
-  either way (`SimCore.deployPerson`), the spawn stream drawn the same way; the
-  benchmark seats nobody, so its fight cannot move.
+- **The RESPAWN clock is the core's**, as on a server: the owner runs the world
+  behind its deploy screen, so the reinforcement pass spends a `deploy` there on
+  the same terms.
 
 `npm run corecheck`'s `greyfen/owned` asserts all of it, and plays the bench's
-round three ways — on a bare core built with `hostHoldsRespawn`, as the page's
-own core was built before C4, through an owned match a tick an `advance`, and
+round three ways — on a bare core, through an owned match a tick an `advance`, and
 through one advanced at 144 Hz — which must be one event stream and fold the
 bench's own `FightHash` (`src/bench/fightHash.ts`). Through an owned match in
 Node, all seven of the bench's banked fight hashes reproduce.
 
 ### Holding the world, and what a hold still owes
 
-The page holds an owned match's world whenever its lid or its deploy screen
-says the world stands still, and there are three things a hold must not
+The page holds an owned match's world whenever a lid of its own says the world
+stands still (a pause, the viewer), and there are two things a hold must not
 break, each with its own answer.
 
 **The clock offset: a hold is HANDED OVER, as clock and not as steps.**
@@ -1272,7 +1295,7 @@ take one. So the fix is on the authority's side of the wire: `Match.hold(dt)`
 (owner call `hold`, `LocalMatch.hold`) passes `dt` into the simulation's clock
 through `SimCore.drop` — the same honest jump a dropped backlog already is —
 and steps nothing. The page posts it every frame for the part of the frame's
-real time it did not step (a pause, the deploy screen, what `Game.tick`'s
+real time it did not step (a pause, what `Game.tick`'s
 `MAX_FRAME_DT` clamp cut off a long frame, a benchmark vantage), so the
 snapshot stamps stay continuous with the wall the client samples against and
 nothing on the client can tell a hold happened. It is not an outcome:
@@ -1286,21 +1309,13 @@ when its messages ARRIVE — both on the clock a held page's own stamps are on,
 so an honest report after a hold reads as an honest interval, not a stamp
 jump, and nothing on that side needed to know.
 
-**An ask made while held must still be answered.** `Match` handles a message on
-arrival, not on a tick — but RELAYED events leave only with a snapshot
-(`flushEvents`, from `broadcastSnapshot`), and a snapshot is a step. The one
-ask the page makes while it holds the world is the deploy, so on an owned match
-`onDeploy` drains and FLUSHES the queue after it submits: the `spawn` answering
-it leaves on the person's own port while the clock stands still. That flush is
-an EXCEPTION the hold forces, and it is kept narrow because of this step's rule
-that the page's own match is no better a transport than a server's: every other
-answer still rides its snapshot. What the flush costs is order against the
-snapshot only — whatever the ticks since the last one queued leaves ahead of
-the snapshot that shows it, in its own order and with every event's audience
-intact.
+**An ask made while held waits.** `Match` handles a message on arrival, but what
+answers it is a step's, and its event leaves with that step's snapshot. The page
+asks for nothing while it holds: the deploy is asked from a screen the round goes
+on behind.
 
-`greyfen/local` asserts all three: a deploy answered with no advance and no
-snapshot between, and a one-second hold after which the next snapshot is
+`greyfen/local` asserts it: a deploy made while the clock is held is kept, and
+answered once the owner steps; and after a one-second hold the next snapshot is
 stamped a second past its steps, the offset sample a client takes does not
 drop, and an honest `move` is still not corrected.
 
@@ -3085,7 +3100,7 @@ design while its owner holds the clock, and its host has a watchdog of its own.
 Measured headless on the Windows box through a proxy that stops forwarding with
 both sockets left open: the page let go at 21 s, was welcomed back into the
 same match a second later, and the black-holed socket was still not closed —
-which is why the let-go comes first. An offline deploy screen held for 30 s ran
+which is why the let-go comes first. An offline match held for 30 s ran
 no timer at all.
 
 ## What is not built yet

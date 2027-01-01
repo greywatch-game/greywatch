@@ -258,6 +258,18 @@
 }
 #scoreboard .sb-list li.you .nm,
 #scoreboard .sb-list li.you .rk { color: var(--hot); }
+/* A squadmate's: the squad's diamond before the name, and no fill, which is
+   yours alone. */
+#scoreboard .sb-list li.mate .nm { color: var(--mine); }
+#scoreboard .sb-list li.mate .nm::before {
+  content: "";
+  display: inline-block;
+  width: 0.45em;
+  height: 0.45em;
+  margin: 0 0.6em 0.12em 0.15em;
+  background: currentColor;
+  transform: rotate(45deg);
+}
 #scoreboard .sb-list li .ms { color: rgba(255, 255, 255, 0.45); }
 /* Three bands and one of them is silence: a good connection is the ordinary
    case and shouting it in green would put sixteen coloured numbers on a board

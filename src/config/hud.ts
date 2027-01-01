@@ -1,6 +1,7 @@
 /**
  * config/hud.ts — the gameplay chrome's own numbers.
- * Owns: the corner minimap and the directional damage arcs. Contract:
+ * Owns: the corner minimap, the directional damage arcs and the squad's marks.
+ * Contract:
  * `docs/ui.md`.
  * Gotcha: the damage arcs are re-projected against the live view yaw every
  * frame — they are world-bearing, not screen-space.
@@ -51,6 +52,8 @@ export const minimap = {
   /** Blip radii in canvas pixels. */
   friendlyRadius: 3,
   enemyRadius: 3.5,
+  /** Half a squadmate's diamond, which has to read over a friendly's dot. */
+  mateRadius: 5,
   /**
    * The rim marker standing in for a control point the zoomed view does not
    * reach: the disc's radius, and how far in from the canvas edge its centre
@@ -87,6 +90,25 @@ export const damageIndicator = {
   /** Opacity of the weakest and a full-strength arc. */
   minOpacity: 0.55,
   maxOpacity: 0.95,
+} as const;
+
+/**
+ * The marks over the player's squadmates. **The first two are what keep the
+ * middle of the screen empty**: shares of the screen's HEIGHT from the middle
+ * (or from the gun marker, in a hull) inside which a mark is not drawn at all,
+ * and past which it is drawn in full. `clear` has to hold half a mark's width
+ * too, since the distance is taken to the point a mark stands on.
+ */
+export const squadMarks = {
+  clear: 0.16,
+  full: 0.3,
+  /** A mark is gone by this much of the way up to the sight. */
+  adsGone: 0.3,
+  /** Metres over the eye a mark stands, and over the middle of a hull. */
+  lift: 0.5,
+  hullLift: 2.6,
+  /** Nearer than this, in metres, a squadmate needs no mark. */
+  near: 3,
 } as const;
 
 /**

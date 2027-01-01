@@ -85,4 +85,29 @@ export const conquest = {
     /** The same by a hull, measured from its middle: half a tank's diagonal and a body (metres). */
     hullClear: 6,
   },
+  /**
+   * Coming back in beside a SQUADMATE (`SimCore.squadmateFor`,
+   * `SpawnGround.pickBeside`). What a spot is asked is `spawnArea`'s, but for
+   * one thing: a mate with no hidden ground near them is no spawn at all, where
+   * a flag settles for its safest.
+   */
+  squadSpawn: {
+    /**
+     * Seconds a body is UNDER FIRE for after a blow or a round going close by,
+     * which is how long nobody may come back in on it. Long enough to outlast
+     * the pauses in a firefight, short enough that getting behind a wall is
+     * worth doing.
+     */
+    underFire: 4,
+    /** How far from the squadmate a body may appear (metres). */
+    radius: 15,
+    /** The longest walk back to them, as a multiple of `radius`. */
+    maxDetour: 1.6,
+    /**
+     * How far off the floor they may be and still be standing on it (metres):
+     * a jump's height. Past it the ground under them is somewhere else — a
+     * storey down from a roof no body can walk to.
+     */
+    groundReach: 1.5,
+  },
 } as const;

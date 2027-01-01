@@ -51,7 +51,7 @@ if (args.includes("--flags") || !opt("viewfile")) {
 }
 const only = opt("only") ? new Set(opt("only").split(",")) : null;
 
-const { launchClient } = await import(pathToFileURL(join(ROOT, "scripts/browser.mjs")).href);
+const { holdDeploy, launchClient } = await import(pathToFileURL(join(ROOT, "scripts/browser.mjs")).href);
 const { startDevServer } = await import(pathToFileURL(join(ROOT, "scripts/dev-server.mjs")).href);
 // The frame — its draws, its readiness — through the ONE frame adapter
 // (`scripts/lib/frameAdapter.mjs`, `BABYLON_EXIT.md` X6.1a), which answers
@@ -67,6 +67,9 @@ try {
   await page.goto(vite.url, { waitUntil: "domcontentloaded" });
   await page.addStyleTag({ content: "#hud{display:none!important}#boot{display:none!important}" });
   await page.waitForFunction(() => Boolean(window.__celshock), null, { timeout: 120_000 });
+  // The round goes on behind the deploy screen: held, so no hull moves and no
+  // pane breaks between two photographs. `--bots` wants the fight.
+  if (!args.includes("--bots")) await page.evaluate(holdDeploy);
   await page.evaluate(async (bots) => {
     const g = window.__celshock;
     g.startRound();

@@ -269,7 +269,8 @@ wirings. Type-only imports are fine — erased.
 
 **Offline the page HOSTS that `Match` itself and OWNS it** (the Multiplayer
 section): its clock is advanced from `updateWorld` and held otherwise, so a
-lid or the deploy screen holds the world. **The rule is ONE client model:
+pause holds the world, and **the round goes on behind the deploy screen and the
+kit screen over it, as a server's does**. **The rule is ONE client model:
 whatever about the online experience is not acceptable offline is fixed for
 BOTH**, and offline never gets a better transport than a match. **Nothing on
 the page may depend on WHEN the match answers**, and **the local `Player` is a
@@ -429,7 +430,8 @@ UNAIMED: `Player.spread` is still simulated and still reaches every round, it
 is simply not drawn. **Two marks are drawn there anyway and both are exempt
 because neither is an aim** — `#hitmarker` reports a round that has already
 landed, and a hull's `#gun-marker` is drawn where the barrel points. **Anything
-new in the middle of the screen owes that test**, and **the hit confirmation is
+new in the middle of the screen owes that test**: **a squadmate's mark fades out
+before it gets there** (`CONFIG.squadMarks`), and **the hit confirmation is
 ANCHORED to the gun marker**, written from `HUD.setGunMarker` itself and back at
 the centre for a seat that draws no marker (`docs/ui.md` has the argument).
 
@@ -1373,7 +1375,12 @@ page's `Player` predicting it), without which the round is a respawn queue.
 stand and walk to it from, drawn off the round's spawn stream and refused
 where a living enemy can see it. The layout's own flag spawn is what the
 deploy map marks and the fallback, so nothing may read it as where a body
-WILL be; a home spawn is still a point with a scatter.
+WILL be; a home spawn is still a point with a scatter. **A body may come back
+in beside a SQUADMATE too** (`entities/squads.ts`: a run of four slots), never one
+under fire, in a hull or with no hidden ground near (`SimCore.squadmateFor`, the
+one copy of that rule): a person by asking, a bot where the mate is nearer its
+objective (`spawnBotAt`), on a person as on a bot. **And the page is TOLD which
+(`SquadMessage`) and never works it out**.
 
 **A round is SCORED as well as counted, and the score is not the kills.**
 `ScoreBook` is ONE ledger — one row per roster SLOT, held by the one core

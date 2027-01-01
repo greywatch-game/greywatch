@@ -209,7 +209,9 @@ export function readClientMessage(raw: string): ClientMessage | null {
       // are, for the same reason and to the same depth: what they MEAN is
       // resolved against the real tables in `onDeploy`, and all this asks is
       // that a field a lookup is about to be handed is a string at all.
+      // `mate` is a roster slot and an index too; whose it is, the core asks.
       return Number.isInteger(m.spawn) &&
+        (m.mate === undefined || Number.isInteger(m.mate)) &&
         optionalString(m.weapon) &&
         optionalString(m.equipment) &&
         optionalString(m.throwable)

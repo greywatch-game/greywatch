@@ -165,7 +165,7 @@ export class LocalOwner {
    * Hands the match the rest of this frame's clock: whatever of the `seen`
    * seconds since the last frame `step` did not post, as time the match HELD
    * (`LocalMatch.hold`) — its clock passes and nothing steps. A pause, the
-   * deploy screen, the part of a long frame `tick`'s `dt` clamp cut off and a
+   * part of a long frame `tick`'s `dt` clamp cut off and a
    * benchmark's vantages are all that. Why the clock must pass at all is
    * `Match.hold`'s to argue.
    *

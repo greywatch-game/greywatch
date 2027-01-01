@@ -32,6 +32,7 @@
                               ┌──────────────┐          │ intel
      TITLE (the position)     │   the map    │          │ plate
      position plates          │              │          │
+     squad tiles              │              │          │
      [ Loadout ]              │              │          │
      [ DEPLOY  07 ]           └──────────────┘          │
      ──────────────────────────────────────────────── hints
@@ -60,12 +61,13 @@
      move when a flag changes hands under the screen — the lobby anchors to
      the top because its list is whatever the servers say; this one is one to
      six plates and changes when a flag does. */
-  grid-template-rows: auto minmax(0, 1fr) auto minmax(0, max-content) auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto minmax(0, max-content) auto auto auto auto;
   grid-template-areas:
     "top  top   top"
     ".    stage intel"
     "hero stage intel"
     "list stage intel"
+    "mate stage intel"
     "kit  stage intel"
     "go   stage intel"
     "foot foot  foot";
@@ -95,6 +97,7 @@
 #deploy .dp-top { grid-area: top; }
 #deploy .dp-hero { grid-area: hero; }
 #deploy .dp-list { grid-area: list; }
+#deploy .dp-squad { grid-area: mate; }
 #deploy .dp-kitrow { grid-area: kit; }
 #deploy .dp-gorow { grid-area: go; }
 #deploy .dp-stage { grid-area: stage; }
@@ -321,7 +324,7 @@
    ---------------------------------------------------------------------
    The home base first and then every flag held and not contested
    (`ConquestSystem.deployOptions`), so the list is one plate at the start of
-   a round and six at the most. Each carries the mark the plan beside it
+   a round and six at the most, with the squad's row under them. Each carries the mark the plan beside it
    draws — the flag's hexagon with its letter, or the spawn marker's disc and
    chevron for the home base — its name, its state, and a hairline meter of
    how far the flag's capture meter stands toward this side. A flag the enemy
@@ -474,6 +477,67 @@
 }
 #deploy .dp-rowwrap.attack .dp-meter s { background: var(--theirs); }
 #deploy .dp-rowwrap.home .dp-meter { display: none; }
+
+/* Every flag held is six plates, which with the squad under them is more than
+   a laptop is tall: past four they stand two across. */
+#deploy .dp-list.many {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+}
+#deploy .dp-list.many .dp-row {
+  column-gap: max(9px, calc(13 * var(--u)));
+  padding-inline: max(10px, calc(14 * var(--u)));
+}
+#deploy .dp-list.many .dp-name b { letter-spacing: 0.06em; }
+
+/* --- the squad: one row of equal tiles under the plates ---
+   Outside the plates' scroller, so it is never scrolled away. A squadmate is a
+   tile: the map's own diamond, a name and a word. One who may not be come back
+   in on keeps the tile, dimmed, and says why. */
+#deploy .dp-squad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: max(6px, calc(10 * var(--u)));
+  min-width: 0;
+}
+#deploy .dp-squad:empty { display: none; }
+#deploy .dp-squad-cap {
+  grid-column: 1 / -1;
+  font-size: var(--t-cap);
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+#deploy .dp-rowwrap.mate .dp-row {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: max(8px, calc(12 * var(--u)));
+  min-height: max(var(--hit), calc(60 * var(--u)));
+  padding-inline: max(9px, calc(12 * var(--u)));
+}
+#deploy .dp-rowwrap.mate .dp-name b {
+  font-size: var(--t-body);
+  letter-spacing: 0.06em;
+}
+#deploy .dp-rowwrap.mate .dp-state {
+  letter-spacing: 0.08em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#deploy .dp-rowwrap.mate .dp-meter { display: none; }
+#deploy .dp-mate {
+  width: max(9px, calc(14 * var(--u)));
+  aspect-ratio: 1;
+  background: var(--mine);
+  transform: rotate(45deg);
+}
+#deploy .dp-rowwrap.shut .dp-mate {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--mine);
+}
+#deploy .dp-rowwrap.shut .dp-row > * { opacity: 0.6; }
+#deploy .dp-rowwrap.fire .dp-state { color: var(--theirs); }
 
 /* --- the cursor: sight brackets on a plate's corners ---
    On the WRAPPER, which is not clipped, because the plate is cut by a
@@ -682,6 +746,10 @@
   background: rgba(255, 255, 255, 0.05);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
+/* The wait is over and the cursor is on a squadmate nobody may come back in
+   on: as dark as the wait, without the fill, which would say it is coming. */
+#deploy .dp-go.shut .dp-fill { opacity: 0; }
+#deploy .dp-go.shut .dp-go-sub { color: rgba(255, 255, 255, 0.8); }
 #deploy .dp-go.pending .dp-go-sub { animation: pulse 0.9s ease-in-out infinite; }
 #deploy .dp-go::after {
   content: "";
@@ -1067,6 +1135,7 @@
   animation: dp-rise 0.5s cubic-bezier(0.16, 0.84, 0.36, 1) both;
   animation-delay: calc(0.1s + var(--i, 1) * 0.04s);
 }
+#deploy.enter .dp-squad { animation: dp-rise 0.5s cubic-bezier(0.16, 0.84, 0.36, 1) 0.18s both; }
 #deploy.enter .dp-kitrow { animation: dp-rise 0.5s cubic-bezier(0.16, 0.84, 0.36, 1) 0.2s both; }
 #deploy.enter .dp-gorow { animation: dp-rise 0.5s cubic-bezier(0.16, 0.84, 0.36, 1) 0.26s both; }
 #deploy.enter .dp-mapwrap { animation: dp-zoom 0.6s cubic-bezier(0.16, 0.84, 0.36, 1) 0.08s both; }
@@ -1105,6 +1174,7 @@
       ".    stage"
       "hero stage"
       "list stage"
+      "mate stage"
       "kit  stage"
       "go   stage"
       "foot foot";
@@ -1130,13 +1200,13 @@
        half the width, so the column keeps room for "The Farmstead". */
     --side: min(calc(100vh - 2 * max(var(--gy), env(safe-area-inset-top))), 50vw);
     grid-template-columns: var(--side) minmax(0, 1fr) auto;
-    grid-template-rows: auto minmax(0, max-content) minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, max-content) auto minmax(0, 1fr) auto;
     grid-template-areas:
       "stage hero top"
       "stage list list"
+      "stage mate mate"
       "stage .    ."
-      "stage kit  kit"
-      "stage go   go";
+      "stage act  act";
     row-gap: 6px;
     background:
       linear-gradient(270deg, rgba(3, 5, 11, 0.9) 0, rgba(3, 5, 11, 0.8) 60%, rgba(3, 5, 11, 0.55) 100%),
@@ -1167,6 +1237,17 @@
     padding: 4px 10px;
     column-gap: 10px;
   }
+  /* The kit and Deploy share one row: the row it frees is the squad's. */
+  #deploy .dp-kitrow,
+  #deploy .dp-gorow { grid-area: act; align-self: end; }
+  #deploy .dp-kitrow { justify-self: start; width: calc(42% - 3px); }
+  #deploy .dp-gorow { justify-self: end; width: calc(58% - 3px); }
+  #deploy .dp-squad { gap: 6px; }
+  #deploy .dp-kit-w { white-space: normal; line-height: 1.15; }
+  #deploy .dp-kit-s,
+  #deploy .dp-kit::after { display: none; }
+  #deploy .dp-squad-cap { display: none; }
+  #deploy .dp-rowwrap.mate .dp-row { padding-inline: 9px; column-gap: 8px; }
   #deploy .dp-rowwrap::before { top: -3px; left: -4px; }
   #deploy .dp-rowwrap::after { bottom: -3px; right: -4px; }
   #deploy .dp-mark { width: 24px; height: 28px; }
@@ -1177,7 +1258,7 @@
   #deploy .dp-state { font-size: 9px; letter-spacing: 0.1em; }
   #deploy .dp-kit { padding-block: 6px; }
   #deploy .dp-kit-cap { display: none; }
-  #deploy .dp-kit { grid-template-areas: "w s gl chev"; }
+  #deploy .dp-kit { grid-template-areas: "w s gl chev"; align-content: center; }
   #deploy .dp-go { min-height: 52px; }
   #deploy .dp-go-t b { font-size: 17px; }
   #deploy .dp-go-n { font-size: 24px; }
@@ -1200,14 +1281,21 @@
      it, as they do on the HUD's own ticket bar; "Flags" stays, having no
      colour to be told by. */
   #deploy .dp-facts :is(.mine, .theirs) i { display: none; }
-  #deploy .dp-list { grid-template-columns: minmax(0, 1fr); }
+  #deploy .dp-list,
+  #deploy .dp-list.many { grid-template-columns: minmax(0, 1fr); }
+  /* A tile is 86 px here: the name and the word are worth more than the mark. */
+  #deploy .dp-mate { display: none; }
+  #deploy .dp-rowwrap.mate .dp-row { grid-template-columns: minmax(0, 1fr); padding-inline: 7px; }
+  #deploy .dp-rowwrap.mate .dp-name b { font-size: 11px; letter-spacing: 0.03em; }
+  #deploy .dp-rowwrap.mate .dp-state { letter-spacing: 0.03em; }
+  #deploy .dp-kit-w { font-size: 12px; letter-spacing: 0.03em; }
 }
 
 @media (orientation: portrait) {
   #deploy {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto minmax(0, max-content) minmax(0, 1fr) auto auto;
-    grid-template-areas: "top" "hero" "stage" "list" "." "kit" "go";
+    grid-template-rows: auto auto auto minmax(0, max-content) auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "top" "hero" "stage" "list" "mate" "." "kit" "go";
     row-gap: max(8px, calc(14 * var(--u)));
     background:
       linear-gradient(rgba(3, 5, 11, 0.8), rgba(3, 5, 11, 0.8)),
@@ -1222,7 +1310,8 @@
      `auto` row reads as zero — so the map stood over the plates. Here the
      row IS the map, so the square is sized directly and the stage is an
      ordinary box round it. */
-  #deploy .dp-stage { container-type: normal; }
+  #deploy .dp-stage { container-type: normal; min-height: auto; }
+  #deploy .dp-list.many { grid-template-columns: minmax(0, 1fr); }
   /* The list's room for the brackets is taken inside its own clip, not out
      of the gap above it, or a plate scrolled past shows over the map. */
   #deploy .dp-list { margin-top: 0; }
@@ -1237,6 +1326,7 @@
   #deploy.enter .dp-top,
   #deploy.enter .dp-hero,
   #deploy.enter .dp-list > *,
+  #deploy.enter .dp-squad,
   #deploy.enter .dp-kitrow,
   #deploy.enter .dp-gorow,
   #deploy.enter .dp-mapwrap,

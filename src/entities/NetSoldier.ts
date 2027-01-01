@@ -103,6 +103,8 @@ export class NetSoldier implements Combatant, RagdollSubject {
    * looked like before there was anything else it could be.
    */
   deathKind: DamageKind = "bullet";
+  /** Under fire as of the newest snapshot (`EntityState.pinned`): a readout's. */
+  underFire = false;
   /** Set by `RagdollSystem` for as long as it owns the joints. See `update`. */
   ragdolling = false;
 
@@ -460,6 +462,7 @@ export class NetSoldier implements Combatant, RagdollSubject {
     this.alive = false;
     this.deathDamage = 0;
     this.deathKind = "bullet";
+    this.underFire = false;
     // Belt to `RagdollSystem.release`'s braces: a rig handed back late must
     // never come up with a
     // live body still claiming its joints.

@@ -592,6 +592,12 @@ export class Bot implements Combatant {
   /** While positive, a recent hit is disrupting aim and speed. */
   private flinchT = 0;
   /**
+   * Seconds this body is still UNDER FIRE for: a blow, or a round close by
+   * (`BattleSystem.suppress`). What a squadmate's respawn is refused on
+   * (`SimCore.squadmateFor`), and nothing this class decides reads it.
+   */
+  underFireT = 0;
+  /**
    * The body's motion, turned into a pose: gait, kick, reload and how far the
    * rifle is up. `NetSoldier` owns the same object and drives it the same way.
    */
@@ -657,6 +663,7 @@ export class Bot implements Combatant {
     this.aimT = 0;
     this.aimLocked = false;
     this.flinchT = 0;
+    this.underFireT = 0;
     this.blockedStreak = 0;
     this.deadT = 0;
     this.pressure = 0;
@@ -723,6 +730,7 @@ export class Bot implements Combatant {
     if (!this.alive) return false;
     this.hp -= amount;
     this.pressure = 1;
+    this.underFireT = CONFIG.conquest.squadSpawn.underFire;
     // A BURN is not a shooter. Where it came from is the middle of a fire, and
     // filing that as a threat would turn the bot to face the flames and hold
     // its ground there — which is exactly where it must not stay. It is read
@@ -812,6 +820,7 @@ export class Bot implements Combatant {
     this.memory.decay(dt);
     this.stateT += dt;
     this.flinchT = Math.max(0, this.flinchT - dt);
+    this.underFireT = Math.max(0, this.underFireT - dt);
     this.coverCooldownT = Math.max(0, this.coverCooldownT - dt);
     this.squeezeT = Math.max(0, this.squeezeT - dt);
     this.grenadeT = Math.max(0, this.grenadeT - dt);

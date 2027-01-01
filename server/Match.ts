@@ -39,8 +39,7 @@
  * match stays on the one map it was built for, fields that map's own roster
  * as its pool (`server/Roster.ts`), opens no vote, never rotates and is never
  * retired for being empty: whatever ends it is the owner's. Its owner also
- * holds the RESPAWN clock (`game`), hands over the time it HELD as well as
- * the time it stepped (`hold`), and may let a WATCHER in — a peer with no
+ * hands over the time it HELD as well as the time it stepped (`hold`), and may let a WATCHER in — a peer with no
  * seat, which hears the round and is nobody in it (`watch`).
  * Invariants: a peer's slot is assigned here and nowhere else, and a peer never
  * names its own slot. **A peer is a seat**: everything in `peers` holds one,
@@ -358,6 +357,8 @@ interface Peer {
   ping: number;
   /** When the outstanding ping went out, or 0 when there is not one. */
   pingAt: number;
+  /** The squad this peer was last told of, as sent, or "" while alive. See `squads`. */
+  squadSaid: string;
 }
 
 /**
@@ -722,6 +723,13 @@ const TICKS_PER_SNAPSHOT = TICK_HZ / SNAPSHOT_HZ;
 const TICKS_PER_PING = TICKS_PER_SNAPSHOT * SNAPSHOT_HZ;
 
 /**
+ * Simulation ticks between two looks at a dead person's squad — five a second,
+ * on a snapshot tick. Each is a short flood and a few sightlines per living
+ * squadmate, which is why it is not every snapshot.
+ */
+const TICKS_PER_SQUAD = TICKS_PER_SNAPSHOT * (SNAPSHOT_HZ / 5);
+
+/**
  * How much of a new round-trip sample replaces the running estimate.
  *
  * One sample is one packet that may have queued behind anything — a burst of
@@ -780,17 +788,9 @@ export class Match {
    * authority's: every person here is a remote shooter whose round meets the
    * world they saw a round trip ago.
    *
-   * **Whose respawn clock it is follows from who owns the CLOCK.** On the
-   * server's match it is the core's own (`hostHoldsRespawn` off): a `deploy`
-   * is a request the reinforcement pass spends once that clock runs out,
-   * because nobody else is counting and the world never stops. On an OWNED
-   * match it is the OWNER's (`hostHoldsRespawn` on): the page holds the
-   * world under its deploy screen and runs the countdown there, so a
-   * reinforcement clock that only steps when the owner advances would hold
-   * the deploy hostage to a world the page is deliberately not moving. The
-   * deploy is honoured at submit, through the same door (`deployPerson`) and
-   * the same spawn stream. The benchmark seats nobody, so its fight cannot
-   * move with this.
+   * The respawn clock is the core's, whoever owns the match: a `deploy` is a
+   * request the reinforcement pass spends once that clock runs out. An owner
+   * runs the world under its deploy screen, so the clock runs there too.
    */
   readonly game: SimCore;
   /**
@@ -883,6 +883,8 @@ export class Match {
 
   /** Reused so a snapshot allocates nothing per tick beyond its own arrays. */
   private readonly entityScratch: EntityState[] = [];
+  /** Which of `entityScratch` are under fire — see `sendSnapshot`. */
+  private readonly pinnedScratch: EntityState[] = [];
 
   /**
    * The same, for whatever is in the air. Usually empty, and an empty one is
@@ -921,8 +923,7 @@ export class Match {
    * ear is three rounds and has to sound like three.
    *
    * Drained in `broadcastSnapshot`, which is also the only place `pending` is
-   * flushed on a step (an owned match's deploy flushes too, between steps —
-   * see `onDeploy`), so a fire raised on any tick of the interval leaves on
+   * flushed, so a fire raised on any tick of the interval leaves on
    * the same message as everything else that happened in it.
    */
   private readonly firedRounds = new Map<number, number>();
@@ -1009,8 +1010,6 @@ export class Match {
       rewind: true,
       reportGap: REPORT_GAP,
       timing: options.timing,
-      // The owner holds the respawn clock — see `game`.
-      hostHoldsRespawn: this.owned,
     });
     this.hear = options.hear ?? null;
     this.stepped = options.stepped ?? null;
@@ -1107,6 +1106,7 @@ export class Match {
       budgetAt: Date.now(),
       ping: -1,
       pingAt: 0,
+      squadSaid: "",
     };
     this.peers.set(id, peer);
     // Somebody came back before the world was thrown away.
@@ -1676,6 +1676,9 @@ export class Match {
     // cleared the field, and a round that left the last one's list standing
     // would draw sixteen mines over a street that is not there.
     this.sentMineVersion = -1;
+    // …and each person's squad, which a client drops on the `roundstart` below:
+    // one still dead would be told nothing until a squadmate's state changed.
+    for (const peer of this.peers.values()) peer.squadSaid = "";
     // `game.now` and not the wall clock, for `welcome`'s reason: one stamp on a
     // different clock poisons the offset window every body is drawn against.
     this.broadcast({ t: "roundstart", mapId: this.mapId, now: this.game.now });
@@ -1954,6 +1957,7 @@ export class Match {
   private broadcastSnapshot(): void {
     const bots = this.game.battle.bots;
     this.entityScratch.length = 0;
+    this.pinnedScratch.length = 0;
     for (let i = 0; i < bots.length; i++) {
       // A slot this map does not field is not a body at all — see
       // `broadcastRoster`. It is left OUT rather than sent dead, which is the
@@ -1991,6 +1995,7 @@ export class Match {
           // `SimPlayer.deathProgress` for why this is not a bare 1.
           dead: player.deathProgress,
         });
+        if (player.alive && player.underFireT > 0) this.pinnedScratch.push(this.entityScratch.at(-1)!);
         continue;
       }
       const bot = bots[i];
@@ -2036,6 +2041,7 @@ export class Match {
       // Omitted while standing, which is most of the time and what the field's
       // absence has always meant.
       if (bot.stance > 0.001) state.crouch = bot.stance;
+      if (bot.alive && bot.underFireT > 0) this.pinnedScratch.push(state);
       this.entityScratch.push(state);
     }
 
@@ -2139,7 +2145,7 @@ export class Match {
     // …and the hulls, absent on the maps that state none, which is what a
     // round with no armour in it should look like from the far side.
     if (this.vehicleScratch.length > 0) snap.vehicles = this.vehicleScratch;
-    this.broadcast(snap);
+    this.sendSnapshot(snap);
 
     // The mines, on the ticks the SET has moved — a handful of times a round
     // against a snapshot every 50 ms, which is why they are a message of their
@@ -2162,6 +2168,8 @@ export class Match {
       this.broadcast(this.scores());
       this.sentScoreVersion = this.game.scores.version;
     }
+
+    this.squads();
 
     // What each connection is costing, once a second: the last sweep's answers
     // go out, and then the next sweep leaves. In that order because the table
@@ -2200,6 +2208,51 @@ export class Match {
     this.firedMg.clear();
 
     this.flushEvents();
+  }
+
+  /**
+   * The snapshot to everybody, which bodies are UNDER FIRE told only to their
+   * own side: whom the other side's rounds are finding is that side's to guess.
+   * A watcher is on neither and is told of none. So it is encoded again for a
+   * side with somebody under fire and a person to tell, and once otherwise.
+   */
+  private sendSnapshot(snap: Snapshot): void {
+    const plain = encode(snap);
+    const own = ([0, 1] as const).map((team) => {
+      const pinned = this.pinnedScratch.filter((e) => this.roster.slots[e.i].team === team);
+      if (pinned.length === 0) return plain;
+      if (![...this.peers.values()].some((p) => this.roster.slots[p.slot].team === team)) return plain;
+      for (const e of pinned) e.pinned = true;
+      const payload = encode(snap);
+      for (const e of pinned) e.pinned = undefined;
+      return payload;
+    });
+    for (const peer of this.peers.values()) {
+      if (peer.transport.open) peer.transport.send(own[this.roster.slots[peer.slot].team]);
+    }
+    for (const watcher of this.watchers) {
+      if (watcher.open) watcher.send(plain);
+    }
+  }
+
+  /**
+   * Tells each DEAD person which of their squad they may come back in on, when
+   * that has changed — see `SquadMessage`. The first look at a death is taken at
+   * once, so the deploy screen never opens on a list it has to grow.
+   */
+  private squads(): void {
+    for (const peer of this.peers.values()) {
+      if (this.game.players.get(peer.slot)?.alive !== false) {
+        peer.squadSaid = "";
+        continue;
+      }
+      if (peer.squadSaid !== "" && this.ticks % TICKS_PER_SQUAD !== 0) continue;
+      const mates = this.game.squadOutlook(peer.slot).map((m) => ({ i: m.slot, s: m.state }));
+      const said = JSON.stringify(mates);
+      if (said === peer.squadSaid) continue;
+      peer.squadSaid = said;
+      this.send(peer, { t: "squad", mates });
+    }
   }
 
   /**
@@ -2793,26 +2846,6 @@ export class Match {
    * spends it — see the reinforcement pass in `SimCore.step` — because when a
    * person may deploy is the reinforcement clock's answer and where they land
    * is conquest's, and neither of those questions is a transport's business.
-   * (On an OWNED match the clock is the owner's, so the core honours it at
-   * submit — see `game`.)
-   *
-   * **On an owned match the answer leaves NOW, not on the next snapshot.**
-   * Relayed events leave only with a snapshot (`flushEvents`, from
-   * `broadcastSnapshot`), and a snapshot is a STEP — but the owner asks for a
-   * deploy while it is HOLDING the world (the deploy screen), so the `spawn`
-   * answering it would wait for a step that is waiting for it. So an owned
-   * match flushes the queue here, after the submit, and the `spawn` goes out
-   * on the person's own port while the clock stands still. It is an
-   * EXCEPTION the hold forces, not a feature of the transport, and it is kept
-   * narrow — the deploy, the one ask made while held — because of this step's
-   * rule that the page's own match is no better a transport than a server's:
-   * every other answer still rides its snapshot. What the flush costs is
-   * order, and only against the snapshot: whatever the ticks since the last
-   * one queued (at most `TICKS_PER_SNAPSHOT - 1` of them) leaves ahead of the
-   * snapshot that shows it, in its own order and with its audience intact,
-   * addressed events to their one peer and shared ones to everybody — and the
-   * `fire` counts still coalescing (`firedRounds`) ride that snapshot, a
-   * message after any kill they caused rather than beside it.
    *
    * The KIT is different, and is resolved here and now: it is this side's own
    * lookup rather than a rule the simulation owns, and it must be in place
@@ -2833,15 +2866,6 @@ export class Match {
     const player = this.game.players.get(peer.slot);
     if (!player || player.alive) return;
     if (!Number.isInteger(msg.spawn)) return;
-    // **An OWNED match's ended round deploys nobody.** On a server's the ask
-    // just waits — `step` returns early while `roundOver`, and the rotation
-    // retires every player — but an owned match spawns at submit (its owner
-    // holds the respawn clock) and flushes the answer at once, so a deploy
-    // crossing the advance that ended the round would put a body into a
-    // finished fight and take the owner's round-over card down with its
-    // `spawn`. An owned match never rotates; its next round is the owner's
-    // next `begin`.
-    if (this.owned && this.roundOver) return;
     // The kit the player confirmed this spawn with — the SECOND of the two
     // doors, and the one that catches every pick after the handshake. The kit
     // screen is reachable from the deploy screen, so a player who switches to
@@ -2863,13 +2887,7 @@ export class Match {
       msg.equipment ?? held.equipment ?? undefined,
       msg.throwable ?? held.throwable ?? undefined,
     );
-    this.game.submit(peer.slot, { t: "deploy", spawn: msg.spawn });
-    // The answer, out while the owner holds the clock — see above. Drained
-    // first, since `onMessage` would only do it after this returns.
-    if (this.owned) {
-      this.relay();
-      this.flushEvents();
-    }
+    this.game.submit(peer.slot, { t: "deploy", spawn: msg.spawn, mate: msg.mate });
   }
 
   /**

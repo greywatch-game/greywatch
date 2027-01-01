@@ -49,19 +49,14 @@ in **every** state, which is what lets the deploy screen sit over a live view �
 ours since `BABYLON_EXIT.md` X5.4f (`core/SceneFrame.ts`: what `scene.render()`
 did, in its order, called from `tick` where it was; there is no Babylon scene
 since X6.1h, and no Babylon pass in any state).
-**In the page's own match that view is HELD**: `deploy` steps no world —
-`tick`'s arm runs the deploy screen and the page's own respawn countdown and
-nothing else, so nothing posts the match an `advance` (`updateWorld` is the one
-door, `docs/game.md`), no bot fights behind the deploy map, and the frame's
-time is handed over as a `hold` instead. The respawn clock is therefore the
-PAGE's: an owned `Match` builds its core `hostHoldsRespawn`
-(`docs/multiplayer.md`, "A match its OWNER drives"), so a `deploy` is honoured
-the moment it is submitted rather than once a reinforcement clock that would
-only run while the page advanced it runs out — and, the world being held,
-answered at once (an owned `onDeploy` flushes the `spawn` it raised rather than
-waiting for a snapshot nothing is stepping to send). In a server's match the
-authority's round carries on behind the deploy screen and its respawn clock is
-the core's (`roundBehind`, below).
+**The round goes on behind `deploy`, in either kind of round**: every frame of it
+`updateRoundBehind` (below) steps the page's own match and draws the netplay
+frame, so the bots fight, the tickets fall and the flags turn while the player
+chooses, the first deploy of a round included. The respawn clock is the core's,
+whoever owns the match: a `deploy` is a request its reinforcement pass spends
+once that clock has run out, and the page's `respawnT` is a countdown drawn on
+the card and the gate on its own button. A pause over the deploy screen holds
+all of it in the page's own match, both clocks with it.
 The menu sits over no view at all: it stands on a photograph of the chosen map,
 and entering it tears the round's map down (`Game.teardownMap`, `installMap`'s
 other half) and closes the match (`leaveMatch`), so nothing of an abandoned
@@ -220,8 +215,7 @@ skipped while they compile (`docs/rendering.md`). Two rules hold it to
   counts after each render. When it ends, `finishBakeWait` places the
   camera-dependent passes (the shadow window, the bodies' map, the lamps'
   slots) once, around the camera the deploy screen is drawn from, at `dt` 0 —
-  the viewer's tail — because in the page's own match nothing in `loading` or
-  `deploy` places them.
+  the viewer's tail — because nothing in `loading` or `deploy` places them.
 - **It ends.** The wait has a cap, `CONFIG.graphics.warmup.oursCapMs`, and it
   is long, like the bake's drain: a pipeline of ours past it is a HOLE in the
   frame rather than a hitch, so the cap is a backstop for a compile that never
@@ -395,33 +389,24 @@ a pause still holds. The pause card's round summary is not refreshed while it
 holds (`updatePauseMenu`'s `pauseRoundT`): what the card was raised with stays
 true.
 
-**`holdsWorld` is narrower than "the match is not advanced", on purpose.** Every
-state but `playing`, `dying` and a benchmark's FIGHT holds the page's own match
-— the deploy screen and the kit and settings screens over it advance nothing
-either — but only `paused` answers `holdsWorld`. The deploy screen answers
-`false` because the gauges under it are the ones a player reads while choosing
-and the countdown on its card is a clock of its own; the kit and settings
-screens answer `false` because they hold nothing by themselves. So under them
-the HUD keeps its real `dt` and the audio runs, while the world stands still —
-and so does the respawn countdown when one of them is over the deploy screen,
-since the deploy arm is not run under a lid and `updateRoundBehind` returns at
-once in the page's own match: there is no round behind the card to carry on, so
-nothing behind it may run down the clock that lets the player back in.
+**What is under a screen keeps going unless something HOLDS it.** `paused` and
+the dev viewer answer `holdsWorld`; the deploy screen, the kit screen and the
+settings screen do not. `Game.updateRoundBehind`, called once from `tick`, before
+the switch, for whatever is on screen, asks both columns: it returns under a held
+world (`worldHeld`) and under a screen that declares no `roundBehind`, and
+otherwise steps the frame and the gauges (`updateNetUnderCard`, through
+`updateWorld`, so the page's own match is advanced by its one door), plus the
+reinforcement clock when a lid is over the deploy screen, since that clock is the
+round's. So a settings screen over the deploy screen runs the round, and the same
+screen over a pause does not.
 
-**Both of the stops invert in a SERVER's round, because there the game is not
-held.** The authority never heard the key, so the three lids that can cover a
-round declare `roundBehind`, as `deploy` does, and `Game.updateRoundBehind` —
-called once from `tick`, before the switch, for whatever is on screen, and
-returning on its first line unless the round is `remoteRound` — steps the
-netplay frame and the gauges as the deploy screen draws them
-(`updateNetUnderCard`), plus the reinforcement clock when the deploy screen is
-what the stack is over, since that clock is the round's and the server runs it
-down regardless. The HUD keeps its real `dt` (kills arrive while the card is
-up), and the audio clock is left running: a suspended context would not play
-the wire's `hit`/`damage`/`explode` cues *or* let them end, and the whole
-pause-worth of them would sound on the resume. **The question is never which
-screen is up, but whether what is under it is moving** — `holdsWorld` and
-`roundBehind` in the table are that question asked once per screen,
+**In a SERVER's round nothing holds.** The authority never heard the key, so a
+pause there steps the frame like any other lid. The HUD keeps its real `dt`
+(kills arrive while the card is up), and the audio clock is left running: a
+suspended context would not play the wire's `hit`/`damage`/`explode` cues *or*
+let them end, and the whole pause-worth of them would sound on the resume. **The
+question is never which screen is up, but whether what is under it is moving** —
+`holdsWorld` and `roundBehind` in the table are that question asked once per screen,
 `Game.worldHeld` and `updateRoundBehind` add the one thing the table cannot
 know (who hosts the round), and a new screen over a round cannot fail to
 answer.

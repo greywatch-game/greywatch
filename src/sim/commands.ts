@@ -127,13 +127,16 @@ export interface OrdnanceCommand {
  * "Bring me back in", at spawn index `spawn` — a REQUEST, resolved against
  * what the team may use when it is spent (`ConquestSystem.deployAt`), and
  * the conquest's own pick when absent or refused. Spent by the reinforcement
- * pass once the respawn clock has run out, or AT SUBMIT on a core built with
- * `hostHoldsRespawn` — see `SimCoreOptions`. A second ask replaces the
- * first; a living body's is refused.
+ * pass once the respawn clock has run out. A second ask replaces the first; a
+ * living body's is refused.
+ *
+ * `mate` is the roster slot of a SQUADMATE to come back in beside, tried before
+ * `spawn` and judged when it is spent (`SimCore.squadmateFor`).
  */
 export interface DeployCommand {
   t: "deploy";
   spawn?: number;
+  mate?: number;
 }
 
 /**

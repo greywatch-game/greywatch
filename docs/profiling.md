@@ -844,7 +844,7 @@ So **the core times its own step, with a clock its host INJECTS**
   pieces — `start` and each `at` the first piece's, `total` and each `ms` the
   sum — which is how `endAdd`, and a slot filed twice in a frame, ADD too.
 - **A frame that HELD the world files nothing it did not step.** One that did
-  not run `updateWorld` — a pause, the deploy screen — drops the held row, and
+  not run `updateWorld` — a pause — drops the held row, and
   the answers still owed to `advance`s posted before it are dropped as they
   arrive (`LocalOwner.pass`, `LocalOwner.timingSkip` counted off
   `LocalMatch.owed`): the next frame that steps may be seconds away, and a

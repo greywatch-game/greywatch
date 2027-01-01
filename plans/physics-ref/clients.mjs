@@ -143,6 +143,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { holdDeploy } from "../../scripts/browser.mjs";
 import { bootMap, launchClient, root, startDevServer } from "../webgpu-ref/harness.mjs";
 import { pageHelpers, sha } from "./lib.mjs";
 
@@ -683,6 +684,7 @@ for (const id of targets) {
   const out = join(refDir, `clients-${id}.json`);
   const banked = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : null;
   const { page, pageErrors } = await bootMap(browser, vite.url, id);
+  await page.evaluate(holdDeploy);
   await quietRound(page);
   await page.evaluate(pageHelpers);
   const teardown = await cycle(page);

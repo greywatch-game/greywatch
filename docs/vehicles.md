@@ -2830,9 +2830,8 @@ fight is.
 **A frame that did not step the fleet owes `enginesOff`.** `Game.fleetStepped` is
 raised by `updateWorld` and by `updateNetWorld` and spent by `pushHullEngines`,
 which is a flag rather than a test on the state because the state does not answer
-it: offline the world is held under the deploy card and the pause card and
-stepped under the death cam, and in a netplay round it is stepped under all
-three. A held world is a fleet whose speeds are frozen, so a voice left running
+it: offline the world is held under the pause card and stepped under the deploy
+card and the death cam, and in a netplay round it is stepped under all three. A held world is a fleet whose speeds are frozen, so a voice left running
 is a tank droning in a street where nothing moves. The offline PAUSE is the one
 held world `enginesOff` refuses, and it refuses because the pause card suspends
 the audio context — which is already holding these voices exactly as it holds

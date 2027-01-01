@@ -562,17 +562,20 @@ you are on before you believe anything else in this section.
   streets.
 - **A staged camera does not survive `playing`, and the reading it gives back
   looks like a result.** `placeVantage` works because `bank.mjs` never spawns:
-  in `deploy` the world is HELD, so a camera stays where it is put. Call
+  in `deploy` no player's frame moves the camera, so it stays where it is put. Call
   `spawnPlayer()` first and `updateGameplay` puts the camera back on the player
   every frame, the pose lasts exactly one frame, and a two-grab A/B then diffs
   two moments of a moving round rather than two arms. Measured: a staged
   occlusion test that way reported **1.73/255 mean and 230/255 worst** and the
   whole of it was motion — the same test in `deploy` came back with an A-vs-A
-  control that was byte-identical. **Stage in `deploy`; if the arm needs a live
-  round, hold the MATCH rather than a system.** The fight is the authority's
+  control that was byte-identical. **Stage in `deploy`, with the match HELD: the
+  round goes on behind that screen, so a script calls `holdDeploy`
+  (`scripts/browser.mjs`) before `startRound`, as `installRound` and every
+  script that reads a built map does; it lets go at `g.spawnPlayer()`. If the arm
+  needs a live round, hold the MATCH rather than a system.** The fight is the authority's
   (X2.5c C4) and the page has no `battle` or `crew` to stub; what holds the
   page's own match is the page itself — it steps only when the page hands it
-  time, and a lid or the deploy screen hands it none (`docs/multiplayer.md`),
+  time, and a pause or `holdDeploy` hands it none (`docs/multiplayer.md`),
   which freezes the fight where it stands. Stubbing the page's
   `vehicles.update` stops only the picture, and the next snapshot moves it
   anyway.
@@ -756,7 +759,7 @@ is one machine's:
   is never constructed, so there is no handle at all on that path.
 - **A frozen vantage holds NO SHADOWED PIXEL until the shadow window is pushed
   to it, and every shadow reading then comes back 0.000%.** The window follows
-  the player, `updateWorld` does not run under the deploy lid a reference pose is
+  the player, no player's frame runs under the deploy screen a reference pose is
   taken from, and outside it `shadowVisibility` returns FULLY LIT — so a camera
   teleported to a vantage is standing in a world with no shadows in it, and a
   script that collapses the PCF kernel, changes the bias or darkens the term
@@ -1120,7 +1123,7 @@ is one machine's:
   shot in two stages** — `fireGun` kicks them forward, and the drive braking the
   recoil shove out over the next quarter second lays them back, so a script that
   samples one frame after the shot gets a number roughly a third of the peak.
-  Sample the whole two seconds. Because the world is frozen in `deploy`, a pose
+  Sample the whole two seconds. With the world held in `deploy` (`holdDeploy`), a pose
   stepped by hand STAYS on the hull, which is what makes photographing one
   possible at all.
 - **The CLIMB is read off `tank.position.y` and the hull node's pitch, and the
@@ -1619,7 +1622,7 @@ is one machine's:
   `update` twenty or thirty times to let the sway settle, and reads or
   photographs the result. Three things make it worth doing this way rather than
   entering a round and driving the real clock:
-  - **Build a map but stop in `deploy`.** The lid holds the world, so
+  - **Build a map but stop in `deploy`.** It is no player's frame, so
     `updateGameplay` never runs and nothing overwrites the pose you pushed —
     while the map is still standing, which is what LIGHTS the weapon. Posed
     from the `menu` instead the rigs are there but the environment is not, and
@@ -2305,8 +2308,9 @@ is one machine's:
   screen.** A netplay round deploys nobody unasked, so a script that waits for
   `state === "playing"` after joining waits forever. Confirm first
   (`g.deployScreen.confirm()`), optionally after steering the pick
-  (`g.deployScreen.selected` / `selectedSpawn`, which is the list's identity and
-  has to move with it), and the state changes when the SERVER's spawn event
+  (`g.deployScreen.selectedKey`, which is the list's identity: a spawn's index,
+  or `mate<slot>` for a squadmate. Set that and not `selected`, which follows
+  it), and the state changes when the SERVER's spawn event
   lands rather than on the call. Client-side clocks are the ones the ~2 fps
   budget wrecks: the local reinforcement countdown takes ~80 s of wall clock to
   run out, so force `g.respawnT = 0` rather than waiting for it. The server's
@@ -2416,14 +2420,13 @@ is one machine's:
   `corecheck` prints, and (with `--bench f.json`) the benchmark's fights below,
   graded against the bank in `plans/sim-ref/ref/`; `--keep dir` before a step
   and `--diff dir` after it name the first event that moved.
-- **The BENCHMARK's fight is the page's oracle for the same claim**, and it
-  is read off a static build: `npx vite build --outDir <scratch>/dist-x`, `node
-  node_modules/vite/bin/vite.js preview --outDir <scratch>/dist-x --port 4931
-  --strictPort`, then `node plans/webgpu-ref/bench.mjs <maps> --runs 2 --size
-  1280x720 --url http://localhost:4931 --out f.json`, which reads
-  `__profile.last().bench.fight.hash` and fails on runs that disagree (about a
-  minute and a half a map; the hash is viewport-independent). A static build is
-  not rebuilt by an edit mid-run, which is the point. `--query simpage`
+- **The BENCHMARK's fight is the page's oracle for the same claim**, read off the
+  DEV server: `node plans/webgpu-ref/bench.mjs <maps> --runs 2 --size 1280x720
+  --out f.json` boots one, reads `__profile.last().bench.fight.hash` and fails on
+  runs that disagree (the hash is viewport-independent; four processes of two maps
+  each take about six minutes, and nothing may be edited while they run). **Never
+  point it at a production build with `--url`**: it waits on `window.__celshock`,
+  which only a DEV build has, and it waits forty minutes. `--query simpage`
   rides the same run (the local match in the page's thread rather than its
   Worker), and its fight must hash the same.
 - **It is also where a server TIMING question is answered, and no browser can
@@ -2436,7 +2439,10 @@ is one machine's:
   client side. And a round on a 900 m map often hits the 45-minute cap, so
   check `winner: NONE` before averaging it with one that finished.
 - **`npm run corecheck` is the oracle for anything about a PERSON on the
-  authority**, which `simulate` cannot see — it seats nobody. It builds the
+  authority**, which `simulate` cannot see — it seats nobody. **Its parts are
+  independent, so split it over processes**: build once, then
+  `node dist-server/corecheck.js --part greyfen` and the rest side by side
+  (`PARTS` in the file). It builds the
   server bundle, then on Greyfen and Coldharbour drives `SimCore` with a
   scripted person and no `Game`, asserting off the drained events: the kill
   awards keyed on the victim's flag, a capture paid to the bodies present and

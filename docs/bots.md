@@ -566,6 +566,46 @@ infantry only, and why the player can always turn a bot out of a seat.
 
 ## Squads and objectives
 
+**A squad is a run of `squadSize` slots in one side's block, whoever sits in
+them** (`entities/squads.ts`, the one copy of the rule). A person benches the bot
+in their slot and takes its place in its squad, so the other three slots are
+their squadmates, on both sides of the wire.
+
+**A bot comes back in on its squad** (`SimCore.spawnBotAt`), on a squadmate who is
+a shorter WALK from the squad's objective than the spawn it would have been given
+(the objective's flow field counts both), the nearest to the objective first. Each
+is asked what a person's pick is asked: on foot, not under fire, hidden ground
+close by (`docs/multiplayer.md`). With none, the flag or the home gate as ever. So
+a squad on the attack comes back behind its own men, one falling back on its flag
+does not come back out in the field, and **a person in the squad is come back in on
+like anybody else**.
+
+What it did to a round, 120 seeded rounds a map each side of it, bots alone:
+
+| map | captures | minutes | winner's margin | team 0 wins | squad wipes |
+| --- | --- | --- | --- | --- | --- |
+| Hollowmere | 6.3 to 11.9 | 10.9 to 12.9 | 270 to 195 | 36% to 62% | 3.9 to 10.0 |
+| Greyfen | 10.4 to 15.1 | 13.8 to 12.0 | 224 to 218 | 62% to 50% | 2.4 to 6.8 |
+| Coldharbour | 8.9 to 13.9 | 12.5 to 12.6 | 260 to 235 | 68% to 68% | 1.7 to 4.3 |
+| Harrowmead | 15.0 to 31.8 | 13.8 to 15.3 | 242 to 197 | 77% to 64% | 1.9 to 6.3 |
+| Kurenai | 6.7 to 15.6 | 11.6 to 13.7 | 250 to 186 | 33% to 52% | 3.1 to 9.4 |
+| Skarnvik | 18.7 to 39.7 | 17.3 to 18.8 | 203 to 168 | 65% to 69% | 1.2 to 4.8 |
+| Cinderhaven | 13.5 to 21.8 | 15.3 to 14.3 | 141 to 114 | 61% to 50% | 1.7 to 10.9 |
+| Sarab | 9.2 to 17.8 | 12.0 to 11.4 | 163 to 122 | 55% to 40% | 1.5 to 9.4 |
+
+- **54 to 69% of bot spawns are on a mate**, and a fresh body is a third nearer
+  its objective. 2.6 to 6.2% of those are dead inside six seconds; over all spawns
+  it is 3.0 to 4.9%, from 0.8 to 2.7%. Nobody lands in view, but they land nearer.
+- **Flags change hands about twice as often, and a squad can still be cleared off
+  one.** Over 24 rounds on five of the maps a squad's stay on an enemy flag lasts
+  as long as it did (13 to 22 s on average, few past a minute); more of them end
+  in the flag being taken (46% to 69% on Kurenai, 50% to 79% on Skarnvik, the most).
+- **If flags come to feel impossible to hold**, two levers were tried on those
+  rounds and both take a little off: refusing a mate standing in the ring of a flag
+  that is not ours, and ten seconds between two spawns on one mate. Neither is in.
+- A share of wins is good to about 5 points on 120 rounds. The tick's mean is
+  unmoved within a few microseconds (0.11 to 0.12 ms on Sarab).
+
 **Squad orders are planned as a group** (`ConquestSystem.planSquads`), on their own
 2 Hz timer rather than per bot per think. What it replaced was `ranked[squad %
 ranked.length]`: squad N took the Nth-best flag, so a team with two squads only ever

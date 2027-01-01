@@ -1,0 +1,123 @@
+/**
+ * squad.css — The squad in the field: the mark over each mate and the strip of
+ * their names.
+ * Owns: #squad-marks and #squad-strip, and which of the HUD's states hide them.
+ *
+ * The DIAMOND is the squad's shape here, on the minimap and on the deploy map
+ * (`mapPaint.paintSquadmate`), because a colour on this interface is a side's.
+ * Every size is a multiple of the chrome's ladder (base.css).
+ */
+
+/* --- a mark: a name, a distance and the diamond, standing on its point ---
+   Moved by `left`/`top`, as #gun-marker is: the transform is what stands it on
+   the place. */
+#squad-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.sq-mark {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(3 * var(--hud-u));
+  transform: translate(-50%, -100%);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  /* Two hard shadows and a soft one: these stand on a desert's noon sky as often
+     as on a night street, with no plate under them. */
+  text-shadow: 0 0 2px #000, 0 1px 1px #000, 0 1px 5px rgba(0, 0, 0, 0.85);
+  contain: layout style;
+}
+.sq-mark b {
+  /* A person's name can be twenty wide letters, and a mark is not a banner. */
+  max-width: calc(96 * var(--hud-cap));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: calc(12 * var(--hud-cap));
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mine);
+}
+.sq-mark em {
+  font-style: normal;
+  font-size: calc(11 * var(--hud-cap));
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.sq-mark i,
+.sq-row i {
+  flex: none;
+  width: calc(7 * var(--hud-mid));
+  height: calc(7 * var(--hud-mid));
+  background: var(--mine);
+  transform: rotate(45deg);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+}
+.sq-mark.fire em { color: var(--theirs); }
+
+/* --- the strip: under the minimap, three short lines --- */
+#squad-strip {
+  position: absolute;
+  top: calc(var(--hud-map) + 30 * var(--hud-u));
+  left: calc(20 * var(--hud-u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--hud-u));
+  width: calc(1.5 * var(--hud-map));
+  font-size: calc(11 * var(--hud-cap));
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 0 2px #000, 0 1px 1px #000, 0 1px 5px rgba(0, 0, 0, 0.85);
+}
+.sq-row {
+  display: flex;
+  align-items: center;
+  gap: calc(9 * var(--hud-u));
+  min-width: 0;
+}
+.sq-row b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #e6ebf3;
+}
+.sq-row em {
+  flex: none;
+  font-style: normal;
+  font-size: calc(10 * var(--hud-cap));
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.75);
+}
+.sq-row.fire em { color: var(--theirs); }
+.sq-row.down { opacity: 0.7; }
+.sq-row.down i {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--mine);
+}
+.sq-mark.hidden,
+.sq-row.hidden { display: none; }
+
+/* Upright the top centre's column has come down beside the map (hud.css), so
+   the strip stands beside the map instead of under it. */
+@media (max-aspect-ratio: 4 / 5) {
+  #squad-strip {
+    top: calc(40 * var(--hud-u));
+    left: calc(var(--hud-map) + 34 * var(--hud-u));
+  }
+}
+
+/* --- what hides them ---
+   The pause card's column stands where the strip does, and a mark under a
+   pause is a label on a held picture. The death cam keeps the strip, which is
+   still true, and drops the marks: the eye has left the player. */
+#hud.overlaid :is(#squad-marks, #squad-strip),
+#hud.paused :is(#squad-marks, #squad-strip),
+#hud.deploying :is(#squad-marks, #squad-strip),
+#hud.dying #squad-marks { display: none; }

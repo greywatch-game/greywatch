@@ -37,12 +37,8 @@
  * done identically on both, between calls, on the live core; it is a fixture,
  * not a door.
  *
- * Two cases are the core's alone, on an OWNER's bare core — built as a match
- * its owner drives builds its own. `holdsRespawn`: a core built with
- * `hostHoldsRespawn` — the respawn clock an OWNER holds, the page's own match's
- * — must honour a deploy AT SUBMIT through the same door and the same spawn
- * stream the authority's reinforcement pass uses, where the default core
- * (above) keeps the request until its own clock runs out. `reportedHull`: a
+ * One case is the core's alone, on an OWNER's bare core — built as a match
+ * its owner drives builds its own, which is with no options. `reportedHull`: a
  * person's hull is POSED from their `drive` and `gun` reports — every peer's
  * predicted hull, the offline page's included — and the shell asked between the
  * step and the next report leaves the reported pose's muzzle.
@@ -50,7 +46,9 @@
  * Where a body comes back in at a flag is checked twice: `flagGround` asks
  * every map whether each flag has ground to give, and whether any of it that is
  * hidden is found with several enemies round the flag; `flagSpawns` asks the
- * person's own deploy, then puts an enemy on the flag.
+ * person's own deploy, then puts an enemy on the flag. `squadSpawn` asks who a
+ * person may come back in beside, through both doors, and `flagGround` that the
+ * ground beside them is as good.
  *
  * And `crashCalibration` (`sarab/crash`, FINDINGS.md 60), on botless Sarab:
  * scripted flights of the person's helicopter — hard, firm, under the
@@ -93,9 +91,8 @@
  * `Connection` — welcomed, deployed, an honest report uncorrected, the
  * scoreboard's ping row filled, and told why when the owner closes the match.
  * And on the same run: the welcome names the table's block width
- * (the map's own); a deploy made while the owner HOLDS the clock is answered
- * with no advance (the owner's respawn clock, the owned deploy's flush); and
- * a `hold` passes the clock without a step, so the offset a client samples
+ * (the map's own); a deploy made while the owner HOLDS the clock waits for the
+ * steps that spend it, and is answered by the first of them; and a `hold` passes the clock without a step, so the offset a client samples
  * does not drop with it.
  *
  * And `greyfen/watch`: a WATCHER (`Match.watch`) connected for the
@@ -107,7 +104,9 @@
  *
  * The person is always slot 0, team 0: the first seat `Roster.claim` hands
  * out, which `MatchHost` asserts. `-- --list` also prints each map's event
- * counts and the award/death list the hosts are compared on.
+ * counts and the award/death list the hosts are compared on. `-- --part
+ * greyfen,ground` runs the named parts only (`PARTS`): none needs another, so
+ * a run can be split over processes. With none named, all of them run.
  */
 import { createHash, type Hash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -236,8 +235,8 @@ interface Host {
   readonly core: SimCore;
   readonly log: Log;
   player(): SimPlayer;
-  /** Ask to come back at spawn `spawn` — Match's `deploy`. */
-  deploy(spawn: number): Promise<void>;
+  /** Ask to come back at spawn `spawn`, or beside squadmate `mate` — Match's `deploy`. */
+  deploy(spawn: number, mate?: number): Promise<void>;
   /** Report a look without moving — Match's `move`, at the body's own position. */
   aim(yaw: number, pitch: number): Promise<void>;
   /** A round fired from `origin` toward `dir` (unnormalised) — Match's `shot`. */
@@ -308,9 +307,9 @@ class CoreHost implements Host {
   }
 
   /** `Match.onDeploy`'s two submits: the kit the deploy confirms, then the ask. */
-  async deploy(spawn: number): Promise<void> {
+  async deploy(spawn: number, mate?: number): Promise<void> {
     this.core.submit(PERSON_SLOT, KIT);
-    this.core.submit(PERSON_SLOT, { t: "deploy", spawn });
+    this.core.submit(PERSON_SLOT, { t: "deploy", spawn, mate });
     this.flush();
   }
 
@@ -440,8 +439,8 @@ class MatchHost implements Host {
     this.match["relay"]();
   }
 
-  async deploy(spawn: number): Promise<void> {
-    this.transport.deliver({ t: "deploy", spawn });
+  async deploy(spawn: number, mate?: number): Promise<void> {
+    this.transport.deliver({ t: "deploy", spawn, mate });
   }
 
   async aim(yaw: number, pitch: number): Promise<void> {
@@ -662,6 +661,14 @@ async function greyfen(h: Host, c: Checks): Promise<void> {
   const first = stepUntilSpawned(h, 120);
   c.that("deploy: an ask with the clock run out deploys on the next tick", first > 0, `spawned at ${first}`);
   if (first < 0) return;
+  const beforeLiving = h.log.events.length;
+  await h.deploy(homeSpawn(h, PERSON_TEAM));
+  h.step();
+  c.that(
+    "deploy: a living body's ask is refused",
+    h.player().deployRequest === null &&
+      !since(h, beforeLiving).some((e) => e.type === "spawned" && e.slot === PERSON_SLOT),
+  );
 
   // --- the kill awards, keyed on the VICTIM's flag -------------------------
   // Door: `shot` (Match.onShot's rate/cone/origin gates → `SimCore.submit` →
@@ -1070,6 +1077,47 @@ async function flagGround(c: Checks): Promise<void> {
         walled <= 3 * m.controlPoints.length,
       );
 
+      // Beside a SQUADMATE, stood on ground the flags offer: the same questions,
+      // and the walk back to them measured by a field of its own, which the
+      // flood that found the spot had no part in. Nobody is about, so a mate
+      // with nothing to give has no usable ground at all.
+      const beside = CONFIG.conquest.squadSpawn;
+      const most = (beside.radius * beside.maxDetour) / CONFIG.nav.cellSize;
+      const wrong: string[] = [];
+      let asked = 0;
+      let none = 0;
+      for (const cp of m.controlPoints) {
+        for (let i = 0; i < 40; i++) {
+          const mate = ground.pick(cp.id, 0, rand)!.pos;
+          const to = ground.pickBeside(mate, 0, rand);
+          asked++;
+          if (!to) {
+            none++;
+            continue;
+          }
+          const at = to.pos;
+          const s = m.nav.surfaceAt(at.x, at.y, at.z);
+          if (Math.hypot(at.x - mate.x, at.z - mate.z) > beside.radius) wrong.push("too far");
+          if (m.controlPoints.some((p) => Math.hypot(at.x - p.pos.x, at.z - p.pos.z) <= p.radius)) wrong.push("in a ring");
+          if (s < 0 || Math.abs(m.nav.heightOf(s) - at.y) > 0.01) wrong.push("not standable");
+          if (m.obstacles.resolve(at.x, at.y, at.z, CONFIG.player.radius, out)) wrong.push("in a wall");
+          if (i < 2) {
+            const steps = m.nav.buildField("corecheck", mate, 0).dist[s];
+            if (steps > most) wrong.push(`${steps} cells' walk`);
+          }
+        }
+      }
+      c.that(
+        `${def.id}: beside a squadmate a body comes back near, clear, out of every ring and a short walk away (${none} of ${asked} had no ground)`,
+        wrong.length === 0 && none <= asked * 0.02,
+        [...new Set(wrong)].join(", "),
+      );
+      const up = ground.pick(m.controlPoints[0].id, 0, rand)!.pos;
+      c.that(
+        `${def.id}: nobody comes back on a squadmate the graph has no floor under`,
+        ground.pickBeside(new Vector3(up.x, up.y + 40, up.z), 0, rand) === null,
+      );
+
       // Three or four enemies standing round the flag, somewhere else for every
       // pick. On open ground they leave very little hidden, and a body may come
       // back in view only where they leave nothing at all.
@@ -1110,6 +1158,27 @@ async function flagGround(c: Checks): Promise<void> {
           }
         }
       }
+      // The same enemies, and a squadmate standing among them: where the flag
+      // settles, this gives nothing, so nobody is EVER put down in view.
+      let offered = 0;
+      let seenBeside = 0;
+      for (const cp of m.controlPoints) {
+        for (let i = 0; i < 60; i++) {
+          foes = Array.from({ length: 3 + (i % 2) }, () => {
+            const position = ground.pick(cp.id, 1, rand)!.pos;
+            return { armoured: false, position, eyePos: eyeAt(position) } as unknown as Combatant;
+          });
+          const to = fought.pickBeside(ground.pick(cp.id, 0, rand)!.pos, 0, rand);
+          if (!to) continue;
+          offered++;
+          if (exposed(to.pos)) seenBeside++;
+        }
+      }
+      c.that(
+        `${def.id}: with several enemies about nobody ever comes back beside a squadmate in view (0 of ${offered}; ${picks - offered} of ${picks} refused)`,
+        seenBeside === 0 && offered > 0 && offered < picks,
+        `${seenBeside} in view`,
+      );
       c.that(
         `${def.id}: with several enemies round a flag a body comes back in view only where nothing is hidden (${watched} of ${picks} in view)`,
         missed === 0,
@@ -1121,13 +1190,13 @@ async function flagGround(c: Checks): Promise<void> {
 }
 
 /**
- * The same through the person's own door, and what an enemy does to it. The
- * core is an owner's (`hostHoldsRespawn`), so each death is followed by a
- * deploy at once with no step between: nobody moves, and the flag stays ours.
+ * The same through the person's own door, and what an enemy does to it. Each
+ * death's respawn clock is run out by hand, so one step brings the person back
+ * and nobody has time to reach the flag.
  */
 function flagSpawns(world: World, c: Checks): void {
   const area = CONFIG.conquest.spawnArea;
-  const h = new CoreHost({ hostHoldsRespawn: true });
+  const h = new CoreHost();
   h.start(world);
   h.step();
   const flag = h.core.conquest.points[0];
@@ -1138,6 +1207,8 @@ function flagSpawns(world: World, c: Checks): void {
   for (let i = 0; i < 12; i++) {
     const mark = h.log.events.length;
     void h.deploy(index);
+    h.player().respawnT = 0;
+    h.step();
     for (const e of since(h, mark)) if (e.type === "spawned" && e.slot === PERSON_SLOT) spots.push(e.pos);
     h.player().takeDamage(h.player().health);
     h.flush();
@@ -1187,76 +1258,218 @@ function flagSpawns(world: World, c: Checks): void {
 }
 
 /**
- * `hostHoldsRespawn`: a deploy honoured AT SUBMIT, through the same door.
+ * **Coming back in on a SQUADMATE**, through both doors: who may be asked for,
+ * and that a refusal costs the position and never the reinforcement.
  *
- * Two cores off one seed and one script — the default one (the authority's
- * respawn clock) and one built with `hostHoldsRespawn` (an owner's) —
- * stepped to the same tick, where the person asks to come in. Door: `deploy`
- * (`SimCore.submit`), spent by `deployPerson` from either trigger. The default
- * core spends it in the reinforcement pass of the NEXT step; the held one in
- * the submit itself, one step sooner — and since that pass runs first in a
- * step, before any bot can draw a spawn, both spend the same draw of the
- * spawn stream: the same spot, the same bearing. Then the person is killed
- * (fixture: `SimPlayer.takeDamage`, the door every blow takes) and asks again
- * at once: the held core puts them straight back in with its own clock still
- * running, where the default core keeps the request until it runs out (the
- * greyfen script's last case).
+ * The mate is stood on ground far from either home, so a body that comes back
+ * beside them cannot be one the ordinary pick put down. Fixtures: where a bot
+ * stands, a death with its clock run out, a blow, a near miss as the hitscan
+ * reports one, a crew seat.
  */
-function holdsRespawn(world: World, c: Checks): void {
-  const tag = "hostHoldsRespawn";
-  const held = new CoreHost({ rewind: true, hostHoldsRespawn: true });
-  const plain = new CoreHost();
-  held.start(world);
-  plain.start(world);
-  for (let i = 0; i < 30; i++) {
-    held.step();
-    plain.step();
+async function squadSpawn(world: World, c: Checks): Promise<void> {
+  for (const which of ["core", "match"] as const) {
+    await quietly(async () => {
+      const h: CoreHost | MatchHost = which === "core" ? new CoreHost() : new MatchHost(world.def);
+      if (h instanceof CoreHost) h.start(world);
+      else await h.start(world);
+      for (let i = 0; i < 30; i++) h.step();
+      const core = h.core;
+      const m = map(h);
+      const bots = core.battle.bots;
+      const width = bots.length / 2;
+      const homes = m.spawns.filter((s) => s.team !== null);
+      const fromHome = (p: Vector3Like) => Math.min(...homes.map((s) => Math.hypot(s.pos.x - p.x, s.pos.z - p.z)));
+      const flag = [...m.controlPoints].sort((a, b) => fromHome(b.pos) - fromHome(a.pos))[0];
+      const far = core.spawnGround.pick(flag.id, PERSON_TEAM, mulberry32(SEED))!.pos;
+      const radius = CONFIG.conquest.squadSpawn.radius;
+      c.that(
+        `${which}: fixture — three squadmates alive, and ground to stand one on ${fromHome(far).toFixed(0)} m from any home`,
+        [1, 2, 3].every((s) => bots[s].alive) && fromHome(far) > radius * 2,
+      );
+
+      /** Dead with the clock run out, asking for `mate` standing on the far ground: beside them, elsewhere, or not at all. */
+      let told: string | undefined;
+      const ask = async (mate: number, stand = true): Promise<"beside" | "elsewhere" | "nowhere"> => {
+        const p = h.player();
+        if (p.alive) p.takeDamage(p.health);
+        h.flush();
+        p.respawnT = 0;
+        if (stand) bots[mate].nudgeTo(far);
+        told = core.squadOutlook(PERSON_SLOT).find((m) => m.slot === mate)?.state;
+        const mark = h.log.events.length;
+        await h.deploy(-1, mate);
+        h.step();
+        const ev = since(h, mark).find((e) => e.type === "spawned" && e.slot === PERSON_SLOT);
+        if (ev?.type !== "spawned" || !p.alive) return "nowhere";
+        return Math.hypot(ev.pos[0] - far.x, ev.pos[2] - far.z) <= radius + 1 ? "beside" : "elsewhere";
+      };
+      const expect = async (name: string, want: "beside" | "elsewhere", mate: number, stand = true) => {
+        const got = await ask(mate, stand);
+        c.that(`${which}: ${name}`, got === want, `came back ${got}`);
+        c.that(
+          `${which}:   and the deploy screen was told so`,
+          (told === "open") === (want === "beside"),
+          `told ${told ?? "nothing"}`,
+        );
+      };
+
+      await expect("a squadmate is honoured", "beside", 1);
+      await expect("the next squad's body is refused, and the person still comes back", "elsewhere", 4);
+      await expect("their own slot is refused", "elsewhere", PERSON_SLOT, false);
+      await expect("a slot off the table is refused", "elsewhere", width * 2 + 1, false);
+      await expect("a slot below it is refused", "elsewhere", -2, false);
+
+      core.combat.onNearMiss(bots[1], new Vector3(far.x + 20, far.y + 1, far.z), far);
+      await expect("a round close by is enough to refuse", "elsewhere", 1);
+      if (h instanceof MatchHost) {
+        bots[width].underFireT = CONFIG.conquest.squadSpawn.underFire;
+        for (let i = 0; i < TICK_HZ / SNAPSHOT_HZ; i++) h.step();
+        const snap = h.transport.frames.filter((f) => f.t === "snap").at(-1);
+        const pinned = (snap?.entities as Array<{ i: number; pinned?: boolean }>).filter((e) => e.pinned).map((e) => e.i);
+        c.that(`${which}: and the snapshot says so, of that body alone`, isDeepStrictEqual(pinned, [1]), JSON.stringify(pinned));
+        c.that(
+          `${which}: and never of an enemy, who is under fire too`,
+          bots[width].alive && bots[width].underFireT > 0 && !pinned.includes(width),
+        );
+      }
+      const window = Math.ceil(CONFIG.conquest.squadSpawn.underFire * TICK_HZ);
+      for (let i = 0; i < window + 1; i++) h.step();
+      await expect("and is over when its window ends", "beside", 1);
+      bots[1].takeDamage(1, far);
+      await expect("a blow is enough to refuse", "elsewhere", 1);
+
+      core.battle.setCrewed(bots[2], true);
+      await expect("a squadmate in a hull is refused", "elsewhere", 2);
+      core.battle.setCrewed(bots[2], false);
+      await expect("and honoured again on foot", "beside", 2);
+      bots[2].takeDamage(1e4);
+      await expect("a dead squadmate is refused", "elsewhere", 2);
+
+      // An enemy standing over the mate who has not fired yet: not under fire,
+      // so what decides is the ground. Either way nobody comes back in their view.
+      const foe = bots[width];
+      foe.nudgeTo(new Vector3(far.x + 2, far.y, far.z));
+      const foeEye = new Vector3(foe.eyePos.x, foe.eyePos.y, foe.eyePos.z);
+      const watchedAsk = await ask(3);
+      const back = h.player().eyePos;
+      const gap = Vector3.Distance(foeEye, back);
+      c.that(
+        `${which}: with an enemy standing over a squadmate nobody comes back where that enemy can see or is close`,
+        foe.alive && watchedAsk !== "nowhere" &&
+          (watchedAsk === "elsewhere" || (gap >= CONFIG.conquest.spawnArea.enemyClear && m.rays.blocked(foeEye, back))),
+        `came back ${watchedAsk}, ${gap.toFixed(1)} m off, ${m.rays.blocked(foeEye, back) ? "hidden" : "in view"}`,
+      );
+      c.that(
+        `${which}:   and the deploy screen was told which it would be`,
+        (told === "open") === (watchedAsk === "beside"),
+        `told ${told}, came back ${watchedAsk}`,
+      );
+      foe.takeDamage(1e4);
+      await expect("the enemy's own slot is refused", "elsewhere", width, false);
+
+      if (h instanceof CoreHost) {
+        // A PERSON is a squadmate on the same terms.
+        const other = core.addPlayer(1, PERSON_TEAM);
+        other.spawn(far, 0);
+        await expect("a person is a squadmate too", "beside", 1, false);
+        other.spawn(far, 0);
+        other.takeDamage(1, far);
+        await expect("and refused under fire", "elsewhere", 1, false);
+        other.spawn(far, 0);
+        other.seat = 0;
+        await expect("and in a seat", "elsewhere", 1, false);
+        core.dispose();
+        botSquadSpawn(world, c);
+        return;
+      } else {
+        const squads = () => h.transport.frames.filter((f) => f.t === "squad");
+        const interval = TICK_HZ / SNAPSHOT_HZ;
+        for (let i = 0; i < interval; i++) h.step();
+        const alive = squads().length;
+        for (let i = 0; i < TICK_HZ; i++) h.step();
+        c.that(`${which}: a living person is told nothing of their squad`, squads().length === alive);
+        h.player().takeDamage(h.player().health);
+        for (let i = 0; i < interval; i++) h.step();
+        const mates = squads().at(-1)?.mates as Array<{ i: number }> | undefined;
+        c.that(
+          `${which}: and a dead one of all three, on the next snapshot`,
+          squads().length === alive + 1 && isDeepStrictEqual(mates?.map((m) => m.i), [1, 2, 3]),
+          JSON.stringify(mates),
+        );
+        h.player().respawnT = 0;
+        h.transport.deliver({ t: "deploy", spawn: -1, mate: "1" });
+        c.that(`${which}: a \`mate\` that is not an integer is no message at all`, h.player().deployRequest === null);
+        // The same seeded round twice, nobody deploying: the squad stands the same
+        // at the start of both, and a client has dropped what it was told of the first.
+        for (let i = 0; i < 2; i++) {
+          await h.match["nextRound"](world.def, { seed: SEED, difficulty: 1 });
+          for (let k = 0; k < interval; k++) h.step();
+        }
+        const frames = h.transport.frames;
+        const start = frames.map((f) => f.t).lastIndexOf("roundstart");
+        c.that(
+          `${which}: and somebody still dead when a round begins is told of their squad again`,
+          start >= 0 && frames.slice(start).some((f) => f.t === "squad"),
+        );
+      }
+      core.dispose();
+    });
   }
-  const spawn = homeSpawn(held, PERSON_TEAM);
-  const spawnedIn = (h: CoreHost, mark: number) =>
-    since(h, mark).find((e): e is Extract<SimEvent, { type: "spawned" }> => e.type === "spawned" && e.slot === PERSON_SLOT) ?? null;
+}
 
-  let mark = held.log.events.length;
-  void held.deploy(spawn);
-  const atSubmit = spawnedIn(held, mark);
-  mark = plain.log.events.length;
-  void plain.deploy(spawn);
-  const plainAtSubmit = spawnedIn(plain, mark);
-  plain.step();
-  const plainNext = spawnedIn(plain, mark);
-  c.that(
-    `${tag}: a deploy is honoured at submit (tick ${atSubmit?.tick ?? "-"}), the default core's on its next step (${plainNext?.tick ?? "-"})`,
-    !!atSubmit && held.player().alive && atSubmit.tick === held.core.tick &&
-      !plainAtSubmit && !!plainNext && plainNext.tick === atSubmit.tick + 1,
-  );
-  c.that(
-    `${tag}: one door, one spawn stream — the same spot and bearing as the reinforcement pass's`,
-    !!atSubmit && !!plainNext && isDeepStrictEqual(atSubmit.pos, plainNext.pos) && atSubmit.yaw === plainNext.yaw,
-    `held ${JSON.stringify(atSubmit?.pos)} ${atSubmit?.yaw} vs pass ${JSON.stringify(plainNext?.pos)} ${plainNext?.yaw}`,
-  );
-
-  // Killed, and asking again at once: the core's own clock has hardly moved.
-  const p = held.player();
-  const killed = p.takeDamage(p.health);
-  held.flush();
-  const respawnT = p.respawnT;
-  mark = held.log.events.length;
-  void held.deploy(spawn);
-  const again = spawnedIn(held, mark);
-  c.that(
-    `${tag}: asked again the moment it died, honoured at once — the host holds the clock, not the core (${respawnT.toFixed(2)} s left on it)`,
-    killed && respawnT > 0 && !!again && p.alive,
-    `respawnT ${respawnT}, spawned ${JSON.stringify(again)}`,
-  );
-  // …and a deploy from a LIVING body is refused, held clock or not.
-  mark = held.log.events.length;
-  const refused = !held.core.submit(PERSON_SLOT, { t: "deploy", spawn });
-  c.that(
-    `${tag}: a living body's deploy is refused`,
-    refused && !spawnedIn(held, mark),
-  );
-  held.core.dispose();
-  plain.core.dispose();
+/**
+ * **A BOT comes back in on its squad too** (`SimCore.spawnBotAt`), and only on a
+ * mate nearer the squad's objective than the spawn it would have been given: here
+ * home, nobody holding a flag. Fixtures: the orders, where the mates stand, a
+ * death with its clock run out.
+ */
+function botSquadSpawn(world: World, c: Checks): void {
+  const h = new CoreHost();
+  h.start(world);
+  const core = h.core;
+  const bots = core.battle.bots;
+  const m = map(h);
+  const home = m.spawns.find((s) => s.team === PERSON_TEAM)!.pos;
+  const off = (a: Vector3Like, b: Vector3Like) => Math.hypot(a.x - b.x, a.z - b.z);
+  const flag = [...m.controlPoints].sort((a, b) => off(b.pos, home) - off(a.pos, home))[0];
+  const far = core.spawnGround.pick(flag.id, PERSON_TEAM, mulberry32(SEED))!.pos;
+  const radius = CONFIG.conquest.squadSpawn.radius;
+  // The last squad of the side, all four bots: slots 4 to 7 of the eight.
+  const [lone, near, rest1, rest2] = [4, 5, 6, 7].map((s) => bots[s]);
+  const order = (pointId: string) => {
+    core.battle.planSquads = (_team, centroids) => centroids.map(() => ({ pointId, defend: false }));
+    for (let i = 0; i < TICK_HZ * 4; i++) h.step();
+  };
+  /** Kills `lone`, and says whether it comes back beside `near`, standing at `at`. */
+  const beside = (at: Vector3Like, trouble: () => void = () => {}): boolean => {
+    for (const bot of [lone, rest1, rest2]) if (bot.alive) bot.takeDamage(1e4);
+    for (const bot of [rest1, rest2]) bot.respawnT = 1e4;
+    if (!near.alive) near.spawn(at, 0);
+    near.underFireT = 0;
+    near.nudgeTo(new Vector3(at.x, at.y, at.z));
+    trouble();
+    lone.respawnT = 0;
+    h.step();
+    return lone.alive && off(lone.position, at) <= radius + 1;
+  };
+  order(flag.id);
+  c.that("bots: a squadmate nearer the objective than home is come back in on", beside(far));
+  c.that("bots: not one under fire", !beside(far, () => near.takeDamage(1, far)));
+  c.that("bots: and again once it is quiet", beside(far));
+  const nearest = [...m.controlPoints].sort((a, b) => off(a.pos, home) - off(b.pos, home))[0];
+  order(nearest.id);
+  c.that("bots: not one farther from the objective than home is", !beside(far));
+  order(flag.id);
+  near.takeDamage(1e4);
+  near.respawnT = 1e4;
+  const person = core.addPlayer(5, PERSON_TEAM);
+  person.spawn(far, 0);
+  for (const bot of [lone, rest1, rest2]) if (bot.alive) bot.takeDamage(1e4);
+  rest1.respawnT = rest2.respawnT = 1e4;
+  lone.respawnT = 0;
+  h.step();
+  c.that("bots: a PERSON in the squad is come back in on too", lone.alive && off(lone.position, far) <= radius + 1);
+  core.dispose();
 }
 
 /**
@@ -1296,7 +1509,7 @@ async function ownedOn(world: World): Promise<{ match: Match; log: Log; mark: nu
  * offline page's round. The benchmark's
  * round — its seed, its difficulty, its length — played three ways on the
  * same map: on an owner's bare core
- * (the map's own pool, fielded whole, `hostHoldsRespawn`; the printed line
+ * (the map's own pool, fielded whole; the printed line
  * calls it "the offline page's core") stepped by hand; through an
  * owned `Match` advanced by the bench's own step, one `advance` a tick; and
  * through another advanced in 144 Hz frames, most of which hold no whole
@@ -1318,7 +1531,7 @@ async function ownedMatch(world: World, c: Checks): Promise<string> {
   const perTeam = perTeamOf(world.def.layout);
 
   // The bare core the offline page used to host, stepped by hand.
-  const core = new SimCore({ hostHoldsRespawn: true });
+  const core = new SimCore();
   const coreLog = new Log();
   const cursor = new EventCursor();
   const heard = () => {
@@ -1467,7 +1680,8 @@ async function until(ready: () => boolean, ms = 2000): Promise<boolean> {
  * dialled, so the protocol's JSON goes both ways and through `Match`'s own
  * door:
  * - welcomed at slot 0 of the map's table;
- * - a `deploy` answered by a `spawn` while the owner holds the clock;
+ * - a `deploy` made while the owner holds the clock kept, and answered by a
+ *   `spawn` once the owner steps;
  * - an honest `move` at the spawn never corrected;
  * - the scoreboard's ping row filled, answered by the host (`portPeer`);
  * - a second match refused while one is open;
@@ -1535,11 +1749,10 @@ async function localMatch(world: World, c: Checks, benchHex: string): Promise<vo
     `blockWidth ${welcome?.blockWidth}`,
   );
 
-  // The deploy is answered while the owner HOLDS the clock: the
-  // owner holds the respawn clock, so the core honours it at submit, and an
-  // owned match flushes the answer at once rather than on a snapshot. The
-  // owner channel is settled first, so nothing it posted is still stepping,
-  // and no advance is posted until the `spawn` is in.
+  // A deploy made while the owner HOLDS the clock waits: a spawn is a step's to
+  // give, whoever owns the match, and its event leaves with that step's
+  // snapshot. The owner channel is settled first, so nothing it posted is still
+  // stepping, and the ask is given time to arrive before anything is advanced.
   const spawn = world.def.layout.spawns.findIndex((s) => s.team === PERSON_TEAM);
   const spawned = (): { pos: Vec3; yaw: number } | undefined => {
     for (const f of frames) {
@@ -1548,19 +1761,17 @@ async function localMatch(world: World, c: Checks, benchHex: string): Promise<vo
     }
     return undefined;
   };
-  const snapCount = (): number => frames.filter((f) => f.t === "snap").length;
   await owner.settle();
-  const snapsBefore = snapCount();
-  const advancedBefore = answers.length;
   conn.send({ t: "deploy", spawn });
-  const answeredHeld = await until(() => spawned() !== undefined);
-  const snapsHeld = snapCount() - snapsBefore;
-  const advancesHeld = answers.length - advancedBefore;
+  const early = await until(() => spawned() !== undefined, 200);
+  for (let i = 0; i < (2 * TICK_HZ) / SNAPSHOT_HZ; i++) owner.advance(1 / TICK_HZ, false);
+  await owner.settle();
+  const answered = await until(() => spawned() !== undefined);
   const at = spawned();
   c.that(
-    `${tag}: a \`deploy\` made while the owner holds the clock is answered by a \`spawn\` with no advance and no snapshot — the respawn clock is the owner's, and the answer leaves at once`,
-    answeredHeld && snapsHeld === 0 && advancesHeld === 0,
-    `answered ${answeredHeld}, ${snapsHeld} snapshots and ${advancesHeld} advances meanwhile`,
+    `${tag}: a \`deploy\` made while the owner holds the clock is kept, and answered by a \`spawn\` once it steps`,
+    !early && answered,
+    `answered while held ${early}, after stepping ${answered}`,
   );
 
   // An honest report and a few seconds of clock: never corrected, the
@@ -1609,8 +1820,8 @@ async function localMatch(world: World, c: Checks, benchHex: string): Promise<vo
   );
 
   // A HOLD (`Match.hold`): the owner keeps the world still for real time and
-  // then hands that time to the clock, as the page does for a pause or the
-  // deploy screen. The snapshot after it is stamped the hold past what its
+  // then hands that time to the clock, as the page does for a pause. The
+  // snapshot after it is stamped the hold past what its
   // steps say — and so the offset sample a client takes off it (`serverNow -
   // localNow`, `Connection`'s) does not drop by the hold, which is the whole
   // point: a client's window keeps its MAXIMUM, so a stopped clock would park
@@ -1798,7 +2009,7 @@ async function watchMatch(world: World, c: Checks, benchHex: string): Promise<vo
 /**
  * **A person's hull is REPORTED, never steered** — every driver alike, the
  * offline page's being a peer of its own `Match` — so the door is asserted on
- * an owner's bare core (`hostHoldsRespawn`, no rewind). A driver's `drive` is
+ * an owner's bare core (no rewind). A driver's `drive` is
  * where the core's copy stands after its next step — position, heading, the
  * gun's bearing and elevation — with the person riding it and the look on the
  * body; the shell asked after that step leaves the muzzle of the REPORTED pose;
@@ -1807,7 +2018,7 @@ async function watchMatch(world: World, c: Checks, benchHex: string): Promise<vo
  */
 function reportedHull(world: World, c: Checks): void {
   const tag = "reported";
-  const h = new CoreHost({ hostHoldsRespawn: true });
+  const h = new CoreHost({});
   h.start(world);
   const core = h.core;
   const t0 = core.vehicles.hulls.findIndex((t) => t.team === PERSON_TEAM && !!t.spec.gun);
@@ -2186,7 +2397,7 @@ async function seatPilot(h: Host, tank: number, chair: CrewSeat = DRIVER): Promi
  * lost.
  */
 async function flyReportedCore(world: World, track: readonly Sample[], wire: Wire[] | null): Promise<number> {
-  const h = new CoreHost({ hostHoldsRespawn: true });
+  const h = new CoreHost({});
   h.start(world, 0);
   const core = h.core;
   const index = heliOf(core);
@@ -2392,7 +2603,7 @@ async function leashSeated(world: World, c: Checks): Promise<void> {
       const tag = `leash/${name}/${which}`;
       await quietly(async () => {
         const h: CoreHost | MatchHost =
-          which === "core" ? new CoreHost({ hostHoldsRespawn: true }) : new MatchHost(world.def, false);
+          which === "core" ? new CoreHost({}) : new MatchHost(world.def, false);
         if (h instanceof CoreHost) h.start(world, 0);
         else await h.start(world, 0);
         const core = h.core;
@@ -2900,7 +3111,23 @@ function bodyState(core: SimCore): unknown {
   };
 }
 
+/** What `--part` may name, in the order a whole run plays them. */
+const PARTS = [
+  "greyfen", "coldharbour", "squad", "ground", "skarnvik", "crash", "leash", "clock", "break", "refused",
+] as const;
+
+/** The parts this run plays: the ones `--part` names, or every one. */
+function partsAsked(): ReadonlySet<string> {
+  const at = process.argv.indexOf("--part");
+  if (at < 0) return new Set(PARTS);
+  const asked = (process.argv[at + 1] ?? "").split(",");
+  const unknown = asked.filter((p) => !(PARTS as readonly string[]).includes(p));
+  if (unknown.length > 0) throw new Error(`--part takes ${PARTS.join(", ")}; not "${unknown.join(", ")}"`);
+  return new Set(asked);
+}
+
 async function main(): Promise<void> {
+  const parts = partsAsked();
   const started = performance.now();
   const lines: string[] = [];
   let failures = 0;
@@ -2914,6 +3141,7 @@ async function main(): Promise<void> {
     { id: "coldharbour", script: coldharbour },
   ];
   for (const { id, script } of plan) {
+    if (!parts.has(id)) continue;
     const def = MAPS.find((m) => m.id === id);
     if (!def) throw new Error(`no map ${id}`);
     const world: World = { def, ...(await loadSimWorld(def)) };
@@ -3002,9 +3230,6 @@ async function main(): Promise<void> {
     for (const run of [a, b, m]) run.host.core.dispose();
 
     if (id === "greyfen") {
-      const checks = new Checks("greyfen/held");
-      holdsRespawn(world, checks);
-      for (const r of checks.results) report(checks.tag, r);
       const spawns = new Checks("greyfen/spawns");
       flagSpawns(world, spawns);
       for (const r of spawns.results) report(spawns.tag, r);
@@ -3025,13 +3250,21 @@ async function main(): Promise<void> {
     }
   }
 
-  {
+  if (parts.has("squad")) {
+    const def = MAPS.find((m) => m.id === "greyfen");
+    if (!def) throw new Error("no map greyfen");
+    const checks = new Checks("greyfen/squad");
+    await squadSpawn({ def, ...(await loadSimWorld(def)) }, checks);
+    for (const r of checks.results) report(checks.tag, r);
+  }
+
+  if (parts.has("ground")) {
     const checks = new Checks("spawn ground");
     await flagGround(checks);
     for (const r of checks.results) report(checks.tag, r);
   }
 
-  {
+  if (parts.has("skarnvik")) {
     const def = MAPS.find((m) => m.id === "skarnvik");
     if (!def) throw new Error("no map skarnvik");
     const checks = new Checks("skarnvik/high");
@@ -3041,14 +3274,16 @@ async function main(): Promise<void> {
 
   // A person's helicopter, on the one map that has them in the corecheck's
   // reach (FINDINGS.md 60): botless, so nothing but the ground hurts it.
-  {
+  if (["crash", "leash", "clock", "break", "refused"].some((p) => parts.has(p))) {
     const def = MAPS.find((m) => m.id === "sarab");
     if (!def) throw new Error("no map sarab");
     const world: World = { def, ...(await loadSimWorld(def)) };
-    const checks = new Checks("sarab/crash");
-    const table = await crashCalibration(world, checks);
-    for (const r of checks.results) report(checks.tag, r);
-    lines.push(...table);
+    if (parts.has("crash")) {
+      const checks = new Checks("sarab/crash");
+      const table = await crashCalibration(world, checks);
+      for (const r of checks.results) report(checks.tag, r);
+      lines.push(...table);
+    }
 
     // The leash in a seat, the bounded clock, the broken series — on the same
     // botless Sarab and the same corridor.
@@ -3063,6 +3298,7 @@ async function main(): Promise<void> {
       ["sarab/refused", (c) => refusedThrow(world, c)],
     ];
     for (const [tag, run] of review) {
+      if (!parts.has(tag.slice("sarab/".length))) continue;
       const c = new Checks(tag);
       await run(c);
       for (const r of c.results) report(c.tag, r);

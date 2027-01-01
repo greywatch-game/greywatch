@@ -1,39 +1,44 @@
 {
  "maps": {
   "greyfen": {
-   "fight": "83e8e74ef36916ba",
+   "fight": "1159e0be52f0d302",
    "seed": 777,
-   "at": "9e3bc86"
+   "at": "97e80362"
   },
   "hollowmere": {
-   "fight": "549487ba93bceefe",
+   "fight": "d548ec57a6640943",
    "seed": 777,
-   "at": "9e3bc86"
+   "at": "97e80362"
   },
   "coldharbour": {
-   "fight": "de5622634abca6e7",
+   "fight": "e932a9117e16eded",
    "seed": 777,
-   "at": "9e3bc86"
+   "at": "97e80362"
   },
   "harrowmead": {
-   "fight": "3ae90f2f08fb0643",
+   "fight": "2aca484853a1e494",
    "seed": 777,
-   "at": "9e3bc86"
+   "at": "97e80362"
   },
   "sarab": {
-   "fight": "986c2e35557fb679",
+   "fight": "21a0244e8033e6ba",
    "seed": 777,
-   "at": "9e3bc86"
+   "at": "97e80362"
   },
   "cinderhaven": {
-   "fight": "2f97c9072ab1762b",
+   "fight": "8284a6db2a1b2c77",
    "seed": 777,
-   "at": "9e3bc86"
+   "at": "97e80362"
   },
   "kurenai": {
-   "fight": "cd58b73111eacbdd",
+   "fight": "55343f92527ca686",
    "seed": 777,
-   "at": "9e3bc86"
+   "at": "97e80362"
+  },
+  "skarnvik": {
+   "fight": "82ecabb51580f131",
+   "seed": 777,
+   "at": "97e80362"
   }
  }
 }

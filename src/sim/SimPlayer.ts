@@ -82,6 +82,16 @@ export class SimPlayer implements Combatant {
   deployRequest: number | null = null;
 
   /**
+   * The SQUADMATE's roster slot they asked to come back in beside, or -1. Part
+   * of the same request, and tried first; `deployRequest` is what is left when
+   * that body may not be spawned on (`SimCore.squadmateFor`).
+   */
+  deployMate = -1;
+
+  /** Seconds this body is still under fire for — `Bot.underFireT`, for a person. */
+  underFireT = 0;
+
+  /**
    * How far through a death this body is, 0 while alive and 1 once it is done —
    * the same quantity `Bot.deathProgress` reports, riding the same snapshot
    * field, so a client draws a person going down exactly as it draws a bot and
@@ -289,6 +299,7 @@ export class SimPlayer implements Combatant {
     if (this.invulnerable) return false;
     this.health -= amount;
     this.healing.hit();
+    this.underFireT = CONFIG.conquest.squadSpawn.underFire;
     const killed = this.health <= 0;
     if (killed) {
       this.health = 0;
@@ -322,6 +333,7 @@ export class SimPlayer implements Combatant {
   spawn(at: Vector3Like, yaw: number): void {
     this.health = CONFIG.player.maxHealth;
     this.healing.clear();
+    this.underFireT = 0;
     // Death is the only resupply. See the fields' notes — the AT pouch follows
     // the same rule, and the host's `kit` is what says how many that is.
     this.grenades = this.grenadesCarried;
@@ -361,5 +373,6 @@ export class SimPlayer implements Combatant {
     // is an index into the OLD map's spawn table, so carrying it across would
     // deploy the player at whatever happens to be in that slot on the new one.
     this.deployRequest = null;
+    this.deployMate = -1;
   }
 }

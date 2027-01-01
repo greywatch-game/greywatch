@@ -57,11 +57,8 @@
  * everything. It ends on its own clock, and the deploy screen it opens subtracts
  * the time already spent, so a life costs what it always did.
  *
- * `deploy` simulates nothing and never may — in the page's own match the world
- * is genuinely held while the map is up (nothing advances it). In a SERVER's
- * match it is the one state outside the fight that still steps the netplay
- * half of a frame, which is not the same thing: the
- * authority has not paused, and everything this screen shows — the flags its
+ * `deploy` is outside the fight, and the fight goes on behind it in either kind
+ * of round: everything this screen shows — the flags its
  * offer is derived from, the tickets on the strip under it, the bodies moving
  * behind it — arrives from a frame. That is `roundBehind` below, and it is the
  * one STEP that declares it. It is also the state a player LEAVES by asking
@@ -153,9 +150,8 @@ export type ScreenSpec = {
    * freeze with it and fade with it, and the failure either way round is a fight
    * fading off a still screen or a still screen catching up in one jump.
    *
-   * The deploy screen answers `false` even though it holds the page's own
-   * match just as hard: the gauges under it are the ones a player reads while
-   * choosing, and the countdown on the card is a clock of its own.
+   * The deploy screen answers `false`: the round goes on while the player
+   * chooses, as it does in a server's match.
    *
    * In a SERVER's match nothing holds the world, because the authority never
    * heard the key — which is why `Game.worldHeld` asks who hosts the round
@@ -164,14 +160,14 @@ export type ScreenSpec = {
   holdsWorld: boolean;
 
   /**
-   * In a SERVER's match: does the authority's fight carry on behind this screen
-   * with nothing else stepping the frame that draws it? (In the page's own
-   * match nothing is behind any of these to carry on — they hold it.)
+   * Does the fight carry on behind this screen with nothing else stepping the
+   * frame that draws it? In the page's own match a screen that `holdsWorld`
+   * anywhere in the stack overrides this (`Game.updateRoundBehind`).
    *
    * True for every lid that can cover a round — the pause, the kit and
    * settings screens and the viewer — and the answer is the same for all four
    * for one reason: the round underneath does not care which screen is on top
-   * of it, only whether the authority is still running it. Left out, sixteen bodies stand
+   * of it, only whether the round is still running. Left out, sixteen bodies stand
    * frozen behind the card and snap to where they really are on the frame the
    * player resumes.
    *
