@@ -85,7 +85,7 @@ picture. The benchmark posts one advance per STEP and holds nothing back
 
 **Everything a frame did not step is handed over as HELD.** After the state's
 arm, `tick` calls `LocalOwner.pass`, which posts `hold` for the frame's real
-time less what `updateWorld` advanced — a pause, the deploy screen, the slack's
+time less what `updateWorld` advanced — a pause, the slack's
 remainder, what `MAX_FRAME_DT` cut off a long frame, a benchmark's LOOK — so the
 match's clock passes with nothing stepped and its snapshot stamps stay on the
 wall clock the client's offset is sampled against (`Match.hold`'s argument).
@@ -105,7 +105,7 @@ never `!this.net`, which is true of no round any more. They answer who may
 restart a round and choose the map and the difficulty (the round-over card's
 Another round plate and the pause menu's Restart, both DRAWN and so absent in a
 server's match rather than dimmed, and the round-over card's confirm KEY, which
-is a guard — `updateMenuCard`'s `!this.remoteRound`; `docs/states.md`), whether a lid or the deploy screen holds the world (`worldHeld`,
+is a guard — `updateMenuCard`'s `!this.remoteRound`; `docs/states.md`), whether a lid holds the world (`worldHeld`,
 `updateRoundBehind`, `docs/states.md`), and the facts that follow from there
 being a server at all: the clouds and the lightning on the authority's
 clock, the ping column, whose seed a capture names, and the flow fields

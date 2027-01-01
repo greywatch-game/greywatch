@@ -90,14 +90,13 @@
  * comes back in, and what a person's REPORTED landing costs their helicopter
  * (`applyDrive` → `src/sim/reportedLanding.ts`, spent after the hulls move — a
  * posed hull charges itself nothing, FINDINGS.md 60). The `SimCoreOptions` say
- * how the hosts' roles differ — a rewind for remote shooters, a respawn clock
- * the host holds — and none of them changes a rule.
+ * how the hosts' roles differ — a rewind for remote shooters, a clock to time
+ * the phases with — and none of them changes a rule.
  *
  * A person enters the world through `deployPerson` and nowhere else, and only
  * once they have ASKED (`deploy`) — spent by the reinforcement pass in `step`
- * once the core's clock has run out, or at submit when the host holds that
- * clock (`hostHoldsRespawn`) — against `ConquestSystem.deployAt` rather than
- * against the index itself. That pair is the whole of spawn selection on this
+ * once the core's clock has run out, against `ConquestSystem.deployAt` rather
+ * than against the index itself. That pair is the whole of spawn selection on this
  * side — see `docs/multiplayer.md`.
  */
 import { CONFIG } from "../config";
@@ -250,17 +249,6 @@ export interface SimCoreOptions {
    */
   rewind?: boolean;
   /**
-   * The HOST holds a person's respawn clock, and a `deploy` is honoured the
-   * moment it is submitted rather than once this core's clock has run out.
-   * An OWNED match's (`Match.owned`, the page's local match offline):
-   * nothing steps under its owner's deploy screen (the bots do not fight
-   * while the player chooses), so the core's clock cannot be the one that
-   * decides — the page owns the wait, as it always has. Either way
-   * the spawn goes through `deployPerson`, the door the reinforcement pass
-   * uses: one door, two triggers, the spawn stream drawn the same way.
-   */
-  hostHoldsRespawn?: boolean;
-  /**
    * The CLOCK the step's phases are timed with, for a host that files them
    * (the profiler's `sim` phase): milliseconds,
    * in whatever units and origin the host wants `StepTiming.start` in —
@@ -288,8 +276,6 @@ export interface SimCoreOptions {
 export class SimCore {
   /** Whether a person's round is rewound — `SimCoreOptions.rewind`. */
   readonly rewind: boolean;
-  /** Whether the host holds the respawn clock — `SimCoreOptions.hostHoldsRespawn`. */
-  readonly hostHoldsRespawn: boolean;
   /** `SimCoreOptions.timing` — the host's clock, or null. */
   private readonly clock: (() => number) | null;
   /** Whether `step` reads `clock` — `timeSteps`. */
@@ -462,7 +448,6 @@ export class SimCore {
 
   constructor(options: SimCoreOptions = {}) {
     this.rewind = options.rewind ?? false;
-    this.hostHoldsRespawn = options.hostHoldsRespawn ?? false;
     this.clock = options.timing ?? null;
     this.reportGap = options.reportGap;
     // No scene and no material factory: the fleet's rigs are the client's
@@ -874,11 +859,10 @@ export class SimCore {
     // arrives here as `alive === false, respawnT === 0` and is deployed by the
     // same door (`deployPerson`) that redeploys a corpse. Spawning from
     // `Match.admit` as well would be a second door onto the same act, which is
-    // how one of them comes to disagree with the other; the one other trigger,
-    // `submit`'s under `hostHoldsRespawn`, calls the same door.
+    // how one of them comes to disagree with the other.
     //
-    // It takes TWO facts, not one: the clock has to have run out (unless the
-    // host holds it) and the player has to have asked. A person chooses where they come back in — that is the
+    // It takes TWO facts, not one: the clock has to have run out and the player
+    // has to have asked. A person chooses where they come back in — that is the
     // deploy screen, and it is as much of the game in a match as it is offline
     // — so an unasked player is simply not deployed, however long they stand
     // there. Nothing here times them out into the world: a player looking at
@@ -947,13 +931,9 @@ export class SimCore {
         }
         continue;
       }
-      // The clock runs whoever holds it — it is what `deathProgress` reads —
-      // but it GATES the deploy only when this core holds it. Under
-      // `hostHoldsRespawn` the request was tried at submit, and one still
-      // standing here is a pick the conquest could not place then.
       if (player.respawnT > 0) {
         player.respawnT -= dt;
-        if (!this.hostHoldsRespawn) continue;
+        continue;
       }
       // A request that arrived before the clock ran out is KEPT and spent here,
       // rather than refused for being early. The two clocks are a round trip
@@ -1064,20 +1044,17 @@ export class SimCore {
   /**
    * Puts a dead person into the world at the spawn they asked for, if they
    * asked — **the ONE door a person is spawned through**, which the
-   * reinforcement pass in `step` calls once the clock has run out and `submit`
-   * calls at once under `hostHoldsRespawn`. One door, two triggers: the request
-   * is resolved against what the team may use NOW (`spawnPointFor`, the spawn
-   * stream drawn exactly as before), and a pick the conquest cannot place keeps
-   * the request standing.
+   * reinforcement pass in `step` calls once the clock has run out. The request
+   * is resolved against what the team may use NOW (`spawnPointFor`), and a pick
+   * the conquest cannot place keeps the request standing.
    */
-  private deployPerson(player: SimPlayer): boolean {
-    if (player.deployRequest === null) return false;
+  private deployPerson(player: SimPlayer): void {
+    if (player.deployRequest === null) return;
     const spawn = this.spawnPointFor(player.team, player.deployRequest);
-    if (!spawn) return false;
+    if (!spawn) return;
     player.deployRequest = null;
     player.spawn(spawn.pos, spawn.yaw);
     emitSpawned(this.events, this.tick, player.slot, spawn.pos, spawn.yaw);
-    return true;
   }
 
   /**
@@ -1440,10 +1417,6 @@ export class SimCore {
         // -1, which `deployAt` refuses: "anywhere", the conquest's own pick.
         if (player.alive) return false;
         player.deployRequest = cmd.spawn ?? -1;
-        // One door, two triggers (`deployPerson`): at once when the host
-        // holds the clock, else by the reinforcement pass when this one runs
-        // out.
-        if (this.hostHoldsRespawn) this.deployPerson(player);
         return true;
       default:
         break;

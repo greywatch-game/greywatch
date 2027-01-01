@@ -37,12 +37,8 @@
  * done identically on both, between calls, on the live core; it is a fixture,
  * not a door.
  *
- * Two cases are the core's alone, on an OWNER's bare core — built as a match
- * its owner drives builds its own. `holdsRespawn`: a core built with
- * `hostHoldsRespawn` — the respawn clock an OWNER holds, the page's own match's
- * — must honour a deploy AT SUBMIT through the same door and the same spawn
- * stream the authority's reinforcement pass uses, where the default core
- * (above) keeps the request until its own clock runs out. `reportedHull`: a
+ * One case is the core's alone, on an OWNER's bare core — built as a match
+ * its owner drives builds its own, which is with no options. `reportedHull`: a
  * person's hull is POSED from their `drive` and `gun` reports — every peer's
  * predicted hull, the offline page's included — and the shell asked between the
  * step and the next report leaves the reported pose's muzzle.
@@ -93,9 +89,8 @@
  * `Connection` — welcomed, deployed, an honest report uncorrected, the
  * scoreboard's ping row filled, and told why when the owner closes the match.
  * And on the same run: the welcome names the table's block width
- * (the map's own); a deploy made while the owner HOLDS the clock is answered
- * with no advance (the owner's respawn clock, the owned deploy's flush); and
- * a `hold` passes the clock without a step, so the offset a client samples
+ * (the map's own); a deploy made while the owner HOLDS the clock waits for the
+ * steps that spend it, and is answered by the first of them; and a `hold` passes the clock without a step, so the offset a client samples
  * does not drop with it.
  *
  * And `greyfen/watch`: a WATCHER (`Match.watch`) connected for the
@@ -107,7 +102,9 @@
  *
  * The person is always slot 0, team 0: the first seat `Roster.claim` hands
  * out, which `MatchHost` asserts. `-- --list` also prints each map's event
- * counts and the award/death list the hosts are compared on.
+ * counts and the award/death list the hosts are compared on. `-- --part
+ * greyfen,ground` runs the named parts only (`PARTS`): none needs another, so
+ * a run can be split over processes. With none named, all of them run.
  */
 import { createHash, type Hash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -662,6 +659,14 @@ async function greyfen(h: Host, c: Checks): Promise<void> {
   const first = stepUntilSpawned(h, 120);
   c.that("deploy: an ask with the clock run out deploys on the next tick", first > 0, `spawned at ${first}`);
   if (first < 0) return;
+  const beforeLiving = h.log.events.length;
+  await h.deploy(homeSpawn(h, PERSON_TEAM));
+  h.step();
+  c.that(
+    "deploy: a living body's ask is refused",
+    h.player().deployRequest === null &&
+      !since(h, beforeLiving).some((e) => e.type === "spawned" && e.slot === PERSON_SLOT),
+  );
 
   // --- the kill awards, keyed on the VICTIM's flag -------------------------
   // Door: `shot` (Match.onShot's rate/cone/origin gates → `SimCore.submit` →
@@ -1121,13 +1126,13 @@ async function flagGround(c: Checks): Promise<void> {
 }
 
 /**
- * The same through the person's own door, and what an enemy does to it. The
- * core is an owner's (`hostHoldsRespawn`), so each death is followed by a
- * deploy at once with no step between: nobody moves, and the flag stays ours.
+ * The same through the person's own door, and what an enemy does to it. Each
+ * death's respawn clock is run out by hand, so one step brings the person back
+ * and nobody has time to reach the flag.
  */
 function flagSpawns(world: World, c: Checks): void {
   const area = CONFIG.conquest.spawnArea;
-  const h = new CoreHost({ hostHoldsRespawn: true });
+  const h = new CoreHost();
   h.start(world);
   h.step();
   const flag = h.core.conquest.points[0];
@@ -1138,6 +1143,8 @@ function flagSpawns(world: World, c: Checks): void {
   for (let i = 0; i < 12; i++) {
     const mark = h.log.events.length;
     void h.deploy(index);
+    h.player().respawnT = 0;
+    h.step();
     for (const e of since(h, mark)) if (e.type === "spawned" && e.slot === PERSON_SLOT) spots.push(e.pos);
     h.player().takeDamage(h.player().health);
     h.flush();
@@ -1187,79 +1194,6 @@ function flagSpawns(world: World, c: Checks): void {
 }
 
 /**
- * `hostHoldsRespawn`: a deploy honoured AT SUBMIT, through the same door.
- *
- * Two cores off one seed and one script — the default one (the authority's
- * respawn clock) and one built with `hostHoldsRespawn` (an owner's) —
- * stepped to the same tick, where the person asks to come in. Door: `deploy`
- * (`SimCore.submit`), spent by `deployPerson` from either trigger. The default
- * core spends it in the reinforcement pass of the NEXT step; the held one in
- * the submit itself, one step sooner — and since that pass runs first in a
- * step, before any bot can draw a spawn, both spend the same draw of the
- * spawn stream: the same spot, the same bearing. Then the person is killed
- * (fixture: `SimPlayer.takeDamage`, the door every blow takes) and asks again
- * at once: the held core puts them straight back in with its own clock still
- * running, where the default core keeps the request until it runs out (the
- * greyfen script's last case).
- */
-function holdsRespawn(world: World, c: Checks): void {
-  const tag = "hostHoldsRespawn";
-  const held = new CoreHost({ rewind: true, hostHoldsRespawn: true });
-  const plain = new CoreHost();
-  held.start(world);
-  plain.start(world);
-  for (let i = 0; i < 30; i++) {
-    held.step();
-    plain.step();
-  }
-  const spawn = homeSpawn(held, PERSON_TEAM);
-  const spawnedIn = (h: CoreHost, mark: number) =>
-    since(h, mark).find((e): e is Extract<SimEvent, { type: "spawned" }> => e.type === "spawned" && e.slot === PERSON_SLOT) ?? null;
-
-  let mark = held.log.events.length;
-  void held.deploy(spawn);
-  const atSubmit = spawnedIn(held, mark);
-  mark = plain.log.events.length;
-  void plain.deploy(spawn);
-  const plainAtSubmit = spawnedIn(plain, mark);
-  plain.step();
-  const plainNext = spawnedIn(plain, mark);
-  c.that(
-    `${tag}: a deploy is honoured at submit (tick ${atSubmit?.tick ?? "-"}), the default core's on its next step (${plainNext?.tick ?? "-"})`,
-    !!atSubmit && held.player().alive && atSubmit.tick === held.core.tick &&
-      !plainAtSubmit && !!plainNext && plainNext.tick === atSubmit.tick + 1,
-  );
-  c.that(
-    `${tag}: one door, one spawn stream — the same spot and bearing as the reinforcement pass's`,
-    !!atSubmit && !!plainNext && isDeepStrictEqual(atSubmit.pos, plainNext.pos) && atSubmit.yaw === plainNext.yaw,
-    `held ${JSON.stringify(atSubmit?.pos)} ${atSubmit?.yaw} vs pass ${JSON.stringify(plainNext?.pos)} ${plainNext?.yaw}`,
-  );
-
-  // Killed, and asking again at once: the core's own clock has hardly moved.
-  const p = held.player();
-  const killed = p.takeDamage(p.health);
-  held.flush();
-  const respawnT = p.respawnT;
-  mark = held.log.events.length;
-  void held.deploy(spawn);
-  const again = spawnedIn(held, mark);
-  c.that(
-    `${tag}: asked again the moment it died, honoured at once — the host holds the clock, not the core (${respawnT.toFixed(2)} s left on it)`,
-    killed && respawnT > 0 && !!again && p.alive,
-    `respawnT ${respawnT}, spawned ${JSON.stringify(again)}`,
-  );
-  // …and a deploy from a LIVING body is refused, held clock or not.
-  mark = held.log.events.length;
-  const refused = !held.core.submit(PERSON_SLOT, { t: "deploy", spawn });
-  c.that(
-    `${tag}: a living body's deploy is refused`,
-    refused && !spawnedIn(held, mark),
-  );
-  held.core.dispose();
-  plain.core.dispose();
-}
-
-/**
  * The benchmark's round (`?bench=<map>`): its seed and the difficulty the
  * page plays it at, and how many fixed steps it runs — the lead, then the
  * measured fight (`BenchScript`'s two legs, each its seconds over the step).
@@ -1296,7 +1230,7 @@ async function ownedOn(world: World): Promise<{ match: Match; log: Log; mark: nu
  * offline page's round. The benchmark's
  * round — its seed, its difficulty, its length — played three ways on the
  * same map: on an owner's bare core
- * (the map's own pool, fielded whole, `hostHoldsRespawn`; the printed line
+ * (the map's own pool, fielded whole; the printed line
  * calls it "the offline page's core") stepped by hand; through an
  * owned `Match` advanced by the bench's own step, one `advance` a tick; and
  * through another advanced in 144 Hz frames, most of which hold no whole
@@ -1318,7 +1252,7 @@ async function ownedMatch(world: World, c: Checks): Promise<string> {
   const perTeam = perTeamOf(world.def.layout);
 
   // The bare core the offline page used to host, stepped by hand.
-  const core = new SimCore({ hostHoldsRespawn: true });
+  const core = new SimCore();
   const coreLog = new Log();
   const cursor = new EventCursor();
   const heard = () => {
@@ -1467,7 +1401,8 @@ async function until(ready: () => boolean, ms = 2000): Promise<boolean> {
  * dialled, so the protocol's JSON goes both ways and through `Match`'s own
  * door:
  * - welcomed at slot 0 of the map's table;
- * - a `deploy` answered by a `spawn` while the owner holds the clock;
+ * - a `deploy` made while the owner holds the clock kept, and answered by a
+ *   `spawn` once the owner steps;
  * - an honest `move` at the spawn never corrected;
  * - the scoreboard's ping row filled, answered by the host (`portPeer`);
  * - a second match refused while one is open;
@@ -1535,11 +1470,10 @@ async function localMatch(world: World, c: Checks, benchHex: string): Promise<vo
     `blockWidth ${welcome?.blockWidth}`,
   );
 
-  // The deploy is answered while the owner HOLDS the clock: the
-  // owner holds the respawn clock, so the core honours it at submit, and an
-  // owned match flushes the answer at once rather than on a snapshot. The
-  // owner channel is settled first, so nothing it posted is still stepping,
-  // and no advance is posted until the `spawn` is in.
+  // A deploy made while the owner HOLDS the clock waits: a spawn is a step's to
+  // give, whoever owns the match, and its event leaves with that step's
+  // snapshot. The owner channel is settled first, so nothing it posted is still
+  // stepping, and the ask is given time to arrive before anything is advanced.
   const spawn = world.def.layout.spawns.findIndex((s) => s.team === PERSON_TEAM);
   const spawned = (): { pos: Vec3; yaw: number } | undefined => {
     for (const f of frames) {
@@ -1548,19 +1482,17 @@ async function localMatch(world: World, c: Checks, benchHex: string): Promise<vo
     }
     return undefined;
   };
-  const snapCount = (): number => frames.filter((f) => f.t === "snap").length;
   await owner.settle();
-  const snapsBefore = snapCount();
-  const advancedBefore = answers.length;
   conn.send({ t: "deploy", spawn });
-  const answeredHeld = await until(() => spawned() !== undefined);
-  const snapsHeld = snapCount() - snapsBefore;
-  const advancesHeld = answers.length - advancedBefore;
+  const early = await until(() => spawned() !== undefined, 200);
+  for (let i = 0; i < (2 * TICK_HZ) / SNAPSHOT_HZ; i++) owner.advance(1 / TICK_HZ, false);
+  await owner.settle();
+  const answered = await until(() => spawned() !== undefined);
   const at = spawned();
   c.that(
-    `${tag}: a \`deploy\` made while the owner holds the clock is answered by a \`spawn\` with no advance and no snapshot — the respawn clock is the owner's, and the answer leaves at once`,
-    answeredHeld && snapsHeld === 0 && advancesHeld === 0,
-    `answered ${answeredHeld}, ${snapsHeld} snapshots and ${advancesHeld} advances meanwhile`,
+    `${tag}: a \`deploy\` made while the owner holds the clock is kept, and answered by a \`spawn\` once it steps`,
+    !early && answered,
+    `answered while held ${early}, after stepping ${answered}`,
   );
 
   // An honest report and a few seconds of clock: never corrected, the
@@ -1609,8 +1541,8 @@ async function localMatch(world: World, c: Checks, benchHex: string): Promise<vo
   );
 
   // A HOLD (`Match.hold`): the owner keeps the world still for real time and
-  // then hands that time to the clock, as the page does for a pause or the
-  // deploy screen. The snapshot after it is stamped the hold past what its
+  // then hands that time to the clock, as the page does for a pause. The
+  // snapshot after it is stamped the hold past what its
   // steps say — and so the offset sample a client takes off it (`serverNow -
   // localNow`, `Connection`'s) does not drop by the hold, which is the whole
   // point: a client's window keeps its MAXIMUM, so a stopped clock would park
@@ -1798,7 +1730,7 @@ async function watchMatch(world: World, c: Checks, benchHex: string): Promise<vo
 /**
  * **A person's hull is REPORTED, never steered** — every driver alike, the
  * offline page's being a peer of its own `Match` — so the door is asserted on
- * an owner's bare core (`hostHoldsRespawn`, no rewind). A driver's `drive` is
+ * an owner's bare core (no rewind). A driver's `drive` is
  * where the core's copy stands after its next step — position, heading, the
  * gun's bearing and elevation — with the person riding it and the look on the
  * body; the shell asked after that step leaves the muzzle of the REPORTED pose;
@@ -1807,7 +1739,7 @@ async function watchMatch(world: World, c: Checks, benchHex: string): Promise<vo
  */
 function reportedHull(world: World, c: Checks): void {
   const tag = "reported";
-  const h = new CoreHost({ hostHoldsRespawn: true });
+  const h = new CoreHost({});
   h.start(world);
   const core = h.core;
   const t0 = core.vehicles.hulls.findIndex((t) => t.team === PERSON_TEAM && !!t.spec.gun);
@@ -2186,7 +2118,7 @@ async function seatPilot(h: Host, tank: number, chair: CrewSeat = DRIVER): Promi
  * lost.
  */
 async function flyReportedCore(world: World, track: readonly Sample[], wire: Wire[] | null): Promise<number> {
-  const h = new CoreHost({ hostHoldsRespawn: true });
+  const h = new CoreHost({});
   h.start(world, 0);
   const core = h.core;
   const index = heliOf(core);
@@ -2392,7 +2324,7 @@ async function leashSeated(world: World, c: Checks): Promise<void> {
       const tag = `leash/${name}/${which}`;
       await quietly(async () => {
         const h: CoreHost | MatchHost =
-          which === "core" ? new CoreHost({ hostHoldsRespawn: true }) : new MatchHost(world.def, false);
+          which === "core" ? new CoreHost({}) : new MatchHost(world.def, false);
         if (h instanceof CoreHost) h.start(world, 0);
         else await h.start(world, 0);
         const core = h.core;
@@ -2900,7 +2832,23 @@ function bodyState(core: SimCore): unknown {
   };
 }
 
+/** What `--part` may name, in the order a whole run plays them. */
+const PARTS = [
+  "greyfen", "coldharbour", "ground", "skarnvik", "crash", "leash", "clock", "break", "refused",
+] as const;
+
+/** The parts this run plays: the ones `--part` names, or every one. */
+function partsAsked(): ReadonlySet<string> {
+  const at = process.argv.indexOf("--part");
+  if (at < 0) return new Set(PARTS);
+  const asked = (process.argv[at + 1] ?? "").split(",");
+  const unknown = asked.filter((p) => !(PARTS as readonly string[]).includes(p));
+  if (unknown.length > 0) throw new Error(`--part takes ${PARTS.join(", ")}; not "${unknown.join(", ")}"`);
+  return new Set(asked);
+}
+
 async function main(): Promise<void> {
+  const parts = partsAsked();
   const started = performance.now();
   const lines: string[] = [];
   let failures = 0;
@@ -2914,6 +2862,7 @@ async function main(): Promise<void> {
     { id: "coldharbour", script: coldharbour },
   ];
   for (const { id, script } of plan) {
+    if (!parts.has(id)) continue;
     const def = MAPS.find((m) => m.id === id);
     if (!def) throw new Error(`no map ${id}`);
     const world: World = { def, ...(await loadSimWorld(def)) };
@@ -3002,9 +2951,6 @@ async function main(): Promise<void> {
     for (const run of [a, b, m]) run.host.core.dispose();
 
     if (id === "greyfen") {
-      const checks = new Checks("greyfen/held");
-      holdsRespawn(world, checks);
-      for (const r of checks.results) report(checks.tag, r);
       const spawns = new Checks("greyfen/spawns");
       flagSpawns(world, spawns);
       for (const r of spawns.results) report(spawns.tag, r);
@@ -3025,13 +2971,13 @@ async function main(): Promise<void> {
     }
   }
 
-  {
+  if (parts.has("ground")) {
     const checks = new Checks("spawn ground");
     await flagGround(checks);
     for (const r of checks.results) report(checks.tag, r);
   }
 
-  {
+  if (parts.has("skarnvik")) {
     const def = MAPS.find((m) => m.id === "skarnvik");
     if (!def) throw new Error("no map skarnvik");
     const checks = new Checks("skarnvik/high");
@@ -3041,14 +2987,16 @@ async function main(): Promise<void> {
 
   // A person's helicopter, on the one map that has them in the corecheck's
   // reach (FINDINGS.md 60): botless, so nothing but the ground hurts it.
-  {
+  if (["crash", "leash", "clock", "break", "refused"].some((p) => parts.has(p))) {
     const def = MAPS.find((m) => m.id === "sarab");
     if (!def) throw new Error("no map sarab");
     const world: World = { def, ...(await loadSimWorld(def)) };
-    const checks = new Checks("sarab/crash");
-    const table = await crashCalibration(world, checks);
-    for (const r of checks.results) report(checks.tag, r);
-    lines.push(...table);
+    if (parts.has("crash")) {
+      const checks = new Checks("sarab/crash");
+      const table = await crashCalibration(world, checks);
+      for (const r of checks.results) report(checks.tag, r);
+      lines.push(...table);
+    }
 
     // The leash in a seat, the bounded clock, the broken series — on the same
     // botless Sarab and the same corridor.
@@ -3063,6 +3011,7 @@ async function main(): Promise<void> {
       ["sarab/refused", (c) => refusedThrow(world, c)],
     ];
     for (const [tag, run] of review) {
+      if (!parts.has(tag.slice("sarab/".length))) continue;
       const c = new Checks(tag);
       await run(c);
       for (const r of c.results) report(c.tag, r);

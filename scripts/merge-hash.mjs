@@ -150,7 +150,7 @@
  * holds no mesh) and the `info` counts (`null` with none).
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { launchClient } from "./browser.mjs";
+import { holdDeploy, launchClient } from "./browser.mjs";
 import { DEV_MAPS, MAPS, root } from "./collision-hash.mjs";
 import { startDevServer } from "./dev-server.mjs";
 // What the scene holds, through the ONE frame adapter
@@ -492,6 +492,7 @@ async function buildOne(browser, url, id) {
     await installFrameAdapter(page);
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => Boolean(window.__celshock), null, { timeout: 60_000 });
+    await page.evaluate(holdDeploy);
     await page.evaluate(async (deadlineMs) => {
       const g = window.__celshock;
       g.startRound();

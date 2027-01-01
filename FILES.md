@@ -20,8 +20,7 @@ server/               # The authoritative match server. Node, no Babylon (the
   Match.ts            #   One match: fixed-step loop, snapshots, the gates on
                       #   what a client may claim, round rotation. Its clock
                       #   free-runs on the server or is an OWNER's (`owned`:
-                      #   advance/hold/begin/close, its map's own roster, the
-                      #   owner's respawn clock, a deploy answered while held,
+                      #   advance/hold/begin/close, its map's own roster,
                       #   seatless WATCHERS (`watch`), no vote, no rotation,
                       #   no idle retire; `timing` and `hear` for the owner's
                       #   profiler and fight fold). The welcome names the
@@ -685,8 +684,8 @@ src/
                         #   player, their hull and their gun are PREDICTED
                         #   here and reported. The authority questions are
                         #   `remoteRound`/`localRound` (`NetSession.local`):
-                        #   restart, map, difficulty, and whether a pause or
-                        #   the deploy screen holds the world. The bench joins
+                        #   restart, map, difficulty, and whether a pause
+                        #   holds the world. The bench joins
                         #   its own match as a WATCHER and reads the fight
                         #   hash back over the owner channel.
                         #   Constructor is construction only; wiring is

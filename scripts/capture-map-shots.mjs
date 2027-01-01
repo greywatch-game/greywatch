@@ -85,7 +85,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
-import { launchClient } from "./browser.mjs";
+import { holdDeploy, launchClient } from "./browser.mjs";
 import { root } from "./collision-hash.mjs";
 import { startDevServer } from "./dev-server.mjs";
 // The frame — its draws, its readiness — through the ONE frame adapter
@@ -212,6 +212,7 @@ async function captureMap(browser, url, id, vantage) {
     timeout: 120_000,
   });
 
+  await page.evaluate(holdDeploy);
   await page.evaluate(
     async ([vantage, frames, readyTimeout]) => {
       const g = window.__celshock;

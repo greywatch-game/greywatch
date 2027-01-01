@@ -157,6 +157,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { bootMap, hardLimit, HEIGHT, installRound, launchClient, root, startDevServer, WIDTH } from "./harness.mjs";
+import { holdDeploy } from "../../scripts/browser.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -848,6 +849,7 @@ async function cameraLog(page) {
   };
   const g = (fn, arg) => page.evaluate(fn, arg);
   await step("menu", "menu");
+  await page.evaluate(holdDeploy);
   await step("loading", "loading", () => g(() => window.__celshock.startRound()), 0);
   await g(() => new Promise((res) => {
     const p = () => (window.__celshock.state === "deploy" ? res() : setTimeout(p, 10));

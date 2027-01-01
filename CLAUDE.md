@@ -269,7 +269,8 @@ wirings. Type-only imports are fine — erased.
 
 **Offline the page HOSTS that `Match` itself and OWNS it** (the Multiplayer
 section): its clock is advanced from `updateWorld` and held otherwise, so a
-lid or the deploy screen holds the world. **The rule is ONE client model:
+pause holds the world, and **the round goes on behind the deploy screen and the
+kit screen over it, as a server's does**. **The rule is ONE client model:
 whatever about the online experience is not acceptable offline is fixed for
 BOTH**, and offline never gets a better transport than a match. **Nothing on
 the page may depend on WHEN the match answers**, and **the local `Player` is a

@@ -111,7 +111,7 @@
  * rejected promise is not: `browser.close()` can hang on the same GPU, and the
  * browser and the dev server both go on the process's `exit`.
  */
-import { launchClient } from "../../scripts/browser.mjs";
+import { holdDeploy, launchClient } from "../../scripts/browser.mjs";
 import { MAPS, root } from "../../scripts/collision-hash.mjs";
 import { startDevServer } from "../../scripts/dev-server.mjs";
 import { frameAdapter, installFrameAdapter } from "../../scripts/lib/frameAdapter.mjs";
@@ -304,9 +304,12 @@ export async function bootMap(browser, url, id, { hideUI = true, init = null, vi
  * grows is the tell that something has escaped the wait; it has never been a
  * reliable figure for what a bake costs, and `FINDINGS.md` #10 has the ~1.4 s
  * a forced re-bake measures instead.
+ *
+ * The match is HELD under the deploy screen until the script spawns
+ * (`holdDeploy`, `scripts/browser.mjs`).
  */
 export function installRound(page) {
-  return limited("installRound", 900_000, page.evaluate(frameAdapter).then(() => page.evaluate(async () => {
+  return limited("installRound", 900_000, page.evaluate(frameAdapter).then(() => page.evaluate(holdDeploy)).then(() => page.evaluate(async () => {
     const g = window.__celshock;
     const t0 = performance.now();
     g.startRound();

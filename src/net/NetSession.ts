@@ -286,7 +286,7 @@ export class NetSession {
    * (`LocalMatch`), as the offline round is — rather than sits in one a
    * server runs. **The AUTHORITY question, and the only one**:
    * restarting the round, choosing its map and
-   * its difficulty, and pause and the deploy screen HOLDING the world are the
+   * its difficulty, and a pause HOLDING the world are the
    * owner's, so every door that asked whether there was a session at all now
    * asks this. Nothing about PREDICTION may ask it — offline predicts exactly
    * as a match client does — and nothing in this class reads it.

@@ -5,8 +5,8 @@ find, and spawn on.** Six steps, each landable and playable alone.
 `CLAUDE.md` and the companions under `docs/` stay the contract; a step that
 changes one rewrites it in the same commit.
 
-> **Status: PLANNED, nothing built.** Written 2027-01-01 from reading the code,
-> not from measuring it. Move to `plans/done/` when S6 lands.
+> **Status: S1 is built (2027-01-01), its phone reading owed; S2 to S6 are not.**
+> Written 2027-01-01 from reading the code, not from measuring it. Move to `plans/done/` when S6 lands.
 > The user decided the three rows marked **DECIDED** below the same day.
 
 **In this stage:** a world that keeps going behind the deploy screen, squad
@@ -84,8 +84,11 @@ Worth having alone, and it changes no fight.
   redraws every frame. A server's match pays the drawing already, never the step.
   **Take a phone reading.**
 
-`corecheck` has a whole run on `hostHoldsRespawn`, and several others build their
-host with it, so those move to the ordinary clock and are banked again. Contracts
+**As built:** scripts that photograph or read a map from the deploy screen relied
+on it being still, and now ask for that (`holdDeploy`, `scripts/browser.mjs`).
+`plans/sim-ref`'s banks were stale before this step (every map, and 9 `corecheck`
+lines), so it was graded against its parent's own event lists instead, which
+matched on all eight maps. S6 retakes the banks. Contracts
 owed: `docs/states.md`, `docs/game.md`, `docs/multiplayer.md`, `CLAUDE.md`'s line
 that the deploy screen holds the world.
 

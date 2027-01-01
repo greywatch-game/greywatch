@@ -39,8 +39,7 @@
  * match stays on the one map it was built for, fields that map's own roster
  * as its pool (`server/Roster.ts`), opens no vote, never rotates and is never
  * retired for being empty: whatever ends it is the owner's. Its owner also
- * holds the RESPAWN clock (`game`), hands over the time it HELD as well as
- * the time it stepped (`hold`), and may let a WATCHER in — a peer with no
+ * hands over the time it HELD as well as the time it stepped (`hold`), and may let a WATCHER in — a peer with no
  * seat, which hears the round and is nobody in it (`watch`).
  * Invariants: a peer's slot is assigned here and nowhere else, and a peer never
  * names its own slot. **A peer is a seat**: everything in `peers` holds one,
@@ -780,17 +779,9 @@ export class Match {
    * authority's: every person here is a remote shooter whose round meets the
    * world they saw a round trip ago.
    *
-   * **Whose respawn clock it is follows from who owns the CLOCK.** On the
-   * server's match it is the core's own (`hostHoldsRespawn` off): a `deploy`
-   * is a request the reinforcement pass spends once that clock runs out,
-   * because nobody else is counting and the world never stops. On an OWNED
-   * match it is the OWNER's (`hostHoldsRespawn` on): the page holds the
-   * world under its deploy screen and runs the countdown there, so a
-   * reinforcement clock that only steps when the owner advances would hold
-   * the deploy hostage to a world the page is deliberately not moving. The
-   * deploy is honoured at submit, through the same door (`deployPerson`) and
-   * the same spawn stream. The benchmark seats nobody, so its fight cannot
-   * move with this.
+   * The respawn clock is the core's, whoever owns the match: a `deploy` is a
+   * request the reinforcement pass spends once that clock runs out. An owner
+   * runs the world under its deploy screen, so the clock runs there too.
    */
   readonly game: SimCore;
   /**
@@ -921,8 +912,7 @@ export class Match {
    * ear is three rounds and has to sound like three.
    *
    * Drained in `broadcastSnapshot`, which is also the only place `pending` is
-   * flushed on a step (an owned match's deploy flushes too, between steps —
-   * see `onDeploy`), so a fire raised on any tick of the interval leaves on
+   * flushed, so a fire raised on any tick of the interval leaves on
    * the same message as everything else that happened in it.
    */
   private readonly firedRounds = new Map<number, number>();
@@ -1009,8 +999,6 @@ export class Match {
       rewind: true,
       reportGap: REPORT_GAP,
       timing: options.timing,
-      // The owner holds the respawn clock — see `game`.
-      hostHoldsRespawn: this.owned,
     });
     this.hear = options.hear ?? null;
     this.stepped = options.stepped ?? null;
@@ -2793,26 +2781,6 @@ export class Match {
    * spends it — see the reinforcement pass in `SimCore.step` — because when a
    * person may deploy is the reinforcement clock's answer and where they land
    * is conquest's, and neither of those questions is a transport's business.
-   * (On an OWNED match the clock is the owner's, so the core honours it at
-   * submit — see `game`.)
-   *
-   * **On an owned match the answer leaves NOW, not on the next snapshot.**
-   * Relayed events leave only with a snapshot (`flushEvents`, from
-   * `broadcastSnapshot`), and a snapshot is a STEP — but the owner asks for a
-   * deploy while it is HOLDING the world (the deploy screen), so the `spawn`
-   * answering it would wait for a step that is waiting for it. So an owned
-   * match flushes the queue here, after the submit, and the `spawn` goes out
-   * on the person's own port while the clock stands still. It is an
-   * EXCEPTION the hold forces, not a feature of the transport, and it is kept
-   * narrow — the deploy, the one ask made while held — because of this step's
-   * rule that the page's own match is no better a transport than a server's:
-   * every other answer still rides its snapshot. What the flush costs is
-   * order, and only against the snapshot: whatever the ticks since the last
-   * one queued (at most `TICKS_PER_SNAPSHOT - 1` of them) leaves ahead of the
-   * snapshot that shows it, in its own order and with its audience intact,
-   * addressed events to their one peer and shared ones to everybody — and the
-   * `fire` counts still coalescing (`firedRounds`) ride that snapshot, a
-   * message after any kill they caused rather than beside it.
    *
    * The KIT is different, and is resolved here and now: it is this side's own
    * lookup rather than a rule the simulation owns, and it must be in place
@@ -2833,15 +2801,6 @@ export class Match {
     const player = this.game.players.get(peer.slot);
     if (!player || player.alive) return;
     if (!Number.isInteger(msg.spawn)) return;
-    // **An OWNED match's ended round deploys nobody.** On a server's the ask
-    // just waits — `step` returns early while `roundOver`, and the rotation
-    // retires every player — but an owned match spawns at submit (its owner
-    // holds the respawn clock) and flushes the answer at once, so a deploy
-    // crossing the advance that ended the round would put a body into a
-    // finished fight and take the owner's round-over card down with its
-    // `spawn`. An owned match never rotates; its next round is the owner's
-    // next `begin`.
-    if (this.owned && this.roundOver) return;
     // The kit the player confirmed this spawn with — the SECOND of the two
     // doors, and the one that catches every pick after the handshake. The kit
     // screen is reachable from the deploy screen, so a player who switches to
@@ -2864,12 +2823,6 @@ export class Match {
       msg.throwable ?? held.throwable ?? undefined,
     );
     this.game.submit(peer.slot, { t: "deploy", spawn: msg.spawn });
-    // The answer, out while the owner holds the clock — see above. Drained
-    // first, since `onMessage` would only do it after this returns.
-    if (this.owned) {
-      this.relay();
-      this.flushEvents();
-    }
   }
 
   /**

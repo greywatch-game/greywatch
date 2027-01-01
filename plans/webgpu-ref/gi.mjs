@@ -161,6 +161,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { bootMap, freeze, FREEZE_SET, hardLimit, installRound, launchClient, root, startDevServer, thaw } from "./harness.mjs";
+import { holdDeploy } from "../../scripts/browser.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -900,6 +901,7 @@ if (STATES) {
   await page.evaluate(() => window.__celshock.enterMenu());
   await frames(30);
   report.states = await stateSummary(statesFrom);
+  await page.evaluate(holdDeploy);
   await page.evaluate(() => window.__celshock.startRound());
   await page.evaluate(async () => {
     const g = window.__celshock;

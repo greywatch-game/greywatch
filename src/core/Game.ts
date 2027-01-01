@@ -21,8 +21,8 @@
  * `antiTank`, `glass`) that answer its own acts before the authority does.
  * Whether the page OWNS the match is asked as two getters, `remoteRound` and
  * `localRound`, and only where the answer is about WHO HOSTS it — who may
- * restart, choose the map and the difficulty, whether a pause or the deploy
- * screen holds the world, and the facts that follow from there being a
+ * restart, choose the map and the difficulty, whether a pause holds the
+ * world, and the facts that follow from there being a
  * server at all (the clouds' and the storm's shared clock, the ping column,
  * whose seed a capture names, the flow fields a server match's smoke walker
  * steers by). Never what the page PREDICTS. **Its views read the round off the wire and
@@ -748,7 +748,7 @@ export class Game {
    *
    * What OWNING it buys is the clock: the match steps only when this page
    * hands it time (`LocalOwner.step`, from `updateWorld` — the one door), so
-   * a pause and the deploy screen genuinely hold the world, and the time a
+   * a pause genuinely holds the world, and the time a
    * frame does not step is handed over as HELD (`LocalOwner.pass`, from
    * `tick`) so the match's clock stays on the wall's and the client's offset
    * never sees a hold. Its channel is read off it every time
@@ -1671,7 +1671,7 @@ export class Game {
    * the same events, the same validation — and never two authorities running
    * at once. What the page OWNING the match changes is asked as one question,
    * `NetSession.local`: who may restart, choose the map and the difficulty,
-   * and whether a pause or the deploy screen holds the world.
+   * and whether a pause holds the world.
    */
   private net: NetSession | null = null;
 
@@ -1822,8 +1822,8 @@ export class Game {
    * of two readers ran first is one the other silently never sees.
    *
    * A flag rather than a test on the state, because the question is not which
-   * screen is up: in the page's own match the world is held under the deploy
-   * card and the pause card and stepped under the death cam, and in a server's
+   * screen is up: in the page's own match the world is held under the pause
+   * card and stepped under the deploy card and the death cam, and in a server's
    * match it is stepped under all three. `updateWorld` and `updateNetWorld`
    * already know which of them ran, and this is them saying so rather than a
    * third opinion that can drift from both.
@@ -3435,11 +3435,8 @@ export class Game {
       // it would decide is the one thing on this screen the authority cannot
       // afford to have a second opinion about: where somebody is.
       //
-      // In the page's own match it is the same request, answered while HELD:
-      // the page owns the match and holds its respawn clock (the countdown on
-      // this screen), so the match honours the ask on arrival and says so at
-      // once, though nothing has stepped since the screen went up
-      // (`docs/multiplayer.md`, "A match its OWNER drives").
+      // In the page's own match it is the same request on the same terms: the
+      // match steps behind this screen, and its own clock spends the ask.
       if (!this.net) return;
       // The kit goes with the ask. It is chosen on this screen — the kit
       // screen is one key away from it — and the authority resolves every
@@ -4705,9 +4702,8 @@ export class Game {
     // because `dt` is time that has already passed and the screen that was up
     // for it is the one this frame belongs to; and before the arms rather than
     // inside four of them, because that was the arrangement nothing but prose
-    // held together. In the page's own match, and in every state that is
-    // either IN the fight or has none behind it, this returns on its first
-    // line.
+    // held together. Under a HELD world, and in every state that is either IN
+    // the fight or has none behind it, this returns on its first line.
     this.prof.begin(P.roundBehind);
     this.updateRoundBehind(dt);
     this.prof.end(P.roundBehind);
@@ -4878,7 +4874,7 @@ export class Game {
     // for the shader's-eye reason and with the opposite conclusion: every
     // state renders, only some of them simulate, and the ones that do not owe
     // this one SILENCE. A held world is a fleet whose speeds are frozen, and a
-    // voice left running under the deploy card is a tank droning in a street
+    // voice left running under the viewer is a tank droning in a street
     // where nothing moves. After the switch, so it reads the listener the
     // frame has already placed and the positions the fleet has already
     // reached.
@@ -5127,12 +5123,10 @@ export class Game {
     this.respawnT -= dt;
     // The round carries on without us, and this is the screen that reads it —
     // the map below is drawn from `conquest.points`, which the wire keeps
-    // current, and in a server's match the bodies behind the card and the
-    // tickets on the strip are stepped from a frame. That frame is
-    // `updateRoundBehind`'s and has already run when this arm is reached, which
-    // is what leaves this method with only the clock and the input that are
-    // its own. (In the page's own match there is no such frame: the match is
-    // held under this screen, and so is everything drawn from it.)
+    // current, and the bodies behind the card and the tickets on the strip are
+    // stepped from a frame. That frame is `updateRoundBehind`'s and has already
+    // run when this arm is reached, which is what leaves this method with only
+    // the clock and the input that are its own.
     //
     // Stepped before the redraw, so the marker, the plate and the title move on
     // the frame the key was pressed. Both axes step the same list — the
@@ -8232,8 +8226,8 @@ export class Game {
     const warmed = this.bakeWait?.warm != null;
     this.bakeWait = null;
     // Nothing in `loading` places the shadow window, the bodies' map and the
-    // lamps' slots, and nothing in `deploy` does either in the page's own
-    // match — so they are placed once here, around the camera the deploy
+    // lamps' slots, and nothing in `deploy` does either — so they are placed
+    // once here, around the camera the deploy
     // screen is drawn from, at `dt` 0, as the viewer's tail places them.
     if (warmed) {
       this.shadowFocus.copyFrom(this.cameraSys.camera.position);
@@ -9491,7 +9485,7 @@ export class Game {
    * The engines of the hulls the player is NOT sitting in, from `tick` in
    * every state — and silenced (`Sfx.enginesOff`) on a frame that did not
    * step the fleet, because a held world is a hull whose load is frozen and a
-   * voice left running under the deploy card is a tank droning in a street
+   * voice left running under the viewer is a tank droning in a street
    * where nothing moves. `stepped` is `fleetStepped`, read once in `tick`.
    */
   private pushHullEngines(stepped: boolean): void {
@@ -11081,14 +11075,13 @@ export class Game {
    *
    * One method because it has two callers that must never drift apart —
    * `updateWorld` for the states that are IN the round, and
-   * `updateNetUnderCard` for a SERVER's round carried on behind a screen that
-   * is not: the deploy screen, or a lid over the round (`updateRoundBehind`).
+   * `updateNetUnderCard` for a round carried on behind a screen that is not:
+   * the deploy screen, or a lid over the round (`updateRoundBehind`).
    * A player waiting to come back is watching a fight that has not stopped
    * for them, and the deploy screen is a live view of it with a top-down map
    * of the flags over the top; left unstepped, sixteen bodies stand frozen
    * behind the card and then snap to wherever they really are on the frame
-   * the player deploys. In the page's own match there is no such fight: the
-   * card HOLDS the match, so the second caller never runs there.
+   * the player deploys.
    *
    * `RagdollSystem` is in here for a reason sharper than symmetry: `updateNet`
    * is what raises an interpolated death, and a death raised while the pool is
@@ -11100,7 +11093,7 @@ export class Game {
    * This is still not simulation and may never become it. Nothing here decides
    * an outcome, which is what keeps it callable from a state that owns none —
    * and it stays out of `menu` and every round the page holds for the reason
-   * it belongs under a server's `deploy`: those are a round that is not
+   * it belongs under `deploy`: those are a round that is not
    * running, and this is a round running without you.
    */
   private updateNetWorld(dt: number): void {
@@ -11223,9 +11216,9 @@ export class Game {
 
   /**
    * That same frame, plus the two gauges, for a card the round is running
-   * behind — a server's round, which nothing on this page holds; the page's
-   * own match is genuinely held under the same cards, and never reaches here
-   * (`updateRoundBehind`). The difference is the whole of this method.
+   * behind (`updateRoundBehind`). Through `updateWorld`, so the page's own
+   * match is stepped by the same one door as in play. The gauges are the
+   * whole of what this method adds.
    *
    * The two HUD pushes are `updateGameplay`'s, made here because the deploy
    * screen and the pause card are the two overlays that deliberately do NOT
@@ -11241,7 +11234,7 @@ export class Game {
    */
   private updateNetUnderCard(dt: number): void {
     if (!this.net) return;
-    this.updateNetWorld(dt);
+    this.updateWorld(dt);
     this.hud.setTickets(
       [teamLook(0).name, teamLook(1).name],
       this.conquest.tickets,
@@ -11260,18 +11253,15 @@ export class Game {
    * `remoteRound` is the whole of the server's half: in a server's round
    * nothing on this client holds anything, because the authority never heard
    * the key. Which screens hold the page's OWN match is
-   * `ScreenSpec.holdsWorld`, asked of the whole stack — the deploy screen is
-   * deliberately not one of them even though it holds the world just as hard
-   * (nothing is advanced under it, `updateWorld` being the one door), because
-   * the gauges under it are the ones a player reads while choosing and the
-   * countdown on the card is a clock of its own.
+   * `ScreenSpec.holdsWorld`, asked of the whole stack: a pause over the
+   * deploy screen holds, and the deploy screen by itself does not.
    */
   private get worldHeld(): boolean {
     return !this.remoteRound && this.screens.holdsWorld;
   }
 
   /**
-   * The authority's round, carried on behind whatever this client has on screen:
+   * The round, carried on behind whatever this client has on screen:
    * the frame, the gauges, and the reinforcement clock when what is under the
    * stack is the deploy screen.
    *
@@ -11290,16 +11280,13 @@ export class Game {
    * number on the card is wrong the whole while. Under no lid the deploy screen
    * runs its own, which is why this asks for both.
    *
-   * **Never in the page's own match**, where there is no round behind the card
-   * to carry on: the match steps only through `updateWorld`, so the deploy
-   * screen and every lid over a round HOLD it, and the clock on the card holds
-   * with it — the reinforcement is the page's to time there (the match is
-   * built holding no respawn clock of its own, `docs/multiplayer.md`). A
-   * frame drawn from snapshots that have stopped arriving would only slide
-   * every body to its newest one and freeze it.
+   * **Never under a HELD world** (`worldHeld`: a pause or the viewer over the
+   * page's own match). Nothing may advance that match, and the clock on the
+   * card stops with the match's own. Otherwise who hosts the round makes no
+   * difference here.
    */
   private updateRoundBehind(dt: number): void {
-    if (!this.remoteRound || !this.screens.roundBehind) return;
+    if (this.worldHeld || !this.screens.roundBehind) return;
     this.updateNetUnderCard(dt);
     if (!this.screens.lidUp || this.screens.under !== "deploy") return;
     this.respawnT -= dt;
@@ -11336,8 +11323,8 @@ export class Game {
     // death cam needs and none of what surrounds it.
     //
     // **In the page's own match this is also where the round is STEPPED** —
-    // the one door the match's clock is advanced through, so the states that
-    // do not call this (the deploy screen, a pause) genuinely hold it. Posted
+    // the one door the match's clock is advanced through, so a state that
+    // does not reach this (a pause) genuinely holds it. Posted
     // and never awaited: the match answers between frames, and what it says
     // reaches this frame or the next as the wire, exactly as a server's does.
     //

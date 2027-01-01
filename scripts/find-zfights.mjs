@@ -54,7 +54,7 @@
 import { createServer } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { launchClient } from "./browser.mjs";
+import { holdDeploy, launchClient } from "./browser.mjs";
 import { MAPS, root } from "./collision-hash.mjs";
 import { startDevServer } from "./dev-server.mjs";
 import { installFrameAdapter } from "./lib/frameAdapter.mjs";
@@ -474,6 +474,7 @@ async function searchMap(url, post, id) {
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => Boolean(window.__celshock), null, { timeout: 60_000 });
     await page.addStyleTag({ content: "#hud,#boot{display:none!important}" });
+    await page.evaluate(holdDeploy);
     await page.evaluate(buildRound, DEPLOY_TIMEOUT_MS);
     const meta = await page.evaluate(handOver, [post.port, id]);
     const arrays = {

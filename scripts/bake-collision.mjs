@@ -54,7 +54,7 @@
  */
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { launchClient } from "./browser.mjs";
+import { holdDeploy, launchClient } from "./browser.mjs";
 import { DEV_MAPS, MAPS, root, sourceHash } from "./collision-hash.mjs";
 import { startDevServer } from "./dev-server.mjs";
 
@@ -88,6 +88,7 @@ async function bakeMap(browser, url, id) {
     timeout: 60_000,
   });
 
+  await page.evaluate(holdDeploy);
   const boxes = await page.evaluate(async () => {
     const g = window.__celshock;
     g.startRound();

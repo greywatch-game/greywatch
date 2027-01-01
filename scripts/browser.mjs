@@ -56,6 +56,33 @@
 import { chromium } from "playwright";
 
 /**
+ * IN THE PAGE: holds the page's own match still under the deploy screen.
+ *
+ * The round goes on behind that screen, offline as in a server's match, and a
+ * script that reads or photographs a map from there wants the map and not the
+ * fight: bodies walk, glass breaks and hulls move under a camera it has
+ * placed. Call it with `page.evaluate(holdDeploy)` before `startRound`, so no
+ * frame of the fight is ever stepped. Every other clock runs on, as
+ * `harness.mjs`'s `freeze` has it.
+ *
+ * It lets go by itself when the script asks for a body (`g.spawnPlayer()`),
+ * because a spawn is a STEP's to give and a held match answers nobody. A later
+ * round of the same page is not held unless it is called again.
+ */
+export function holdDeploy() {
+  const g = window.__celshock;
+  const spawn = Object.getPrototypeOf(g).spawnPlayer;
+  g.updateRoundBehind = () => {};
+  g.spawnPlayer = function (at) {
+    if (!at) {
+      delete g.updateRoundBehind;
+      delete g.spawnPlayer;
+    }
+    return spawn.call(g, at);
+  };
+}
+
+/**
  * A Chromium that can boot this game.
  *
  * `headed` is for the callers that must not be headless on a machine where
