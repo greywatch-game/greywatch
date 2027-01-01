@@ -1,8 +1,9 @@
 /**
- * SpawnGround.ts — Where round a flag a body comes back in: the ground each
- * flag offers, and the draw that picks a spot nobody is looking at.
+ * SpawnGround.ts — Where round a flag, or beside a squadmate, a body comes back
+ * in: the ground each offers, and the draw that picks a spot nobody is looking at.
  * Owns: one list of standable spots per control point, built once a round from
- * the finished world (`build`), and the pick over it (`pick`).
+ * the finished world (`build`), the pick over it (`pick`), and the same pick
+ * over the ground round a body that moves (`pickBeside`).
  *
  * **Why an AREA and not a point**: a flag's spawn is one authored position, so
  * a player who had learned it could aim at it and shoot whatever appeared. The
@@ -28,6 +29,10 @@
  *    everywhere answers with the spot whose nearest watcher is farthest, and
  *    only a flag with no ground, or none a body could stand on for the crowd,
  *    answers null — which the caller reads as the authored point.
+ *  - **A squadmate's ground is not settled for.** Where all of it is watched
+ *    `pickBeside` answers null and the body comes back somewhere else: a mate in
+ *    an enemy's view is a mate nobody may come back in on. Who may be asked for
+ *    at all is the core's (`SimCore.squadmateFor`).
  *  - Home spawns are not here: they are behind the lines, three to a side.
  * Never: draws from `Math.random`, reaches another system (what it asks of the
  * fight is `SpawnGroundCtx`, wired by `SimCore`), or writes to the map.
@@ -93,8 +98,7 @@ export class SpawnGround {
           if (s < 0 || field.dist[s] === FLOW_UNREACHED || field.dist[s] > maxSteps) continue;
           const at = map.nav.positionOf(s, _spot);
           if (Math.hypot(at.x - cp.pos.x, at.z - cp.pos.z) > c.radius) continue;
-          if (insideRing(map, at) || inWater(map, at)) continue;
-          if (map.obstacles.resolve(at.x, at.y, at.z, CONFIG.player.radius, _out)) continue;
+          if (!usable(map, at)) continue;
           found.push(at.x, at.y, at.z);
         }
       }
@@ -119,7 +123,62 @@ export class SpawnGround {
    */
   pick(pointId: string, team: Team, rand: Rand): SpawnPick | null {
     const spots = this.spots.get(pointId);
-    if (!this.map || !spots || spots.length === 0) return null;
+    if (!this.map || !spots) return null;
+    const { nav, controlPoints } = this.map;
+    const drawn = this.draw(spots, team, rand);
+    if (!drawn) return null;
+    const field = nav.field(pointId)!;
+    const flag = controlPoints.find((p) => p.id === pointId)!.pos;
+    return { pos: drawn.pos, yaw: this.facing(drawn.pos, flag, (at) => stepDown(nav, field, at)) };
+  }
+
+  /**
+   * A spot near a squadmate standing at `mate` for a body of `team`, facing the
+   * way it would walk to them, or null when they have none that is hidden.
+   *
+   * The ground is found when it is asked for, a mate being wherever they are:
+   * everything within a short WALK of them, so it is never through a wall or a
+   * floor up, each spot asked what `build` asks a flag's.
+   */
+  pickBeside(mate: Vector3Like, team: Team, rand: Rand): SpawnPick | null {
+    const map = this.map;
+    if (!map) return null;
+    const { nav } = map;
+    const c = CONFIG.conquest.squadSpawn;
+    const walk = nav.walkAround(mate, (c.radius * c.maxDetour) / CONFIG.nav.cellSize, c.groundReach);
+    if (!walk) return null;
+    const spots: number[] = [];
+    for (const s of walk.surfaces) {
+      const at = nav.positionOf(s, _spot);
+      if (Math.hypot(at.x - mate.x, at.z - mate.z) > c.radius || !usable(map, at)) continue;
+      spots.push(at.x, at.y, at.z);
+    }
+    const drawn = this.draw(spots, team, rand);
+    if (!drawn || drawn.danger !== Infinity) return null;
+    const { pos } = drawn;
+    let i = walk.surfaces.indexOf(nav.surfaceAt(pos.x, pos.y, pos.z));
+    return {
+      pos,
+      yaw: this.facing(pos, mate, (at) => {
+        i = walk.toward[i];
+        if (i < 0) return false;
+        nav.positionOf(walk.surfaces[i], at);
+        return true;
+      }),
+    };
+  }
+
+  /**
+   * One of `spots` (x, y, z triples, reordered by the draw) for a body of
+   * `team`: the first drawn that is free and that no enemy can see or is close
+   * to, or else the free one whose nearest such enemy is farthest away. `danger`
+   * is how far that enemy is, Infinity when there is none.
+   */
+  private draw(
+    spots: Float32Array | number[],
+    team: Team,
+    rand: Rand,
+  ): { pos: Vector3; danger: number } | null {
     const n = spots.length / 3;
     // Asked once, not per draw: nobody moves while a spot is being chosen.
     const foes = this.ctx.hostiles(team);
@@ -143,7 +202,7 @@ export class SpawnGround {
     }
     if (best < 0) return null;
     const pos = new Vector3(spots[best], spots[best + 1], spots[best + 2]);
-    return { pos, yaw: this.facing(pointId, pos) };
+    return { pos, danger: bestDanger };
   }
 
   /** Is somebody of either side, or a hull, already standing where this body would be? */
@@ -204,18 +263,17 @@ export class SpawnGround {
   }
 
   /**
-   * At the farthest place on the walk to the flag that can be SEEN from here,
+   * At the farthest place on the walk to `goal` that can be SEEN from here,
    * so a body put down behind a house looks along its wall to the corner it
-   * will turn, and not at the stone between it and the flag.
+   * will turn, and not at the stone between it and the goal. `step` moves a
+   * position one cell along that walk, false where it ends.
    */
-  private facing(pointId: string, pos: Vector3): number {
-    const { nav, rays, controlPoints } = this.map!;
-    const field = nav.field(pointId)!;
-    const flag = controlPoints.find((p) => p.id === pointId)!.pos;
+  private facing(pos: Vector3, goal: Vector3Like, step: (at: Vector3) => boolean): number {
+    const { rays } = this.map!;
     eyeOver(pos, _eye);
     _walk.copyFrom(pos);
-    let yaw = Math.atan2(flag.x - pos.x, flag.z - pos.z);
-    for (let i = 0; i < LOOK_CELLS && stepDown(nav, field, _walk); i++) {
+    let yaw = Math.atan2(goal.x - pos.x, goal.z - pos.z);
+    for (let i = 0; i < LOOK_CELLS && step(_walk); i++) {
       if (rays.blocked(_eye, eyeOver(_walk, _look))) break;
       yaw = Math.atan2(_walk.x - pos.x, _walk.z - pos.z);
     }
@@ -224,7 +282,7 @@ export class SpawnGround {
 }
 
 /** Exchanges the spots at offsets `a` and `b`. */
-function swapSpots(spots: Float32Array, a: number, b: number): void {
+function swapSpots(spots: Float32Array | number[], a: number, b: number): void {
   for (let k = 0; k < 3; k++) {
     const held = spots[a + k];
     spots[a + k] = spots[b + k];
@@ -258,6 +316,15 @@ function within(at: Vector3Like, x: number, y: number, z: number, dist: number):
   const dy = at.y - y;
   const dz = at.z - z;
   return dx * dx + dy * dy + dz * dz < dist * dist;
+}
+
+/** May a body be put down at `at`, a cell centre: in no ring, dry, and clear of every collider. */
+function usable(map: GameMap, at: Vector3Like): boolean {
+  return (
+    !insideRing(map, at) &&
+    !inWater(map, at) &&
+    !map.obstacles.resolve(at.x, at.y, at.z, CONFIG.player.radius, _out)
+  );
 }
 
 /** Inside ANY flag's ring: a body appears beside a flag and walks onto it. */

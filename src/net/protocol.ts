@@ -304,6 +304,17 @@ export interface EntityState {
    * what it drew before the field existed, so no `PROTOCOL_VERSION` bump.
    */
   crouch?: number;
+  /**
+   * Under fire: hit, or a round close by, in the last few seconds
+   * (`CONFIG.conquest.squadSpawn.underFire`). Present (true) only while it is.
+   * It is what makes a squadmate no place to come back in on, sent so the deploy
+   * screen can say so before the ask; the authority decides it again when the
+   * ask is spent.
+   *
+   * Additive: an older client ignores it, and an older server never sends it and
+   * never honours `DeployMessage.mate` either.
+   */
+  pinned?: boolean;
 }
 
 /**
@@ -1505,6 +1516,17 @@ export interface DeployMessage {
   t: "deploy";
   /** Index into `GameMap.spawns` — see above; not an index into the offer. */
   spawn: number;
+  /**
+   * The roster slot of a SQUADMATE to come back in beside, tried before `spawn`.
+   *
+   * A claim like the index above and judged the same way, when it is spent: the
+   * same squad, alive, on foot, not under fire, with hidden ground near them
+   * (`SimCore.squadmateFor`, `SpawnGround.pickBeside`). Refused, the body comes
+   * back where `spawn` says. A client sends -1 there with it, which names no
+   * spawn and so means "anywhere": an older server, which ignores this field,
+   * then picks for the player. Additive, no `PROTOCOL_VERSION` bump.
+   */
+  mate?: number;
   /**
    * The kit this body comes back with — `Join.weapon` and `Join.equipment`
    * again, and resolved on the authority by the same two lookups.

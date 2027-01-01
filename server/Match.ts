@@ -1978,6 +1978,7 @@ export class Match {
           // The same tween a bot's body plays, off the same field — see
           // `SimPlayer.deathProgress` for why this is not a bare 1.
           dead: player.deathProgress,
+          ...(player.alive && player.underFireT > 0 ? { pinned: true } : null),
         });
         continue;
       }
@@ -2024,6 +2025,7 @@ export class Match {
       // Omitted while standing, which is most of the time and what the field's
       // absence has always meant.
       if (bot.stance > 0.001) state.crouch = bot.stance;
+      if (bot.alive && bot.underFireT > 0) state.pinned = true;
       this.entityScratch.push(state);
     }
 
@@ -2822,7 +2824,7 @@ export class Match {
       msg.equipment ?? held.equipment ?? undefined,
       msg.throwable ?? held.throwable ?? undefined,
     );
-    this.game.submit(peer.slot, { t: "deploy", spawn: msg.spawn });
+    this.game.submit(peer.slot, { t: "deploy", spawn: msg.spawn, mate: msg.mate });
   }
 
   /**

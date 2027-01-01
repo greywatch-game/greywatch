@@ -1374,7 +1374,10 @@ page's `Player` predicting it), without which the round is a respawn queue.
 stand and walk to it from, drawn off the round's spawn stream and refused
 where a living enemy can see it. The layout's own flag spawn is what the
 deploy map marks and the fallback, so nothing may read it as where a body
-WILL be; a home spawn is still a point with a scatter.
+WILL be; a home spawn is still a point with a scatter. **A person may come back
+in beside a SQUADMATE too** (`entities/squads.ts`: a run of four slots), never one
+under fire, in a hull or with no hidden ground near (`SimCore.squadmateFor`, the
+one copy of that rule).
 
 **A round is SCORED as well as counted, and the score is not the kills.**
 `ScoreBook` is ONE ledger — one row per roster SLOT, held by the one core

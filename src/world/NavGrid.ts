@@ -1027,6 +1027,40 @@ export class NavGrid {
     return into.set(x / len, 0, z / len);
   }
 
+  /**
+   * The ground within `steps` cells' WALK of a body standing at `at`, nearest
+   * first: `surfaces`, with the body's own at 0, and `toward`, the place in that
+   * list of the next one on the way back to it (-1 at the body's own). Null when
+   * the body stands on nothing the graph knows within `reach` of its feet.
+   *
+   * For a goal that MOVES, which no flow field is built for. It allocates, and
+   * its cost is the ground it covers: for an act, never for a frame.
+   */
+  walkAround(at: Vector3Like, steps: number, reach: number): { surfaces: number[]; toward: number[] } | null {
+    const start = this.surfaceAt(at.x, at.y, at.z);
+    if (start < 0 || Math.abs(this.heights[start] - at.y) > reach) return null;
+    const surfaces = [start];
+    const toward = [-1];
+    const seen = new Set(surfaces);
+    const linkStride = NEIGHBOURS.length;
+    // `end` is where the cells `depth` steps out stop.
+    for (let head = 0, depth = 0, end = 1; head < surfaces.length; head++) {
+      if (head === end) {
+        depth++;
+        end = surfaces.length;
+      }
+      if (depth >= steps) break;
+      for (let n = 0; n < linkStride; n++) {
+        const t = this.links[surfaces[head] * linkStride + n];
+        if (t < 0 || !this.walkable[t] || seen.has(t)) continue;
+        seen.add(t);
+        surfaces.push(t);
+        toward.push(head);
+      }
+    }
+    return { surfaces, toward };
+  }
+
   /** True when a field can reach the surface under `pos` at all. */
   reachable(field: FlowField, pos: Vector3Like): boolean {
     const s = this.surfaceAt(pos.x, pos.y, pos.z);

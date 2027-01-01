@@ -1457,7 +1457,8 @@ src/
                         #   what a bot's flag means to it (`zoneFor`), and
                         #   `scatterSpawn` — the core asks all three.
                         #   Babylon-free; a scattered spawn is `src/math`'s
-    SpawnGround.ts      # Where round a flag a body comes back in: each
+    SpawnGround.ts      # Where round a flag, or beside a squadmate
+                        #   (`pickBeside`), a body comes back in: each
                         #   flag's standable spots, found once a round, and
                         #   the draw that refuses one an enemy can see. The
                         #   core's alone; home spawns stay `scatterSpawn`'s

@@ -129,10 +129,14 @@ export interface OrdnanceCommand {
  * the conquest's own pick when absent or refused. Spent by the reinforcement
  * pass once the respawn clock has run out. A second ask replaces the first; a
  * living body's is refused.
+ *
+ * `mate` is the roster slot of a SQUADMATE to come back in beside, tried before
+ * `spawn` and judged when it is spent (`SimCore.squadmateFor`).
  */
 export interface DeployCommand {
   t: "deploy";
   spawn?: number;
+  mate?: number;
 }
 
 /**

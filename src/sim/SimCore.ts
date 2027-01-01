@@ -102,6 +102,7 @@
 import { CONFIG } from "../config";
 import { Vector3, type Vector3Like } from "../math";
 import { Bot } from "../entities/Bot";
+import { squadmates } from "../entities/squads";
 import type { Combatant, Team } from "../entities/Combatant";
 import { BattleSystem } from "../systems/BattleSystem";
 import {
@@ -877,6 +878,7 @@ export class SimCore {
       // at half health.
       if (player.alive) {
         player.regen(dt);
+        player.underFireT = Math.max(0, player.underFireT - dt);
         // The leash, on a map whose boundary is open — and this is the one that
         // counts, offline as in a match. The page runs the same clock so the
         // countdown is on screen
@@ -1045,14 +1047,20 @@ export class SimCore {
    * Puts a dead person into the world at the spawn they asked for, if they
    * asked — **the ONE door a person is spawned through**, which the
    * reinforcement pass in `step` calls once the clock has run out. The request
-   * is resolved against what the team may use NOW (`spawnPointFor`), and a pick
-   * the conquest cannot place keeps the request standing.
+   * is resolved against what the team may use NOW — the squadmate they named,
+   * and failing that `spawnPointFor` — and a pick the conquest cannot place
+   * keeps the request standing. A mate who may not be spawned on costs a player
+   * the position and never the reinforcement.
    */
   private deployPerson(player: SimPlayer): void {
     if (player.deployRequest === null) return;
-    const spawn = this.spawnPointFor(player.team, player.deployRequest);
+    const mate = this.squadmateFor(player.slot, player.deployMate);
+    const spawn =
+      (mate && this.spawnGround.pickBeside(mate.position, player.team, this.conquest.spawnRand)) ??
+      this.spawnPointFor(player.team, player.deployRequest);
     if (!spawn) return;
     player.deployRequest = null;
+    player.deployMate = -1;
     player.spawn(spawn.pos, spawn.yaw);
     emitSpawned(this.events, this.tick, player.slot, spawn.pos, spawn.yaw);
   }
@@ -1163,6 +1171,7 @@ export class SimCore {
     this.combat.onNearMiss = (near, from, at) => {
       this.battle.suppress(near, from);
       if (near instanceof SimPlayer) {
+        near.underFireT = CONFIG.conquest.squadSpawn.underFire;
         emitSlotAt(this.events, EV.nearMiss, this.tick, near.slot, at);
       }
     };
@@ -1417,6 +1426,7 @@ export class SimCore {
         // -1, which `deployAt` refuses: "anywhere", the conquest's own pick.
         if (player.alive) return false;
         player.deployRequest = cmd.spawn ?? -1;
+        player.deployMate = cmd.mate ?? -1;
         return true;
       default:
         break;
@@ -2380,6 +2390,25 @@ export class SimCore {
    * `version` to decide when the table has to go out again.
    */
   readonly scores = new ScoreBook();
+
+  /**
+   * The body in slot `mate`, if the one in slot `asker` may come back in on it
+   * this instant, or null. **The one place that is decided**: a different body
+   * of the same squad, alive, in this round, on its feet and not under fire.
+   * Whether there is hidden ground beside it is `SpawnGround.pickBeside`'s.
+   *
+   * Asked when a request is SPENT, so a mate who fell or came under fire while
+   * the ask was in the air is refused here whatever the page was showing.
+   */
+  private squadmateFor(asker: number, mate: number): Combatant | null {
+    if (!squadmates(asker, mate, this.battle.bots.length / 2)) return null;
+    const person = this.players.get(mate);
+    if (person) {
+      return person.alive && person.seat < 0 && person.underFireT <= 0 ? person : null;
+    }
+    const bot = this.battle.bots[mate];
+    return bot.alive && !this.battle.aside(bot) && bot.underFireT <= 0 ? bot : null;
+  }
 
   /**
    * Where a combatant of `team` deploys.

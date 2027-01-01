@@ -5,7 +5,8 @@ find, and spawn on.** Six steps, each landable and playable alone.
 `CLAUDE.md` and the companions under `docs/` stay the contract; a step that
 changes one rewrites it in the same commit.
 
-> **Status: S1 is built (2027-01-01), its phone reading owed; S2 to S6 are not.**
+> **Status: S1 to S3 are built (2027-01-01), S1's phone reading owed; S4 to S6 are
+> not, so nothing on screen offers a squadmate yet.**
 > Written 2027-01-01 from reading the code, not from measuring it. Move to `plans/done/` when S6 lands.
 > The user decided the three rows marked **DECIDED** below the same day.
 
@@ -157,9 +158,12 @@ drawn from only for a request that names a mate.
   "Under fire" or "In a vehicle". Dropping the row would throw the cursor to the
   home base every time a round went past them. Deploy waits while the cursor is on
   one. A DEAD mate leaves the list, as a lost flag does.
-- A mate with no hidden ground is not known to the page, so that one is found out
-  by asking, and lands the player at the ordinary pick. Count how often it happens;
-  if it is common, the core owes the page that answer too.
+- **A mate with no hidden ground is not known to the page, and it is common enough
+  to owe it.** `corecheck` stands a mate round a flag with three or four enemies
+  about: 7% of asks on Greyfen and 37% on Coldharbour are refused for it. So the
+  screen needs that answer before the ask, not by asking: the core tells each
+  person which of their three squadmates have ground, on a slow timer and only
+  while that person is dead. Say "No cover near them".
 - Order: home, squad, flags. Every map has five flags, so the list grows from six
   rows at most to nine. **That is the layout risk on a phone.**
 - On the map a mate is a distinct shape and moves. The Deploy button stays the one

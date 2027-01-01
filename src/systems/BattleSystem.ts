@@ -775,7 +775,9 @@ export class BattleSystem {
    * walks — no new rays, no new iteration.
    */
   suppress(near: Hittable, from: Vector3Like): void {
-    if (near instanceof Bot && near.alive) near.memory.nearMiss(from);
+    if (!(near instanceof Bot) || !near.alive) return;
+    near.memory.nearMiss(from);
+    near.underFireT = CONFIG.conquest.squadSpawn.underFire;
   }
 
   /**

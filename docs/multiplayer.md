@@ -505,6 +505,29 @@ body that is dead until it asks. The server holds an EARLY ask rather than
 refusing it, for the mirror reason: the client's countdown is the one the player
 watches and it legitimately reaches zero a trip ahead of the server's.
 
+### A SQUADMATE may be asked for instead, and is refused under fire
+
+`DeployMessage.mate` names a roster slot, tried before `spawn`. It is a claim like
+the index, and the core judges it when the request is SPENT
+(`SimCore.squadmateFor`, the one copy): a different body of the same squad
+(`entities/squads.ts`), a person or a bot, alive, fielded, on foot, and **not
+under fire** — hit, or a round close by, in the last
+`CONFIG.conquest.squadSpawn.underFire` seconds (`underFireT`, one clock a body,
+set by the blow and by `CombatSystem.onNearMiss`). Firing at somebody does not
+count. No bot's thinking reads that clock: in `BotMemory` it would be a search.
+
+**The ground is `SpawnGround.pickBeside`'s**: every spot within a short WALK of
+the mate (`NavGrid.walkAround`, a flood off the graph's links, since a body that
+moves has no flow field), asked what a flag's spots are asked. **The one
+difference is that it never settles**: where every spot is watched or has an enemy
+close, a flag gives its safest and a squadmate gives nothing.
+
+**A refusal costs the position and never the reinforcement**: the body comes back
+where `spawn` says. A client sends -1 there, so a server too old to know `mate`
+picks for the player, and neither field moves `PROTOCOL_VERSION`. What the page
+may say beforehand is `EntityState.pinned`, sent only while the clock runs, and to
+everybody, as positions are.
+
 ### The KIT rides the deploy, because it is chosen more than once
 
 **A player picks a loadout at the menu and then picks it again on every death,
