@@ -102,7 +102,7 @@
 import { CONFIG } from "../config";
 import { Vector3, type Vector3Like } from "../math";
 import { Bot } from "../entities/Bot";
-import { squadmates } from "../entities/squads";
+import { squadmates, type MateState } from "../entities/squads";
 import type { Combatant, Team } from "../entities/Combatant";
 import { BattleSystem } from "../systems/BattleSystem";
 import {
@@ -2402,12 +2402,42 @@ export class SimCore {
    */
   private squadmateFor(asker: number, mate: number): Combatant | null {
     if (!squadmates(asker, mate, this.battle.bots.length / 2)) return null;
-    const person = this.players.get(mate);
-    if (person) {
-      return person.alive && person.seat < 0 && person.underFireT <= 0 ? person : null;
+    return this.mateTrouble(mate) === null ? this.bodyIn(mate) : null;
+  }
+
+  /** Whoever is in slot `slot`: the person in it, or its bot. */
+  private bodyIn(slot: number): SimPlayer | Bot {
+    return this.players.get(slot) ?? this.battle.bots[slot];
+  }
+
+  /** Why nobody may come back in on the body in `slot`, whoever asks, or null. */
+  private mateTrouble(slot: number): "down" | "hull" | "fire" | null {
+    const body = this.bodyIn(slot);
+    if (!body.alive) return "down";
+    if (body instanceof SimPlayer ? body.seat >= 0 : this.battle.aside(body)) return "hull";
+    return body.underFireT > 0 ? "fire" : null;
+  }
+
+  /**
+   * What the person in `slot` may be told of their squad: every squadmate in the
+   * round, and whether a `deploy` naming it would be honoured this instant. It
+   * is the same questions `deployPerson` asks, so a screen that believes it is
+   * only ever wrong by the trip. Draws from no stream.
+   */
+  squadOutlook(slot: number): { slot: number; state: MateState }[] {
+    const width = this.battle.bots.length / 2;
+    const out: { slot: number; state: MateState }[] = [];
+    for (let i = 0; i < this.battle.bots.length; i++) {
+      if (!squadmates(slot, i, width)) continue;
+      const body = this.bodyIn(i);
+      // A slot with nobody in it: a bot this round does not field, or one left
+      // out of a botless match. A bot in a hull is aside too, and alive.
+      if (body instanceof Bot && !body.alive && this.battle.aside(body)) continue;
+      const open = this.mateTrouble(i) ??
+        (this.spawnGround.openBeside(body.position, body.team) ? "open" : "exposed");
+      out.push({ slot: i, state: open });
     }
-    const bot = this.battle.bots[mate];
-    return bot.alive && !this.battle.aside(bot) && bot.underFireT <= 0 ? bot : null;
+    return out;
   }
 
   /**

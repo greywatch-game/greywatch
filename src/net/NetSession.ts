@@ -42,6 +42,7 @@ import { NetVehicles } from "./NetVehicles";
 import {
   INPUT_HZ,
   type MapVoteMessage,
+  type SquadMessage,
   type ServerEvent,
   type ServerMessage,
   type SlotState,
@@ -202,6 +203,13 @@ export class NetSession {
   onStateChange: (state: ConnectionState) => void = () => {};
   /** Wired by Game: the server refused the handshake, and this is why. */
   onRejected: (reason: string) => void = () => {};
+  /**
+   * Our squadmates as the authority last stated them, or null before it has —
+   * which a server too old for them never does. Restated through every death
+   * and by nobody in between, so only a deploy screen may believe it.
+   */
+  squad: SquadMessage["mates"] | null = null;
+
   /** Wired by Game: a new round has begun on this map. */
   onRoundStart: (mapId: string) => void = () => {};
   /**
@@ -479,14 +487,18 @@ export class NetSession {
    * more than once in a match and the join only ever said it once, so this is
    * where the authority is told what the body coming back is carrying, and
    * therefore what its rounds are worth.
+   *
+   * `mate` is a squadmate's slot to come back in beside instead, or -1.
    */
   sendDeploy(
     spawn: number,
     weapon: string,
     equipment: string,
     throwable: string,
+    mate = -1,
   ): void {
     this.pendingDeploy = { spawn, weapon, equipment, throwable };
+    if (mate >= 0) this.pendingDeploy.mate = mate;
     this.flushDeploy();
   }
 
@@ -510,6 +522,7 @@ export class NetSession {
    */
   private pendingDeploy: {
     spawn: number;
+    mate?: number;
     weapon: string;
     equipment: string;
     throwable: string;
@@ -694,6 +707,7 @@ export class NetSession {
         this.matchId = msg.matchId;
         this.brokenPanes = msg.brokenPanes ?? [];
         this.seated = true;
+        this.squad = null;
         // Interpreting the welcome is this class's job, not `Connection`'s —
         // so the match we actually landed in is handed back down for the
         // reconnect to aim at. See `Connection.pinMatch` for why a retry that
@@ -750,6 +764,7 @@ export class NetSession {
         // landing in whatever state this client's rebuild happens to be in.
         // A request is about a ROUND, and this is a different round.
         this.pendingDeploy = null;
+        this.squad = null;
         // The ballot this round-start is the ANSWER to. It closed on the
         // authority before the map was built, and a client holding one past
         // that would draw a vote over a round that is already being played.
@@ -790,6 +805,10 @@ export class NetSession {
       // Deliberately NOT cleared on a `roundstart`: a ping is a fact about a
       // connection and not about a round, and the connection is the one thing a
       // rotation does not touch.
+      case "squad":
+        this.squad = msg.mates;
+        break;
+
       case "pings":
         this.slotPings.length = 0;
         this.slotPings.push(...msg.ms);

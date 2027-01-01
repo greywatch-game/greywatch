@@ -13,7 +13,7 @@
  * frame and the biggest map is 3,700 colliders — so anything added to the
  * static ground belongs in the painter and anything that changes inside a
  * round belongs in `draw`. The offer is derived from flag ownership and changes
- * UNDER the cursor, so the cursor is held by identity (`selectedSpawn`) and
+ * UNDER the cursor, so the cursor is held by identity (`selectedKey`) and
  * never as an index. Every per-frame write is compared before it is made. What
  * `onDeploy` means is the caller's: offline Game submits a `deploy` to the
  * core, in a netplay round it sends a request and `setPending` is how this
@@ -27,8 +27,9 @@
  * the place you are about to stand in, set large, with the flag's letter hollow
  * behind it and the round's standing under it. The map is the STAGE, the one
  * thing on this screen a player reads a decision off. The positions are a
- * column of plates the cursor walks, with the kit and Deploy closing the column
- * as they do on the menu; an INTEL plate says what the cursor's position is
+ * column of plates the cursor walks, with the SQUAD a row of tiles under them
+ * (`setSquad`; who may be come back in on is the authority's word), the kit and
+ * Deploy closing the column as they do on the menu; an INTEL plate says what the cursor's position is
  * like right now and how the round stands; Pause is the system corner.
  */
 import "./deploy.css";
@@ -38,6 +39,7 @@ import { teamLook } from "../core/teamView";
 import {
   paintFlagIcon,
   paintPlan,
+  paintSquadmate,
   paintZone,
   px,
   py,
@@ -45,6 +47,7 @@ import {
 } from "./mapPaint";
 import { planFromWorld } from "./mapPlan";
 import { glyph, guessDevice, markDevice, type InputDevice } from "./prompts";
+import type { MateState } from "../entities/squads";
 import type { ControlPoint, ConquestSystem } from "../systems/ConquestSystem";
 import type { EnvironmentSpec } from "../world/environment";
 import type { GameMap, SpawnPointDef } from "../world/MapBuilder";
@@ -60,36 +63,83 @@ const ICON_PAUSE = svg(`<path d="M8 5v14M16 5v14"/>`);
  * describe the same place three ways.
  */
 interface Position {
-  spawn: SpawnPointDef;
-  /** The flag it belongs to, or null for the home base. */
+  /** What it is, whatever row it is on: the spawn's index, or the squadmate's slot. */
+  key: string;
+  /** The map's spawn, or null for a squadmate. */
+  spawn: SpawnPointDef | null;
+  mate: SquadPlace | null;
+  x: number;
+  z: number;
+  /** The flag it belongs to, or null for the home base and a squadmate. */
   point: ControlPoint | null;
   name: string;
-  /** The flag's letter, or "HQ" for the home base. */
+  /** The flag's letter, "HQ" for the home base, and nothing for a squadmate. */
   letter: string;
   /**
    * `home` is always offered; `held` is a flag of ours with nobody else in it;
    * `attack` is a flag of ours the enemy is standing in alone — still offered,
    * because it is still ours until the meter crosses zero, and the one state a
    * player most needs told before they drop into it. (A CONTESTED flag is not
-   * offered at all — `ConquestSystem.flagSpawnsFor`.)
+   * offered at all — `ConquestSystem.flagSpawnsFor`.) The rest are a
+   * squadmate's (`MateState`), and only `open` may be deployed on.
    */
-  state: "home" | "held" | "attack";
+  state: "home" | "held" | "attack" | MateState;
   /** 0..1, how far the meter stands toward our side. */
   control: number;
   friends: number;
   foes: number;
 }
 
+/** A squadmate as this screen draws one, pushed by `Game` off the wire. */
+export interface SquadPlace {
+  slot: number;
+  name: string;
+  x: number;
+  z: number;
+  state: MateState;
+}
+
 const STATE_WORD: Record<Position["state"], string> = {
   home: "Always open",
   held: "Held",
   attack: "Under attack",
+  open: "Ready",
+  down: "Down",
+  hull: "In a vehicle",
+  fire: "Under fire",
+  exposed: "No cover near them",
 };
+
+/** The same for a squadmate's tile, which is a third of a plate wide. */
+const TILE_WORD: Record<Exclude<MateState, "open">, string> = {
+  down: "Down",
+  hull: "Vehicle",
+  fire: "Under fire",
+  exposed: "No cover",
+};
+
+/** More plates than this stand two across, so that all of them are on the glass. */
+const MANY_PLATES = 4;
+
+/** Can this position be deployed at right now? */
+const usable = (p: Position) => !p.mate || p.state === "open";
 
 /** What deploying at a position MEANS, in a sentence — the intel's paragraph. */
 function positionBlurb(p: Position): string {
   if (p.state === "home") {
     return "Your side's own ground at the edge of the map. It can never be taken, so it is always offered — and it is the longest walk to the fight.";
+  }
+  switch (p.state) {
+    case "open":
+      return "Your squadmate is on foot and out of the fight for now. You come back in close by, out of the enemy's sight.";
+    case "fire":
+      return "Your squadmate is under fire, and nobody comes back in on them until it has been quiet for a few seconds.";
+    case "hull":
+      return "Your squadmate is in a vehicle. You can come back in on them once they are on foot.";
+    case "exposed":
+      return "The enemy can see all the ground near your squadmate. Wait for them to move, or pick somewhere else.";
+    case "down":
+      return "Your squadmate is down and waiting to come back, as you are.";
   }
   if (p.state === "attack") {
     return "The enemy is inside the zone and the meter is falling toward them. Deploying here puts you straight into its defence.";
@@ -97,6 +147,24 @@ function positionBlurb(p: Position): string {
   return p.control < 0.999
     ? "Held by your side and quiet, with the meter still climbing back. You come back somewhere round the flag, out of the enemy's sight where there is any."
     : "Held by your side and quiet. You come back somewhere round the flag, out of the enemy's sight where there is any.";
+}
+
+/** One squadmate, as a position like any other. */
+function describeMate(mate: SquadPlace): Position {
+  return {
+    key: `mate${mate.slot}`,
+    spawn: null,
+    mate,
+    x: mate.x,
+    z: mate.z,
+    point: null,
+    name: mate.name,
+    letter: "",
+    state: mate.state,
+    control: 1,
+    friends: 0,
+    foes: 0,
+  };
 }
 
 /** A 1-based index as two digits: the title's counter. */
@@ -116,6 +184,7 @@ export class DeployScreen {
   private kickerEl: HTMLElement;
   private heroEl: HTMLElement;
   private listEl: HTMLElement;
+  private squadEl: HTMLElement;
   private kitW: HTMLElement;
   private kitS: HTMLElement;
   /** The confirm button; drawn waiting until the reinforcement clock runs out. */
@@ -130,7 +199,7 @@ export class DeployScreen {
   private device: InputDevice = guessDevice();
 
   /** Wired by Game. */
-  onDeploy: (spawn: SpawnPointDef) => void = () => {};
+  onDeploy: (spawn: SpawnPointDef | null, mate?: number) => void = () => {};
   /** Wired by Game: the player wants the loadout screen before dropping in. */
   onOpenLoadout: () => void = () => {};
   /**
@@ -154,11 +223,11 @@ export class DeployScreen {
    */
   private env!: EnvironmentSpec;
   private team: Team = 0;
-  private options: SpawnPointDef[] = [];
+  private squad: readonly SquadPlace[] = [];
   private positions: Position[] = [];
   private selected = 0;
   /**
-   * The spawn the cursor is ON, as an object rather than as a position in the
+   * The position the cursor is ON (`Position.key`), rather than its place in the
    * list.
    *
    * The list is derived from flag ownership and re-derived every frame, so in a
@@ -169,7 +238,9 @@ export class DeployScreen {
    * it was put on; when that spawn stops being offered it falls back to the
    * home base, which is the one row that can never disappear.
    */
-  private selectedSpawn: SpawnPointDef | null = null;
+  private selectedKey: string | null = null;
+  /** The cursor the plates were last scrolled to show. See `reveal`. */
+  private scrolledTo: string | null = null;
   /** Screen-space hit targets, rebuilt every draw. */
   private hotspots: { x: number; y: number; r: number; index: number }[] = [];
   /**
@@ -189,8 +260,8 @@ export class DeployScreen {
    * after a death is the clock's full length less what the death cam spent.
    */
   private waitFor = 0;
-  /** The spawn a networked deploy has been requested at, until it is granted. */
-  private pendingSpawn: SpawnPointDef | null = null;
+  /** The position a deploy has been requested at, as it was then, until it is granted. */
+  private pending: Position | null = null;
   /** The clock's last reading, so a pick made by the pointer can redraw at once. */
   private lastRemaining = 0;
   private shown: Shown | null = null;
@@ -214,6 +285,7 @@ export class DeployScreen {
       </div>
       <div class="dp-hero"></div>
       <div class="dp-list"></div>
+      <div class="dp-squad"></div>
       <div class="dp-kitrow">
         <button class="dp-kit">
           <span class="dp-kit-cap">Loadout</span>
@@ -252,6 +324,7 @@ export class DeployScreen {
     this.kickerEl = q(".dp-kicker");
     this.heroEl = q(".dp-hero");
     this.listEl = q(".dp-list");
+    this.squadEl = q(".dp-squad");
     this.kitW = q(".dp-kit-w");
     this.kitS = q(".dp-kit-s");
     this.goBtn = q(".dp-go");
@@ -319,10 +392,11 @@ export class DeployScreen {
     this.env = env;
     this.team = team;
     this.selected = 0;
-    this.selectedSpawn = null;
+    this.selectedKey = null;
+    this.scrolledTo = null;
     this.ready = false;
     this.waitFor = 0;
-    this.pendingSpawn = null;
+    this.pending = null;
     this.kickerEl.textContent = `${mapName} · ${teamLook(team).name}`;
     this.root.classList.remove("hidden");
     // The ENTRANCE, replayed on every raise and never on a patch — the menu's
@@ -361,7 +435,7 @@ export class DeployScreen {
    * that has not answered yet.
    */
   setPending(): void {
-    this.pendingSpawn = this.options[this.selected] ?? null;
+    this.pending = this.positions[this.selected] ?? null;
   }
 
   /**
@@ -373,11 +447,11 @@ export class DeployScreen {
     this.base = null;
     this.baseFor = null;
     this.baseSize = 0;
-    this.options = [];
+    this.squad = [];
     this.positions = [];
     this.hotspots = [];
-    this.selectedSpawn = null;
-    this.pendingSpawn = null;
+    this.selectedKey = null;
+    this.pending = null;
   }
 
   hide(): void {
@@ -390,28 +464,39 @@ export class DeployScreen {
     return !this.root.classList.contains("hidden");
   }
 
+  /** The squadmates on offer, pushed by `Game` ahead of every `update`. */
+  setSquad(squad: readonly SquadPlace[]): void {
+    this.squad = squad;
+  }
+
   /** Redraws and refreshes the countdown. `remaining` is seconds until deploy. */
   update(remaining: number): void {
     const conquest = this.conquest;
     if (!this.map || !conquest) return;
-    this.options = conquest.deployOptions(this.team);
-    // Re-found by identity, not carried as an index — see `selectedSpawn`. A
-    // spawn that has stopped being offered drops the cursor to the home base
+    // The home base, the flags, then the squad. A squadmate who may not be come
+    // back in on keeps their place and says why: one who dropped out of the
+    // list whenever a round went past them would move every row under the
+    // cursor, several times in a fight.
+    this.positions = [
+      ...conquest.deployOptions(this.team).map((s) => this.describe(s)),
+      ...this.squad.map(describeMate),
+    ];
+    // Re-found by identity, not carried as an index — see `selectedKey`. A
+    // position that has stopped being offered drops the cursor to the home base
     // rather than onto whatever inherited its row.
-    const at = this.selectedSpawn ? this.options.indexOf(this.selectedSpawn) : -1;
-    this.selected = at >= 0 ? at : 0;
-    this.selectedSpawn = this.options[this.selected] ?? null;
+    this.selected = Math.max(0, this.positions.findIndex((p) => p.key === this.selectedKey));
+    this.selectedKey = this.positions[this.selected]?.key ?? null;
     this.ready = remaining <= 0;
     this.waitFor = Math.max(this.waitFor, remaining);
-    this.positions = this.options.map((s) => this.describe(s));
 
     const was = this.shown;
-    const keys = this.options.map((s) => conquest.spawnIndex(s)).join("|");
+    const keys = this.positions.map((p) => p.key).join("|");
     if (!was || was.keys !== keys) this.buildList(was ? was.keys : null);
     this.patchRows();
+    if (this.scrolledTo !== this.selectedKey || was?.keys !== keys) this.reveal();
 
     const focus = this.positions[this.selected] ?? null;
-    const heroKey = focus ? String(conquest.spawnIndex(focus.spawn)) : "none";
+    const heroKey = focus ? focus.key : "none";
     if (!was || was.heroKey !== heroKey) this.writeHero(focus, was !== null);
     const facts = this.patchHero(focus);
 
@@ -436,36 +521,44 @@ export class DeployScreen {
    * move on the frame the key was pressed.
    */
   moveSelection(delta: number): void {
-    const n = this.options.length;
+    const n = this.positions.length;
     if (n === 0) return;
     this.selected = (this.selected + delta + n) % n;
-    this.selectedSpawn = this.options[this.selected];
+    this.selectedKey = this.positions[this.selected].key;
   }
 
   /** Deploys at the cursor's position. The keyboard/pad confirm and the button. */
   confirm(): void {
     if (!this.ready) return;
-    const spawn = this.options[this.selected];
-    if (spawn) this.onDeploy(spawn);
+    const p = this.positions[this.selected];
+    if (!p || !usable(p)) return;
+    if (p.mate) this.onDeploy(null, p.mate.slot);
+    else this.onDeploy(p.spawn);
   }
 
   /** Puts the cursor on a position by its place in the offer, and redraws. */
   private pick(index: number): void {
-    const spawn = this.options[index];
-    if (!spawn) return;
+    const p = this.positions[index];
+    if (!p) return;
     this.selected = index;
-    this.selectedSpawn = spawn;
+    this.selectedKey = p.key;
     this.update(this.lastRemaining);
   }
 
   /** One offered spawn, read off the conquest state. */
   private describe(spawn: SpawnPointDef): Position {
+    const key = String(this.conquest?.spawnIndex(spawn));
+    const { x, z } = spawn.pos;
     const point = spawn.controlPoint
       ? (this.conquest?.pointById(spawn.controlPoint) ?? null)
       : null;
     if (!point) {
       return {
+        key,
         spawn,
+        mate: null,
+        x,
+        z,
         point: null,
         name: "Home base",
         letter: "HQ",
@@ -478,7 +571,11 @@ export class DeployScreen {
     const toward = this.team === 0 ? -1 : 1;
     const foes = point.present[OTHER_TEAM[this.team]];
     return {
+      key,
       spawn,
+      mate: null,
+      x,
+      z,
       point,
       name: point.def.name,
       letter: point.def.id,
@@ -495,16 +592,16 @@ export class DeployScreen {
    * has just been OFFERED deals itself in while the others hold still.
    */
   private buildList(before: string | null): void {
-    const conquest = this.conquest!;
     const old = before === null ? null : new Set(before.split("|"));
-    this.listEl.innerHTML = this.positions
+    const rows = this.positions
       .map((p, i) => {
-        const key = String(conquest.spawnIndex(p.spawn));
-        const fresh = old !== null && !old.has(key);
+        const fresh = old !== null && !old.has(p.key);
         const mark =
           p.state === "home"
             ? `<span class="dp-mark home"><i></i></span>`
-            : `<span class="dp-mark"><b>${p.letter}</b></span>`;
+            : p.mate
+              ? `<span class="dp-mate"></span>`
+              : `<span class="dp-mark"><b>${p.letter}</b></span>`;
         return `<div class="dp-rowwrap${fresh ? " fresh" : ""}" data-row="${i}" style="--i:${i + 1}">
           <button class="dp-row">
             ${mark}
@@ -512,9 +609,18 @@ export class DeployScreen {
             <span class="dp-meter"><s></s></span>
           </button>
         </div>`;
-      })
-      .join("");
-    this.listEl.querySelectorAll<HTMLElement>(".dp-rowwrap").forEach((wrap) => {
+      });
+    // The squad is a row of its own under the plates and outside their
+    // scroller, so every flag being held never scrolls it off the glass.
+    const first = this.positions.findIndex((p) => p.mate);
+    const plates = first < 0 ? rows.length : first;
+    this.listEl.innerHTML = rows.slice(0, plates).join("");
+    this.listEl.classList.toggle("many", plates > MANY_PLATES);
+    this.squadEl.innerHTML =
+      plates < rows.length
+        ? `<span class="dp-squad-cap">Your squad</span>${rows.slice(plates).join("")}`
+        : "";
+    this.root.querySelectorAll<HTMLElement>(".dp-rowwrap").forEach((wrap) => {
       const index = Number(wrap.dataset.row);
       // CLICKED, never hovered: Deploy is under the list, so the pointer
       // crosses every plate below the one it chose on its way down to it, and
@@ -524,22 +630,39 @@ export class DeployScreen {
     });
   }
 
+  /** Scrolls the plates, and only them, until the cursor's is on the glass. */
+  private reveal(): void {
+    this.scrolledTo = this.selectedKey;
+    const wrap = this.listEl.querySelector<HTMLElement>(".dp-rowwrap.sel");
+    if (!wrap) return;
+    const box = this.listEl.getBoundingClientRect();
+    const row = wrap.getBoundingClientRect();
+    // The cursor's brackets stand this far outside the plate (deploy.css).
+    const room = 12;
+    if (row.top < box.top + room) this.listEl.scrollTop -= box.top + room - row.top;
+    else if (row.bottom > box.bottom - room) {
+      this.listEl.scrollTop += row.bottom - box.bottom + room;
+    }
+  }
+
   /** Every plate's changing text, meter and classes, written in place. */
   private patchRows(): void {
-    const pendingKey = this.pendingSpawn;
-    this.listEl.querySelectorAll<HTMLElement>(".dp-rowwrap").forEach((wrap) => {
+    this.root.querySelectorAll<HTMLElement>(".dp-rowwrap").forEach((wrap) => {
       const i = Number(wrap.dataset.row);
       const p = this.positions[i];
       if (!p) return;
       const name = wrap.querySelector<HTMLElement>(".dp-name b")!;
       if (name.textContent !== p.name) name.textContent = p.name;
-      const pending = pendingKey === p.spawn;
-      const word = pending ? "Deploying…" : STATE_WORD[p.state];
+      const pending = this.pending?.key === p.key;
+      const word = pending ? "Deploying…" : this.rowWord(p);
       const state = wrap.querySelector<HTMLElement>(".dp-state")!;
       if (state.textContent !== word) state.textContent = word;
       wrap.classList.toggle("sel", i === this.selected);
       wrap.classList.toggle("attack", p.state === "attack");
       wrap.classList.toggle("home", p.state === "home");
+      wrap.classList.toggle("mate", p.mate !== null);
+      wrap.classList.toggle("shut", !usable(p));
+      wrap.classList.toggle("fire", p.state === "fire");
       wrap.classList.toggle("busy", pending);
       // The meter as a transform, so a creeping capture is the compositor's.
       const scale = `scaleX(${p.control.toFixed(3)})`;
@@ -575,14 +698,20 @@ export class DeployScreen {
     const factsEl = this.heroEl.querySelector<HTMLElement>(".dp-facts");
     const conquest = this.conquest;
     if (!mode || !factsEl || !conquest) return "";
-    const n = this.options.length;
+    // The places on the map are counted; a squadmate is not one of them.
+    const n = this.positions.filter((p) => !p.mate).length;
+    const state = focus
+      ? this.pending
+        ? "Deploying"
+        : focus.mate && focus.mate.state !== "open"
+          ? TILE_WORD[focus.mate.state]
+          : STATE_WORD[focus.state]
+      : "";
     const eyebrow = focus
-      ? `Position ${twoDigits(this.selected + 1)} / ${twoDigits(n)} · ${
-          this.pendingSpawn ? "Deploying" : STATE_WORD[focus.state]
-        }`
+      ? `${focus.mate ? "Squad" : `Position ${twoDigits(this.selected + 1)} / ${twoDigits(n)}`} · ${state}`
       : "Reinforcement";
     if (mode.textContent !== eyebrow) mode.textContent = eyebrow;
-    mode.classList.toggle("attack", focus?.state === "attack");
+    mode.classList.toggle("attack", focus?.state === "attack" || focus?.state === "fire");
     const other = OTHER_TEAM[this.team];
     const facts: [string, string, string][] = [
       [String(Math.ceil(conquest.tickets[this.team])), teamLook(this.team).name, "mine"],
@@ -618,14 +747,21 @@ export class DeployScreen {
       this.intelPos.innerHTML = "";
       return;
     }
-    const eyebrow = focus.point ? `Flag ${focus.letter}` : teamLook(this.team).name;
+    const eyebrow = focus.point
+      ? `Flag ${focus.letter}`
+      : focus.mate
+        ? "Squad"
+        : teamLook(this.team).name;
     const figures = focus.point
       ? `<div class="dp-ifacts">
            <span><b class="dp-f-ctl"></b><i>Control</i></span>
            <span class="mine"><b class="dp-f-fr"></b><i>Friendlies</i></span>
            <span class="theirs"><b class="dp-f-foe"></b><i>Hostiles</i></span>
          </div>`
-      : this.nearestFlag(focus.spawn);
+      : `<div class="dp-ifacts">
+           <span><b class="dp-f-near"></b><i>Nearest flag</i></span>
+           <span><b class="dp-f-far"></b><i>Walk to it</i></span>
+         </div>`;
     this.intelPos.innerHTML = `<div class="dp-intel-in${fresh ? " fade" : ""}">
         <div class="dp-intel-head"><span class="dp-eyebrow-s"></span><h3></h3></div>
         ${figures}
@@ -635,38 +771,44 @@ export class DeployScreen {
       `${eyebrow} · ${STATE_WORD[focus.state]}`;
     this.intelPos.querySelector("h3")!.textContent = focus.name;
     this.intelPos.querySelector(".dp-blurb")!.textContent = positionBlurb(focus);
-    this.intelPos.classList.toggle("attack", focus.state === "attack");
+    this.intelPos.classList.toggle("attack", focus.state === "attack" || focus.state === "fire");
   }
 
   /**
-   * The home base's figures: which flag is nearest it and how far — the one
-   * thing worth knowing about a place that never changes hands, since it is
-   * the walk a player choosing it is signing up for.
+   * Which flag is nearest a position that is not one, and how far — the one
+   * thing worth knowing about the home base, since it is the walk a player
+   * choosing it is signing up for, and where a squadmate IS, in a word.
    */
-  private nearestFlag(spawn: SpawnPointDef): string {
-    let best: ControlPoint | null = null;
-    let bestD = Infinity;
-    for (const p of this.conquest?.points ?? []) {
-      const d = Math.hypot(p.def.pos.x - spawn.pos.x, p.def.pos.z - spawn.pos.z);
-      if (d < bestD) {
-        bestD = d;
-        best = p;
-      }
+  private nearestFlag(p: Position): { id: string; metres: number } | null {
+    let best: { id: string; metres: number } | null = null;
+    for (const { def } of this.conquest?.points ?? []) {
+      const metres = Math.hypot(def.pos.x - p.x, def.pos.z - p.z);
+      if (!best || metres < best.metres) best = { id: def.id, metres };
     }
-    if (!best) return "";
-    return `<div class="dp-ifacts">
-        <span><b>${best.def.id}</b><i>Nearest flag</i></span>
-        <span><b>${Math.round(bestD)} m</b><i>Walk to it</i></span>
-      </div>`;
+    return best;
+  }
+
+  /** What a plate or a tile says under its name. */
+  private rowWord(p: Position): string {
+    if (!p.mate) return STATE_WORD[p.state];
+    if (p.mate.state !== "open") return TILE_WORD[p.mate.state];
+    const near = this.nearestFlag(p);
+    return near ? `Near ${near.id}` : STATE_WORD.open;
   }
 
   /** The intel's live figures, patched as the meter and the zone's bodies move. */
   private patchIntel(focus: Position | null): void {
-    if (!focus?.point) return;
+    if (!focus) return;
     const set = (sel: string, text: string) => {
       const el = this.intelPos.querySelector<HTMLElement>(sel);
       if (el && el.textContent !== text) el.textContent = text;
     };
+    if (!focus.point) {
+      const near = this.nearestFlag(focus);
+      set(".dp-f-near", near?.id ?? "-");
+      set(".dp-f-far", near ? `${Math.round(near.metres)} m` : "-");
+      return;
+    }
     set(".dp-f-ctl", `${Math.round(focus.control * 100)}%`);
     set(".dp-f-fr", String(focus.friends));
     set(".dp-f-foe", String(focus.foes));
@@ -730,21 +872,28 @@ export class DeployScreen {
    */
   private patchGo(remaining: number): void {
     this.lastRemaining = remaining;
-    const pending = this.pendingSpawn ? this.describe(this.pendingSpawn) : null;
+    const pending = this.pending;
     const focus = this.positions[this.selected];
-    const where = focus ? focus.name : "";
+    const shut = focus !== undefined && !usable(focus);
+    const on = (p: Position) => `${p.mate ? "on" : "at"} ${p.name}`;
     const sub = pending
-      ? `Deploying at ${pending.name}…`
-      : this.ready
-        ? `At ${where}`
-        : "Reinforcements inbound";
+      ? `Deploying ${on(pending)}…`
+      : !this.ready
+        ? "Reinforcements inbound"
+        : shut
+          ? `${focus.name}: ${STATE_WORD[focus.state].toLowerCase()}`
+          : focus
+            ? on(focus)
+            : "";
     if (this.goSub.textContent !== sub) this.goSub.textContent = sub;
     const secs = this.ready ? "" : String(Math.ceil(remaining));
     if (this.goNum.textContent !== secs) this.goNum.textContent = secs;
     // `confirm()` is a no-op until the wait is over, so the button must not
     // look live before then — a control that answers nothing is worse than one
     // that is visibly not yet yours.
-    this.goBtn.classList.toggle("waiting", !this.ready);
+    // The same for a squadmate nobody may come back in on.
+    this.goBtn.classList.toggle("waiting", !this.ready || shut);
+    this.goBtn.classList.toggle("shut", this.ready && shut);
     this.goBtn.classList.toggle("pending", pending !== null);
     const p = this.ready || this.waitFor <= 0 ? 1 : 1 - remaining / this.waitFor;
     const scale = `scaleX(${Math.max(0, Math.min(1, p)).toFixed(3)})`;
@@ -883,15 +1032,21 @@ export class DeployScreen {
     // shrinking the unselected ones is a legibility decision, and it must not
     // quietly shrink their click targets with it.
     const ink = lighten(mine, 0.4);
-    for (let i = 0; i < this.options.length; i++) {
-      const s = this.options[i];
-      const x = px(view, s.pos.x);
-      const y = py(view, s.pos.z);
+    for (let i = 0; i < this.positions.length; i++) {
+      const p = this.positions[i];
+      // A body on the ground is nowhere anybody can go.
+      if (p.state === "down") continue;
+      const x = px(view, p.x);
+      const y = py(view, p.z);
       this.hotspots.push({ x, y, r: 16 * k, index: i });
-      if (i !== this.selected) this.drawMarker(x, y, ink, k);
+      if (i === this.selected) continue;
+      if (p.mate) paintSquadmate(c, x, y, 6 * k, ink, !usable(p));
+      else this.drawMarker(x, y, ink, k);
     }
-    const sel = this.hotspots[this.selected];
-    if (sel) this.drawSelected(sel.x, sel.y, k);
+    // The nearer end of the list wins a click where two overlap, so the squad,
+    // which walks over the flags, is tried last.
+    const sel = this.hotspots.find((h) => h.index === this.selected);
+    if (sel) this.drawSelected(sel.x, sel.y, k, this.positions[this.selected]);
   }
 
   /**
@@ -932,7 +1087,7 @@ export class DeployScreen {
    * this screen's only job is to be looked at, so a phase that survives across
    * respawns costs nothing and there is no dt in reach here anyway.
    */
-  private drawSelected(x: number, y: number, k: number): void {
+  private drawSelected(x: number, y: number, k: number, p: Position): void {
     const c = this.ctx;
     const beat = 0.5 + 0.5 * Math.sin((performance.now() / 1000) * 3.4);
 
@@ -965,6 +1120,11 @@ export class DeployScreen {
       c.stroke();
     }
 
+    if (p.mate) {
+      paintSquadmate(c, x, y, 9 * k, HOT, !usable(p));
+      c.restore();
+      return;
+    }
     c.shadowColor = "rgba(255,230,128,0.9)";
     c.shadowBlur = 12 * k;
     c.beginPath();

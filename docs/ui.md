@@ -1345,15 +1345,29 @@ beside it, and a hint line naming three devices along the bottom.
   plates' sight brackets at the map's scale: one cursor, drawn twice.
 - **The positions are a column of plates** — the home base and every flag held
   and not contested (`ConquestSystem.deployOptions`), so one plate at the start
-  of a round and six at most. Each wears the mark the plan draws (the HUD
+  of a round and six at most, **two across past four** (`.many`), because six
+  down with the squad under them is taller than a laptop. Each wears the mark the plan draws (the HUD
   strip's hexagon with the flag's letter, or the spawn marker's disc and
   chevron), its name, its state and a hairline of how far its meter stands
   toward this side. **A flag the enemy is standing in alone is still ours and
   still offered**, and it is drawn in THEIR colour, alarmed, with its meter
   falling: the one state a player most needs told before dropping into it.
+- **The SQUAD is a row of three tiles under the plates, outside their
+  scroller**, so a squadmate is on the glass whatever the flags are doing. They
+  are positions like any other to the cursor, which walks off the last plate onto
+  them. Who is there and whether each may be come back in on is the authority's
+  word (`SquadMessage`), never the page's guess: a mate's ground being hidden
+  depends on where every enemy is looking.
+  **A squadmate who cannot be used KEEPS the tile, dimmed, and says why** ("Under
+  fire", "Vehicle", "No cover", "Down"), the dead included. Dropped from the list
+  they would throw the cursor to the home base each time a round went past them,
+  and a mate who is down is usually back before the player's own wait is over.
+  On the map a mate is a DIAMOND (`mapPaint.paintSquadmate`) that moves, solid
+  when they may be used and hollow when not: a shape, since colour means ownership.
 - **The cursor is ON a position, always**, which is what lets Deploy carry
-  Enter and A honestly: the confirm fires the cursor's row, and every row is a
-  place to deploy. Up/down (and left/right, since the spawns are points on a
+  Enter and A honestly: the confirm fires the cursor's row. The one row it does
+  not fire is a squadmate who cannot be used, and there the plate goes as dark as
+  it is over the wait and names the reason. Up/down (and left/right, since the spawns are points on a
   map rather than a row or a column) walk the plates; the kit plate carries
   L/Y and Pause carries Esc/Start, each firing wherever the cursor is; the
   foot holds only the cursor's verb and the scoreboard's.
@@ -1388,7 +1402,9 @@ beside it, and a hint line naming three devices along the bottom.
   column on a tablet comes out of the map's side); a phone held sideways with
   the map a square down the left as tall as the glass and the column on the
   right under the thumb, the plates two across so six positions are three rows
-  (one across under 740 wide, where two would ellipsize every name); an
+  (one across under 740 wide, where two would ellipsize every name, and the list
+  scrolls after the cursor), the kit and Deploy sharing one row so the squad has
+  the other; an
   upright phone as a fallback, the map between the title and the plates.
 - **Nothing scales it on a short viewport**, as nothing scales the other
   front-end screens.

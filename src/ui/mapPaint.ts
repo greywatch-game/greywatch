@@ -1119,6 +1119,37 @@ export function paintZone(
 }
 
 /**
+ * A SQUADMATE: a diamond, where every other friendly is a disc and a spawn is a
+ * disc with a chevron. The SHAPE is what says it, because colour on a map is
+ * ownership and theirs is the side's like any friendly's. Solid is somebody who
+ * may be come back in on; `hollow` is one who may not, right now.
+ */
+export function paintSquadmate(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  hollow = false,
+): void {
+  c.beginPath();
+  c.moveTo(x, y - r);
+  c.lineTo(x + r, y);
+  c.lineTo(x, y + r);
+  c.lineTo(x - r, y);
+  c.closePath();
+  c.lineJoin = "miter";
+  c.strokeStyle = "rgba(6, 9, 14, 0.85)";
+  c.lineWidth = r * 0.75;
+  c.stroke();
+  c.fillStyle = hollow ? "rgba(6, 9, 14, 0.85)" : color;
+  c.fill();
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(1, r * 0.25);
+  c.stroke();
+}
+
+/**
  * A control point's ICON: the same flattened hexagon the HUD's flag strip is
  * built out of (`--hex` in `hud.css`), its letter, and the capture meter as an
  * arc round it.

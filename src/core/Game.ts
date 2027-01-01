@@ -291,7 +291,7 @@ import { MapBuilder, type GameMap } from "../world/MapBuilder";
 import { surfaceIndex } from "../world/surfaceKinds";
 import { TerrainField } from "../world/TerrainField";
 import { newRayHit } from "../world/RayWorld";
-import { DeployScreen } from "../ui/DeployScreen";
+import { DeployScreen, type SquadPlace } from "../ui/DeployScreen";
 import { HUD, type CaptureStatus, type VehicleChair } from "../ui/HUD";
 import { Scoreboard, type ScoreRow } from "../ui/Scoreboard";
 import { MenuBackdrop } from "../ui/MenuBackdrop";
@@ -3425,7 +3425,7 @@ export class Game {
     // pointer events across their whole area today, so nothing currently gets
     // through — which is a property of two stylesheets rather than of this
     // wiring, and is not what the guard should rest on.
-    this.deployScreen.onDeploy = (spawn) => {
+    this.deployScreen.onDeploy = (spawn, mate = -1) => {
       if (this.state !== "deploy") return;
       // This is a REQUEST and not a deployment. The authority owns the body:
       // it decides whether that spawn is still one this team may use and when
@@ -3445,10 +3445,11 @@ export class Game {
       // joining goes on dealing the damage of the gun they left in the menu.
       // See `DeployMessage.weapon`.
       this.net.sendDeploy(
-        this.conquest.spawnIndex(spawn),
+        spawn ? this.conquest.spawnIndex(spawn) : -1,
         this.weapon,
         this.equipment,
         this.throwable,
+        mate,
       );
       this.deployScreen.setPending();
     };
@@ -5147,6 +5148,7 @@ export class Game {
         this.input.padInHand ? "pad" : this.input.touchActive ? "touch" : "kbm",
       );
     }
+    this.deployScreen.setSquad(this.squadPlaces());
     this.deployScreen.update(this.respawnT);
     // Enter / gamepad A deploys at the current selection; the map takes its
     // own clicks and the kit button takes its own, so the MOUSE IS LEFT OUT
@@ -11290,7 +11292,31 @@ export class Game {
     this.updateNetUnderCard(dt);
     if (!this.screens.lidUp || this.screens.under !== "deploy") return;
     this.respawnT -= dt;
+    this.deployScreen.setSquad(this.squadPlaces());
     this.deployScreen.update(this.respawnT);
+  }
+
+  /**
+   * The squadmates the deploy screen offers, off the wire: who they are and
+   * whether each may be come back in on is the authority's (`NetSession.squad`),
+   * and where they are is the body this page draws. Empty until it has spoken.
+   */
+  private squadPlaces(): SquadPlace[] {
+    const net = this.net;
+    const out: SquadPlace[] = [];
+    for (const mate of net?.squad ?? []) {
+      const row = net!.slots.findIndex((s) => s.index === mate.i);
+      const body = net!.roster.at(mate.i);
+      if (row < 0 || !body) continue;
+      out.push({
+        slot: mate.i,
+        name: bodyName(net!.slots[row], row),
+        x: body.position.x,
+        z: body.position.z,
+        state: mate.s,
+      });
+    }
+    return out;
   }
 
   /**

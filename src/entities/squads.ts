@@ -11,9 +11,18 @@
  *    the two differ in a server's match, whose table is the ceiling, and a
  *    squad cut with the wrong one puts team 1's slots in the wrong block. The
  *    core's is half its bot pool; the page's is `Welcome.blockWidth`.
+ * And `MateState`, the words for whether a squadmate may be come back in on.
  * Never: reads who is alive, or where; that is its callers' to ask.
  */
 import { CONFIG } from "../config";
+
+/**
+ * May a body come back in beside this squadmate, and if not why not: `open`,
+ * `down` (dead), `hull` (in a vehicle), `fire` (under fire), or `exposed` (no
+ * ground near them out of every enemy's sight). The core's to say
+ * (`SimCore.squadOutlook`).
+ */
+export type MateState = "open" | "down" | "hull" | "fire" | "exposed";
 
 /** Which of its own side's squads roster slot `slot` is in, 0 up. */
 export function squadOf(slot: number, blockWidth: number): number {

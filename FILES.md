@@ -1323,7 +1323,8 @@ src/
                         #   phonetic name, derived on both sides, never sent;
                         #   `bodyName`, which every screen names a body through
     squads.ts           # Who is in a squad with whom: a run of four slots in a
-                        #   team's block, one rule for the core and the page
+                        #   team's block, one rule for the core and the page;
+                        #   and the words for whether one may be spawned on
     Bot.ts              # Bot FSM (advance/hunt/engage/takeCover/suppressed/
                         #   retreat/capture) + movement, aim, magazine, peek.
                         #   Simulation only: src/math, no rig, no Babylon;
@@ -1458,7 +1459,8 @@ src/
                         #   `scatterSpawn` — the core asks all three.
                         #   Babylon-free; a scattered spawn is `src/math`'s
     SpawnGround.ts      # Where round a flag, or beside a squadmate
-                        #   (`pickBeside`), a body comes back in: each
+                        #   (`pickBeside`; `openBeside` asks without
+                        #   drawing), a body comes back in: each
                         #   flag's standable spots, found once a round, and
                         #   the draw that refuses one an enemy can see. The
                         #   core's alone; home spawns stay `scatterSpawn`'s
@@ -2621,7 +2623,8 @@ src/
     DeployScreen.ts     # The between-lives screen, a TITLE SCREEN for the
       deploy.css        #   POSITION the cursor is on: its name set large over
                         #   the round's tickets and flags, a column of position
-                        #   plates, the kit plate (L/Y) and a Deploy plate that
+                        #   plates over a row of SQUADMATE tiles (dimmed with
+                        #   the reason when one cannot be used), the kit plate (L/Y) and a Deploy plate that
                         #   fills over the reinforcement clock, the map's PLAN
                         #   as the stage, an intel plate (the position and the
                         #   round), Pause in the system corner. The plan is

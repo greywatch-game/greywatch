@@ -5,8 +5,9 @@ find, and spawn on.** Six steps, each landable and playable alone.
 `CLAUDE.md` and the companions under `docs/` stay the contract; a step that
 changes one rewrites it in the same commit.
 
-> **Status: S1 to S3 are built (2027-01-01), S1's phone reading owed; S4 to S6 are
-> not, so nothing on screen offers a squadmate yet.**
+> **Status: S1 to S4 are built (2027-01-01), a phone reading of the deploy screen
+> owed; S5 and S6 are not, so squadmates are not marked in the field yet and bots
+> do not come back in on each other.**
 > Written 2027-01-01 from reading the code, not from measuring it. Move to `plans/done/` when S6 lands.
 > The user decided the three rows marked **DECIDED** below the same day.
 
@@ -168,6 +169,12 @@ drawn from only for a request that names a mate.
   rows at most to nine. **That is the layout risk on a phone.**
 - On the map a mate is a distinct shape and moves. The Deploy button stays the one
   pointer confirm.
+
+**Built differently in three places.** The squad is a row of its own under the
+plates and outside their scroller, so the order is home, flags, squad and no number
+of flags hides it. A DEAD mate keeps the tile and says "Down", because a tile that
+left would move the others under the cursor every few seconds. And all of a mate's
+states arrive in one message (`SquadMessage`), not only the hidden ground.
 
 Use the `ui-screen` skill. **Done when:** photographed at every viewport with nine
 rows, driven by mouse, pad and touch, and a mate has been watched going under fire,

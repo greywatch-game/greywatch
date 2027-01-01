@@ -2308,8 +2308,9 @@ is one machine's:
   screen.** A netplay round deploys nobody unasked, so a script that waits for
   `state === "playing"` after joining waits forever. Confirm first
   (`g.deployScreen.confirm()`), optionally after steering the pick
-  (`g.deployScreen.selected` / `selectedSpawn`, which is the list's identity and
-  has to move with it), and the state changes when the SERVER's spawn event
+  (`g.deployScreen.selectedKey`, which is the list's identity: a spawn's index,
+  or `mate<slot>` for a squadmate. Set that and not `selected`, which follows
+  it), and the state changes when the SERVER's spawn event
   lands rather than on the call. Client-side clocks are the ones the ~2 fps
   budget wrecks: the local reinforcement countdown takes ~80 s of wall clock to
   run out, so force `g.respawnT = 0` rather than waiting for it. The server's

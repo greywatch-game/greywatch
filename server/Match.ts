@@ -357,6 +357,8 @@ interface Peer {
   ping: number;
   /** When the outstanding ping went out, or 0 when there is not one. */
   pingAt: number;
+  /** The squad this peer was last told of, as sent, or "" while alive. See `squads`. */
+  squadSaid: string;
 }
 
 /**
@@ -719,6 +721,13 @@ const TICKS_PER_SNAPSHOT = TICK_HZ / SNAPSHOT_HZ;
  * round.
  */
 const TICKS_PER_PING = TICKS_PER_SNAPSHOT * SNAPSHOT_HZ;
+
+/**
+ * Simulation ticks between two looks at a dead person's squad — five a second,
+ * on a snapshot tick. Each is a short flood and a few sightlines per living
+ * squadmate, which is why it is not every snapshot.
+ */
+const TICKS_PER_SQUAD = TICKS_PER_SNAPSHOT * (SNAPSHOT_HZ / 5);
 
 /**
  * How much of a new round-trip sample replaces the running estimate.
@@ -1095,6 +1104,7 @@ export class Match {
       budgetAt: Date.now(),
       ping: -1,
       pingAt: 0,
+      squadSaid: "",
     };
     this.peers.set(id, peer);
     // Somebody came back before the world was thrown away.
@@ -2153,6 +2163,8 @@ export class Match {
       this.sentScoreVersion = this.game.scores.version;
     }
 
+    this.squads();
+
     // What each connection is costing, once a second: the last sweep's answers
     // go out, and then the next sweep leaves. In that order because the table
     // is a report of round trips that have COME BACK — sending it after the
@@ -2190,6 +2202,26 @@ export class Match {
     this.firedMg.clear();
 
     this.flushEvents();
+  }
+
+  /**
+   * Tells each DEAD person which of their squad they may come back in on, when
+   * that has changed — see `SquadMessage`. The first look at a death is taken at
+   * once, so the deploy screen never opens on a list it has to grow.
+   */
+  private squads(): void {
+    for (const peer of this.peers.values()) {
+      if (this.game.players.get(peer.slot)?.alive !== false) {
+        peer.squadSaid = "";
+        continue;
+      }
+      if (peer.squadSaid !== "" && this.ticks % TICKS_PER_SQUAD !== 0) continue;
+      const mates = this.game.squadOutlook(peer.slot).map((m) => ({ i: m.slot, s: m.state }));
+      const said = JSON.stringify(mates);
+      if (said === peer.squadSaid) continue;
+      peer.squadSaid = said;
+      this.send(peer, { t: "squad", mates });
+    }
   }
 
   /**

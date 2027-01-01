@@ -1377,7 +1377,8 @@ deploy map marks and the fallback, so nothing may read it as where a body
 WILL be; a home spawn is still a point with a scatter. **A person may come back
 in beside a SQUADMATE too** (`entities/squads.ts`: a run of four slots), never one
 under fire, in a hull or with no hidden ground near (`SimCore.squadmateFor`, the
-one copy of that rule).
+one copy of that rule), **and the page is TOLD which (`SquadMessage`) and never
+works it out**.
 
 **A round is SCORED as well as counted, and the score is not the kills.**
 `ScoreBook` is ONE ledger — one row per roster SLOT, held by the one core

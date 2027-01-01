@@ -85,6 +85,19 @@ export const SCREENS = {
   settings: { open: "g.openSettings();", root: "#settings" },
   lobby: { open: "g.openLobby();", root: "#lobby" },
   deploy: { open: "g.startRound(); await until(() => g.state === 'deploy');", root: "#deploy" },
+  // The same at its LONGEST: every flag offered, and a squad with a stranger's
+  // longest name in it and one member nobody may come back in on. Laid over the
+  // two reads the screen is built from, the offer and the wire's squad.
+  "deploy-full": {
+    open:
+      "g.startRound(); await until(() => g.state === 'deploy' && g.net?.squad);" +
+      " const c = g.conquest; c.deployOptions = (t) => [c.homeSpawnsFor(t)[0], ...c.spawns.filter((s) => s.controlPoint)];" +
+      " const places = g.squadPlaces.bind(g); const at = c.points.map((p) => p.def.pos);" +
+      " g.squadPlaces = () => places().map((p, i) => ({ ...p, x: at[i].x + 14, z: at[i].z + 9," +
+      "   state: ['open', 'fire', 'exposed'][i], name: i === 1 ? 'WWWWWWWWWWWWWWWWWWWW' : i === 2 ? 'FOXTROT' : p.name }));" +
+      " await wait(300);",
+    root: "#deploy",
+  },
   "kit-deploy": {
     open: "g.startRound(); await until(() => g.state === 'deploy'); g.openLoadout();",
     root: "#loadout",

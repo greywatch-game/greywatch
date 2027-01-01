@@ -142,16 +142,13 @@ export class SpawnGround {
    */
   pickBeside(mate: Vector3Like, team: Team, rand: Rand): SpawnPick | null {
     const map = this.map;
-    if (!map) return null;
+    const walk = this.walkTo(mate);
+    if (!map || !walk) return null;
     const { nav } = map;
-    const c = CONFIG.conquest.squadSpawn;
-    const walk = nav.walkAround(mate, (c.radius * c.maxDetour) / CONFIG.nav.cellSize, c.groundReach);
-    if (!walk) return null;
     const spots: number[] = [];
     for (const s of walk.surfaces) {
       const at = nav.positionOf(s, _spot);
-      if (Math.hypot(at.x - mate.x, at.z - mate.z) > c.radius || !usable(map, at)) continue;
-      spots.push(at.x, at.y, at.z);
+      if (this.near(mate, at) && usable(map, at)) spots.push(at.x, at.y, at.z);
     }
     const drawn = this.draw(spots, team, rand);
     if (!drawn || drawn.danger !== Infinity) return null;
@@ -166,6 +163,40 @@ export class SpawnGround {
         return true;
       }),
     };
+  }
+
+  /**
+   * Would `pickBeside` find `mate` a spot this instant? Nearest first and done
+   * at the first one, and it draws from no stream, so it may be asked as often
+   * as a screen wants to know.
+   */
+  openBeside(mate: Vector3Like, team: Team): boolean {
+    const map = this.map;
+    const walk = this.walkTo(mate);
+    if (!map || !walk) return false;
+    const foes = this.ctx.hostiles(team);
+    const friends = this.ctx.hostiles(OTHER_TEAM[team]);
+    for (const s of walk.surfaces) {
+      const at = map.nav.positionOf(s, _spot);
+      const { x, y, z } = at;
+      if (!this.near(mate, at) || !usable(map, at)) continue;
+      if (this.crowded(foes, friends, x, y, z)) continue;
+      // `beat` of 0: nothing is nearer than that, so it says how far the
+      // nearest threat is and stops at none.
+      if (this.nearestThreat(team, foes, x, y, z, 0) === Infinity) return true;
+    }
+    return false;
+  }
+
+  /** The ground a short walk from a squadmate at `mate`, or null off the graph. */
+  private walkTo(mate: Vector3Like): { surfaces: number[]; toward: number[] } | null {
+    const c = CONFIG.conquest.squadSpawn;
+    const steps = (c.radius * c.maxDetour) / CONFIG.nav.cellSize;
+    return this.map?.nav.walkAround(mate, steps, c.groundReach) ?? null;
+  }
+
+  private near(mate: Vector3Like, at: Vector3Like): boolean {
+    return Math.hypot(at.x - mate.x, at.z - mate.z) <= CONFIG.conquest.squadSpawn.radius;
   }
 
   /**

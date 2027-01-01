@@ -1288,12 +1288,14 @@ async function squadSpawn(world: World, c: Checks): Promise<void> {
       );
 
       /** Dead with the clock run out, asking for `mate` standing on the far ground: beside them, elsewhere, or not at all. */
+      let told: string | undefined;
       const ask = async (mate: number, stand = true): Promise<"beside" | "elsewhere" | "nowhere"> => {
         const p = h.player();
         if (p.alive) p.takeDamage(p.health);
         h.flush();
         p.respawnT = 0;
         if (stand) bots[mate].nudgeTo(far);
+        told = core.squadOutlook(PERSON_SLOT).find((m) => m.slot === mate)?.state;
         const mark = h.log.events.length;
         await h.deploy(-1, mate);
         h.step();
@@ -1304,6 +1306,11 @@ async function squadSpawn(world: World, c: Checks): Promise<void> {
       const expect = async (name: string, want: "beside" | "elsewhere", mate: number, stand = true) => {
         const got = await ask(mate, stand);
         c.that(`${which}: ${name}`, got === want, `came back ${got}`);
+        c.that(
+          `${which}:   and the deploy screen was told so`,
+          (told === "open") === (want === "beside"),
+          `told ${told ?? "nothing"}`,
+        );
       };
 
       await expect("a squadmate is honoured", "beside", 1);
@@ -1347,6 +1354,11 @@ async function squadSpawn(world: World, c: Checks): Promise<void> {
           (watchedAsk === "elsewhere" || (gap >= CONFIG.conquest.spawnArea.enemyClear && m.rays.blocked(foeEye, back))),
         `came back ${watchedAsk}, ${gap.toFixed(1)} m off, ${m.rays.blocked(foeEye, back) ? "hidden" : "in view"}`,
       );
+      c.that(
+        `${which}:   and the deploy screen was told which it would be`,
+        (told === "open") === (watchedAsk === "beside"),
+        `told ${told}, came back ${watchedAsk}`,
+      );
       foe.takeDamage(1e4);
       await expect("the enemy's own slot is refused", "elsewhere", width, false);
 
@@ -1362,7 +1374,20 @@ async function squadSpawn(world: World, c: Checks): Promise<void> {
         other.seat = 0;
         await expect("and in a seat", "elsewhere", 1, false);
       } else {
+        const squads = () => h.transport.frames.filter((f) => f.t === "squad");
+        const interval = TICK_HZ / SNAPSHOT_HZ;
+        for (let i = 0; i < interval; i++) h.step();
+        const alive = squads().length;
+        for (let i = 0; i < TICK_HZ; i++) h.step();
+        c.that(`${which}: a living person is told nothing of their squad`, squads().length === alive);
         h.player().takeDamage(h.player().health);
+        for (let i = 0; i < interval; i++) h.step();
+        const mates = squads().at(-1)?.mates as Array<{ i: number }> | undefined;
+        c.that(
+          `${which}: and a dead one of all three, on the next snapshot`,
+          squads().length === alive + 1 && isDeepStrictEqual(mates?.map((m) => m.i), [1, 2, 3]),
+          JSON.stringify(mates),
+        );
         h.player().respawnT = 0;
         h.transport.deliver({ t: "deploy", spawn: -1, mate: "1" });
         c.that(`${which}: a \`mate\` that is not an integer is no message at all`, h.player().deployRequest === null);

@@ -524,8 +524,16 @@ close, a flag gives its safest and a squadmate gives nothing.
 
 **A refusal costs the position and never the reinforcement**: the body comes back
 where `spawn` says. A client sends -1 there, so a server too old to know `mate`
-picks for the player, and neither field moves `PROTOCOL_VERSION`. What the page
-may say beforehand is `EntityState.pinned`, sent only while the clock runs, and to
+picks for the player, and neither field moves `PROTOCOL_VERSION`.
+
+**What the page may say beforehand is `SquadMessage`**: each squadmate in the round
+and `open`, `down`, `hull`, `fire` or `exposed`, by the same questions the ask is
+judged by (`SimCore.squadOutlook`, which draws from no stream, so a fight is the
+same whoever is looking at a deploy screen). It is addressed, and sent only to a
+person who is DEAD: `exposed` is a fact about where enemies are looking.
+`Match.squads` asks on the first snapshot of a death and five times a second after
+it, 0.2 to 0.3 ms a time and 1 ms at worst on the dev box, and sends what changed.
+`corecheck` holds it to the answer the ask then gets. `EntityState.pinned` says under fire alone, to
 everybody, as positions are.
 
 ### The KIT rides the deploy, because it is chosen more than once
