@@ -4,7 +4,7 @@
  * Part of the scatter set: follows the contract in `./index.ts`.
  */
 import { floats, GeometryBuffer } from "../../geometry/buffer";
-import { createBox, createCylinder } from "../../geometry/primitives";
+import { createCylinder } from "../../geometry/primitives";
 import { CONFIG } from "../../config";
 import type { CelMaterialFactory } from "../../shaders/CelShader";
 import { Part } from "../parts";
@@ -15,14 +15,19 @@ import {
   loft,
   newSheet,
   prism,
-  prismData,
   type Ring,
   type Sheet,
   sheetData,
   type V3,
+  leafLens,
+  loftData,
+  v3add,
+  v3dist,
+  v3lerp,
 } from "./geometry";
+import { rigVerts } from "./crown";
 import { layFrond } from "./frond";
-import { JUNGLE_BARK, LEAF, VINE } from "./palette";
+import { JUNGLE_BARK, VINE } from "./palette";
 
 // The jungle palm's crown, and the veil hung from it: the same two values as
 // the broadleaf's, pulled most of the way to OLIVE. A feather frond is read as
@@ -559,51 +564,44 @@ export function buildJungleTree(
       const r = b.r * 1.05 + off;
       return { x: b.x + Math.sin(th) * r, y: b.y, z: b.z + Math.cos(th) * r, r: 0, th };
     };
-    const steps = 10;
+    const steps = 22;
     const stem = loft(
       "jungle-climber",
       Array.from({ length: steps }, (_, i) => ({
-        ...wind(i / (steps - 1), 0.04),
-        r: 0.045 - (0.02 * i) / (steps - 1),
+        ...wind(i / (steps - 1), 0.025),
+        r: 0.026 - (0.012 * i) / (steps - 1),
       })),
       4,
     );
     stem.parent = trunk;
     stem.material = vine;
-    // The leaves are the canopy's green but NOT its material, and the
-    // difference is a draw call a block. The crown's leaf is translucent and
-    // marked to sway; this is neither — a leaf flat on bark has no sky behind
-    // it to glow against, and it may not drift off the trunk it grips — and a
-    // translucent mesh that disagrees with its fellows about the sway mark is
-    // a merge group of its own in every block with a climber in it. Plain
-    // matte, it goes into the block's palette with the bark (see
-    // `mergeByMaterial`) and costs nothing but its vertices.
-    const blade0 = mats.get(LEAF);
-    const count = 5 + Math.floor(own() * 4);
+    // Its leaves, in two greens: `leafLens`, hanging face out off the stem and
+    // crowded along it, the aroid's broad blade. The canopy's greens but NOT its
+    // material: a leaf flat on bark has no sky behind it to glow against, and it
+    // may not drift off the trunk it grips, and a translucent part that
+    // disagrees with its fellows about the sway mark is a merge group of its
+    // own. Plain matte, it goes into the palette with the bark.
+    const dark = newSheet();
+    const fresh = newSheet();
+    const count = 30 + Math.floor(own() * 12);
     for (let k = 0; k < count; k++) {
-      const at = wind((k + 0.5 + (own() - 0.5) * 0.6) / count, 0.035);
-      // A broad blade hanging from its stalk, a hand's length and pointed —
-      // the aroid's, not the creeper's fingernail: this one is read at the
-      // ten metres a stand is crossed at, not at a wall's arm's length.
-      const s = 0.8 + own() * 0.4;
-      const blade = prism(
-        "jungle-climber-leaf",
-        [
-          [0, 0],
-          [0.11 * s, -0.09 * s],
-          [0, -0.34 * s],
-          [-0.11 * s, -0.09 * s],
-        ],
-        0.03,
-      );
-      blade.parent = trunk;
-      blade.position.set(at.x, at.y, at.z);
-      // Face out from the bole (the blade's own +Z), turned in the bark's
-      // plane, and its tip lifted off the bark a little.
-      blade.rotation.y = at.th;
-      blade.rotation.z = (own() - 0.5) * 1.2;
-      blade.rotation.x = -(0.2 + own() * 0.3);
-      blade.material = k % 3 === 0 ? vine : blade0;
+      const at = wind((k + 0.5 + (own() - 0.5) * 0.8) / count, 0.05);
+      const th = at.th + (own() - 0.5) * 0.5;
+      const out: V3 = [Math.sin(th), 0, Math.cos(th)];
+      // Off to either side of the stem in turn, and its tip a little off the bark.
+      const lean = (k % 2 ? 1 : -1) * (0.35 + own() * 0.7);
+      const d: V3 = [out[0] * 0.3 + out[2] * lean, -1, out[2] * 0.3 - out[0] * lean];
+      const L = 0.2 + own() * 0.13;
+      leafLens(own() < 0.3 ? fresh : dark, [at.x, at.y, at.z], d, out, L, L * 0.36);
+    }
+    for (const [name, sheet, hex] of [
+      ["jungle-climber-leaf", dark, PALM_LEAF],
+      ["jungle-climber-leaf-lit", fresh, PALM_LEAF_LIT],
+    ] as const) {
+      if (!sheet.indices.length) continue;
+      const leaves = new Part(name, sheetData(sheet));
+      leaves.parent = trunk;
+      leaves.material = mats.get(hex);
     }
   }
 
@@ -744,7 +742,7 @@ function buildLianaVeil(
   mats: CelMaterialFactory,
   rng: () => number,
   hangs: readonly LianaHang[],
-  /** Cut for further off: half the leaves, each larger and a plain lozenge. */
+  /** Cut for further off: half the leaves, each larger, and no second vine round a strand. */
   coarse = false,
 ): Part {
   const bark = mats.get(JUNGLE_BARK);
@@ -780,6 +778,16 @@ function buildLianaVeil(
   // own from `scatterRegion`, and the collar rides that.
   collar.material = bark;
 
+  const ropes: GeometryBuffer[] = [];
+  const lit = newSheet();
+  const shade = newSheet();
+  // A leaf off a vine at `p`, out on bearing `turn` and down by `fall` radians.
+  const hangLeaf = (p: V3, turn: number, fall: number, L: number, rig: readonly [number, number], fresh: boolean): void => {
+    const s = Math.sin(fall);
+    const k = Math.cos(fall);
+    leafLens(fresh ? lit : shade, p, [Math.cos(turn) * k, -s, Math.sin(turn) * k], [Math.cos(turn) * s, k, Math.sin(turn) * s], L, L * 0.34, rig);
+  };
+
   for (const hang of hangs) {
     // Where the strand takes hold: `a` around the trunk, `r0` out from it, and
     // `top` up or down from the collar — the underside of the blade the caller
@@ -806,108 +814,98 @@ function buildLianaVeil(
     const flare = 0.1 + rng() * 0.45;
     const sway = (rng() - 0.5) * 0.5;
 
-    // Two segments per strand, the lower one leaning harder — a rope hanging
-    // under its own weight is never straight, and the break is where a vine
-    // stops reading as a wire. Each is positioned and turned so the pair
-    // tracks the same outward line, which is what `radial` is for.
-    const radial = (t: number, out: number) => ({
-      x: Math.sin(a) * (r0 + flare * out) + Math.cos(a) * sway * t,
-      z: Math.cos(a) * (r0 + flare * out) - Math.sin(a) * sway * t,
-    });
-
-    const upperLen = drop * 0.55;
-    const upperAt = radial(0.28, 0.22);
-    const upper = new Part(
-      "liana-strand",
-      withRig(createBox({ width: 0.13, height: upperLen, depth: 0.13 }), rig),
-    );
-    upper.parent = collar;
-    upper.position.set(upperAt.x, top - upperLen / 2, upperAt.z);
-    upper.rotation.y = a;
-    upper.rotation.x = -flare * 0.22;
-    upper.material = vineMat;
-    // On the FROND layer, with the frond's own rig at the hang: the crown it
-    // hangs from is rigged, and a strand left on the canopy ramp would travel
-    // a third of a metre under a blade that moves a few centimetres there —
-    // hanging from nothing. The COLLAR is deliberately left out: it is a
-    // thickening on the bole, and the bole does not move.
-    marksSway(upper, "frond");
-
-    const lowerLen = drop * 0.45;
-    const lowerAt = radial(0.78, 0.78);
-    const lower = new Part(
-      "liana-strand-low",
-      withRig(createBox({ width: 0.11, height: lowerLen, depth: 0.11 }), rig),
-    );
-    lower.parent = collar;
-    lower.position.set(lowerAt.x, top - upperLen - lowerLen / 2, lowerAt.z);
-    lower.rotation.y = a;
-    lower.rotation.x = -flare * 0.1;
-    lower.material = vineMat;
-    marksSway(lower, "frond");
+    // The strand's line: outward by `flare` as it falls, and never straight,
+    // because a straight one reads as a pole hung in the tree.
+    const wave = rng() * Math.PI * 2;
+    const amp = 0.06 + rng() * 0.08;
+    const line = (t: number, turn = 0, off = 0): V3 => {
+      const w = Math.sin(wave + t * 5.5) * amp * Math.min(1, t * 4);
+      return [
+        Math.sin(a) * (r0 + flare * t) + Math.cos(a) * (sway * t + w) + Math.cos(turn) * off,
+        top - drop * t,
+        Math.cos(a) * (r0 + flare * t) - Math.sin(a) * (sway * t + w) + Math.sin(turn) * off,
+      ];
+    };
+    const rope = (steps: number, sides: number, r: number, to: number, turns: number, off: number): void => {
+      const rings = Array.from({ length: steps + 1 }, (_, i): Ring => {
+        const t = (i / steps) * to;
+        const [x, y, z] = line(t, wave + t * turns, off);
+        return { x, y, z, r: r * (1 - 0.6 * (i / steps)) };
+      });
+      // On the FROND layer, with the frond's own rig at the hang: the crown it
+      // hangs from is rigged, and a strand on the canopy ramp would travel a
+      // third of a metre under a blade that moves a few centimetres there. The
+      // COLLAR is left out: it is a thickening on the bole, which does not move.
+      ropes.push(withRig(loftData(rings, sides), rig));
+    };
+    rope(coarse ? 4 : 8, coarse ? 3 : 4, 0.045, 1, 0, 0);
+    // A thinner one climbing round it, which stops short of its end.
+    const wound = 0.5 + rng() * 0.4;
+    if (!coarse) rope(13, 3, 0.022, wound, 17, 0.06);
 
     // Leaves down the strand, and they are what the layer is actually SEEN by:
-    // a 13 cm vine is under a pixel at the range a belt is read across, so the
-    // foliage on it is the mid-story as far as the eye is concerned. Each is a
-    // pointed blade HANGING from its stalk, cut to a leaf's outline: they were
-    // boxes, and next to the crown's pinnae a box on a vine read as a block
-    // threaded on a string rather than as leaf.
-    //
-    // The lowest sits a clear margin above the hem so the bottom of the veil is
-    // vine rather than foliage: a leaf is the widest thing here and the hem is
-    // the one edge that must not creep downward.
-    const leaves = 4;
+    // the vine itself is under a pixel at the range a belt is read across. Many
+    // and small, every way round it, thickest in its upper half. None passes
+    // the hem, which is the one edge that must not creep downward.
+    const leaves = 22;
     for (let j = 0; j < leaves; j++) {
-      const t = 0.22 + (j / leaves) * 0.62;
-      const at = radial(t, t);
-      const s = (0.85 + rng() * 0.5) * (coarse ? 1.35 : 1);
-      const turn = rng() * Math.PI;
-      const hangsAt = -(0.25 + rng() * 0.5);
+      const t = 0.03 + 0.93 * Math.pow((j + rng()) / leaves, 1.25);
+      const L = (0.24 + rng() * 0.16) * (1 - 0.3 * t) * (coarse ? 1.5 : 1);
+      const turn = j * 2.39996 + wave + (rng() - 0.5) * 0.8;
+      const fall = 0.55 + rng() * 0.6;
+      const fresh = rng() < 0.45 - t * 0.35;
       if (coarse && j % 2 === 1) continue;
-      const blade = new Part(
-        "liana-leaf",
-        withRig(
-          prismData(
-            [
-              [0, 0],
-              [0.13 * s, -0.16 * s],
-              ...(coarse ? [] : [[0.04 * s, -0.42 * s] as Flat]),
-              [0, -0.56 * s],
-              ...(coarse ? [] : [[-0.04 * s, -0.42 * s] as Flat]),
-              [-0.13 * s, -0.16 * s],
-            ],
-            0.03,
-          ),
-          rig,
-        ),
-      );
-      blade.parent = collar;
-      blade.position.set(at.x, top - drop * t, at.z);
-      blade.rotation.y = turn;
-      // Hanging off the vine, never plumb: a leaf straight down the strand is
-      // lost in it, and one held level reads as a shelf.
-      blade.rotation.x = hangsAt;
-      blade.material = j === 0 ? leafLitMat : leafMat;
-      marksSway(blade, "frond");
-    }
-
-    // A tangle at the hem on some strands — the knot of old growth a liana
-    // gathers where it has been hanging longest.
-    if (rng() < 0.55) {
-      const at = radial(1, 1);
-      const knot = new Part(
-        "liana-knot",
-        withRig(
-          createCylinder({ height: 0.4, diameterTop: 0.3, diameterBottom: 0.22, tessellation: 5 }),
-          rig,
-        ),
-      );
-      knot.parent = collar;
-      knot.position.set(at.x, hem + 0.2, at.z);
-      knot.rotation.y = rng() * Math.PI;
-      knot.material = vineMat;
-      marksSway(knot, "frond");
+      const p = line(t);
+      hangLeaf([p[0], Math.max(p[1], hem + L), p[2]], turn, fall, L, rig, fresh);
     }
   }
+
+  // SWAGS: a vine slung from the bole to where a strand takes hold, hanging in a
+  // curve between them. Its bend runs from nothing at the bole to the frond's at
+  // the far end, on the one phase, so neither end parts from what holds it.
+  const from = hangs[0];
+  for (const to of hangs.slice(1, 3)) {
+    const sag = 1.1 + rng() * 1.1;
+    const p0: V3 = [Math.sin(from.a) * 0.25, from.y, Math.cos(from.a) * 0.25];
+    const p1: V3 = [Math.sin(to.a) * to.r, to.y, Math.cos(to.a) * to.r];
+    const slung = (u: number): V3 => v3add(v3lerp(p0, p1, u), [0, -4 * sag * u * (1 - u), 0]);
+    const ride = (u: number): [number, number] => swayRig(to.bend * u, to.phase, 0);
+    const steps = coarse ? 5 : 9;
+    const sides = coarse ? 3 : 4;
+    const swag = loftData(
+      Array.from({ length: steps + 1 }, (_, i): Ring => {
+        const [x, y, z] = slung(i / steps);
+        return { x, y, z, r: 0.032 };
+      }),
+      sides,
+    );
+    // Each vertex rides at the station it is nearest.
+    ropes.push(
+      rigVerts(swag, (q) => {
+        let best = 0;
+        for (let i = 1; i <= steps; i++) if (v3dist(slung(i / steps), q) < v3dist(slung(best / steps), q)) best = i;
+        return ride(best / steps);
+      }),
+    );
+    for (let j = 0; j < 12; j++) {
+      const u = (j + 0.5 + (rng() - 0.5) * 0.8) / 12;
+      const L = (0.2 + rng() * 0.14) * (coarse ? 1.5 : 1);
+      const turn = rng() * Math.PI * 2;
+      const fall = 0.8 + rng() * 0.5;
+      const fresh = rng() < 0.3;
+      if (coarse && j % 2 === 1) continue;
+      hangLeaf(slung(u), turn, fall, L, ride(u), fresh);
+    }
+  }
+
+  const put = (name: string, data: GeometryBuffer, material: typeof vineMat): void => {
+    const part = new Part(name, data);
+    part.parent = collar;
+    part.material = material;
+    marksSway(part, "frond");
+  };
+  put("liana-leaf-lit", sheetData(lit), leafLitMat);
+  put("liana-leaf", sheetData(shade), leafMat);
+  put("liana-vine", ropes[0].merge(ropes.slice(1)), vineMat);
   return collar;
 }

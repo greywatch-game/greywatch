@@ -139,6 +139,68 @@ function pinnateBlade(
 }
 
 /**
+ * Lays a fern's crown of `fronds` into `lit` and `shade`, a metre to a frond and
+ * its foot at the origin — the clump's, and a building's (`kit/core.ts`'s
+ * `fern`). `S` is how many pinnae a side, and no frond falls under `floor`.
+ */
+export function layFern(own: () => number, turn: number, fronds: number, S: number, floor: number, lit: Sheet, shade: Sheet): void {
+  // Where the stipe ends and the blade begins, as a fraction of the frond.
+  const STIPE = 0.14;
+  // How far each half falls from the rib, per metre of its own width: the
+  // fold that puts a lit half and a shade half on every frond.
+  const FOLD = 0.36;
+  // How much further a pinna's point droops below the fold.
+  const DROOP = 0.24;
+  // How far in toward the rib the cut between two pinnae runs, as a share of
+  // the blade's half-width, and how far forward a pinna's point is swept, as a
+  // share of one interval. Deep and nearly square to the rib is a LEAFLET; a
+  // shallow cut swept well forward read as the teeth of a saw.
+  const NOTCH = 0.26;
+  const SWEEP = 0.22;
+
+  for (let k = 0; k < fronds; k++) {
+    // 0 is the youngest, in the middle and upright; 1 the oldest, outermost
+    // and lying on the ground.
+    const age = k / (fronds - 1);
+    const a = turn + k * 2.39996 + (own() - 0.5) * 0.3;
+    const len = 0.78 + age * 0.22 + own() * 0.14;
+    const e0 = 1.45 - age * 0.62 + (own() - 0.5) * 0.14;
+    const e1 = e0 - 0.85 - age * 0.65 - own() * 0.18;
+    const W = len * (0.17 + own() * 0.04);
+    const roll = (own() - 0.5) * 0.5;
+    const width = (t: number): number => {
+      if (t <= STIPE) return 0.012;
+      const u = (t - STIPE) / (1 - STIPE);
+      return Math.max(0.012 * (1 - u), W * Math.sin(Math.PI * Math.pow(u, 0.75)));
+    };
+
+    // The rachis: out of the rootstock and arching over, its elevation
+    // falling steadily along it, and held off the ground where an old frond
+    // runs out onto it.
+    const pts: V3[] = [[Math.sin(a) * 0.05, 0.1, Math.cos(a) * 0.05]];
+    for (let i = 1; i <= S; i++) {
+      const e = e0 + ((e1 - e0) * (i - 0.5)) / S;
+      const d = len / S;
+      const p = pts[i - 1];
+      pts.push([
+        p[0] + Math.sin(a) * Math.cos(e) * d,
+        Math.max(floor, p[1] + Math.sin(e) * d),
+        p[2] + Math.cos(a) * Math.cos(e) * d,
+      ]);
+    }
+    // Young fronds are the fresh green, old ones the dark.
+    const top = own() < 0.9 - age * 0.6 ? lit : shade;
+    pinnateBlade(
+      pts,
+      rachisFrames(pts, a, roll),
+      { width, fold: FOLD, droop: DROOP, notch: NOTCH, sweep: (len / S) * SWEEP, thick: 0.02, stagger: 0.14 },
+      top,
+      shade,
+    );
+  }
+}
+
+/**
  * Fern clump: a SHUTTLECOCK fern — a crown of arching fronds out of one
  * rootstock, the youngest standing up in the middle and the oldest spread
  * round them to the ground, each frond a folded blade whose edge is cut into
@@ -221,66 +283,11 @@ export function buildFernClump(
   const lit = newSheet();
   const shade = newSheet();
 
-  // Stations along a frond. Nine intervals is nine pinna pairs a side: a
-  // real frond has twenty, and at the range a clump is read from nine
-  // leaflets a side is already a frond where one was a plank.
-  const S = 9;
-  // Where the stipe ends and the blade begins, as a fraction of the frond.
-  const STIPE = 0.14;
-  // How far each half falls from the rib, per metre of its own width: the
-  // fold that puts a lit half and a shade half on every frond.
-  const FOLD = 0.36;
-  // How much further a pinna's point droops below the fold.
-  const DROOP = 0.24;
-  // How far in toward the rib the cut between two pinnae runs, as a share of
-  // the blade's half-width, and how far forward a pinna's point is swept, as a
-  // share of one interval. Deep and nearly square to the rib is a LEAFLET; a
-  // shallow cut swept well forward read as the teeth of a saw.
-  const NOTCH = 0.26;
-  const SWEEP = 0.22;
-
   const fronds = 7 + Math.floor(own() * 4);
   const turn = own() * Math.PI * 2;
-  for (let k = 0; k < fronds; k++) {
-    // 0 is the youngest, in the middle and upright; 1 the oldest, outermost
-    // and lying on the ground.
-    const age = k / (fronds - 1);
-    const a = turn + k * 2.39996 + (own() - 0.5) * 0.3;
-    const len = 0.78 + age * 0.22 + own() * 0.14;
-    const e0 = 1.45 - age * 0.62 + (own() - 0.5) * 0.14;
-    const e1 = e0 - 0.85 - age * 0.65 - own() * 0.18;
-    const W = len * (0.17 + own() * 0.04);
-    const roll = (own() - 0.5) * 0.5;
-    const width = (t: number): number => {
-      if (t <= STIPE) return 0.012;
-      const u = (t - STIPE) / (1 - STIPE);
-      return Math.max(0.012 * (1 - u), W * Math.sin(Math.PI * Math.pow(u, 0.75)));
-    };
-
-    // The rachis: out of the rootstock and arching over, its elevation
-    // falling steadily along it, and held off the ground where an old frond
-    // runs out onto it.
-    const pts: V3[] = [[Math.sin(a) * 0.05, 0.1, Math.cos(a) * 0.05]];
-    for (let i = 1; i <= S; i++) {
-      const e = e0 + ((e1 - e0) * (i - 0.5)) / S;
-      const d = len / S;
-      const p = pts[i - 1];
-      pts.push([
-        p[0] + Math.sin(a) * Math.cos(e) * d,
-        Math.max(0.03, p[1] + Math.sin(e) * d),
-        p[2] + Math.cos(a) * Math.cos(e) * d,
-      ]);
-    }
-    // Young fronds are the fresh green, old ones the dark.
-    const top = own() < 0.9 - age * 0.6 ? lit : shade;
-    pinnateBlade(
-      pts,
-      rachisFrames(pts, a, roll),
-      { width, fold: FOLD, droop: DROOP, notch: NOTCH, sweep: (len / S) * SWEEP, thick: 0.02, stagger: 0.14 },
-      top,
-      shade,
-    );
-  }
+  // Nine pinna pairs a side: a real frond has twenty, and at the range a clump
+  // is read from nine is already a frond where one was a plank.
+  layFern(own, turn, fronds, 9, 0.03, lit, shade);
 
   const surface = (name: string, s: Sheet, material: typeof frondLit): void => {
     if (!s.indices.length) return;

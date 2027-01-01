@@ -64,6 +64,9 @@ import { createBox, createCylinder } from "../../geometry/primitives";
 import { Matrix, Quaternion, Vector3 } from "../../math";
 import { flamePart } from "../flame";
 import { Part } from "../parts";
+import { layFern } from "../props/fern";
+import { newSheet, sheetData } from "../props/geometry";
+import { mulberry32 } from "../rng";
 import { ROAD_RIM, type TerrainField } from "../TerrainField";
 import type { RoadFootprint, RoadSurface } from "../roads";
 import type { RoadJoin, RoadStrip } from "../roadPaths";
@@ -2154,25 +2157,37 @@ export function rope(b: Build, pts: readonly Point3[], d0: number, d1: number, c
 export const heading = (a: number, e: number): Point3 => [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
 export const stepAlong = (p: Point3, v: Point3, s: number): Point3 => [p[0] + v[0] * s, p[1] + v[1] * s, p[2] + v[2] * s];
 
+/** The fresh fronds of a fern on a building: the palms' olive, a shade down. */
+const FERN_LIT = "#55703d";
+
 /**
- * A fern: blades rising out of a crack and arching over, each in two lengths
- * so it breaks at the arch — a single straight blade is a spike. Low by
- * construction (`size` 0.8 stands under half a metre), because a fern is
- * something you walk through and anything soft at chest height has to be
- * solid or absent (`buildFernClump`).
+ * A fern rooted in a crack: the forest floor's own (`layFern`), fewer fronds of
+ * it and plainer, `size` metres to a frond. Low by construction (`size` 0.8
+ * stands under half a metre), because a fern is something you walk through and
+ * anything soft at chest height has to be solid or absent (`buildFernClump`).
+ * `perched` lets its old fronds hang past the ledge it grows on; otherwise they
+ * lie on the floor. Matte and still, so it goes into the block's palette.
+ *
+ * It takes from `rnd` one number for its count, one for its turn and five a
+ * frond, whatever it spends, so the rest of a building stays where it was.
  */
-export function fern(b: Build, x: number, y: number, z: number, size: number, rnd: () => number): void {
+export function fern(b: Build, x: number, y: number, z: number, size: number, rnd: () => number, perched = false): void {
   const n = 5 + Math.floor(rnd() * 3);
-  const turn = rnd() * Math.PI * 2;
-  for (let i = 0; i < n; i++) {
-    const a = turn + (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.5;
-    const l1 = size * (0.4 + rnd() * 0.2);
-    const l2 = size * (0.38 + rnd() * 0.2);
-    const color = i % 3 === 0 ? FIG_LEAF_LIT : CREEPER;
-    const root: Point3 = [x, y, z];
-    const knee = stepAlong(root, heading(a, 0.6 + rnd() * 0.4), l1);
-    slab(b, root, knee, 0.05 + size * 0.14, 0.02, color);
-    slab(b, knee, stepAlong(knee, heading(a, -0.3 - rnd() * 0.45), l2), 0.04 + size * 0.1, 0.02, color);
+  const first = rnd();
+  for (let i = 0; i < n * 5; i++) rnd();
+  const lit = newSheet();
+  const shade = newSheet();
+  // Its fronds leave 0.1 over the origin, so it is sunk by most of that.
+  const SINK = 0.07;
+  layFern(mulberry32(Math.floor(first * 4294967296)), first * Math.PI * 2, n, 8, perched ? -1 : SINK + 0.03, lit, shade);
+  for (const [sheet, color] of [
+    [lit, FERN_LIT],
+    [shade, CREEPER],
+  ] as const) {
+    if (!sheet.indices.length) continue;
+    const part = b.surface(sheetData(sheet), color);
+    part.position.set(x, y - SINK * size, z);
+    part.scaling.set(size, size, size);
   }
 }
 

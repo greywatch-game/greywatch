@@ -801,7 +801,7 @@ export function buildTempleRuin(
         const eu = (alongX ? x : z) + dir * (reach + 0.28 + 0.1);
         if (alongX) b.box(0.2, 0.26, 0.5, eu, cap + 0.13, z, DARK_STONE);
         else b.box(0.5, 0.26, 0.2, x, cap + 0.13, eu, DARK_STONE);
-        fern(b, x, cap + 0.44, z, 0.5 + rnd() * 0.3, rnd);
+        fern(b, x, cap + 0.44, z, 0.5 + rnd() * 0.3, rnd, true);
       } else {
         b.box(0.8, 0.34, 0.6, x + (rnd() - 0.5) * 0.2, cap + 0.17, z + (rnd() - 0.5) * 0.2, templeTone(rnd, 0.4), { y: 0.3 + rnd() * 0.6, z: 0.05 });
         moss(b, x, cap, z, 0.3, rnd);
@@ -978,7 +978,7 @@ export function buildTempleRuin(
           yy += 0.34;
         }
         moss(b, u + len * 0.3, hy + 0.01, wallZ, 0.18, rnd);
-        fern(b, u + len * 0.7, hy, wallZ, 0.5 + rnd() * 0.3, rnd);
+        fern(b, u + len * 0.7, hy, wallZ, 0.5 + rnd() * 0.3, rnd, true);
       }
     }
 

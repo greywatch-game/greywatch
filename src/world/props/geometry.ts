@@ -100,6 +100,29 @@ export function sheetData(s: Sheet): GeometryBuffer {
   return new GeometryBuffer({ positions: s.positions, normals: s.normals, uvs: s.uvs, indices: s.indices });
 }
 
+/**
+ * One LEAF off a vine, from its stalk at `p` out along `d`, `L` long and `W` to
+ * a side, its face toward `up` (made square to `d` here): broad over its first
+ * third, drawn to a point and creased down its rib. A closed lens of eight
+ * vertices whose two sides share their edge, the edge's normals lying along the
+ * leaf so that the rib's decide which way each side faces (`featherBlade`'s
+ * trick). `uv` is one sway rig for the whole of it.
+ */
+export function leafLens(into: Sheet, p: V3, d: V3, up: V3, L: number, W: number, uv?: readonly [number, number]): void {
+  const along = v3unit(d);
+  const n = v3unit(v3add(up, along, -(up[0] * along[0] + up[1] * along[1] + up[2] * along[2])));
+  const side = v3cross(n, along);
+  const at = (x: number, y: number, h: number): V3 => v3add(v3add(v3add(p, side, x * W), along, y * L), n, h * W);
+  const rim = [at(0, 0, 0), at(0.85, 0.16, -0.3), at(0.9, 0.44, -0.36), at(0, 1, -0.3), at(-0.9, 0.44, -0.36), at(-0.85, 0.16, -0.3)].map(
+    (q) => sheetVert(into, q, along, uv),
+  );
+  const top = sheetVert(into, at(0, 0.36, 0.05), n, uv);
+  const under = sheetVert(into, at(0, 0.36, -0.1), v3add([0, 0, 0], n, -1), uv);
+  for (let i = 0; i < rim.length; i++) {
+    for (const rib of [top, under]) sheetFace(into, rib, rim[i], rim[(i + 1) % rim.length]);
+  }
+}
+
 /** One station of a rachis: along it, across the blade, and out of its face. */
 export interface RachisFrame {
   t: V3;

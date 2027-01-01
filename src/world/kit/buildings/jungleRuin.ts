@@ -1070,7 +1070,7 @@ export function buildJungleRuin(
       // Heads 0, 1 and 4 run along X; 2 and 3 along Z.
       const alongX = hi === 0 || hi === 1 || hi === 4;
       const c = [d / 2, d / 2, w / 2, -w / 2, -d / 2][hi];
-      fern(b, alongX ? u : c, sg.top, alongX ? c : u, 0.45 + rnd() * 0.25, rnd);
+      fern(b, alongX ? u : c, sg.top, alongX ? c : u, 0.45 + rnd() * 0.25, rnd, true);
     }
     for (const [x, z] of [
       [PX + 0.15, -PZ + 0.6],
