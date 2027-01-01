@@ -61,9 +61,9 @@ export interface DepthGroup {
   readonly label: string;
   /** Its positions, three floats a vertex: the array its main-pass draws read. */
   readonly positions: GPUBuffer;
-  /** Its range of the cull's indices. */
+  /** Its range of the cluster cull, and where that range's indices start. */
+  readonly range: number;
   readonly indexBase: number;
-  readonly indexCount: number;
   /** The passes its surfaces' clusters are drawn in, together (`PASS_CASTS`, `PASS_SOLID`, `PASS_LAMPS`). */
   readonly surfacePasses: number;
   /** Its range of the instance cull, or -1 for a group that draws no scatter. */
@@ -208,11 +208,12 @@ export class WorldDepth {
     pass.setIndexBuffer(this.clusters.indices, "uint32");
     for (let i = 0; i < all.length; i++) {
       const group = all[i].group;
-      if (group.indexCount === 0 || (group.surfacePasses & mask) === 0) continue;
+      const corners = this.clusters.corners(group.range);
+      if (corners === 0 || (group.surfacePasses & mask) === 0) continue;
       const bound = all[i].plain.get(plain.groups[1]);
       if (!bound) continue;
       pass.setBindGroup(1, bound);
-      pass.drawIndexed(group.indexCount, 1, group.indexBase, 0, 0);
+      pass.drawIndexed(corners, 1, group.indexBase, 0, 0);
     }
     const scatter = pipes.scatter;
     const instances = this.instances;

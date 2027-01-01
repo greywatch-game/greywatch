@@ -3484,22 +3484,25 @@ Which boulders do it is not known. The honest fix is dressing that does not deci
 round: the blocking fields on the routes between flags placed by hand, or a stream of its
 own for each region, so one count moves one field.
 
-## 85. Every index of a map's blocks is read every frame, in view or not, and a small GPU may be paying for it
+## 85. A Googlebook holds Sarab at 30 fps because its GPU frame just misses 16.7 ms
 
-**Status:** open. Found while a building's small parts were made to leave the picture far off.
+**Status:** open. The draws are bounded now (`docs/rendering.md`, `ClusterCull.corners`);
+what that buys on that machine is not read.
 
 ### What is measured
 
-A Googlebook on Sarab read about 30 fps, and about 50 with the 490 adobe houses drawn as bare
-walls (the user, 2026-12-31, off the screen, no capture): 22% of the map's vertices. The
-parts are dropped by size now (`docs/rendering.md`, "The small parts of a building"), which
-takes 15-18% of the blocks' triangles in view, but the bare houses were also never in the
-index list, and a dropped part still is: each group is one plain draw over its whole range,
-the survivors first and corners of no area after. At the three views measured the GPU kept
-0.8-1.8 M triangles of the blocks, and read every one the cut holds.
+- **With the 490 adobe houses drawn as bare walls**, 22% of the map's vertices gone: about 30
+  fps to about 50 (the user, 2026-12-31, off the screen, no capture).
+- **With their small parts dropped by size** (`culling.parts`), `?bench=sarab&gpu` at a09a11c5
+  against `&allparts`, render scale 0.5, one fight hash: vantages 32.5 fps against 32.7, path
+  26.5 and 26.5, fight 29.7 against 30.5, `gpu.frame` 20.5 ms against 19.0 on a GPU that slowed
+  through both runs. Nothing gained.
+- The CPU's frame is 1-3 ms. Most frames take two refreshes, so a few milliseconds of GPU time
+  are the whole of 30 against 60: read `gpu.frame`, never the fps, for the size of a saving.
+- At that build every draw of the blocks read all 3.0 M triangles of the map, dropped or out of
+  view alike, which the bare walls had shortened and the small parts had not.
 
 ### How to settle it
 
-`?bench=sarab&gpu` against `&allparts` on that machine. If most of the 30-to-50 is missing, the
-tail is the next thing: a BOUND on each group's draw the CPU computes, as the scatter's has
-(`InstanceCull.bound`), off each surface's sphere, the planes and the reach.
+`?bench=sarab&gpu` against `&wholelist` on that machine. If the bound pays, price `&allparts`
+again under it, and drop the small parts' gate if it still buys nothing.

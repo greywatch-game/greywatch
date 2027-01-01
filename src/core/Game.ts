@@ -2426,6 +2426,7 @@ export class Game {
         // After the HUD, which built `#hud`.
         report: this.overrides.cullCheck ? new CullCheckPanel().show : null,
         allParts: this.overrides.allParts,
+        wholeList: this.overrides.wholeList,
       },
     );
     // A capture says what our renderer took and drew, which no other counter

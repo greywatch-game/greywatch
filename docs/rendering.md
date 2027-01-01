@@ -4603,8 +4603,7 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   - **It is the MAIN pass's alone**, the glow's view with it: a shadow, a lamp and a
     probe keep every part. Walls, roofs, windows and doors are over `keep`, so no
     cover changes. There is no fade: a house's parts go a cluster at a time.
-  - **The draw still runs over every index of the cut** (below), so what is dropped
-    costs a corner of no area and not nothing.
+  - **On a Googlebook it bought nothing by itself** (`FINDINGS.md` 85).
 
   Sarab's 490 adobe houses, three views: 15-18% of the blocks' triangles in view
   gone, which is about 90% of what every small part would be; clusters 25.4 k.
@@ -4666,13 +4665,23 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   survivors near-first at the front of its range, as ever, into a buffer
   CLEARED ahead of the scatter every frame (`encoder.clearBuffer`), so the
   rest of the range is index 0 three times over — a triangle of no area —
-  and each group is ONE `drawIndexed` over its whole range, at a count the
-  CPU knows. A group whose cut kept no index (all of its surfaces were
-  scatter, cut out and drawn as instances) issues no draw. The price is
-  bandwidth: the clear writes, and the input assembler reads, every index of
-  the cut every frame, survivors or not — 11 MB each way on Kurenai, which
-  the phone did not show (2026-10-18). The indirect arguments, and the
-  prefix's writing of them, are gone.
+  and each group is ONE `drawIndexed` over its range, to a BOUND the CPU
+  computes with the dispatch (`ClusterCull.corners`, below). A group whose cut kept no index (all of its surfaces were
+  scatter, cut out and drawn as instances) issues no draw. The price was
+  bandwidth — every index of the cut cleared and read every frame, survivors or
+  not — until the draw was bounded; the clear stops at the bound too. The
+  indirect arguments, and the prefix's writing of them, are gone.
+  - **The bound replays `visible` over RUNS**, up to 16 consecutive clusters of one
+    surface (a house or two; 2,836 on Sarab, 46 us a dispatch on a desktop), each
+    test widened past float error, so it is never short of a survivor: **a test in
+    `visible` that KEEPS more owes `ClusterCull.bound` the same**, or walls vanish
+    without a word. It serves every view: the main pass, the glow, the shadow
+    maps, the lamps and the probes.
+  - Checked by reading each dispatch's verdicts back off the GPU: 270 random eyes
+    on three maps and every shadow and lamp dispatch of ten views, none short, and
+    ten frozen frames byte-identical under it and without. Mean corners read, in
+    triangles: Sarab 3.0 M to 0.51, Coldharbour 1.70 to 0.41, Kurenai 1.46 to 0.35.
+    `?wholelist` draws the whole range, for an A/B.
 - **Why: an Intel Xe-LPG (a laptop's Chrome, 2026-10-17/18) dropped single
   indirect draws at random.** Kurenai's structures flickered out standing
   still, in bursts, on two or three loads of four, showing what was behind
