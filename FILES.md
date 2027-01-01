@@ -1320,7 +1320,10 @@ src/
                         #   A TURRET and not a door gun: nothing may promise a
                         #   body standing at it
     callsigns.ts        # What to call an AI on the scoreboard: roster index ->
-                        #   phonetic name, derived on both sides, never sent
+                        #   phonetic name, derived on both sides, never sent;
+                        #   `bodyName`, which every screen names a body through
+    squads.ts           # Who is in a squad with whom: a run of four slots in a
+                        #   team's block, one rule for the core and the page
     Bot.ts              # Bot FSM (advance/hunt/engage/takeCover/suppressed/
                         #   retreat/capture) + movement, aim, magazine, peek.
                         #   Simulation only: src/math, no rig, no Babylon;

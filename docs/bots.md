@@ -566,6 +566,11 @@ infantry only, and why the player can always turn a bot out of a seat.
 
 ## Squads and objectives
 
+**A squad is a run of `squadSize` slots in one side's block, whoever sits in
+them** (`entities/squads.ts`, the one copy of the rule). A person benches the bot
+in their slot and takes its place in its squad, so the other three slots are
+their squadmates, on both sides of the wire.
+
 **Squad orders are planned as a group** (`ConquestSystem.planSquads`), on their own
 2 Hz timer rather than per bot per think. What it replaced was `ranked[squad %
 ranked.length]`: squad N took the Nth-best flag, so a team with two squads only ever

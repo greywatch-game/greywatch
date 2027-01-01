@@ -149,7 +149,7 @@ import { GlowPass, glowKernels } from "../shaders/GlowPass";
 import { MotionBlur } from "../shaders/MotionBlur";
 import { Volumetrics, volumetricStages, type VolumetricRung } from "../shaders/Volumetrics";
 import { difficultyNames, profileFor } from "../entities/BotSkill";
-import { callsign } from "../entities/callsigns";
+import { bodyName } from "../entities/callsigns";
 import { OTHER_TEAM, type Combatant, type Team } from "../entities/Combatant";
 import type { CanvasSurface } from "./CanvasSurface";
 import { FrameCap } from "./FrameCap";
@@ -12731,7 +12731,7 @@ export class Game {
    * `scores` message indexed by slot, and the row order straight from the
    * roster.
    *
-   * A bot's name is DERIVED rather than sent (`callsign`), which is what keeps
+   * A bot's name is DERIVED rather than sent (`bodyName`), which is what keeps
    * "a bot and a person are the same body on screen" true while still letting
    * this one screen tell them apart: nothing about the row changes how anything
    * is drawn, and the server spends no bandwidth naming bodies that already
@@ -12755,14 +12755,9 @@ export class Game {
     const net = this.net;
     if (!net) return rows;
     for (const slot of net.slots) {
-      const occupant = slot.occupant;
       const you = slot.index === net.slot;
       rows.push({
-        name: you
-          ? "YOU"
-          : occupant.kind === "human"
-            ? occupant.name
-            : callsign(rows.length),
+        name: you ? "YOU" : bodyName(slot, rows.length),
         team: slot.team,
         kills: net.slotKills[slot.index] ?? 0,
         deaths: net.slotDeaths[slot.index] ?? 0,

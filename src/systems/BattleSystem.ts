@@ -76,6 +76,7 @@ import type { TerrainField } from "../world/TerrainField";
 import type { RayHull, RayWorld } from "../world/RayWorld";
 import type { CombatSystem, Hittable, ShotOptions } from "./CombatSystem";
 import { STREAM, type RoundRandom } from "./RoundRandom";
+import { squadOf } from "../entities/squads";
 import { SquadRadio } from "../entities/SquadRadio";
 import type { SquadOrder } from "./ConquestSystem";
 
@@ -477,7 +478,7 @@ export class BattleSystem {
     for (let team = 0; team < 2; team++) {
       for (let i = 0; i < perTeam; i++) {
         const bot = new Bot(team as Team);
-        bot.squad = Math.floor(i / CONFIG.bots.squadSize);
+        bot.squad = squadOf(i, perTeam);
         // One launcher per squad, and it is the squad's FIRST body — a fixed
         // slot rather than a roll, so a team fields exactly
         // `antiTankBots.perSquad` of them however the pool is seeded and

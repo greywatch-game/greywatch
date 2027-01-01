@@ -1,7 +1,8 @@
 /**
  * callsigns.ts — What to call a body that nobody named.
  * Owns: the one mapping from a roster index to a display name for an AI
- * combatant. Pure data and one function; no Babylon, no CONFIG, no state.
+ * combatant, and the one door that picks it or a person's own name
+ * (`bodyName`). Pure data and functions; no CONFIG, no state.
  * Invariants: the name is derived from the INDEX alone, so the same body reads
  * the same on every screen and in every round without anything being sent for
  * it. It must never be renumbered by who is in the match — a human joining
@@ -23,6 +24,7 @@
  * index is dense, team-blocked and identical to the offline one. See
  * `Game.scoreRows` and `server/Roster.ts`.
  */
+import type { SlotState } from "../net/protocol";
 
 /**
  * Sixteen names for sixteen slots, which is the whole roster at
@@ -75,4 +77,15 @@ export function callsign(index: number): string {
   const name = PHONETIC[index % PHONETIC.length];
   const lap = Math.floor(index / PHONETIC.length);
   return lap === 0 ? name : `${name}-${lap + 1}`;
+}
+
+/**
+ * What to call the body in `slot`, which is row `row` of the board: a person's
+ * own name, or the callsign for its place. The one door for every screen that
+ * names a body, so the board, a marker and the deploy screen cannot call one
+ * body three things. `row` is the slot's place in the roster the round fields
+ * (`NetSession.slots`) and never `slot.index` — see the header.
+ */
+export function bodyName(slot: SlotState, row: number): string {
+  return slot.occupant.kind === "human" ? slot.occupant.name : callsign(row);
 }
