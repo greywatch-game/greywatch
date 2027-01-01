@@ -307,7 +307,8 @@ export interface EntityState {
   crouch?: number;
   /**
    * Under fire: hit, or a round close by, in the last few seconds
-   * (`CONFIG.conquest.squadSpawn.underFire`). Present (true) only while it is.
+   * (`CONFIG.conquest.squadSpawn.underFire`). Present (true) only while it is,
+   * and only on a body of the RECEIVER's own side (`Match.sendSnapshot`).
    * It shows a squadmate in trouble while you are ALIVE (`SquadHud`); whether one
    * may be come back in on is `SquadMessage`'s, and nothing reads this for it.
    *

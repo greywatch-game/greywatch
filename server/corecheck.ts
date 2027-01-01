@@ -1322,10 +1322,15 @@ async function squadSpawn(world: World, c: Checks): Promise<void> {
       core.combat.onNearMiss(bots[1], new Vector3(far.x + 20, far.y + 1, far.z), far);
       await expect("a round close by is enough to refuse", "elsewhere", 1);
       if (h instanceof MatchHost) {
+        bots[width].underFireT = CONFIG.conquest.squadSpawn.underFire;
         for (let i = 0; i < TICK_HZ / SNAPSHOT_HZ; i++) h.step();
         const snap = h.transport.frames.filter((f) => f.t === "snap").at(-1);
         const pinned = (snap?.entities as Array<{ i: number; pinned?: boolean }>).filter((e) => e.pinned).map((e) => e.i);
         c.that(`${which}: and the snapshot says so, of that body alone`, isDeepStrictEqual(pinned, [1]), JSON.stringify(pinned));
+        c.that(
+          `${which}: and never of an enemy, who is under fire too`,
+          bots[width].alive && bots[width].underFireT > 0 && !pinned.includes(width),
+        );
       }
       const window = Math.ceil(CONFIG.conquest.squadSpawn.underFire * TICK_HZ);
       for (let i = 0; i < window + 1; i++) h.step();

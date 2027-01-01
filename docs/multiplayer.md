@@ -533,8 +533,9 @@ same whoever is looking at a deploy screen). It is addressed, and sent only to a
 person who is DEAD: `exposed` is a fact about where enemies are looking.
 `Match.squads` asks on the first snapshot of a death and five times a second after
 it, 0.2 to 0.3 ms a time and 1 ms at worst on the dev box, and sends what changed.
-`corecheck` holds it to the answer the ask then gets. `EntityState.pinned` says under fire alone, to
-everybody, as positions are.
+`corecheck` holds it to the answer the ask then gets. `EntityState.pinned` says under fire alone,
+to that body's own side (`Match.sendSnapshot`): whom the other side's rounds are
+finding is theirs to guess.
 
 ### The KIT rides the deploy, because it is chosen more than once
 

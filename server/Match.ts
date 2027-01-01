@@ -883,6 +883,8 @@ export class Match {
 
   /** Reused so a snapshot allocates nothing per tick beyond its own arrays. */
   private readonly entityScratch: EntityState[] = [];
+  /** Which of `entityScratch` are under fire — see `sendSnapshot`. */
+  private readonly pinnedScratch: EntityState[] = [];
 
   /**
    * The same, for whatever is in the air. Usually empty, and an empty one is
@@ -1955,6 +1957,7 @@ export class Match {
   private broadcastSnapshot(): void {
     const bots = this.game.battle.bots;
     this.entityScratch.length = 0;
+    this.pinnedScratch.length = 0;
     for (let i = 0; i < bots.length; i++) {
       // A slot this map does not field is not a body at all — see
       // `broadcastRoster`. It is left OUT rather than sent dead, which is the
@@ -1991,8 +1994,8 @@ export class Match {
           // The same tween a bot's body plays, off the same field — see
           // `SimPlayer.deathProgress` for why this is not a bare 1.
           dead: player.deathProgress,
-          ...(player.alive && player.underFireT > 0 ? { pinned: true } : null),
         });
+        if (player.alive && player.underFireT > 0) this.pinnedScratch.push(this.entityScratch.at(-1)!);
         continue;
       }
       const bot = bots[i];
@@ -2038,7 +2041,7 @@ export class Match {
       // Omitted while standing, which is most of the time and what the field's
       // absence has always meant.
       if (bot.stance > 0.001) state.crouch = bot.stance;
-      if (bot.alive && bot.underFireT > 0) state.pinned = true;
+      if (bot.alive && bot.underFireT > 0) this.pinnedScratch.push(state);
       this.entityScratch.push(state);
     }
 
@@ -2142,7 +2145,7 @@ export class Match {
     // …and the hulls, absent on the maps that state none, which is what a
     // round with no armour in it should look like from the far side.
     if (this.vehicleScratch.length > 0) snap.vehicles = this.vehicleScratch;
-    this.broadcast(snap);
+    this.sendSnapshot(snap);
 
     // The mines, on the ticks the SET has moved — a handful of times a round
     // against a snapshot every 50 ms, which is why they are a message of their
@@ -2205,6 +2208,31 @@ export class Match {
     this.firedMg.clear();
 
     this.flushEvents();
+  }
+
+  /**
+   * The snapshot to everybody, which bodies are UNDER FIRE told only to their
+   * own side: whom the other side's rounds are finding is that side's to guess.
+   * A watcher is on neither and is told of none. So it is encoded again for a
+   * side with somebody under fire and a person to tell, and once otherwise.
+   */
+  private sendSnapshot(snap: Snapshot): void {
+    const plain = encode(snap);
+    const own = ([0, 1] as const).map((team) => {
+      const pinned = this.pinnedScratch.filter((e) => this.roster.slots[e.i].team === team);
+      if (pinned.length === 0) return plain;
+      if (![...this.peers.values()].some((p) => this.roster.slots[p.slot].team === team)) return plain;
+      for (const e of pinned) e.pinned = true;
+      const payload = encode(snap);
+      for (const e of pinned) e.pinned = undefined;
+      return payload;
+    });
+    for (const peer of this.peers.values()) {
+      if (peer.transport.open) peer.transport.send(own[this.roster.slots[peer.slot].team]);
+    }
+    for (const watcher of this.watchers) {
+      if (watcher.open) watcher.send(plain);
+    }
   }
 
   /**
