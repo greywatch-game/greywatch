@@ -3483,3 +3483,23 @@ So a tilt read off one roll is not the design's until a second roll shows it too
 Which boulders do it is not known. The honest fix is dressing that does not decide a
 round: the blocking fields on the routes between flags placed by hand, or a stream of its
 own for each region, so one count moves one field.
+
+## 85. Every index of a map's blocks is read every frame, in view or not, and a small GPU may be paying for it
+
+**Status:** open. Found while a building's small parts were made to leave the picture far off.
+
+### What is measured
+
+A Googlebook on Sarab read about 30 fps, and about 50 with the 490 adobe houses drawn as bare
+walls (the user, 2026-12-31, off the screen, no capture): 22% of the map's vertices. The
+parts are dropped by size now (`docs/rendering.md`, "The small parts of a building"), which
+takes 15-18% of the blocks' triangles in view, but the bare houses were also never in the
+index list, and a dropped part still is: each group is one plain draw over its whole range,
+the survivors first and corners of no area after. At the three views measured the GPU kept
+0.8-1.8 M triangles of the blocks, and read every one the cut holds.
+
+### How to settle it
+
+`?bench=sarab&gpu` against `&allparts` on that machine. If most of the 30-to-50 is missing, the
+tail is the next thing: a BOUND on each group's draw the CPU computes, as the scatter's has
+(`InstanceCull.bound`), off each surface's sphere, the planes and the reach.

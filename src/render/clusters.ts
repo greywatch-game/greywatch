@@ -19,7 +19,8 @@
  * piece's triangles name only its own vertices (`worldGeometry.ts`'s
  * `PieceRange`), so cutting a piece out is dropping its two ranges and moving
  * every later index down by the vertices dropped ahead of it.
- * Never: imports Babylon; reads a node; reorders a triangle.
+ * Never: imports Babylon; reads a node; reorders a triangle (a building's are
+ * sorted ahead of the cut, `smallParts.ts`).
  */
 
 /** A span of a surface's vertices and indices that came from one piece — `PieceRange`. */
@@ -126,6 +127,8 @@ export interface Cluster {
   readonly ramp: number;
   /** Whether any vertex is on a RIGGED layer (a frond or a bough). */
   readonly rigged: boolean;
+  /** The size of the largest small part it holds, metres (`smallParts.ts`); 0 is never dropped for it. */
+  readonly size: number;
 }
 
 /**
@@ -138,12 +141,12 @@ export function cutClusters(
   positions: Float32Array,
   indices: Uint32Array,
   colors: ArrayLike<number> | null,
-  pieces: readonly PieceSpan[],
+  pieces: readonly (PieceSpan & { readonly size?: number })[],
   maxTriangles: number,
 ): Cluster[] {
   const out: Cluster[] = [];
   const step = maxTriangles * 3;
-  const spans: readonly PieceSpan[] =
+  const spans: readonly (PieceSpan & { readonly size?: number })[] =
     pieces.length > 0
       ? pieces
       : [{ piece: NO_PIECE, vertexStart: 0, vertexCount: positions.length / 3, indexStart: 0, indexCount: indices.length }];
@@ -180,6 +183,7 @@ export function cutClusters(
         hi: [hx, hy, hz],
         ramp,
         rigged,
+        size: span.size ?? 0,
       });
     }
   }

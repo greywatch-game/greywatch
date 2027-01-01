@@ -161,6 +161,7 @@ import {
   type ScanRange,
 } from "./ClusterCull";
 import { type Cluster, cutClusters, type PieceSpan, type SurfaceArrays, toFloat32, withoutPieces } from "./clusters";
+import { sortParts } from "./smallParts";
 import {
   EMISSIVE_ATTRIBUTES,
   EMISSIVE_BLOCK,
@@ -201,6 +202,8 @@ export interface ClusterOptions {
   readonly triangles: number;
   readonly nearBands: readonly [number, number, number];
   readonly depthReach: number;
+  /** The size, metres, from which a building's part is never dropped (`smallParts.ts`). */
+  readonly keepPart: number;
 }
 
 /** A recipe's GPU half: its block's buffer and its group. */
@@ -563,7 +566,13 @@ export class WorldBlocks {
    * it in one submit is built too (`depth`), over the same tables — unless a
    * group with a shadow pass failed before the cut.
    */
-  finish(blocks: readonly BlockBox[], scatter: ScatterCut | null = null, shadowSlots = 0): void {
+  finish(
+    blocks: readonly BlockBox[],
+    scatter: ScatterCut | null = null,
+    shadowSlots = 0,
+    /** Whether a piece's small parts in a surface (`add`'s index) are sorted out, to be dropped when too small to see (`smallParts.ts`). */
+    hasSmallParts: (piece: number, surface: number) => boolean = () => false,
+  ): void {
     const surfaces = this.surfaces;
     if (blocks.length !== surfaces.length) throw new Error("world blocks: a block for every surface");
     // Nothing taken: no cull, and no instance either.
@@ -616,7 +625,7 @@ export class WorldBlocks {
       // an instance cull to bind (a part of no triangle makes no record). A
       // failed group makes none: `fail` emptied its instanced parts.
       group.scattered = parts.records > 0;
-      if (!group.failed) this.cutGroup(group, g, parts.vertices, size.vertices[g], indices, at, cut);
+      if (!group.failed) this.cutGroup(group, g, parts.vertices, size.vertices[g], indices, at, cut, hasSmallParts);
       ranges.push({ start, end: at.cluster, base: group.indexBase });
       group.indexCount = at.index - group.indexBase;
       if (group.failed || group.layer !== "blocks" || !group.material) return;
@@ -749,6 +758,7 @@ export class WorldBlocks {
     indices: Uint32Array,
     at: CutCursor,
     cut: CutSurface[],
+    hasSmallParts: (piece: number, surface: number) => boolean,
   ): void {
     group.arrays = group.attributes.map((a) => this.attributeArray(group, a.name, a.type, vertexTotal));
     let vertex = vertexBase;
@@ -756,9 +766,14 @@ export class WorldBlocks {
       const surface = this.surfaces[s];
       const geo = surface.geometry;
       const positions = toFloat32(geo.positions);
-      const local = geo.indices;
+      // Only what the main pass draws lit: the palette is a light source, and
+      // a shade is in no picture.
+      const sorted = group.material
+        ? sortParts(positions, geo.indices, surface.pieces, (piece) => hasSmallParts(piece, s), this.options.keepPart, this.options.triangles)
+        : null;
+      const local = sorted?.indices ?? geo.indices;
       for (let i = 0; i < local.length; i++) indices[at.index + i] = local[i] + vertex;
-      const clusters = cutClusters(positions, local, geo.colors, surface.pieces, this.options.triangles);
+      const clusters = cutClusters(positions, local, geo.colors, sorted?.spans ?? surface.pieces, this.options.triangles);
       cut.push({ surface: s, group: g, base: at.index, c: clusters, passes: surface.passes, key: surface.key });
       at.cluster += clusters.length;
       at.index += local.length;
@@ -1235,6 +1250,8 @@ export class WorldBlocks {
   ): void => {
     if (!this.culling) return;
     frameInputs(frame, this.gate, this.inputs);
+    // `?cullcheck` replays every test but this one, so it runs without it.
+    if (this.diagnostics.allParts || this.diagnostics.report) this.inputs.partPx2 = 0;
     this.cull?.dispatch(this.inputs, encoder, timing);
     this.instances?.dispatch(this.inputs, encoder, timing);
   };

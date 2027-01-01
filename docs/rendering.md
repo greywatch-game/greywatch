@@ -4587,6 +4587,28 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   0.86 M as it ships. **Sarab's date palm** was redrawn with its levels too: ~8.0 k
   vertices near, ~5.0 k in the middle and ~1.6 k far on `high`, where the tree of
   planks it replaced was ~0.6 k at any distance.
+- **The small parts of a building** (`render/smallParts.ts`,
+  `CONFIG.graphics.culling.parts`) leave the picture when too small to see. The
+  size gate measures a whole merged surface, 96 m of Sarab, so until this a door's
+  hasp was drawn at 500 m. At the cut, the triangles of each placement whose kind
+  is named there are sorted into the separate SOLIDS they make (joined by corners
+  at one position), each is measured — its breadth twice and its length once, as a
+  mean, in its broadest face, so the answer does not turn with the house — and
+  those under `keep` are ordered smallest first, so a cluster holds parts of about
+  one size. The cluster's record carries the largest (`sway.y`, over the rigged
+  bit), and `visible` drops it under `minPixels` at the nearest of its box.
+  - **No builder declares a part**, and one override exists: `allParts`
+    (`Lay.flush`), for what stands on thin legs. The roofs' tanks floated over the
+    town without it.
+  - **It is the MAIN pass's alone**, the glow's view with it: a shadow, a lamp and a
+    probe keep every part. Walls, roofs, windows and doors are over `keep`, so no
+    cover changes. There is no fade: a house's parts go a cluster at a time.
+  - **The draw still runs over every index of the cut** (below), so what is dropped
+    costs a corner of no area and not nothing.
+
+  Sarab's 490 adobe houses, three views: 15-18% of the blocks' triangles in view
+  gone, which is about 90% of what every small part would be; clusters 25.4 k.
+  A desktop's frame time does not move. `?allparts` draws them all, for an A/B.
 - **Snow lies on a leaf's UPPER side only** (`celSurface.ts`, `CEL_LEAF`): a
   patch of leaf has one normal for both its sides, so the sheet's own facing is
   asked, or a snowed crown is white from under it.

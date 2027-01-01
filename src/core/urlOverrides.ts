@@ -7,7 +7,8 @@
  * benchmark on that map instead of offering a menu (`bench/BenchScript.ts`) —
  * and `?nocull` and `?nofrustum`, which take our renderer's culls out, for an
  * A/B on a device, and `?cullcheck`, which reads those
- * culls back on the device, and `?skylite`, which draws a sky drawn in code (a storm, a
+ * culls back on the device, and `?allparts`, which draws a building's small
+ * parts however far off it stands, and `?skylite`, which draws a sky drawn in code (a storm, a
  * night, a fair evening) as a phone does.
  * Owns: reading them once, validating each against its own table, the rule
  * that an override BEATS the setting it shadows, and the list of which ones a
@@ -121,6 +122,12 @@ export class UrlOverrides {
    */
   readonly cullCheck: boolean;
   /**
+   * `?allparts` — a building's small parts drawn at any distance
+   * (`CONFIG.graphics.culling.parts` off), to price on a device what
+   * dropping them saves.
+   */
+  readonly allParts: boolean;
+  /**
    * Which of the above the URL set, by the name a capture files it under —
    * `graphics.forced`, so a report off a device nobody here owns says which of
    * its numbers were somebody's experiment rather than the player's choice.
@@ -145,6 +152,7 @@ export class UrlOverrides {
     this.bench = urlParam("bench");
     this.cullMode = urlFlag("nocull") ? "none" : urlFlag("nofrustum") ? "nofrustum" : "full";
     this.cullCheck = urlFlag("cullcheck");
+    this.allParts = urlFlag("allparts");
     const forced: string[] = [];
     if (this.giForced) forced.push("gi");
     if (this.shadowsForced) forced.push("shadows");
@@ -152,6 +160,7 @@ export class UrlOverrides {
     if (!this.minimap) forced.push("minimap");
     if (this.cullMode !== "full") forced.push(this.cullMode === "none" ? "nocull" : "nofrustum");
     if (this.cullCheck) forced.push("cullcheck");
+    if (this.allParts) forced.push("allparts");
     this.forcedKeys = forced;
   }
 

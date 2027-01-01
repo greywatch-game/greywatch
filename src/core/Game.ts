@@ -2425,6 +2425,7 @@ export class Game {
         mode: this.overrides.cullMode,
         // After the HUD, which built `#hud`.
         report: this.overrides.cullCheck ? new CullCheckPanel().show : null,
+        allParts: this.overrides.allParts,
       },
     );
     // A capture says what our renderer took and drew, which no other counter
@@ -6048,7 +6049,7 @@ export class Game {
     this.viewDraw.onFailed((reason) => this.worldFailed(reason, owner));
     // …and the sky, on the same terms.
     this.stormDraw.onFailed((reason) => this.worldFailed(reason, owner));
-    this.handover.install(map, owner);
+    this.handover.install({ world: map.world, layout: this.mapDef.layout }, owner);
     // The bodies' map is no part of the world the handover hands over, but it
     // has no fallback either: a pipeline of it that cannot be built fails the
     // round as the world's passes do — this install's, and every one after

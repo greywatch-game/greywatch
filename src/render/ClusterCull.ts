@@ -88,6 +88,8 @@ export interface ReachGate {
   px2: number;
   /** The share of its size a scatter level dissolves over (`CONFIG.graphics.culling.levels`); 0 draws the near one at any size. */
   dissolve: number;
+  /** The smallest a building's small parts may draw, in pixels, squared (`CONFIG.graphics.culling.parts`); 0 drops none. */
+  partPx2: number;
 }
 
 /**
@@ -106,10 +108,12 @@ export type CullMode = "full" | "nofrustum" | "none";
 export interface CullDiagnostics {
   readonly mode: CullMode;
   readonly report: CullReport | null;
+  /** Every small part of a building drawn at any distance (`?allparts`), to price dropping them. */
+  readonly allParts: boolean;
 }
 
 /** Every test, and no check: what a cull runs with but for a diagnostic. */
-export const NO_DIAGNOSTICS: CullDiagnostics = { mode: "full", report: null };
+export const NO_DIAGNOSTICS: CullDiagnostics = { mode: "full", report: null, allParts: false };
 
 /**
  * Opens the tests `mode` turns off in a cull's uniform block, after the frame
@@ -128,6 +132,7 @@ function openTests(mode: CullMode, f: Float32Array, u: Uint32Array): void {
   if (mode === "nofrustum") return;
   f[23] = F32_MAX;
   u[26] = 0;
+  f[41] = 0;
 }
 
 /**
@@ -187,6 +192,8 @@ export interface CullInputs {
   px2: number;
   /** `ReachGate.dissolve`, or 0 for a view that draws the near level whole: every view but the main pass's. */
   dissolve: number;
+  /** `ReachGate.partPx2`, or 0 for a view that draws every small part: every view but the main pass's. */
+  partPx2: number;
   /** The most a ramp weight of 1, and a rigged vertex, moves this frame: 0 for a pass that draws no sway. */
   rampReach: number;
   rigReach: number;
@@ -212,6 +219,7 @@ export function createCullInputs(): CullInputs {
     perRad: 0,
     px2: 0,
     dissolve: 0,
+    partPx2: 0,
     rampReach: 0,
     rigReach: 0,
     mask: 0,
@@ -230,6 +238,7 @@ export function frameInputs(frame: FrameUniforms, gate: ReachGate, out: CullInpu
   out.perRad = gate.perRad;
   out.px2 = gate.px2;
   out.dissolve = gate.perRad > 0 ? gate.dissolve : 0;
+  out.partPx2 = gate.perRad > 0 ? gate.partPx2 : 0;
   out.rampReach = rampReach(frame);
   out.rigReach = rigReach(frame);
   out.mask = 0;
@@ -259,6 +268,7 @@ export function writeInputs(inputs: CullInputs, mode: CullMode, f: Float32Array,
   u[38] = inputs.probeCell;
   u[39] = inputs.probeServed;
   f[40] = inputs.dissolve;
+  f[41] = inputs.partPx2;
   openTests(mode, f, u);
 }
 
@@ -650,7 +660,7 @@ function clusterReplay(
   const cu = new Uint32Array(tables.clusters);
   const sp = tables.spheres;
   const grow = (f: Float32Array, o: number): number =>
-    cf[o + 12] * f[27] + (cu[o + 13] !== 0 ? f[31] : 0) + 0.05;
+    cf[o + 12] * f[27] + ((cu[o + 13] & 1) !== 0 ? f[31] : 0) + 0.05;
   /** Plane k's value at the cluster's far corner. */
   const plane = (f: Float32Array, o: number, k: number): number => {
     let v = f[k * 4 + 3];

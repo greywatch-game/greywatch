@@ -3665,6 +3665,9 @@ src/
                         #   (the main view itself), drawn by the same code
                         #   (DrawView, groupsFor, drawPalette, drawableIn by
                         #   pass bit)
+    smallParts.ts       # sortParts: a building's triangles sorted into its
+                        #   separate solids, each measured, so the cull can
+                        #   drop the ones too small to see
     clusters.ts         # cutClusters: a surface cut into short runs of
                         #   one piece's triangles, each with its box and how
                         #   the wind can move it (BABYLON_EXIT.md X3.3b) — an

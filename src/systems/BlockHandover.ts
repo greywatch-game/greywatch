@@ -155,6 +155,8 @@ function blends(material: MaterialKey | null): boolean {
 /** What the build hands `install`: its records (`GameMap.world`; no mesh since `BABYLON_EXIT.md` X6.1g). */
 export interface InstalledWorld {
   readonly world: WorldGeometry;
+  /** What each placement piece is of: its `kind` says whether its small parts are dropped far off. */
+  readonly layout: { readonly placements: readonly { readonly kind: string }[] };
 }
 
 /**
@@ -228,6 +230,8 @@ export class BlockHandover {
   private casting = new Set<number>();
   /** The surfaces a probe's bake draws (`PASS_PROBE`), by index. */
   private probing = new Set<number>();
+  /** Of ours, by index: those whose small parts are drawn at any distance (`metadata.allParts`). */
+  private whole = new Set<number>();
   /** The surfaces the glow's mask draws (`PASS_GLOW`), by index: the palette's, but for one marked `noGlow`. */
   private glowing = new Set<number>();
   /** The fires (`FlameMaterial` merges) taken from the build, until the install hands them to the fire draw. */
@@ -281,7 +285,7 @@ export class BlockHandover {
     this.blocks = new WorldBlocks(
       renderer,
       culling.reachGate,
-      CONFIG.graphics.clusters,
+      { ...CONFIG.graphics.clusters, keepPart: CONFIG.graphics.culling.parts.keep },
       this.failed,
       this.mainPaletteFailed,
       diagnostics,
@@ -466,7 +470,9 @@ export class BlockHandover {
     const g = part.geometry;
     if (!g.normals || !g.colors) return null;
     if (recipe.defines.includes("CEL_PALETTE") && !g.uvs2) return null;
-    return this.blocks.add(part.name, g, recipe, surface.pieces, surface.landform, passes, key);
+    const at = this.blocks.add(part.name, g, recipe, surface.pieces, surface.landform, passes, key);
+    if ((part.metadata as { allParts?: boolean } | null)?.allParts === true) this.whole.add(at);
+    return at;
   }
 
   /**
@@ -642,6 +648,11 @@ export class BlockHandover {
       // The world's maps' slots first, then the atlas's static faces' — on
       // every rung, so a rung raised from `off` mid-map draws ours.
       this.shadows.slots + this.lamps.slots,
+      (piece, surface) => {
+        if (this.whole.has(surface)) return false;
+        const item = map.world.pieces[piece];
+        return item?.list === "placements" && SMALL_PART_KINDS.has(map.layout.placements[item.index].kind);
+      },
     );
     // The cut can fail in the turn it runs: a group our side cannot draw, or
     // the whole map past the device's limits.
@@ -774,6 +785,7 @@ export class BlockHandover {
     this.palette = new Set();
     this.casting = new Set();
     this.probing = new Set();
+    this.whole = new Set();
     this.glowing = new Set();
     this.taken = [];
     this.takenGlass = [];
@@ -843,6 +855,8 @@ export class BlockHandover {
 
 /** `takeGlass`'s scratch for a surface's world matrix, copied out at once. */
 const GLASS_WORLD = new Matrix();
+/** The placement kinds whose small parts are dropped far off. */
+const SMALL_PART_KINDS: ReadonlySet<string> = new Set(CONFIG.graphics.culling.parts.kinds);
 
 /** Whether a surface or a part is in the shadow maps and in no picture (`metadata.shadowOnly`). */
 function onlyCasts(metadata: object | null | undefined): boolean {

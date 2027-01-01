@@ -1941,8 +1941,12 @@ export class StoneBatch {
     else this.box(thick, tall, along, c, y, u, color, { x: -tilt, y: yaw }, hide);
   }
 
-  flush(b: Build): void {
-    for (const [color, data] of this.drain()) b.surface(data, color);
+  /** `allParts`: `Lay.flush`'s. */
+  flush(b: Build, allParts = false): void {
+    for (const [color, data] of this.drain()) {
+      const part = b.surface(data, color);
+      if (allParts) part.metadata = { allParts: true };
+    }
   }
 
   /**
@@ -2259,9 +2263,17 @@ export class Lay {
     return m;
   }
 
-  flush(b: Build): void {
-    this.sb.flush(b);
-    for (const [color, m] of this.ms) b.surface(m.data(), color);
+  /**
+   * Hands what was laid to the structure. `allParts` keeps every part of it
+   * in the picture however far off (`metadata.allParts`), for a thing that
+   * stands on its small parts: a tank whose legs went first would float.
+   */
+  flush(b: Build, allParts = false): void {
+    this.sb.flush(b, allParts);
+    for (const [color, m] of this.ms) {
+      const part = b.surface(m.data(), color);
+      if (allParts) part.metadata = { allParts: true };
+    }
     this.ms.clear();
   }
 }

@@ -306,9 +306,13 @@ export function buildAdobeHouse(
 
   // The hardware first, in a batch of its own; then the masonry laid on the
   // faces; then the masses they hide.
+  // What stands up off the roof on thin legs or a mast keeps them at any
+  // distance, or it floats over the town.
   const hw = new Lay();
-  for (const f of h.fits) fit(hw, f);
+  const standing = new Lay();
+  for (const f of h.fits) fit(f.kind === "tank" || f.kind === "dish" ? standing : hw, f);
   hw.flush(b);
+  standing.flush(b, true);
   lay.flush(b);
 
   // 7 — the washing, and it is the only thing on this house the wind reaches.
