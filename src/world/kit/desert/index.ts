@@ -82,10 +82,11 @@
  * **A single lane is enough for ONE flight and no more.** A flight's run is
  * most of the depth, so a second one turning back in the same lane starts over
  * the first one's head, and a body climbing the first meets its underside two
- * metres short of the floor. `shellBlock` therefore has TWO lanes, its flights
- * taking turns (its header's "The stairwell"). `adobeHouse` and `windTower` at
- * two floors still stack theirs in one, and their upper floors are sealed
- * (`FINDINGS.md` 85).
+ * metres short of the floor. So anything here with a second flight has TWO
+ * lanes and its flights take turns in them (`laneFlight`'s `lane`), and each
+ * level is whole but for the lane its own flight comes up through: a flight
+ * always sets off from floor, and a narrow house loses no more floor to two
+ * lanes than to one. `wellRoof` is that roof, and `shellBlock` has its own.
  *
  * ## The collider order, which is the design and not the tidying
  *

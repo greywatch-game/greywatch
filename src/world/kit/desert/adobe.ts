@@ -6,9 +6,9 @@
  * aerial and cooler on its roofline) is `./fittings.ts`'s, laid in a batch of
  * its own; the masonry round it is drawn here. Part of the desert-town set:
  * follows the contract in kit/core.ts and the set's rules in `./index.ts`.
- * Invariants: every collider byte for byte and in the set's order (plinth,
+ * Invariants: the colliders stated at the top and in the set's order (plinth,
  * flights and landings, slabs, walls, roof, parapet; a ruin's unreachable
- * roof after everything walked, its rubble last), restated at the top;
+ * roof after everything walked, its rubble last);
  * variation is seeded off where it stands, never `Math.random()`. Never
  * imports another builder.
  */
@@ -44,6 +44,8 @@ import {
   laneGeom,
   assertClimbable,
   laneFlight,
+  wellRoof,
+  LANE,
   clothHash,
   drape,
 } from "./shared";
@@ -99,8 +101,8 @@ const HIDE_UP = 1 << 2;
  *   walls, which is 12.7 m at one storey and no less at two (the flights are
  *   the same rise). `assertClimbable` throws below it in a DEV build, so the
  *   town's stair houses are all 13 m and deeper.
- * - `floors` — 1 or 2. Two puts a second flight in the same lane running the
- *   other way; see the set's header.
+ * - `floors` — 1 or 2. Two puts a second flight in a lane of its own beside
+ *   the first, running the other way; see the set's header.
  * - `rampSide` — which Z end the lowest flight's FOOT is at, and its presence
  *   is what gives the house roof access at all. A house without one still has
  *   its roof drawn and still stops a round on it; what it does not have is a
@@ -157,13 +159,14 @@ const HIDE_UP = 1 << 2;
  * `CONFORMS_TO_TERRAIN`. The washing still hangs off the params
  * (`clothHash`), as it always has.
  *
- * ## The colliders, which are unchanged
+ * ## The colliders
  *
  * The plinth, the flights and their landings (`laneFlight`, still called),
  * the slabs, the front wall round its door (`doorWall`'s arithmetic spelled
  * out), the back and side walls (a ruin's stub), the roof, the parapet
- * (`parapet`'s and `parapetOpenX`'s spelled out) — and a ruin's kept roof
- * and its two rubble mounds — restated below exactly as they were emitted.
+ * (`parapet`'s and `parapetOpenX`'s spelled out; a house of two flights has
+ * `wellRoof` and the whole parapet) — and a ruin's kept roof and its two
+ * rubble mounds.
  * Everything after that block is DRAWING and keeps to the three rules: on a
  * face (every fitting on a wall, the reveals, the joist ends, the scars), low
  * enough to step over (the threshold, the step, the mat and bedding, a
@@ -192,6 +195,8 @@ export function buildAdobeHouse(
   const { plateW, plateX } = laneGeom(w);
   const roofW = climbs ? plateW : w;
   const roofX = climbs ? plateX : 0;
+  /** Two flights: the roof is `wellRoof`'s, and the parapet is whole. */
+  const well = climbs && floors > 1 ? wellRoof(w, d, roofY) : null;
   const sideD = d - 2 * T;
 
   if (climbs) assertClimbable("adobeHouse", d, ys[1] - ys[0]);
@@ -206,7 +211,7 @@ export function buildAdobeHouse(
     const dir0: 1 | -1 = (p.rampSide ?? -1) === 1 ? 1 : -1;
     for (let k = 1; k <= floors; k++) {
       const dir: 1 | -1 = k % 2 === 1 ? dir0 : ((-dir0) as 1 | -1);
-      laneFlight(b, w, d, ys[k - 1], ys[k], dir, PALM_BEAM);
+      laneFlight(b, w, d, ys[k - 1], ys[k], dir, PALM_BEAM, k === 2 ? 1 : 0);
     }
   }
   for (let k = 1; k < floors; k++) {
@@ -248,8 +253,9 @@ export function buildAdobeHouse(
     b.block({ w: kept, h: SLAB, d: d - 2 * T, x: kx, y: roofY - SLAB / 2, z: 0 });
     for (const r of rubble) b.block(r);
   } else {
-    b.block({ w: roofW, h: SLAB, d, x: roofX, y: roofY - SLAB / 2, z: 0 });
-    if (climbs) {
+    if (well) for (const s of well) b.block(s);
+    else b.block({ w: roofW, h: SLAB, d, x: roofX, y: roofY - SLAB / 2, z: 0 });
+    if (climbs && !well) {
       b.block({ w: PARAPET_T, h: PARAPET, d, x: (w - PARAPET_T) / 2, y: wallTop + PARAPET / 2, z: 0 });
       for (const sz of [-1, 1] as const) {
         const z = (sz * (d - PARAPET_T)) / 2;
@@ -371,9 +377,10 @@ export function buildAdobeHouse(
     for (const r of rubble) b.box(r.w, r.h, r.d, r.x, r.y, r.z, MUDBRICK_DARK);
     return b;
   }
-  b.box(roofW, SLAB, d, roofX, roofY - SLAB / 2, 0, ROOF_MUD);
+  if (well) for (const s of well) b.box(s.w, s.h, s.d, s.x, s.y, s.z, ROOF_MUD);
+  else b.box(roofW, SLAB, d, roofX, roofY - SLAB / 2, 0, ROOF_MUD);
   const cap = 0.14;
-  if (climbs) {
+  if (climbs && !well) {
     b.box(PARAPET_T, PARAPET, d, (w - PARAPET_T) / 2, wallTop + PARAPET / 2, 0, skin);
     b.box(PARAPET_T + 0.16, cap, d + 0.16, (w - PARAPET_T) / 2, wallTop + PARAPET + cap / 2, 0, MUDBRICK_DARK);
     for (const sz of [-1, 1] as const) {
@@ -665,8 +672,8 @@ function roofline(lay: Lay, h: House, wins: Win[], rotY: number): void {
 // --- inside --------------------------------------------------------------------------
 
 /**
- * Inside the one room: palm joists front to back under its ceiling, every
- * one 2.7 m over the floor; a mat off the door's path and bedding along the
+ * Inside: palm joists front to back under every ceiling a body can reach, each
+ * 2.7 m over its floor; on the ground floor a mat off the door's path and bedding along the
  * back wall, neither higher than a step; and every window's niche in the
  * wall's inside face. A ruin's joists stop where its roof does (`ceilingTo`).
  */
@@ -694,8 +701,15 @@ function interior(lay: Lay, h: House, wins: Win[], ceilingTo: number): void {
     sb.box(0.34, 0.08, 0.6, bx - 0.7, fy + 0.14, zi - 0.45, CLOTH, undefined, HIDE_DOWN);
     log(lay.m(SANDBAG), [bx + 0.72, fy + 0.2, zi - 0.78], [bx + 0.72, fy + 0.2, zi - 0.12], 0.085, 6);
   }
+  if (climbs && floors > 1) {
+    // The room upstairs has the roof's joists, as far as the second flight's lane.
+    for (let x = xi0 + 0.35; x < edge - LANE - 0.25; x += 0.8) {
+      sb.box(0.14, 0.14, 2 * zi, x, roofY - SLAB - 0.07, 0, PALM_BEAM, { x: (rnd() - 0.5) * 0.02 }, HIDE_UP);
+    }
+  }
   for (const wn of wins) {
-    if (wn.storey > 0) continue;
+    // An upper floor nothing climbs to has no inside to draw.
+    if (wn.storey > 0 && !climbs) continue;
     if (climbs && wn.s !== "-x" && wn.u + WINDOW_W / 2 > edge - 0.3) continue;
     const s = opp(wn.s);
     const pl = -(wn.plane - T);

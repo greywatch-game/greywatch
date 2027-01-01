@@ -109,9 +109,15 @@ export const SLAB = 0.5;
 export const STOREY = 2.9;
 
 /** The stair lane's width. See the set's header. */
-const LANE = 2.0;
+export const LANE = 2.0;
 /** The least floor between a flight's top tread and the wall it climbs to. */
 export const LANDING = 1.8;
+/**
+ * How far a landing laps over the head of its flight. The flight's collider is
+ * a pitched slab, whose top face ends 5 cm short of where it arrives, and the
+ * ground probe is a point that would fall through the slot.
+ */
+export const LANDING_LAP = 0.12;
 /** Parapet height and thickness: chest cover on every roof in the town. */
 export const PARAPET = 0.95;
 export const PARAPET_T = 0.4;
@@ -155,6 +161,36 @@ export function laneGeom(w: number): { laneX: number; plateW: number; plateX: nu
   };
 }
 
+/** A box of a slab: its size and its centre. */
+export interface SlabBox {
+  w: number;
+  h: number;
+  d: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * The roof of a house with TWO flights, footprint `w` x `d`, its top at
+ * `roofY`: whole but for the inner lane, which the second flight comes up
+ * through. The plate; the strip over the outer lane, out to the +X wall's
+ * face; and the two ends of the opening, over the walls. The parapet stands
+ * on all four sides of it, as it does on a house with no stair.
+ */
+export function wellRoof(w: number, d: number, roofY: number): SlabBox[] {
+  const outer = w / 2 - T - LANE;
+  const inner = outer - LANE;
+  const y = roofY - SLAB / 2;
+  const over = (x0: number, x1: number, depth: number, z: number): SlabBox => ({ w: x1 - x0, h: SLAB, d: depth, x: (x0 + x1) / 2, y, z });
+  return [
+    over(-w / 2, inner, d, 0),
+    over(outer, w / 2, d, 0),
+    over(inner, outer, T, -(d - T) / 2),
+    over(inner, outer, T, (d - T) / 2),
+  ];
+}
+
 /**
  * Refuses, in a DEV build, a footprint too short for the flight it must hold.
  *
@@ -177,11 +213,12 @@ export function assertClimbable(kind: string, depth: number, rise: number): void
 }
 
 /**
- * One flight and its landing, in the +X lane of a footprint `w` x `d`.
+ * One flight and its landing, in a stair lane of a footprint `w` x `d`.
  *
- * `dir` is which way the flight climbs. **One flight is all a lane holds**: a
- * second turning back over it leaves no headroom at the first one's top (the
- * set's header, and `FINDINGS.md` 85 for the two builders that still do it).
+ * `dir` is which way the flight climbs. `lane` is 0 for the one against the +X
+ * wall and 1 for the one beside it. **One flight is all a lane holds**: a
+ * second turning back over it leaves no headroom at the first one's top, so a
+ * house's second flight takes lane 1 (the set's header).
  */
 export function laneFlight(
   b: Build,
@@ -191,8 +228,9 @@ export function laneFlight(
   toY: number,
   dir: 1 | -1,
   color: string,
+  lane: 0 | 1 = 0,
 ): void {
-  const { laneX } = laneGeom(w);
+  const laneX = laneGeom(w).laneX - lane * LANE;
   const hd = d / 2 - T;
   const rise = toY - fromY;
   const run = rise / GRADE;
@@ -211,9 +249,10 @@ export function laneFlight(
   // The landing at the head, filling the lane from the top tread to the wall.
   // Part of the walked group and not an afterthought: a flight arriving level
   // with a slab it does not reach ends over nothing at all.
-  const landZ = dir * (hd - LANDING / 2);
-  b.box(LANE, SLAB, LANDING, laneX, toY - SLAB / 2, landZ, color);
-  b.block({ w: LANE, h: SLAB, d: LANDING, x: laneX, y: toY - SLAB / 2, z: landZ });
+  const landD = LANDING + LANDING_LAP;
+  const landZ = dir * (hd - landD / 2);
+  b.box(LANE, SLAB, landD, laneX, toY - SLAB / 2, landZ, color);
+  b.block({ w: LANE, h: SLAB, d: landD, x: laneX, y: toY - SLAB / 2, z: landZ });
 }
 
 /**

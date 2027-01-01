@@ -46,6 +46,8 @@ import {
   laneGeom,
   assertClimbable,
   laneFlight,
+  wellRoof,
+  LANE,
   clothHash,
   drape,
 } from "./shared";
@@ -139,13 +141,13 @@ const TRI = 0.7;
  * stopping on the tower stops on its face; the head and its crest stand on
  * the box's top and are a metre taller than the first drawing's flat lid.
  *
- * ## The colliders, which are unchanged
+ * ## The colliders
  *
  * The plinth, the flights and their landings (`laneFlight`, still called),
  * the floor slab, the front wall round its door (`doorWall`'s arithmetic
  * spelled out), the back and side walls, the roof, the parapet and the shaft
- * — restated below exactly as they were first emitted. Everything after that
- * block is DRAWING and keeps to the three rules: on a face (the socle, the
+ * — a house of two flights having `wellRoof` and the whole parapet.
+ * Everything after that block is DRAWING and keeps to the three rules: on a face (the socle, the
  * cornice, the frames, the shutters, the plaque), low enough to step over
  * (the rugs, the mattress, the bedding, the pots, the patches of new mud),
  * or overhead (the shanasheel, whose struts start 2.7 m over the street, the
@@ -175,6 +177,9 @@ export function buildWindTower(
   const { plateW, plateX } = laneGeom(w);
   const roofW = climbs ? plateW : w;
   const roofX = climbs ? plateX : 0;
+  /** Two flights: the roof is `wellRoof`'s, and the parapet is whole. */
+  const well = climbs && floors > 1 ? wellRoof(w, d, roofY) : null;
+  const open = climbs && !well;
   const sideD = d - 2 * T;
 
   if (climbs) assertClimbable("windTower", d, ys[1] - ys[0]);
@@ -187,7 +192,7 @@ export function buildWindTower(
     const dir0: 1 | -1 = (p.rampSide ?? -1) === 1 ? 1 : -1;
     for (let k = 1; k <= floors; k++) {
       const dir: 1 | -1 = k % 2 === 1 ? dir0 : ((-dir0) as 1 | -1);
-      laneFlight(b, w, d, ys[k - 1], ys[k], dir, PALM_BEAM);
+      laneFlight(b, w, d, ys[k - 1], ys[k], dir, PALM_BEAM, k === 2 ? 1 : 0);
     }
   }
   for (let k = 1; k < floors; k++) {
@@ -217,9 +222,10 @@ export function buildWindTower(
   }
   // 5 — the roof, 6 — the parapet: `parapetOpenX`'s three and the run over
   // the shaft, or `parapet`'s four.
-  b.block({ w: roofW, h: SLAB, d, x: roofX, y: roofY - SLAB / 2, z: 0 });
+  if (well) for (const s of well) b.block(s);
+  else b.block({ w: roofW, h: SLAB, d, x: roofX, y: roofY - SLAB / 2, z: 0 });
   const runD = d - 2 * PARAPET_T;
-  if (climbs) {
+  if (open) {
     b.block({ w: PARAPET_T, h: PARAPET, d, x: (w - PARAPET_T) / 2, y: wallTop + PARAPET / 2, z: 0 });
     for (const sz of [-1, 1] as const) {
       b.block({ w: roofW, h: PARAPET, d: PARAPET_T, x: roofX, y: roofY + PARAPET / 2, z: (sz * (d - PARAPET_T)) / 2 });
@@ -258,11 +264,13 @@ export function buildWindTower(
     floors,
     skin,
     climbs,
+    open,
     enterable,
     ys,
     roofY,
     wallTop,
     edge: roofX + roofW / 2,
+    deckEdge: roofX + roofW / 2 - (well ? LANE : 0),
     doorW,
     doorH,
     tx,
@@ -319,9 +327,10 @@ export function buildWindTower(
   const sc = T + 0.11;
   for (const sz of [-1, 1] as const) b.box(w + 0.3, 0.17, sc, 0, wallTop - 0.075, sz * (d / 2 + 0.15 - sc / 2), MUDBRICK_DARK);
   for (const sx of [-1, 1] as const) b.box(sc, 0.17, d - 2 * T + 0.1, sx * (w / 2 + 0.15 - sc / 2), wallTop - 0.075, 0, MUDBRICK_DARK);
-  b.box(roofW, SLAB, d, roofX, roofY - SLAB / 2, 0, ROOF_MUD);
+  if (well) for (const s of well) b.box(s.w, s.h, s.d, s.x, s.y, s.z, ROOF_MUD);
+  else b.box(roofW, SLAB, d, roofX, roofY - SLAB / 2, 0, ROOF_MUD);
   const cap = 0.14;
-  if (climbs) {
+  if (open) {
     b.box(PARAPET_T, PARAPET, d, (w - PARAPET_T) / 2, wallTop + PARAPET / 2, 0, skin);
     b.box(PARAPET_T + 0.16, cap, d + 0.16, (w - PARAPET_T) / 2, wallTop + PARAPET + cap / 2, 0, MUDBRICK_DARK);
     for (const sz of [-1, 1] as const) {
@@ -354,12 +363,16 @@ interface House {
   floors: number;
   skin: string;
   climbs: boolean;
+  /** One flight: its shaft is open to the sky, and the parapet stops at it. */
+  open: boolean;
   enterable: boolean;
   ys: number[];
   roofY: number;
   wallTop: number;
-  /** The deck's +X edge: the stair shaft's inner side when the house climbs. */
+  /** The first floor's +X edge: the first flight's lane, when the house climbs. */
   edge: number;
+  /** The roof deck's: the last flight's lane. */
+  deckEdge: number;
   doorW: number;
   doorH: number;
   /** The barjeel: its centre, the side of its shaft and the shaft's head. */
@@ -507,13 +520,13 @@ function slits(lay: Lay, k: House): void {
  * render and the pocks — all kept off the windows and the door.
  */
 function elevations(lay: Lay, k: House, wins: Win[]): void {
-  const { w, d, wallTop, roofY, skin, rnd, climbs, edge, floors, ys } = k;
-  const zRoof: [number, number] = [-w / 2, edge];
+  const { w, d, wallTop, roofY, skin, rnd, open, edge, floors, ys } = k;
+  const zRoof: [number, number] = [-w / 2, open ? edge : w / 2];
   const faces: { s: Side; plane: number; half: number; roof: [number, number] | null }[] = [
     { s: "-z", plane: d / 2, half: w / 2, roof: zRoof },
     { s: "+z", plane: d / 2, half: w / 2, roof: zRoof },
     { s: "-x", plane: w / 2, half: d / 2, roof: [-d / 2, d / 2] },
-    { s: "+x", plane: w / 2, half: d / 2, roof: climbs ? null : [-d / 2, d / 2] },
+    { s: "+x", plane: w / 2, half: d / 2, roof: open ? null : [-d / 2, d / 2] },
   ];
   const doorCut: [number, number] = [-1.05, 1.05];
   for (const f of faces) {
@@ -533,12 +546,12 @@ function elevations(lay: Lay, k: House, wins: Win[]): void {
     if (f.roof) {
       const [a, c] = f.roof;
       const a2 = s === "-z" || s === "+z" ? a - ext : a;
-      const c2 = (s === "-z" || s === "+z") && !climbs ? c + ext : c;
+      const c2 = (s === "-z" || s === "+z") && !open ? c + ext : c;
       cornice(lay, s, plane, a2, c2, wallTop);
       const fy = wallTop + 0.38;
       lay.sb.onFace(s, plane, (a + c) / 2, (fy + roofY) / 2, c - a, roofY - fy, 0.02, 0.01, skin, 0, 0, back);
       triangles(lay, s, plane, a + 0.6, c - 0.6, roofY + 0.42, TRI);
-      const ic = s === "-z" || s === "+z" ? (climbs ? c - 0.6 : c - PARAPET_T - 0.4) : c - PARAPET_T - 0.4;
+      const ic = s === "-z" || s === "+z" ? (open ? c - 0.6 : c - PARAPET_T - 0.4) : c - PARAPET_T - 0.4;
       triangles(lay, opp(s), -(plane - PARAPET_T), a + PARAPET_T + 0.4, ic, roofY + 0.42, TRI);
     } else {
       cornice(lay, s, plane, -half - ext, half + ext, wallTop);
@@ -604,7 +617,7 @@ function elevations(lay: Lay, k: House, wins: Win[]): void {
 
   // The parapet's corners: a stepped pinnacle on each, standing on the cap.
   const capY = roofY + PARAPET + 0.14;
-  const xs = [-w / 2 + PARAPET_T / 2, climbs ? edge - PARAPET_T / 2 : w / 2 - PARAPET_T / 2];
+  const xs = [-w / 2 + PARAPET_T / 2, open ? edge - PARAPET_T / 2 : w / 2 - PARAPET_T / 2];
   for (const x of xs) {
     for (const sz of [-1, 1]) {
       const z = sz * (d / 2 - PARAPET_T / 2);
@@ -903,9 +916,9 @@ function tower(lay: Lay, k: House): void {
  * lobes of new mud where it has been patched over the shelling.
  */
 function deck(lay: Lay, k: House): void {
-  const { rnd, roofY, d, w, climbs, edge, tx, tz, S } = k;
+  const { rnd, roofY, d, w, climbs, deckEdge, tx, tz, S } = k;
   const x0 = -w / 2 + PARAPET_T + 0.35;
-  const x1 = climbs ? edge - 0.35 : edge - PARAPET_T - 0.35;
+  const x1 = climbs ? deckEdge - 0.35 : deckEdge - PARAPET_T - 0.35;
   const z0 = -d / 2 + PARAPET_T + 0.35;
   const z1 = d / 2 - PARAPET_T - 0.35;
   const clear = (x: number, z: number, r: number): boolean => Math.abs(x - tx) > S / 2 + 0.2 + r || Math.abs(z - tz) > S / 2 + 0.2 + r;
@@ -964,11 +977,14 @@ function interior(lay: Lay, k: House, wins: Win[]): void {
   const zi = d / 2 - T;
   for (let f = 1; f <= floors; f++) {
     const under = ys[f] - SLAB;
+    // The roof's stop at the last flight's lane, the floor's at the first's.
+    const e = f === floors ? k.deckEdge : edge;
+    const x1 = climbs ? e : xi1;
     for (let z = -zi + 0.35; z < zi - 0.2; z += 0.56) {
-      sb.box(xi1 - xi0, 0.13, 0.13, (xi0 + xi1) / 2, under - 0.065, z, PALM_BEAM, { x: (rnd() - 0.5) * 0.02 }, HIDE_UP);
+      sb.box(x1 - xi0, 0.13, 0.13, (xi0 + x1) / 2, under - 0.065, z, PALM_BEAM, { x: (rnd() - 0.5) * 0.02 }, HIDE_UP);
     }
-    for (const t of [1 / 3, 2 / 3]) sb.box(0.26, 0.28, 2 * zi, xi0 + (xi1 - xi0) * t, under - 0.13 - 0.14, 0, TEAK, undefined, HIDE_UP);
-    if (climbs) sb.box(0.22, 0.3, 2 * zi, edge - 0.11, under - 0.15, 0, TEAK, undefined, HIDE_UP);
+    for (const t of [1 / 3, 2 / 3]) sb.box(0.26, 0.28, 2 * zi, xi0 + (x1 - xi0) * t, under - 0.13 - 0.14, 0, TEAK, undefined, HIDE_UP);
+    if (climbs) sb.box(0.22, 0.3, 2 * zi, e - 0.11, under - 0.15, 0, TEAK, undefined, HIDE_UP);
   }
   for (let f = 0; f < floors; f++) {
     const fy = ys[f];

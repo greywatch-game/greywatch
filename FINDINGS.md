@@ -3484,28 +3484,13 @@ Which boulders do it is not known. The honest fix is dressing that does not deci
 round: the blocking fields on the routes between flags placed by hand, or a stream of its
 own for each region, so one count moves one field.
 
-## 85. On Sarab, the upper floor and the roof of every two-storey house with a stair are sealed
+## 85. Four of Sarab's enterable houses have a doorway bots cannot use
 
-**Status:** open. The same fault `shellBlock` had, in the two builders that
-still call `laneFlight` twice in one lane (`adobeHouse` and `windTower`).
+**Status:** open. A body sweeps in through each door and up to the roof, but the
+nav graph seals the whole inside: the `adobeHouse` at (-233.95, 115.5),
+(117.55, 226.52), (136.43, 371.92) and (174.55, 370.56), of 88 enterable houses
+and wind towers with a stair.
 
-### What is measured
-
-`reach.mjs` on the wind tower at (82, 118): floor 73 surfaces sealed, roof 69,
-none walkable on either. On the adobe house at (-233.95, 115.5): floor 34,
-roof 34, none walkable, and its GROUND floor is sealed too (42 of 43), which
-the stair does not explain.
-
-### What is derived
-
-The second flight's foot stands over the first one's head, so its underside
-meets a climbing body before the first floor. 77 placements in
-`sarab/layout.ts` carry `rampSide` with two floors or more; the two above were
-measured, the rest follow from the shared arithmetic.
-
-### What would settle it
-
-A second lane is 2 m of a house 8 or 9 m wide, so `shellBlock`'s answer may not
-fit: a flight down the other side wall, or an outside stair to the roof, are
-the alternatives. It owes a re-bake, and it opens 77 roofs to both sides, so
-it is a balance change as well as a fix.
+**Derived, not measured:** the door is 1.3 m and a nav cell 1.5, so whether a
+cell centre falls in the doorway depends on where the house stands. Moving each
+by a fraction of a cell in the generator, or a wider door, would settle it.

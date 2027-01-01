@@ -50,6 +50,8 @@ import {
   PARAPET_T,
   GRADE,
   LANDING,
+  LANDING_LAP,
+  LANE,
   levels,
   assertClimbable,
   clothHash,
@@ -63,15 +65,10 @@ const STOREY_RC = 3.2;
 const SPANDREL = 0.95;
 /** The beam over every opening, which the floor above stands on. */
 const LINTEL = 0.42;
-/** One of the stairwell's two lanes, and the flight in it, which leaves a hand's width either side. */
-const LANE = 2.0;
+/** The flight in a stair lane, which leaves a hand's width either side. */
 const FLIGHT_W = LANE - 0.3;
-/**
- * A landing's depth: `LANDING`, and a lap over the head of its flight. The
- * flight's collider is a pitched slab, whose top face ends 5 cm short of where
- * it arrives, and the ground probe is a point that would fall through the slot.
- */
-const LANDING_D = LANDING + 0.12;
+/** A landing's depth, with its lap over the head of its flight. */
+const LANDING_D = LANDING + LANDING_LAP;
 /** The stair's doorway through each long wall of the ground floor. */
 const DOOR_W = 1.8;
 const DOOR_H = 2.4;
