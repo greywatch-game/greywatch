@@ -93,6 +93,8 @@ export interface ScoreRow {
   score: number;
   /** The local player's own row, which the board picks out. */
   you: boolean;
+  /** In the local player's squad, which the board marks. */
+  mate: boolean;
   /**
    * Round trip to the server in ms, or -1 where there is no connection to
    * measure — every bot on the board, and every row of an offline round.
@@ -223,7 +225,7 @@ export class Scoreboard {
       rows.rows
         .map(
           (r) =>
-            `${r.name}:${r.team}:${r.score}:${r.kills}:${r.deaths}:${r.ping}`,
+            `${r.name}:${r.team}:${r.mate}:${r.score}:${r.kills}:${r.deaths}:${r.ping}`,
         )
         .join(",");
     if (key === this.lastKey) return;
@@ -413,6 +415,7 @@ export class Scoreboard {
   private scoreRow(r: ScoreRow, place: number, pings: boolean): HTMLElement {
     const el = document.createElement("li");
     if (r.you) el.className = "you";
+    else if (r.mate) el.className = "mate";
     const rk = document.createElement("span");
     rk.className = "rk";
     rk.textContent = String(place);

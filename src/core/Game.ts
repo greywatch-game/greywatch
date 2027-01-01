@@ -150,6 +150,7 @@ import { MotionBlur } from "../shaders/MotionBlur";
 import { Volumetrics, volumetricStages, type VolumetricRung } from "../shaders/Volumetrics";
 import { difficultyNames, profileFor } from "../entities/BotSkill";
 import { bodyName } from "../entities/callsigns";
+import { squadmates } from "../entities/squads";
 import { OTHER_TEAM, type Combatant, type Team } from "../entities/Combatant";
 import type { CanvasSurface } from "./CanvasSurface";
 import { FrameCap } from "./FrameCap";
@@ -305,6 +306,7 @@ import { kitLabel, LoadoutScreen } from "../ui/LoadoutScreen";
 import { SettingsScreen } from "../ui/SettingsScreen";
 import { LobbyScreen } from "../ui/LobbyScreen";
 import { Minimap } from "../ui/Minimap";
+import { SquadHud, type SquadMate } from "../ui/SquadHud";
 import { TouchControls } from "../ui/TouchControls";
 import { GyroInput } from "./GyroInput";
 import { CullCheckPanel } from "../ui/CullCheckPanel";
@@ -359,6 +361,9 @@ import { SceneFrame } from "./SceneFrame";
  * the grass.
  */
 const NO_SOLDIERS: readonly NetSoldier[] = [];
+
+/** No squad on the glass. */
+const NO_MATES: readonly SquadMate[] = [];
 
 /**
  * The profiler slot each of the core's timed phases is filed into
@@ -695,6 +700,7 @@ export class Game {
   private settingsScreen: SettingsScreen;
   private lobbyScreen: LobbyScreen;
   private minimap: Minimap;
+  private squadHud: SquadHud;
   /**
    * The on-screen controls, drawn only while a phone is what is playing.
    *
@@ -1926,6 +1932,9 @@ export class Game {
   private readonly shellDir = new Vector3();
   /** …and for where a rocket leaves the tube, or a mine goes down. */
   private readonly ordnanceAt = new Vector3();
+  /** The player's squadmates this frame, and what the list was last made from. See `refreshMates`. */
+  private readonly mates: SquadMate[] = [];
+  private matesOf: readonly unknown[] = [];
   private readonly markerAt = new Vector3();
   private readonly markerOut = new Vector3();
   /** The frame's transform, copied into a matrix of its own for the projection. */
@@ -2349,6 +2358,7 @@ export class Game {
     this.settingsScreen = new SettingsScreen(this.settings);
     this.lobbyScreen = new LobbyScreen(backdrop);
     this.minimap = new Minimap(this.overrides.minimap);
+    this.squadHud = new SquadHud(CONFIG.bots.squadSize - 1);
     this.touch = new TouchControls();
     // After the HUD like every other thing on `#hud`, and before
     // `applySettings` below, which is what may arm it on a reload.
@@ -4945,6 +4955,9 @@ export class Game {
     // the frame Babylon's was.
     this.sceneFrame.render();
     this.prof.end(P.render);
+    // After the render and not with the rest of the chrome: a mark stands on a
+    // body in the picture, so it is projected through the matrix that drew it.
+    this.pushSquad();
     // AFTER the render, because the render is the thing being waited for: a
     // frame's share of the reflection bake is released from inside
     // the frame's render and has already been issued by the time this line runs,
@@ -12203,6 +12216,7 @@ export class Game {
       this.conquest.points,
       this.mapBodies(),
       this.player.team,
+      this.refreshMates(),
     );
   }
 
@@ -12269,6 +12283,18 @@ export class Game {
       tank.mgDirToRef(this.shellDir);
       this.markerAt.addInPlace(this.shellDir.scaleInPlace(tank.spec.mg.range));
     }
+    if (!this.projectMarker()) {
+      this.hud.setGunMarker(null);
+      return;
+    }
+    this.hud.setGunMarker(
+      this.markerOut.x / this.surface.getRenderWidth(),
+      this.markerOut.y / this.surface.getRenderHeight(),
+    );
+  }
+
+  /** `markerAt` onto the glass as `markerOut`, in render pixels; false when it is behind the eye. */
+  private projectMarker(): boolean {
     const cam = this.cameraSys.camera;
     // In front of the eye? `getDirection` is the camera's own forward, which
     // during a drive is whatever `place` last pointed it at.
@@ -12279,8 +12305,7 @@ export class Game {
         (this.markerAt.z - cam.position.z) * fwd.z <=
       0
     ) {
-      this.hud.setGunMarker(null);
-      return;
+      return false;
     }
     const w = this.surface.getRenderWidth();
     const h = this.surface.getRenderHeight();
@@ -12293,7 +12318,101 @@ export class Game {
       this.markerViewport,
       this.markerOut,
     );
-    this.hud.setGunMarker(this.markerOut.x / w, this.markerOut.y / h);
+    return true;
+  }
+
+  /**
+   * The player's squadmates, off the wire: who they are from the roster, and how
+   * they are from the body this page draws. The LIST is made again only when the
+   * roster is; the rest is refilled in place, every frame.
+   */
+  private refreshMates(): readonly SquadMate[] {
+    const mates = this.mates;
+    const net = this.net;
+    if (!net) {
+      mates.length = 0;
+      this.matesOf = [];
+      return mates;
+    }
+    const of = this.matesOf;
+    if (of[0] !== net.slots || of[1] !== net.squad || of[2] !== net.slot) {
+      this.matesOf = [net.slots, net.squad, net.slot];
+      mates.length = 0;
+      for (let row = 0; row < net.slots.length; row++) {
+        const slot = net.slots[row];
+        if (!squadmates(net.slot, slot.index, net.roster.tableWidth)) continue;
+        const body = net.roster.at(slot.index);
+        // A botless match has slots nobody is in, which the roster does not say
+        // and the authority's own list of our squad does by leaving them out.
+        const empty =
+          slot.occupant.kind === "bot" &&
+          net.squad !== null &&
+          !net.squad.some((m) => m.i === slot.index);
+        if (!body || empty) continue;
+        mates.push({
+          slot: slot.index,
+          name: bodyName(slot, row),
+          condition: "down",
+          position: body.position,
+          eye: body.eyePos,
+        });
+      }
+    }
+    for (const mate of mates) {
+      const body = net.roster.at(mate.slot);
+      mate.condition = !body?.alive
+        ? "down"
+        : net.vehicles.riding(mate.slot)
+          ? "hull"
+          : body.underFire
+            ? "fire"
+            : "up";
+    }
+    return mates;
+  }
+
+  /**
+   * The squad on the glass: the strip, and a mark over each living mate. Called
+   * from `tick` in every state, so nothing has to remember to take it down; a
+   * LID leaves it as it was, and the stylesheets say which of them hide it.
+   *
+   * **No mark may stand where the player is aiming** (`CONFIG.squadMarks`): each
+   * fades out toward the middle of the screen and toward the gun marker, which
+   * in a hull is somewhere else, and all of them go as a sight comes up.
+   */
+  private pushSquad(): void {
+    if (this.screens.lidUp) return;
+    const alive = this.state === "playing";
+    this.squadHud.setStrip(alive || this.state === "dying" ? this.mates : NO_MATES);
+    const c = CONFIG.squadMarks;
+    const sight = this.opticUp ? 1 : this.driving ? 0 : this.cameraSys.adsBlend;
+    const up = alive ? 1 - sight / c.adsGone : 0;
+    const w = this.surface.getRenderWidth();
+    const h = this.surface.getRenderHeight();
+    for (let i = 0; i < CONFIG.bots.squadSize - 1; i++) {
+      const mate = this.mates[i];
+      if (up <= 0 || !mate || mate.condition === "down") {
+        this.squadHud.setMark(i, null);
+        continue;
+      }
+      const metres = Vector3.Distance(this.player.position, mate.position);
+      const hull = mate.condition === "hull";
+      this.markerAt.set(
+        mate.eye.x,
+        hull ? mate.position.y + c.hullLift : mate.eye.y + c.lift,
+        mate.eye.z,
+      );
+      if (metres < c.near || !this.projectMarker()) {
+        this.squadHud.setMark(i, null);
+        continue;
+      }
+      const { x, y } = this.markerOut;
+      let off = Math.hypot(x - w / 2, y - h / 2);
+      const gun = this.hud.gunMarkerAt;
+      if (gun) off = Math.min(off, Math.hypot(x - gun.x * w, y - gun.y * h));
+      const fade = Math.min(1, Math.max(0, (off / h - c.clear) / (c.full - c.clear)));
+      this.squadHud.setMark(i, mate, x / w, y / h, fade * Math.min(1, up), metres);
+    }
   }
 
   private captureStatus(): CaptureStatus | null {
@@ -12789,6 +12908,7 @@ export class Game {
         deaths: net.slotDeaths[slot.index] ?? 0,
         score: net.slotScores[slot.index] ?? 0,
         you,
+        mate: squadmates(net.slot, slot.index, net.roster.tableWidth),
         // The authority's own measurement of the connection to that slot,
         // and -1 for a bot — which is also what a slot reads as before the
         // first table has arrived. See `PingsMessage` for why this is the

@@ -36,10 +36,12 @@ import type { GameMap } from "../world/MapBuilder";
 import {
   paintFlagIcon,
   paintPlan,
+  paintSquadmate,
   paintZone,
   type PlanView,
 } from "./mapPaint";
 import { planFromWorld } from "./mapPlan";
+import type { SquadMate } from "./SquadHud";
 
 // The "mine/theirs" palette the rest of the HUD uses. Those live in CSS,
 // but canvas drawing needs them here.
@@ -401,6 +403,7 @@ export class Minimap {
     points: ControlPoint[],
     bodies: readonly Combatant[],
     playerTeam: Team,
+    mates: readonly SquadMate[],
   ): void {
     if (!this.base) return;
     const c = this.ctx;
@@ -502,6 +505,17 @@ export class Minimap {
       c.arc(toX(body.position.x), toY(body.position.z), friendR, 0, Math.PI * 2);
       c.fill();
       c.stroke();
+    }
+    // The squad over them, in the deploy map's shape. The layer is turned, so each
+    // is turned back: a diamond at 45 degrees is a square.
+    const mateR = Math.max(mr.mateRadius * k, MIN_BLIP * 1.5);
+    for (const mate of mates) {
+      if (mate.condition === "down") continue;
+      c.save();
+      c.translate(toX(mate.position.x), toY(mate.position.z));
+      c.rotate(playerYaw);
+      paintSquadmate(c, 0, 0, mateR, COLOR_MINE);
+      c.restore();
     }
 
     // --- enemies, only while their gunfire gives them away ---

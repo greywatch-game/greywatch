@@ -5,9 +5,8 @@ find, and spawn on.** Six steps, each landable and playable alone.
 `CLAUDE.md` and the companions under `docs/` stay the contract; a step that
 changes one rewrites it in the same commit.
 
-> **Status: S1 to S4 are built (2027-01-01), a phone reading of the deploy screen
-> owed; S5 and S6 are not, so squadmates are not marked in the field yet and bots
-> do not come back in on each other.**
+> **Status: S1 to S5 are built (2027-01-01), a phone reading of the deploy screen
+> owed; S6 is not, so bots do not come back in on each other.**
 > Written 2027-01-01 from reading the code, not from measuring it. Move to `plans/done/` when S6 lands.
 > The user decided the three rows marked **DECIDED** below the same day.
 

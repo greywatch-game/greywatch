@@ -606,6 +606,11 @@ And **the player's own arrow needs no clamp any more**: it was clamped because a
 borderland let its owner stand eighty metres off the bitmap, and a canvas clips;
 now it is the one marker with no arithmetic behind it at all.
 
+**A SQUADMATE is a DIAMOND on it**, over the dot every friendly is, in the shape
+the deploy map and the field marks use (`mapPaint.paintSquadmate`): a shape,
+since colour here is a side's. It is turned back against the map's own turn, or a
+diamond would be a square whenever the player faced north-east.
+
 **The PLATE is translucent and the SHAPE is the canvas's, and those two are
 one decision.** The map used to paint an opaque rectangle over the village with
 its chamfer clipped in CSS and its edge drawn as a solid layer showing a pixel
@@ -978,6 +983,33 @@ one another; no ladder fixes a collision between a CORNER and a CENTRE, so the
 centre column moves down past the map and takes the killfeed with it. Keyed on
 the aspect ratio and not on a width, because the question is whether this
 viewport is taller than it is wide — a narrow desktop window is still landscape.
+
+## The squad in the field
+
+`SquadHud` (`squad.css`) draws the player's three squadmates two ways while a life
+is being lived. `Game.refreshMates` says who they are and how they are, off the
+wire, once, for this, the minimap and the Tab board's marked rows.
+
+- **A MARK over each living mate**: a name, a distance and the diamond, seen
+  through walls, because finding them is the point. It is projected AFTER the frame
+  is rendered, through the matrix that drew the body it stands on; pushed with the
+  rest of the chrome it would trail a turning view by a frame.
+- **No mark is ever in the middle of the screen**, which is this HUD's oldest rule
+  (`#crosshair`, above) and the one a mark over a friend breaks most easily: a
+  mate between the player and a target would put a label on the target. It fades
+  from `CONFIG.squadMarks.full` to nothing at `clear`, both shares of the screen's
+  height; in a hull it fades toward the GUN MARKER as well, which is where that
+  seat's rounds go; and all of them are gone before a sight is a third of the way
+  up. Inside `near` metres there is none, the mate being in plain view.
+- **A STRIP of their names under the minimap**, saying only what is wrong: under
+  fire, in a vehicle, down. A mate who is fine is a bare name. Upright it stands
+  beside the map, the top centre's column having come down under it.
+- **Which states hide them is in `squad.css`, in one rule.** A pause hides both,
+  its own column standing where the strip does; the death cam drops the marks, the
+  eye having left the player, and keeps the strip, which is still true.
+- A botless match has slots with nobody in them and the roster does not say which,
+  so a bot's slot the authority left out of its own list of the squad
+  (`SquadMessage`) is not shown as a mate who is always down.
 
 ## The menu's backdrop
 

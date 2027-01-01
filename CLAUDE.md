@@ -430,7 +430,8 @@ UNAIMED: `Player.spread` is still simulated and still reaches every round, it
 is simply not drawn. **Two marks are drawn there anyway and both are exempt
 because neither is an aim** — `#hitmarker` reports a round that has already
 landed, and a hull's `#gun-marker` is drawn where the barrel points. **Anything
-new in the middle of the screen owes that test**, and **the hit confirmation is
+new in the middle of the screen owes that test**: **a squadmate's mark fades out
+before it gets there** (`CONFIG.squadMarks`), and **the hit confirmation is
 ANCHORED to the gun marker**, written from `HUD.setGunMarker` itself and back at
 the centre for a seat that draws no marker (`docs/ui.md` has the argument).
 

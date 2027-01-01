@@ -599,7 +599,7 @@ src/
                         #   The one config file a tool rewrites (F4)
     graphics.ts         # Render pipeline knobs + pooled effects (graphics,
                         #   effects)
-    hud.ts              # Minimap, damage arcs and the pause card's refresh
+    hud.ts              # Minimap, damage arcs, the squad's marks and the pause card's refresh
                         #   in a match (minimap, damageIndicator, pauseCard)
     net.ts              # The wire's own numbers: the socket path, the
                         #   interpolation delay and clock window, the reconnect
@@ -2542,6 +2542,9 @@ src/
                         #   score feed, damage arcs, +
                         #   .paused/.editing/.dying. NO crosshair: the fitted
                         #   sight is the only aim mark in the game
+    SquadHud.ts         # The player's squadmates in the field: a mark over each
+      squad.css         #   body, never near the middle of the screen or with a
+                        #   sight up, and a strip of names under the minimap
     Scoreboard.ts       # The Tab board, a screen whose lifetime is the ROUND's
       scoreboard.css    #   (pushed from tick on playing, dying and deploy), set
                         #   on the FRONT END's unit: the two reinforcement

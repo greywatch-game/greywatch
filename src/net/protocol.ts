@@ -308,8 +308,8 @@ export interface EntityState {
   /**
    * Under fire: hit, or a round close by, in the last few seconds
    * (`CONFIG.conquest.squadSpawn.underFire`). Present (true) only while it is.
-   * For showing a squadmate in trouble while you are ALIVE; whether one may be
-   * come back in on is `SquadMessage`'s, and nothing reads this for it.
+   * It shows a squadmate in trouble while you are ALIVE (`SquadHud`); whether one
+   * may be come back in on is `SquadMessage`'s, and nothing reads this for it.
    *
    * Additive: an older client ignores it, and an older server never sends it and
    * never honours `DeployMessage.mate` either.

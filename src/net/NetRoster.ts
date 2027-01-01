@@ -90,6 +90,11 @@ export class NetRoster {
    */
   private blockWidth: number = CONFIG.bots.maxPerTeam;
 
+  /** See `blockWidth`: what cuts a side into squads (`entities/squads.ts`). */
+  get tableWidth(): number {
+    return this.blockWidth;
+  }
+
   /** The slot the local player owns, or -1 while spectating. */
   localSlot = -1;
 
@@ -333,6 +338,7 @@ export class NetRoster {
       if (e.i === this.localSlot) continue;
       const soldier = this.at(e.i);
       if (!soldier) continue;
+      soldier.underFire = e.pinned === true;
       soldier.receive(
         snap.now,
         e.p,
