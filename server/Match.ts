@@ -1674,6 +1674,9 @@ export class Match {
     // cleared the field, and a round that left the last one's list standing
     // would draw sixteen mines over a street that is not there.
     this.sentMineVersion = -1;
+    // …and each person's squad, which a client drops on the `roundstart` below:
+    // one still dead would be told nothing until a squadmate's state changed.
+    for (const peer of this.peers.values()) peer.squadSaid = "";
     // `game.now` and not the wall clock, for `welcome`'s reason: one stamp on a
     // different clock poisons the offset window every body is drawn against.
     this.broadcast({ t: "roundstart", mapId: this.mapId, now: this.game.now });

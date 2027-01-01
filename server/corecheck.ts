@@ -1394,6 +1394,18 @@ async function squadSpawn(world: World, c: Checks): Promise<void> {
         h.player().respawnT = 0;
         h.transport.deliver({ t: "deploy", spawn: -1, mate: "1" });
         c.that(`${which}: a \`mate\` that is not an integer is no message at all`, h.player().deployRequest === null);
+        // The same seeded round twice, nobody deploying: the squad stands the same
+        // at the start of both, and a client has dropped what it was told of the first.
+        for (let i = 0; i < 2; i++) {
+          await h.match["nextRound"](world.def, { seed: SEED, difficulty: 1 });
+          for (let k = 0; k < interval; k++) h.step();
+        }
+        const frames = h.transport.frames;
+        const start = frames.map((f) => f.t).lastIndexOf("roundstart");
+        c.that(
+          `${which}: and somebody still dead when a round begins is told of their squad again`,
+          start >= 0 && frames.slice(start).some((f) => f.t === "squad"),
+        );
       }
       core.dispose();
     });
