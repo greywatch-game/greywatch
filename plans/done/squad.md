@@ -5,9 +5,12 @@ find, and spawn on.** Six steps, each landable and playable alone.
 `CLAUDE.md` and the companions under `docs/` stay the contract; a step that
 changes one rewrites it in the same commit.
 
-> **Status: all six steps are built (2027-01-01). Owed: a phone reading of the deploy
-> screen, and the user's play of S6, which decides whether its rule stands.**
-> Written 2027-01-01 from reading the code, not from measuring it. Move to `plans/done/` when S6 lands.
+> **LANDED 2027-01-01, merged to develop as `addd4956`. This is a record, not a plan.**
+> All six steps are built and the user has played them: S6's rule stands as built.
+> The contracts are `docs/multiplayer.md`, `docs/ui.md`, `docs/states.md` and
+> `docs/bots.md`. Still owed: a look at the deploy screen on a phone. Orders, under
+> "What comes after", are not started. Where a step was built differently it says so.
+> Written 2027-01-01 from reading the code, not from measuring it.
 > The user decided the three rows marked **DECIDED** below the same day.
 
 **In this stage:** a world that keeps going behind the deploy screen, squad
