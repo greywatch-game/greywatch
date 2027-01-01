@@ -31,8 +31,8 @@ import { JUNGLE_BARK, LEAF, VINE } from "./palette";
 // is read by its value, which is what the reference draws it in
 // (`reference-media/jungletrees.jpg`). No draw call: the crown is its own
 // merge group already, being the only thing on the `frond` layer with the veil.
-const PALM_LEAF = "#36472c";
-const PALM_LEAF_LIT = "#5e7346";
+export const PALM_LEAF = "#36472c";
+export const PALM_LEAF_LIT = "#5e7346";
 
 /**
  * Where one liana strand takes hold, in the trunk's own frame relative to the
@@ -76,6 +76,211 @@ function withRig(data: GeometryBuffer, rig: readonly [number, number]): Geometry
  * with a fringe.
  */
 const COARSE_PINNAE = [0.7, 0.35] as const;
+
+/** What `jungleCrown` lays, in the frame its `at` answers in. */
+export interface JungleCrown {
+  /** The knot every frond leaves from, which stands still. */
+  boss: Part;
+  /** The live fronds, RIGGED: each owes `marksSway(…, "frond")`. */
+  lit: Sheet;
+  shade: Sheet;
+  /** The dead ones, in the bark's colour, which hang stiff. Often empty. */
+  dry: Sheet;
+  /** Where the older fronds run. */
+  boughs: { a: number; pts: V3[]; phase: number }[];
+}
+
+/**
+ * The jungle tree's CROWN: its head and its fronds, for the forest's own trees
+ * and for the ones growing on a building (`kit/palmHead.ts`). `at` is the bole
+ * at a height above the foot of a forest tree, whose head is at 9 to 10.2 m;
+ * `own` is the tree's stream, `turn` turns the crown, and `lean` seeds the beats.
+ */
+export function jungleCrown(
+  own: () => number,
+  turn: number,
+  lean: number,
+  at: (h: number) => Ring,
+  detail = 1,
+  level = 0,
+): JungleCrown {
+  const coarse = level > 0;
+  const far = level > 1;
+  // The CROWN HEAD: the knot of frond bases the bole runs up into and every
+  // frond leaves from. Unmarked, because it is what buries the fronds' roots
+  // while they sway — `buildPalm`'s boss, for its reason. It starts inside the
+  // bole, so it rises out of the trunk rather than sitting on it as a cap, and
+  // its flutes are the old leaf bases standing proud.
+  const HEAD: readonly Flat[] = [
+    [9.0, 0.19],
+    [9.4, 0.26],
+    [9.7, 0.29],
+    [9.95, 0.23],
+    [10.1, 0.1],
+    [10.16, 0.02],
+  ];
+  const boss = loft(
+    "jungle-boss",
+    HEAD.filter((_, i) => !far || i % 2 === 0).map(([h, r]) => ({ ...at(h), r })),
+    far ? 5 : 7,
+    Array.from({ length: 7 }, () => (own() - 0.5) * 0.24).slice(0, far ? 5 : 7),
+  );
+
+  // The FRONDS, and the whole of what this tree is drawn by now. It was a
+  // crown of slabs — two tiers of lozenge plates under rings of two-segment
+  // blades — and at every distance a player sees it from it read as green
+  // boards stacked on a post: one value per slab, and a silhouette of a dozen
+  // straight edges. A frond here is a feather: a bare stalk out of the head,
+  // then a rachis carrying a LEAFLET per interval a side (`featherBlade`).
+  //
+  // **The leaflets are separate leaves, and that was measured against the
+  // reference rather than argued.** Three cuts came before this one. Loose
+  // triangles strung along a stalk came back as combs of spikes, thin and
+  // hard. A broad blade cut at its edge into fourteen teeth a side fixed the
+  // weight and read as a saw, the teeth too few and too big beside the
+  // reference's forty-odd leaves. The same blade cut into twenty swept straps
+  // read as paper bunting. What reads as the reference is a leaflet shaped
+  // like a willow leaf — footed at a point on the rib, widest two fifths of
+  // the way out and closing to a round end — at about forty-five degrees to
+  // the rachis, twenty-six a side, each overlapping the next and lying OVER it
+  // (`shingle`), so the frond is full where they overlap and fringed where
+  // they part, and every leaflet carries its own lit half and shade half.
+  //
+  // Each frond leaves the crown head climbing, on a stalk that stands out of
+  // it like the spokes of a vase, and arches over, the turn gathered toward
+  // the tip (`curl`) so the far end hangs where a circular arc would only
+  // dip; the OLDER it is the lower it leaves, the longer it is and the harder
+  // it falls, so the young ones stand up out of the middle and the old ones
+  // spread round them and hang. Turned by the golden angle, so no two
+  // neighbours lie over each other. The blade also TWISTS onto its side toward
+  // the tip, as a king palm's does, so a frond seen from the side is a whole
+  // feather rather than a fringe seen edge-on.
+  //
+  // **The lowest leaf hangs at ~6.5 m on a scale-1 tree** (5.6 at the
+  // region's 0.85), measured over two hundred seeds — an old frond's tip and
+  // the leaflets hanging off it. Three times the hit sphere's 1.7 m, so
+  // nothing a round can find is up here. Hang the old fronds harder and that
+  // is the number that moves.
+  //
+  // **The top is ~11.35 m**, the youngest frond's arch, under the frozen
+  // `PROP_BODIES.jungleTree.visualTop` of 11.6. The collider still runs to
+  // 11.2, a metre over the head now; up there it is inside the knot of stalks.
+  //
+  // Budget: some fourteen hundred of these stand on Greyfen, so a leaflet is
+  // fourteen hundred in the scene and they are counted — four vertices a
+  // leaflet, which its top and its underside share, and three at each rib
+  // station for both halves; twenty-six a side on twelve to fourteen fronds,
+  // ~4,300 vertices a tree. Measured against the blade crown it replaced, at
+  // four vantages in the southern forest, the frame rate is inside the
+  // run-to-run spread; what it costs is ~1.5 M scene vertices and ~3 s of
+  // round install, and leaflets a side are the lever for both.
+  //
+  // **That lever is the foliage setting's** (`detail`, `CONFIG.graphics.
+  // foliage`): a lower rung lays fewer leaflets a side on a rachis cut into
+  // as many intervals, so the rib's stations go with them — a leaflet and its
+  // share of the rib are ~10 vertices a frond. Each leaflet is footed across
+  // its own interval, so a longer interval is a WIDER leaflet and the blade
+  // stays as full as it was without anybody growing it. That is deliberately
+  // NOT capped as the broadleaf's `maxGrow` caps a cluster: a frond held to
+  // its full-detail leaflet width is a comb with sky between the teeth, and
+  // fewer, broader leaflets read as the same full feather from anywhere past
+  // a few metres. Nothing about where a frond goes moves: the rachis is the
+  // same curve sampled more coarsely, and every frond draws the full count of
+  // `ragged` whatever it lays, so every draw after it in `own` is the one it
+  // always was. High is the tree it was, vertex for vertex.
+  const pinnaeAt = (full: number): number =>
+    coarse ? Math.max(4, Math.round(full * Math.min(detail, COARSE_PINNAE[level - 1]))) : Math.max(6, Math.round(full * detail));
+  const lit = newSheet();
+  const shade = newSheet();
+  const dry = newSheet();
+  // One frond (`layFrond`) of `full` leaflets a side at full detail and
+  // `pinnaeAt(full)` on this rung, out along `a` from `from`, into `sheet`.
+  const frond = (
+    a: number,
+    from: V3,
+    stalk: number,
+    len: number,
+    e0: number,
+    e1: number,
+    curl: number,
+    full: number,
+    W: number,
+    fold: number,
+    roll: number,
+    twist: number,
+    sheet: Sheet,
+    phase?: number,
+    limp = false,
+  ): V3[] =>
+    layFrond(
+      {
+        a,
+        from,
+        stalk,
+        len,
+        e0,
+        e1,
+        curl,
+        W,
+        fold,
+        roll,
+        twist,
+        phase,
+        pinnae: pinnaeAt(full),
+        // Drawn at the full count and laid at this rung's — see `pinnaeAt`.
+        ragged: [0, 1].map(() => Array.from({ length: full }, () => (own() - 0.5) * 0.3)),
+        stalkR: [0.1, 0.055],
+        // A dead frond's leaflets have shrivelled and fallen in along it.
+        sweep: limp ? 2.2 : 1.05,
+        girth: limp ? 0.7 : 1.3,
+        shingle: 0.45,
+        level,
+      },
+      sheet,
+    );
+
+  // Where the older fronds ended up, for the veil's hang points below: a
+  // liana hangs from foliage that EXISTS rather than from a radius that hopes
+  // to be under some.
+  const boughs: { a: number; pts: V3[]; phase: number }[] = [];
+  const fronds = 12 + Math.floor(own() * 3);
+  for (let k = 0; k < fronds; k++) {
+    // 0 the youngest, upright in the middle; 1 the oldest, low and drooping.
+    const age = k / (fronds - 1);
+    const a = turn + k * 2.39996 + (own() - 0.5) * 0.3;
+    const len = 4.0 + age * 1.4 + own() * 0.6;
+    const e0 = 0.8 - age * 0.45 + (own() - 0.5) * 0.12;
+    const e1 = -1.0 - age * 0.5 - own() * 0.15;
+    const root = at(9.8 - age * 0.35);
+    const from: V3 = [root.x - Math.sin(a) * 0.08, root.y, root.z - Math.cos(a) * 0.08];
+    // Young fronds are the fresh green, old ones the dark.
+    const sheet = own() < 0.95 - age * 0.75 ? lit : shade;
+    const W = len * (0.13 + own() * 0.03);
+    const roll = (own() - 0.5) * 0.4;
+    const twist = (own() < 0.5 ? -1 : 1) * (0.35 + age * 0.35 + own() * 0.25);
+    // The phase this frond moves on, from numbers already drawn — a draw from
+    // `own` here would re-cut every leaflet after it.
+    const phase = rigPhase(a, k + lean);
+    const stalk = 0.9 + own() * 0.4;
+    const pts = frond(a, from, stalk, len, e0, e1, 1.4, 26, W, 0.3 + age * 0.3, roll, twist, sheet, phase);
+    if (age >= 0.5) boughs.push({ a, pts, phase });
+  }
+
+  // DEAD FRONDS on some, hanging down the bole under the crown in the bark's
+  // colour — the skirt of old leaf a palm carries until it falls. Limp and
+  // narrow, and turned over (`roll` of a half turn) so its leaflets fall AWAY
+  // from the bole it hangs down rather than into it. Not marked — a dead
+  // frond hangs stiff while the crown above it moves, and its root is inside
+  // the head, which does not move either.
+  const dead = own() < 0.45 ? 0 : own() < 0.6 ? 1 : 2;
+  for (let k = 0; k < dead; k++) {
+    const a = own() * Math.PI * 2;
+    const root = at(9.5 - own() * 0.3);
+    const e0 = -0.85 - own() * 0.2;
+    frond(a, [root.x, root.y, root.z], 0.5, 2.6 + own() * 0.8, e0, e0 - 0.4, 1, 14, 0.3, 1.6, Math.PI, 0, dry, undefined, true);
+  }
+  return { boss, lit, shade, dry, boughs };
+}
 
 /**
  * Jungle palm: a buttressed, fluted bole running bare for two storeys into a
@@ -315,181 +520,9 @@ export function buildJungleTree(
   const crownTurn = rng() * Math.PI * 2;
   for (let i = 0; i < 42; i++) rng();
 
-  // The CROWN HEAD: the knot of frond bases the bole runs up into and every
-  // frond leaves from. Unmarked, because it is what buries the fronds' roots
-  // while they sway — `buildPalm`'s boss, for its reason. It starts inside the
-  // bole, so it rises out of the trunk rather than sitting on it as a cap, and
-  // its flutes are the old leaf bases standing proud.
-  const HEAD: readonly Flat[] = [
-    [9.0, 0.19],
-    [9.4, 0.26],
-    [9.7, 0.29],
-    [9.95, 0.23],
-    [10.1, 0.1],
-    [10.16, 0.02],
-  ];
-  const boss = loft(
-    "jungle-boss",
-    HEAD.filter((_, i) => !far || i % 2 === 0).map(([h, r]) => ({ ...bole(h), r })),
-    far ? 5 : 7,
-    Array.from({ length: 7 }, () => (own() - 0.5) * 0.24).slice(0, far ? 5 : 7),
-  );
+  const { boss, lit, shade, dry, boughs } = jungleCrown(own, crownTurn, lean, bole, detail, level);
   boss.parent = trunk;
   boss.material = vine;
-
-  // The FRONDS, and the whole of what this tree is drawn by now. It was a
-  // crown of slabs — two tiers of lozenge plates under rings of two-segment
-  // blades — and at every distance a player sees it from it read as green
-  // boards stacked on a post: one value per slab, and a silhouette of a dozen
-  // straight edges. A frond here is a feather: a bare stalk out of the head,
-  // then a rachis carrying a LEAFLET per interval a side (`featherBlade`).
-  //
-  // **The leaflets are separate leaves, and that was measured against the
-  // reference rather than argued.** Three cuts came before this one. Loose
-  // triangles strung along a stalk came back as combs of spikes, thin and
-  // hard. A broad blade cut at its edge into fourteen teeth a side fixed the
-  // weight and read as a saw, the teeth too few and too big beside the
-  // reference's forty-odd leaves. The same blade cut into twenty swept straps
-  // read as paper bunting. What reads as the reference is a leaflet shaped
-  // like a willow leaf — footed at a point on the rib, widest two fifths of
-  // the way out and closing to a round end — at about forty-five degrees to
-  // the rachis, twenty-six a side, each overlapping the next and lying OVER it
-  // (`shingle`), so the frond is full where they overlap and fringed where
-  // they part, and every leaflet carries its own lit half and shade half.
-  //
-  // Each frond leaves the crown head climbing, on a stalk that stands out of
-  // it like the spokes of a vase, and arches over, the turn gathered toward
-  // the tip (`curl`) so the far end hangs where a circular arc would only
-  // dip; the OLDER it is the lower it leaves, the longer it is and the harder
-  // it falls, so the young ones stand up out of the middle and the old ones
-  // spread round them and hang. Turned by the golden angle, so no two
-  // neighbours lie over each other. The blade also TWISTS onto its side toward
-  // the tip, as a king palm's does, so a frond seen from the side is a whole
-  // feather rather than a fringe seen edge-on.
-  //
-  // **The lowest leaf hangs at ~6.5 m on a scale-1 tree** (5.6 at the
-  // region's 0.85), measured over two hundred seeds — an old frond's tip and
-  // the leaflets hanging off it. Three times the hit sphere's 1.7 m, so
-  // nothing a round can find is up here. Hang the old fronds harder and that
-  // is the number that moves.
-  //
-  // **The top is ~11.35 m**, the youngest frond's arch, under the frozen
-  // `PROP_BODIES.jungleTree.visualTop` of 11.6. The collider still runs to
-  // 11.2, a metre over the head now; up there it is inside the knot of stalks.
-  //
-  // Budget: some fourteen hundred of these stand on Greyfen, so a leaflet is
-  // fourteen hundred in the scene and they are counted — four vertices a
-  // leaflet, which its top and its underside share, and three at each rib
-  // station for both halves; twenty-six a side on twelve to fourteen fronds,
-  // ~4,300 vertices a tree. Measured against the blade crown it replaced, at
-  // four vantages in the southern forest, the frame rate is inside the
-  // run-to-run spread; what it costs is ~1.5 M scene vertices and ~3 s of
-  // round install, and leaflets a side are the lever for both.
-  //
-  // **That lever is the foliage setting's** (`detail`, `CONFIG.graphics.
-  // foliage`): a lower rung lays fewer leaflets a side on a rachis cut into
-  // as many intervals, so the rib's stations go with them — a leaflet and its
-  // share of the rib are ~10 vertices a frond. Each leaflet is footed across
-  // its own interval, so a longer interval is a WIDER leaflet and the blade
-  // stays as full as it was without anybody growing it. That is deliberately
-  // NOT capped as the broadleaf's `maxGrow` caps a cluster: a frond held to
-  // its full-detail leaflet width is a comb with sky between the teeth, and
-  // fewer, broader leaflets read as the same full feather from anywhere past
-  // a few metres. Nothing about where a frond goes moves: the rachis is the
-  // same curve sampled more coarsely, and every frond draws the full count of
-  // `ragged` whatever it lays, so every draw after it in `own` is the one it
-  // always was. High is the tree it was, vertex for vertex.
-  const pinnaeAt = (full: number): number =>
-    coarse ? Math.max(4, Math.round(full * Math.min(detail, COARSE_PINNAE[level - 1]))) : Math.max(6, Math.round(full * detail));
-  const lit = newSheet();
-  const shade = newSheet();
-  const dry = newSheet();
-  // One frond (`layFrond`) of `full` leaflets a side at full detail and
-  // `pinnaeAt(full)` on this rung, out along `a` from `from`, into `sheet`.
-  const frond = (
-    a: number,
-    from: V3,
-    stalk: number,
-    len: number,
-    e0: number,
-    e1: number,
-    curl: number,
-    full: number,
-    W: number,
-    fold: number,
-    roll: number,
-    twist: number,
-    sheet: Sheet,
-    phase?: number,
-    limp = false,
-  ): V3[] =>
-    layFrond(
-      {
-        a,
-        from,
-        stalk,
-        len,
-        e0,
-        e1,
-        curl,
-        W,
-        fold,
-        roll,
-        twist,
-        phase,
-        pinnae: pinnaeAt(full),
-        // Drawn at the full count and laid at this rung's — see `pinnaeAt`.
-        ragged: [0, 1].map(() => Array.from({ length: full }, () => (own() - 0.5) * 0.3)),
-        stalkR: [0.1, 0.055],
-        // A dead frond's leaflets have shrivelled and fallen in along it.
-        sweep: limp ? 2.2 : 1.05,
-        girth: limp ? 0.7 : 1.3,
-        shingle: 0.45,
-        level,
-      },
-      sheet,
-    );
-
-  // Where the older fronds ended up, for the veil's hang points below: a
-  // liana hangs from foliage that EXISTS rather than from a radius that hopes
-  // to be under some.
-  const boughs: { a: number; pts: V3[]; phase: number }[] = [];
-  const fronds = 12 + Math.floor(own() * 3);
-  for (let k = 0; k < fronds; k++) {
-    // 0 the youngest, upright in the middle; 1 the oldest, low and drooping.
-    const age = k / (fronds - 1);
-    const a = crownTurn + k * 2.39996 + (own() - 0.5) * 0.3;
-    const len = 4.0 + age * 1.4 + own() * 0.6;
-    const e0 = 0.8 - age * 0.45 + (own() - 0.5) * 0.12;
-    const e1 = -1.0 - age * 0.5 - own() * 0.15;
-    const root = bole(9.8 - age * 0.35);
-    const from: V3 = [root.x - Math.sin(a) * 0.08, root.y, root.z - Math.cos(a) * 0.08];
-    // Young fronds are the fresh green, old ones the dark.
-    const sheet = own() < 0.95 - age * 0.75 ? lit : shade;
-    const W = len * (0.13 + own() * 0.03);
-    const roll = (own() - 0.5) * 0.4;
-    const twist = (own() < 0.5 ? -1 : 1) * (0.35 + age * 0.35 + own() * 0.25);
-    // The phase this frond moves on, from numbers already drawn — a draw from
-    // `own` here would re-cut every leaflet after it.
-    const phase = rigPhase(a, k + lean);
-    const stalk = 0.9 + own() * 0.4;
-    const pts = frond(a, from, stalk, len, e0, e1, 1.4, 26, W, 0.3 + age * 0.3, roll, twist, sheet, phase);
-    if (age >= 0.5) boughs.push({ a, pts, phase });
-  }
-
-  // DEAD FRONDS on some, hanging down the bole under the crown in the bark's
-  // colour — the skirt of old leaf a palm carries until it falls. Limp and
-  // narrow, and turned over (`roll` of a half turn) so its leaflets fall AWAY
-  // from the bole it hangs down rather than into it. Not marked — a dead
-  // frond hangs stiff while the crown above it moves, and its root is inside
-  // the head, which does not move either.
-  const dead = own() < 0.45 ? 0 : own() < 0.6 ? 1 : 2;
-  for (let k = 0; k < dead; k++) {
-    const a = own() * Math.PI * 2;
-    const root = bole(9.5 - own() * 0.3);
-    const e0 = -0.85 - own() * 0.2;
-    frond(a, [root.x, root.y, root.z], 0.5, 2.6 + own() * 0.8, e0, e0 - 0.4, 1, 14, 0.3, 1.6, Math.PI, 0, dry, undefined, true);
-  }
 
   const crown = (name: string, s: Sheet, material: typeof leaf, sways: boolean): void => {
     if (!s.indices.length) return;

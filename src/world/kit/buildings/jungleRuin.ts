@@ -4,10 +4,8 @@
  * Part of the buildings set: follows the contract in kit/core.ts; the set's
  * files are listed in `./index.ts`.
  */
-import { CONFIG } from "../../../config";
 import type { CelMaterialFactory } from "../../../shaders/CelShader";
 import { mulberry32 } from "../../rng";
-import { marksSway } from "../../sway";
 import {
   Build,
   type BuildCtx,
@@ -22,19 +20,15 @@ import {
   type Hole,
   type Side,
   fern,
-  heading,
   limb,
   orient,
   rope,
   slab,
-  stepAlong,
   BRICK,
   CREEPER,
   DARK_STONE,
   DIRT,
   FIG_BARK,
-  FIG_LEAF,
-  FIG_LEAF_LIT,
   IRON,
   MOSS_STONE,
   PITCH,
@@ -46,6 +40,7 @@ import {
   TIMBER,
   VERDIGRIS,
 } from "../core";
+import { palmHead } from "../palmHead";
 import {
   RUIN_CORE,
   TILE,
@@ -158,12 +153,10 @@ const RUIN_FLOOR = 0.45;
  * - **The fig.** A strangler: three stems braided round a core, flared into
  *   buttresses at the foot, rooting over the east wall's head and down its
  *   outside to the ground, over the north stub the same way, and across the
- *   floor under the tiles. Its crown is the forest's own — the same plates
- *   and fronds as `buildJungleTree`, and marked to move in the same wind — at
- *   the forest's height, with aerial roots hanging off a limb over the room
- *   and a bird's-nest fern in the fork. Every root and fin hugs a wall or
- *   lies on the floor; nothing of it stands in the room at chest height, and
- *   nothing of it hangs lower than 2.4 m over the floor.
+ *   floor under the tiles. Its crown is the forest's own (`palmHead`), at a
+ *   little under the forest's height. Every root and fin hugs a wall or lies on
+ *   the floor; nothing of it stands in the room at chest height, and nothing of
+ *   it hangs lower than 2.4 m over the floor.
  * - **The forest on the masonry.** Creeper hangs down the faces from the
  *   heads it has taken over — off the cornice's lip on the north front, so
  *   the curtain stands off the wall the way it would — and stops short of
@@ -948,7 +941,7 @@ export function buildJungleRuin(
   // ---- the fig: three stems braided round a core, flared at the foot, its
   // roots over both walls either side and across the floor.
   {
-    const fork = Math.max(h + 3.0, 6.6);
+    const fork = Math.max(h + 4.6, 8.2);
     const lean = 0.4;
     const coreD0 = 0.85;
     const coreD1 = 0.45;
@@ -1056,59 +1049,8 @@ export function buildJungleRuin(
       [tx - 1.3, F + 0.03, tz - 2.3],
     ], 0.24, 0.07, FIG_BARK);
 
-    // The crown: limbs out of the fork, and the forest's own leaf on them.
-    const T: Point3 = [tx - lean, F + fork, tz - lean];
-    const C: Point3 = [tx - 0.9, F + fork + 2.4, tz - 0.9];
-    limb(b, T, [tx - 2.6, F + fork + 1.9, tz - 2.2], 0.42, 0.18, FIG_BARK);
-    limb(b, T, [tx + 0.9, F + fork + 2.2, tz - 0.4], 0.38, 0.16, FIG_BARK);
-    limb(b, T, [tx - 0.5, F + fork + 2.6, tz + 0.9], 0.38, 0.16, FIG_BARK);
-    const low0: Point3 = [tx - lean * 0.8, F + fork - 1.4, tz - lean * 0.8];
-    const low1: Point3 = [tx - 3.3, F + fork - 0.3, tz - 1.1];
-    limb(b, low0, low1, 0.3, 0.12, FIG_BARK);
-    // Aerial roots off the low limb, over the room and above every head.
-    for (let i = 0; i < 4; i++) {
-      const f = 0.35 + i * 0.18 + rnd() * 0.06;
-      const hang: Point3 = [low0[0] + (low1[0] - low0[0]) * f, low0[1] + (low1[1] - low0[1]) * f - 0.05, low0[2] + (low1[2] - low0[2]) * f];
-      const foot = Math.max(F + 2.5, hang[1] - 1.5 - rnd() * 1.8);
-      limb(b, hang, [hang[0] + (rnd() - 0.5) * 0.2, foot, hang[2] + (rnd() - 0.5) * 0.2], 0.06, 0.035, FIG_BARK, 5);
-    }
-    const trans = CONFIG.graphics.translucency.canopy;
-    const plates: [number, number, number, number, number][] = [
-      // count, height over C, width, depth, thickness
-      [4, 0, 6.6, 2.8, 0.5],
-      [3, 0.8, 5.0, 2.4, 0.42],
-    ];
-    plates.forEach(([count, dy, pw, pd, pt], tier) => {
-      const turn = rnd() * Math.PI * 2;
-      for (let i = 0; i < count; i++) {
-        const a = (i / count) * Math.PI * 2 + turn + rnd() * 0.3;
-        marksSway(
-          b.translucentBox(pw, pt, pd, C[0], C[1] + dy, C[2], tier === 0 ? FIG_LEAF : FIG_LEAF_LIT, trans, {
-            x: (rnd() - 0.5) * 0.18,
-            y: a,
-            z: (rnd() - 0.5) * 0.26,
-          }),
-          "canopy",
-        );
-      }
-    });
-    const turn = rnd() * Math.PI * 2;
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + turn + rnd() * 0.25;
-      const droop = -(0.3 + rnd() * 0.16);
-      const base = stepAlong([C[0], C[1] - 0.2, C[2]], heading(a, 0), 0.5);
-      const tip = stepAlong(base, heading(a, droop), 3.2);
-      const end = stepAlong(tip, heading(a, droop - 0.6 - rnd() * 0.3), 2.5);
-      for (const [p0, p1, bw, color] of [
-        [base, tip, 1.6, FIG_LEAF],
-        [tip, end, 1.15, FIG_LEAF],
-      ] as const) {
-        const o = orient(p0, p1);
-        marksSway(b.translucentBox(bw, 0.14, o.len, o.mid[0], o.mid[1], o.mid[2], color, trans, o.rot), "canopy");
-      }
-    }
-    // A bird's-nest fern in the fork of the low limb.
-    fern(b, low0[0], low0[1] + 0.1, low0[2], 0.9, rnd);
+    // The crown, which is the forest's own.
+    palmHead(b, mats, [tx - lean, F + fork, tz - lean], Math.floor(rnd() * 4294967296));
   }
 
   // ---- the forest on the masonry: creeper down the faces it has taken, and

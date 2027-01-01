@@ -2069,6 +2069,8 @@ src/
                         #   drawing words (limb/rope/slab/fern/curtain) the
                         #   jungle ruin, the temple and the manor grow from;
                         #   `StoneBatch` and `Mesher`, one surface per colour
+    kit/palmHead.ts     #   palmHead: the jungle tree's crown on a trunk growing
+                        #   out of a building (the temple's, the jungle ruin's)
     kit/buildings/      #   the big enterable and landmark buildings: one file
                         #   per builder, and one per set of drawing words
       index.ts          #   The set's header and barrel

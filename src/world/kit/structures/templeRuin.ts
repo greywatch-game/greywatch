@@ -4,20 +4,15 @@
  * Part of the structures set: follows the contract in kit/core.ts, and the
  * cover heights and round-collider rule in `./index.ts`.
  */
-import { CONFIG } from "../../../config";
 import type { CelMaterialFactory } from "../../../shaders/CelShader";
 import { mulberry32 } from "../../rng";
-import { marksSway } from "../../sway";
 import {
   Build,
   carve,
   fern,
-  heading,
   limb,
-  orient,
   rope,
   slab,
-  stepAlong,
   type BuildCtx,
   type BuildParams,
   type Structure,
@@ -25,11 +20,10 @@ import {
   streetSeed,
   DARK_STONE,
   FIG_BARK,
-  FIG_LEAF,
-  FIG_LEAF_LIT,
   MOSS_STONE,
   STONE,
 } from "../core";
+import { palmHead } from "../palmHead";
 import {
   SANDSTONE,
   LATERITE,
@@ -42,7 +36,6 @@ import {
   devata,
 } from "./templeStone";
 
-const TRANSLUCENCY = CONFIG.graphics.translucency;
 
 /**
  * Rise per tier. It has to clear `NavGrid`'s HEIGHT_EPS (0.35) or `addSurface`
@@ -189,9 +182,8 @@ const CORE_BACK = 0.05;
  * - **The fig.** A strangler growing out of the top of the wall, as they do at
  *   Ta Prohm: braided stems over a core, buttresses gripping the head, roots
  *   cascading down both faces — south onto the summit, north down every
- *   terrace to the ground — and the forest's own crown, marked to move in the
- *   same wind as `buildJungleTree`'s. Its aerial roots stay 2.5 m over every
- *   tread.
+ *   terrace to the ground — and the forest's own crown (`palmHead`),
+ *   high over every tread.
  * - **The socket on the summit.** The flag stands where the image did: in the
  *   square socket of its pedestal, the image long gone.
  *
@@ -1123,18 +1115,18 @@ export function buildTempleRuin(
     const B: Point3 = [figX, wallTop + 0.05, wallZ];
     const Fk: Point3 = [figX + figDir * 1.0, wallTop + 5.0, wallZ + 1.1];
     const lerp = (t: number): Point3 => [B[0] + (Fk[0] - B[0]) * t, B[1] + (Fk[1] - B[1]) * t, B[2] + (Fk[2] - B[2]) * t];
-    limb(b, [B[0], B[1] + 0.3, B[2]], Fk, 0.95, 0.55, FIG_BARK, 7);
+    limb(b, [B[0], B[1] + 0.3, B[2]], Fk, 0.95, 0.42, FIG_BARK, 7);
     // Three stems braided round the core, the strangler's own trunk.
     for (let k = 0; k < 3; k++) {
       const pts: Point3[] = [];
       for (let s = 0; s <= 6; s++) {
         const t = s / 6;
         const a = (k * 2 * Math.PI) / 3 + t * 4.4;
-        const r = 0.46 - 0.16 * t;
+        const r = 0.46 - 0.3 * t;
         const c = lerp(t);
         pts.push([c[0] + Math.cos(a) * r, c[1], c[2] + Math.sin(a) * r]);
       }
-      rope(b, pts, 0.36, 0.22, FIG_BARK);
+      rope(b, pts, 0.36, 0.16, FIG_BARK);
     }
     // Buttresses gripping the head, either way along it.
     for (const e of [-1, 1]) {
@@ -1158,58 +1150,8 @@ export function buildTempleRuin(
       }
     }
 
-    // The crown: limbs out of the fork, and the forest's own leaf on them.
-    const C: Point3 = [Fk[0] + figDir * 0.6, Fk[1] + 2.2, Fk[2] + 0.7];
-    limb(b, Fk, [Fk[0] + figDir * 2.3, Fk[1] + 1.7, Fk[2] + 1.0], 0.42, 0.18, FIG_BARK);
-    limb(b, Fk, [Fk[0] - figDir * 0.9, Fk[1] + 2.3, Fk[2] + 1.5], 0.38, 0.16, FIG_BARK);
-    limb(b, Fk, [Fk[0] + figDir * 0.7, Fk[1] + 2.6, Fk[2] - 0.8], 0.38, 0.16, FIG_BARK);
-    const low0: Point3 = lerp(0.72);
-    const low1: Point3 = [Fk[0] + figDir * 2.6, Fk[1] - 0.6, Fk[2] + 2.3];
-    limb(b, low0, low1, 0.3, 0.12, FIG_BARK);
-    // Aerial roots off the low limb, over the north terraces and clear of
-    // every head on them.
-    for (let k = 0; k < 4; k++) {
-      const f = 0.35 + k * 0.18 + rnd() * 0.06;
-      const hang0: Point3 = [low0[0] + (low1[0] - low0[0]) * f, low0[1] + (low1[1] - low0[1]) * f - 0.05, low0[2] + (low1[2] - low0[2]) * f];
-      const foot = Math.max(top(2) + 2.5, top(1) + 3.5, hang0[1] - 1.5 - rnd() * 1.8);
-      limb(b, hang0, [hang0[0] + (rnd() - 0.5) * 0.2, foot, hang0[2] + (rnd() - 0.5) * 0.2], 0.06, 0.035, FIG_BARK, 5);
-    }
-    const trans = TRANSLUCENCY.canopy;
-    const plates: [number, number, number, number, number][] = [
-      // count, height over C, width, depth, thickness
-      [4, 0, 6.6, 2.8, 0.5],
-      [3, 0.8, 5.0, 2.4, 0.42],
-    ];
-    plates.forEach(([count, dy, pw, pd, pt], tier) => {
-      const turn = rnd() * Math.PI * 2;
-      for (let k = 0; k < count; k++) {
-        const a = (k / count) * Math.PI * 2 + turn + rnd() * 0.3;
-        marksSway(
-          b.translucentBox(pw, pt, pd, C[0], C[1] + dy, C[2], tier === 0 ? FIG_LEAF : FIG_LEAF_LIT, trans, {
-            x: (rnd() - 0.5) * 0.18,
-            y: a,
-            z: (rnd() - 0.5) * 0.26,
-          }),
-          "canopy",
-        );
-      }
-    });
-    const turn = rnd() * Math.PI * 2;
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2 + turn + rnd() * 0.25;
-      const droop = -(0.3 + rnd() * 0.16);
-      const base = stepAlong([C[0], C[1] - 0.2, C[2]], heading(a, 0), 0.5);
-      const tip = stepAlong(base, heading(a, droop), 3.2);
-      const end = stepAlong(tip, heading(a, droop - 0.6 - rnd() * 0.3), 2.5);
-      for (const [p0, p1, bw] of [
-        [base, tip, 1.6],
-        [tip, end, 1.15],
-      ] as const) {
-        const o = orient(p0, p1);
-        marksSway(b.translucentBox(bw, 0.14, o.len, o.mid[0], o.mid[1], o.mid[2], FIG_LEAF, trans, o.rot), "canopy");
-      }
-    }
-    fern(b, low0[0], low0[1] + 0.12, low0[2], 0.9, rnd);
+    // The crown, which is the forest's own.
+    palmHead(b, mats, Fk, Math.floor(rnd() * 4294967296));
   }
 
   // ---- the cores: three nested solid boxes, each placed by its top face and
