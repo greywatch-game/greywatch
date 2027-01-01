@@ -40,8 +40,10 @@
  *   per-band totals and where each band starts in the group's output.
  * - `scatter` (a workgroup a cluster): a surviving cluster's indices copied
  *   to where the scan says, in the group's region of the output — which the
- *   host CLEARED first, so the rest of the region is triangles of no area and
- *   the blocks are drawn plain over the whole of it (`ClusterCull.ts`).
+ *   host CLEARED first as far as the bound it draws to
+ *   (`ClusterCull.corners`), so what the survivors leave of that is triangles
+ *   of no area. Past the bound the region holds an earlier dispatch's
+ *   indices, and nothing may draw it.
  */
 import type { Cluster } from "../clusters";
 

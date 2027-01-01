@@ -6,8 +6,8 @@
  * a pass its caller opens — a directional map `WorldShadows` draws
  * (`BABYLON_EXIT.md` X3.6a), or a static face of the lamps' atlas `LampAtlas`
  * draws (X3.6b). The same groups as the main pass, the same fold — a group's
- * plain draw over its whole range and, with scatter, its one plain draw to
- * the bound the shadow view's last cull computed (`InstanceCull.drawRange`),
+ * plain draw and, with scatter, its scatter's, each to the bound the shadow
+ * view's last cull computed (`ClusterCull.corners`, `InstanceCull.drawRange`),
  * none for a bound of 0.
  * Owns: `WorldDepth` — a second VIEW of each of the map's culls (`ClusterCull`
  * and `InstanceCull` handed the main pass's, so the tables are uploaded once),
@@ -61,9 +61,9 @@ export interface DepthGroup {
   readonly label: string;
   /** Its positions, three floats a vertex: the array its main-pass draws read. */
   readonly positions: GPUBuffer;
-  /** Its range of the cull's indices. */
+  /** Its range of the cluster cull, and where that range's indices start. */
+  readonly range: number;
   readonly indexBase: number;
-  readonly indexCount: number;
   /** The passes its surfaces' clusters are drawn in, together (`PASS_CASTS`, `PASS_SOLID`, `PASS_LAMPS`). */
   readonly surfacePasses: number;
   /** Its range of the instance cull, or -1 for a group that draws no scatter. */
@@ -208,11 +208,12 @@ export class WorldDepth {
     pass.setIndexBuffer(this.clusters.indices, "uint32");
     for (let i = 0; i < all.length; i++) {
       const group = all[i].group;
-      if (group.indexCount === 0 || (group.surfacePasses & mask) === 0) continue;
+      const corners = this.clusters.corners(group.range);
+      if (corners === 0 || (group.surfacePasses & mask) === 0) continue;
       const bound = all[i].plain.get(plain.groups[1]);
       if (!bound) continue;
       pass.setBindGroup(1, bound);
-      pass.drawIndexed(group.indexCount, 1, group.indexBase, 0, 0);
+      pass.drawIndexed(corners, 1, group.indexBase, 0, 0);
     }
     const scatter = pipes.scatter;
     const instances = this.instances;

@@ -4336,8 +4336,8 @@ its settled promise.
   on one set of storage ARRAYS (an attribute a surface lacks but the variant
   reads is zeros, which is what Babylon's empty buffer read), one pipeline,
   one material, its geometry at group 2, and ONE plain `drawIndexed` over the
-  group's whole range of the cull's indices — never an indirect draw
-  (below) — beside at most ONE plain draw of its scatter at a bound the CPU
+  group's range of the cull's indices, to a bound the CPU computes
+  (`ClusterCull.corners`) — never an indirect draw (below) — beside at most ONE plain draw of its scatter at a bound the CPU
   computes (X3.5b, below).
   **The two layers are ONE cut, one cull, one cluster list and one index
   buffer**, drawn by ONE `FrameDraw` at `"beforeAlphaTest"` — the palette
@@ -4644,13 +4644,31 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   survivors near-first at the front of its range, as ever, into a buffer
   CLEARED ahead of the scatter every frame (`encoder.clearBuffer`), so the
   rest of the range is index 0 three times over — a triangle of no area —
-  and each group is ONE `drawIndexed` over its whole range, at a count the
-  CPU knows. A group whose cut kept no index (all of its surfaces were
-  scatter, cut out and drawn as instances) issues no draw. The price is
-  bandwidth: the clear writes, and the input assembler reads, every index of
-  the cut every frame, survivors or not — 11 MB each way on Kurenai, which
-  the phone did not show (2026-10-18). The indirect arguments, and the
-  prefix's writing of them, are gone.
+  and each group is ONE `drawIndexed` over its range, to a BOUND the CPU
+  computes with the dispatch (`ClusterCull.corners`, below). A group whose cut kept no index (all of its surfaces were
+  scatter, cut out and drawn as instances) issues no draw. The price was
+  bandwidth — every index of the cut cleared and read every frame, survivors or
+  not — until the draw was bounded; the clear stops at the bound too. The
+  indirect arguments, and the prefix's writing of them, are gone.
+  - **The bound replays `visible` over RUNS**, up to 16 consecutive clusters of one
+    surface (a house or two; 1,709 on Sarab, 24 us a dispatch on a desktop), each
+    test widened past float error, so it is never short of a survivor: **a test in
+    `visible` that KEEPS more owes `ClusterCull.bound` the same**, or walls vanish
+    without a word. It serves every view: the main pass, the glow, the shadow
+    maps, the lamps and the probes.
+  - Checked by reading each dispatch's verdicts back off the GPU: 270 random eyes
+    on three maps and every shadow and lamp dispatch of ten views, none short, and
+    ten frozen frames byte-identical under it and without. Mean corners read, in
+    triangles: Sarab 3.0 M to 0.56, Coldharbour 1.70 to 0.41, Kurenai 1.46 to 0.35.
+    `?wholelist` draws the whole range, for an A/B.
+  - **On a Googlebook it doubles the frame rate** (2027-01-01, `?bench=sarab&gpu`, render
+    scale 0.5): 59 / 58 / 46 fps over the vantages, the path and the fight at 12.5 / 12.7 /
+    18.4 ms of `gpu.frame`, where the build before read 33 / 27 / 30 at 18.8 / 20.9 / 27.5.
+    `?wholelist` that day read 20 / 16 / 19, on a GPU that had slowed: quote the former.
+  - **What a far building is made of is not worth dropping once the list is bounded.**
+    Tried the day before and taken out: the separate solids of Sarab's 490 adobe houses
+    found at the cut, and those under 1.5 px culled. 15-18% of the triangles in view went,
+    and the same runs read 2-4% of `gpu.frame`, inside their noise.
 - **Why: an Intel Xe-LPG (a laptop's Chrome, 2026-10-17/18) dropped single
   indirect draws at random.** Kurenai's structures flickered out standing
   still, in bursts, on two or three loads of four, showing what was behind

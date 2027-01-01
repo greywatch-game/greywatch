@@ -40,10 +40,13 @@
  * `writeBuffer` the whole submit reads (`FramePrepare`), and another view
  * once a SLOT a submit, each dispatch's inputs copied into its block in the
  * encoder ahead of its own pass (`CullUniform`); a view's `indices` are
- * CLEARED ahead of each dispatch's scatter, so whatever its survivors do not
- * fill is index 0 three times over — a triangle of no area, which the plain
- * draw over a group's whole range (`WorldBlocks`, `WorldDepth`) hands the
- * GPU to discard — and nothing of the static world is drawn or dispatched
+ * CLEARED ahead of each dispatch's scatter as far as they are drawn, so
+ * whatever its survivors do not fill is index 0 three times over — a triangle
+ * of no area, which the plain draw over a group's list (`WorldBlocks`,
+ * `WorldDepth`) hands the GPU to discard — and that draw stops at a BOUND the
+ * CPU computes with each dispatch (`corners`), never short of a survivor:
+ * every test it replays is WIDENED past float error, over runs of clusters
+ * whose box holds theirs; and nothing of the static world is drawn or dispatched
  * INDIRECT, the blocks here nor the scatter (`InstanceCull`, at a bound the
  * CPU computes): an Intel Xe-LPG dropped indirect draws, whatever wrote
  * their arguments — the blocks' (2026-10-18), then the scatter's, every tree
@@ -106,10 +109,12 @@ export type CullMode = "full" | "nofrustum" | "none";
 export interface CullDiagnostics {
   readonly mode: CullMode;
   readonly report: CullReport | null;
+  /** Every draw over its group's whole list (`?wholelist`), to price the bound (`ClusterCull.corners`). */
+  readonly wholeList: boolean;
 }
 
 /** Every test, and no check: what a cull runs with but for a diagnostic. */
-export const NO_DIAGNOSTICS: CullDiagnostics = { mode: "full", report: null };
+export const NO_DIAGNOSTICS: CullDiagnostics = { mode: "full", report: null, wholeList: false };
 
 /**
  * Opens the tests `mode` turns off in a cull's uniform block, after the frame
@@ -340,6 +345,82 @@ interface ClusterTableBuffers {
   readonly indexBytes: number;
   readonly bands2: readonly number[];
   readonly buffers: readonly GPUBuffer[];
+  /** What the bound is counted over, and each group's whole count of indices. */
+  readonly runs: ClusterRuns;
+}
+
+/** The most clusters a run holds: a house or two, so a bound is near what survives. */
+const RUN_CLUSTERS = 16;
+/** Past the WGSL's own slack on a plane, metres, and a share of the rest: what float32 may differ by. */
+const BOUND_SLACK = 0.1;
+const BOUND_SHARE = 1.001;
+
+/**
+ * Runs of consecutive clusters of ONE surface, each with the box of their
+ * boxes and the most of whatever keeps one.
+ */
+interface ClusterRuns {
+  readonly count: number;
+  /** Six floats a run: the box, low corner first. */
+  readonly box: Float64Array;
+  readonly ramp: Float64Array;
+  readonly rigged: Uint8Array;
+  readonly passes: Uint32Array;
+  readonly group: Uint32Array;
+  readonly indices: Uint32Array;
+  /** Each run's reach box, by index into `blocks`. */
+  readonly block: Uint32Array;
+  readonly blocks: readonly BlockBox[];
+  readonly groupIndices: Uint32Array;
+}
+
+/** `tables`' clusters as runs, off the very records the GPU reads. */
+function clusterRuns(tables: CullTables): ClusterRuns {
+  const f = new Float32Array(tables.clusters);
+  const u = new Uint32Array(tables.clusters);
+  const starts: number[] = [];
+  for (let c = 0; c < tables.clusterCount; c++) {
+    const o = c * CLUSTER_WORDS;
+    const p = o - CLUSTER_WORDS;
+    const first = starts[starts.length - 1];
+    const joins = c > 0 && c - first < RUN_CLUSTERS && u[o + 10] === u[p + 10] && u[o + 8] === u[p + 8];
+    if (!joins) starts.push(c);
+  }
+  const n = starts.length;
+  const runs: ClusterRuns = {
+    count: n,
+    box: new Float64Array(n * 6),
+    ramp: new Float64Array(n),
+    rigged: new Uint8Array(n),
+    passes: new Uint32Array(n),
+    group: new Uint32Array(n),
+    indices: new Uint32Array(n),
+    block: new Uint32Array(n),
+    blocks: tables.blocks,
+    groupIndices: new Uint32Array(tables.groups.length),
+  };
+  for (let r = 0; r < n; r++) {
+    const end = r + 1 < n ? starts[r + 1] : tables.clusterCount;
+    for (let a = 0; a < 3; a++) {
+      runs.box[r * 6 + a] = Infinity;
+      runs.box[r * 6 + 3 + a] = -Infinity;
+    }
+    for (let c = starts[r]; c < end; c++) {
+      const o = c * CLUSTER_WORDS;
+      for (let a = 0; a < 3; a++) {
+        runs.box[r * 6 + a] = Math.min(runs.box[r * 6 + a], f[o + a]);
+        runs.box[r * 6 + 3 + a] = Math.max(runs.box[r * 6 + 3 + a], f[o + 4 + a]);
+      }
+      runs.ramp[r] = Math.max(runs.ramp[r], f[o + 12]);
+      runs.rigged[r] |= u[o + 13];
+      runs.passes[r] |= u[o + 14];
+      runs.indices[r] += u[o + 7];
+      runs.group[r] = u[o + 8];
+      runs.block[r] = u[o + 9];
+    }
+    runs.groupIndices[runs.group[r]] += runs.indices[r];
+  }
+  return runs;
 }
 
 /** The descriptor a frame's pass is begun with, made once. */
@@ -376,6 +457,10 @@ export class ClusterCull {
   private readonly viewLabel: string;
   /** Which tests run — `CullMode`; "full" but for a diagnostic. */
   private readonly mode: CullMode;
+  /** Every group drawn over its whole list (`CullDiagnostics.wholeList`), in every view of the map. */
+  private readonly wholeList: boolean;
+  /** Each group's bound, in indices, for the dispatch recorded last. */
+  private readonly bounds: Uint32Array;
   /** `?cullcheck`'s reader, or null. */
   private readonly check: CullCheck | null;
 
@@ -411,6 +496,8 @@ export class ClusterCull {
     this.ownsTables = !shared;
     this.tables = shared ? source.tables : this.uploadTables(source, read);
     const t = this.tables;
+    this.wholeList = shared ? source.wholeList : diagnostics.wholeList;
+    this.bounds = new Uint32Array(t.groupCount);
     if (n > t.clusterCount) throw new Error(`cluster cull: ${view.label} culls past its ${t.clusterCount} clusters`);
     this.uniform = new CullUniform(device, `cluster cull: ${view.label}`, CULL_UNIFORM_BYTES, view.slots, read);
     const bandOf = this.make("bands", n * 4, storage | read);
@@ -509,8 +596,12 @@ export class ClusterCull {
     writeInputs(inputs, this.mode, this.f32, this.u32);
     this.uniform.write(this.bytes, encoder, slot);
 
-    // What the survivors do not fill is a triangle of no area.
-    encoder.clearBuffer(this.indices);
+    this.bound();
+    // What the survivors do not fill of what is drawn is a triangle of no area.
+    const { ranges } = this.tables;
+    for (let g = 0; g < this.bounds.length; g++) {
+      if (this.bounds[g] > 0) encoder.clearBuffer(this.indices, ranges[g * RANGE_WORDS + 2] * 4, this.bounds[g] * 4);
+    }
     const pass = encoder.beginComputePass(timing ? timing.pass(PASS) : PASS);
     const passes = this.passes;
     pass.setPipeline(passes[0].pipeline);
@@ -524,6 +615,66 @@ export class ClusterCull {
     pass.dispatchWorkgroups(this.scatterX, this.scatterY);
     pass.end();
     this.check?.record(encoder, this.bytes);
+  }
+
+  /**
+   * How many indices of group `g`'s range a draw of this view covers, off the
+   * dispatch recorded last: every survivor, near-first, then corners of no
+   * area. 0 draws nothing.
+   */
+  corners(g: number): number {
+    return this.bounds[g];
+  }
+
+  /**
+   * Each group's BOUND for the uniform block as `dispatch` has just written
+   * it: `visible` (`wgsl/clusterCull.ts`) replayed over the runs, every test
+   * widened so a run is kept whenever the GPU might keep a cluster of it.
+   * The surface's size gate and a probe's own two tests are left out, which
+   * only keeps more. `visible` is the source of truth: a test there that
+   * KEEPS more — a sway term, a slack — owes this the same, or walls vanish
+   * without a word.
+   */
+  private bound(): void {
+    const b = this.bounds;
+    const { runs } = this.tables;
+    if (this.wholeList) {
+      b.set(runs.groupIndices);
+      return;
+    }
+    b.fill(0);
+    const f = this.f32;
+    const ex = f[20];
+    const ey = f[21];
+    const ez = f[22];
+    const reach2 = f[23] * BOUND_SHARE;
+    const ramp = f[27];
+    const rig = f[31];
+    const mask = this.u32[36];
+    const probe = this.u32[37] !== 0;
+    const { box } = runs;
+    for (let r = 0; r < runs.count; r++) {
+      if (mask !== 0 && (runs.passes[r] & mask) === 0) continue;
+      if (!probe) {
+        const k = runs.blocks[runs.block[r]];
+        const dx = Math.max(k.minX - ex, 0, ex - k.maxX);
+        const dy = Math.max(k.minY - ey, 0, ey - k.maxY);
+        const dz = Math.max(k.minZ - ez, 0, ez - k.maxZ);
+        if (dx * dx + dy * dy + dz * dz > reach2) continue;
+      }
+      const o = r * 6;
+      const lx = box[o], ly = box[o + 1], lz = box[o + 2];
+      const hx = box[o + 3], hy = box[o + 4], hz = box[o + 5];
+      const out = -(runs.ramp[r] * ramp + (runs.rigged[r] !== 0 ? rig : 0) + BOUND_SLACK);
+      let kept = true;
+      for (let k = 0; k < 20 && kept; k += 4) {
+        const a = f[k];
+        const c = f[k + 1];
+        const d = f[k + 2];
+        kept = a * (a > 0 ? hx : lx) + c * (c > 0 ? hy : ly) + d * (d > 0 ? hz : lz) + f[k + 3] >= out;
+      }
+      if (kept) b[runs.group[r]] += runs.indices[r];
+    }
   }
 
   /** This view's buffers destroyed — and the tables, if this view uploaded them. */
@@ -560,6 +711,7 @@ export class ClusterCull {
       indexBytes: tables.indices.byteLength,
       bands2: tables.bands2,
       buffers,
+      runs: clusterRuns(tables),
     };
   }
 

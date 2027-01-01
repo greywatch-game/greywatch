@@ -3439,13 +3439,13 @@ maple, the pine and the date palm; the bamboo is not.
 
 ### What is open
 
-**Kurenai runs at 11 fps on that Googlebook, and not for its trees.** The maple's levels
+**Kurenai ran at 11 fps on that Googlebook, and not for its trees.** The maple's levels
 took 67-70% of the scatter's corners at four flags on `high` (42-51% at two on `low`), and
-the user read 11 fps before them (6c1db754) and 11 after (008d07d8). So what holds the map
-there is something else, unnamed: the levels were kept for when it is found. The first
-step is a `?bench=kurenai&gpu` capture on that machine beside one of Greyfen, which says
-whether the frame is the GPU's or the CPU's; then the same spot at half the render scale,
-which says whether it is pixels.
+the user read 11 fps before them (6c1db754) and 11 after (008d07d8). The bounded
+block draws (`docs/rendering.md`, `ClusterCull.corners`) seem to have been the rest of it: the
+user thinks that map is cured with them (2027-01-01), and `?bench=kurenai&gpu` there reads 60 / 55 /
+50 fps over the vantages, the path and the fight, at 14.1 / 16.7 / 17.7 ms of `gpu.frame`. No capture
+was kept from before, so a round at 11 fps again reopens it: save one with `F3`.
 
 The redrawn pine on a small GPU: a stand costs more corners than the tree it replaced
 (0.55 to 0.86 M on Harrowmead, 0.17 to 0.52 M on Skarnvik, Trees `high`), and Coldharbour

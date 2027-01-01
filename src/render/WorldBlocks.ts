@@ -1,7 +1,7 @@
 /**
  * render/WorldBlocks.ts — The static world as our renderer draws it in the
  * frame's main pass: the BLOCKS, cut into clusters, culled on the GPU and
- * drawn with ONE plain draw per material over its whole range, the survivors
+ * drawn with ONE plain draw per material to a bound the CPU computes, the survivors
  * at the front and triangles of no area after them (`BABYLON_EXIT.md`
  * X3.3b); the SCATTER, instances of its variants culled over their
  * clusters on the GPU and drawn with ONE plain draw per material over the
@@ -62,13 +62,12 @@
  * triangles plain every frame — the blocks' (2026-10-18), then the
  * scatter's, every tree at once (2026-10-24; its A/B named the draws, not
  * `expand`'s dispatch — `docs/rendering.md`).
- * The blocks' draw runs over the whole range of a cull that writes zeros
- * past its survivors, where the scatter's runs only to a bound the CPU
- * computes off the instances (`InstanceCull`), since a range that held every
- * record would hand the GPU the whole forest as corners of no area every
- * frame. So a group's blocks are one plain draw over their range and its
- * scatter one plain draw to its bound, through one pipeline; a scatter range
- * whose bound is 0 is not drawn or bound.
+ * Both draws run to a bound the CPU computes with the cull, never short of a
+ * survivor: the blocks' off runs of clusters (`ClusterCull.corners`), the
+ * scatter's off the instances (`InstanceCull`), since a whole range would
+ * hand the GPU the whole map as corners of no area every frame. So a group's
+ * blocks are one plain draw and its scatter another, through one pipeline;
+ * a range whose bound is 0 is not drawn or bound.
  * Invariants: a GROUP is one cel recipe IN ONE LAYER — one material, one
  * pipeline, one cluster draw and at most one scatter draw — and a surface or
  * an instanced part belongs to exactly one: a landform surface to its
@@ -138,7 +137,8 @@
  * index names, and the instances' transforms (`celVertex.ts`'s
  * `CEL_GEOMETRY`); no vertex buffer. A block draw's index buffer is the
  * cluster cull's, `uint32`, and the draw is `drawIndexed` over the group's
- * whole range of it — none for a group whose cut kept no index; a scatter
+ * range of it to the cull's bound (`ClusterCull.corners`) — none for a bound
+ * of 0; a scatter
  * draw has no index buffer and is a plain `draw` to the group's bound
  * (`InstanceCull.drawRange`), its group's vertex stage the scatter twin,
  * whose group 2 binds
@@ -269,7 +269,7 @@ interface Group {
   arrays: GPUBuffer[];
   /** Group 2: its arrays and the instances' transforms (a palette group's, for the probes' bake); null until `finish`. */
   geometry: HostBindGroup | null;
-  /** Its range of the cluster cull's indices, `[indexBase, indexBase + indexCount)` — what its block draw covers. */
+  /** Its range of the cluster cull's indices, `[indexBase, indexBase + indexCount)` — what its block draw covers at most. */
   indexBase: number;
   indexCount: number;
   /** It draws scatter: its run of the instance cull's list, to its own bound. */
@@ -1217,8 +1217,8 @@ export class WorldBlocks {
       out.push({
         label: labelOf(group),
         positions,
+        range: g,
         indexBase: group.indexBase,
-        indexCount: group.indexCount,
         surfacePasses: group.surfacePasses,
         scatterRange: group.scattered ? g : -1,
         scatterPasses: group.scatterPasses,
@@ -1256,7 +1256,7 @@ export class WorldBlocks {
       const { depth, built } = group;
       const geometry = view.geometry[g];
       if (!depth || !built || !geometry || group.failed) continue;
-      const count = Math.min(group.indexCount, this.nearIndices(group));
+      const count = Math.min(view.cull.corners(g), this.nearIndices(group));
       if (count === 0) continue;
       // Only where `draw` will draw its colour, or it is a hole.
       if (!this.groupsFor(group, built, geometry, ctx.frameGroup)) continue;
@@ -1570,7 +1570,8 @@ export class WorldBlocks {
 
   /**
    * The surfaces of `layer`'s groups in `view`: one plain draw a group over
-   * its whole range of the view's indices — with `biasedFirst` the groups
+   * its range of the view's indices, to the bound its cull's last dispatch
+   * computed (`ClusterCull.corners`) — with `biasedFirst` the groups
    * whose recipe carries a depth BIAS first (the roads), then the rest in
    * the order first added; without it, all of them in that order.
    *
@@ -1609,8 +1610,9 @@ export class WorldBlocks {
       if (group.layer !== layer || !material) continue;
       if (biasedFirst && (material.recipe.depthBias !== 0) !== (lap < n)) continue;
       // A group whose surfaces were all scatter draws only its list.
-      if (group.indexCount === 0 || !this.bind(pass, group0, group, view.geometry[g])) continue;
-      pass.drawIndexed(group.indexCount, 1, group.indexBase, 0, 0);
+      const corners = view.cull.corners(g);
+      if (corners === 0 || !this.bind(pass, group0, group, view.geometry[g])) continue;
+      pass.drawIndexed(corners, 1, group.indexBase, 0, 0);
       drawn++;
     }
     return drawn;
@@ -1654,11 +1656,12 @@ export class WorldBlocks {
     for (let g = 0; g < groups.length; g++) {
       const group = groups[g];
       const own = group.emissive;
-      if (!own || group.failed || group.indexCount === 0 || (passBit !== 0 && !drawsIn(group, passBit))) continue;
+      const corners = view.cull.corners(g);
+      if (!own || group.failed || corners === 0 || (passBit !== 0 && !drawsIn(group, passBit))) continue;
       const built = emissive.get(own.recipe.depthBias);
       if (!built || !this.groupsFor(group, built, group.geometry, group0)) continue;
       this.use(pass, built);
-      pass.drawIndexed(group.indexCount, 1, group.indexBase, 0, 0);
+      pass.drawIndexed(corners, 1, group.indexBase, 0, 0);
       drawn++;
     }
     return drawn;
