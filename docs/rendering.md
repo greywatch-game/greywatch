@@ -4336,8 +4336,8 @@ its settled promise.
   on one set of storage ARRAYS (an attribute a surface lacks but the variant
   reads is zeros, which is what Babylon's empty buffer read), one pipeline,
   one material, its geometry at group 2, and ONE plain `drawIndexed` over the
-  group's whole range of the cull's indices — never an indirect draw
-  (below) — beside at most ONE plain draw of its scatter at a bound the CPU
+  group's range of the cull's indices, to a bound the CPU computes
+  (`ClusterCull.corners`) — never an indirect draw (below) — beside at most ONE plain draw of its scatter at a bound the CPU
   computes (X3.5b, below).
   **The two layers are ONE cut, one cull, one cluster list and one index
   buffer**, drawn by ONE `FrameDraw` at `"beforeAlphaTest"` — the palette

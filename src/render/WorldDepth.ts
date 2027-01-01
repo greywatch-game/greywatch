@@ -6,8 +6,8 @@
  * a pass its caller opens — a directional map `WorldShadows` draws
  * (`BABYLON_EXIT.md` X3.6a), or a static face of the lamps' atlas `LampAtlas`
  * draws (X3.6b). The same groups as the main pass, the same fold — a group's
- * plain draw over its whole range and, with scatter, its one plain draw to
- * the bound the shadow view's last cull computed (`InstanceCull.drawRange`),
+ * plain draw and, with scatter, its scatter's, each to the bound the shadow
+ * view's last cull computed (`ClusterCull.corners`, `InstanceCull.drawRange`),
  * none for a bound of 0.
  * Owns: `WorldDepth` — a second VIEW of each of the map's culls (`ClusterCull`
  * and `InstanceCull` handed the main pass's, so the tables are uploaded once),
