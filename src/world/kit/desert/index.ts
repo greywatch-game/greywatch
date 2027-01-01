@@ -79,11 +79,13 @@
  * roof: the failure otherwise is a flight the nav graph declines to link, which
  * reads as bots ignoring a roof rather than as a geometry error.
  *
- * **A single lane is enough for two storeys**, which the office's alternating
- * pair is not needed for here: consecutive flights run in OPPOSITE directions
- * inside the same lane, and the lane has no slab over it at any level, so the
- * whole of it is one open shaft from the ground to the sky. That is what a
- * courtyard house's stair well is, and it costs one rectangle of roof.
+ * **A single lane is enough for ONE flight and no more.** A flight's run is
+ * most of the depth, so a second one turning back in the same lane starts over
+ * the first one's head, and a body climbing the first meets its underside two
+ * metres short of the floor. `shellBlock` therefore has TWO lanes, its flights
+ * taking turns (its header's "The stairwell"). `adobeHouse` and `windTower` at
+ * two floors still stack theirs in one, and their upper floors are sealed
+ * (`FINDINGS.md` 85).
  *
  * ## The collider order, which is the design and not the tidying
  *

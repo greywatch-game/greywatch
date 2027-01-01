@@ -2258,7 +2258,8 @@ src/
       adobe.ts          #   buildAdobeHouse — the courtyard house, nine in ten:
                         #   masonry drawn here, its hardware as fittings
       shellBlock.ts     #   buildShellBlock — the shelled RC apartment block,
-                        #   its shops, rooms and sheared corner
+                        #   its shops, rooms, two-lane stairwell, last
+                        #   lamps and sheared corner
       mosque.ts         #   buildMosque, buildMinaret — the domed hall, its
                         #   arcaded portico and tiled kufic, and the banded
                         #   minaret nobody climbs

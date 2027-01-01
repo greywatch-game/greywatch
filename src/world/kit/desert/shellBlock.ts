@@ -5,10 +5,11 @@
  * open window band on each and its top corner blown off — and `STOREY_RC`,
  * the concrete frame's storey, which nothing else uses. Part of the
  * desert-town set: follows the contract in kit/core.ts and the set's rules in
- * `./index.ts`. Invariants: every collider byte for byte and in its order —
- * the plinth, the flights, the slabs, the frame, the parapet, the heap and
- * its bars — restated at the top; variation is seeded off where it stands
- * (`streetSeed`), never `Math.random()`. Never imports another builder.
+ * `./index.ts`, but for the stair, which is two lanes here (`stairwell`).
+ * Invariants: the colliders are stated at the top, walked surfaces first —
+ * the plinth, the flights, the floors, the frame, the parapet, the heap and
+ * its bars; variation is seeded off where it stands (`streetSeed`), never
+ * `Math.random()`. Never imports another builder.
  */
 import type { CelMaterialFactory } from "../../../shaders/CelShader";
 import { mulberry32 } from "../../rng";
@@ -19,8 +20,10 @@ import {
   CONCRETE,
   DARK_CONCRETE,
   ENAMEL,
+  FLAME,
   IRON,
   Mesher,
+  WINDOW_LIGHT,
   carve,
   hideBack,
   outward,
@@ -45,11 +48,10 @@ import {
   SLAB,
   PARAPET,
   PARAPET_T,
+  GRADE,
   LANDING,
   levels,
-  laneGeom,
   assertClimbable,
-  laneFlight,
   clothHash,
   drape,
 } from "./shared";
@@ -61,6 +63,15 @@ const STOREY_RC = 3.2;
 const SPANDREL = 0.95;
 /** The beam over every opening, which the floor above stands on. */
 const LINTEL = 0.42;
+/** One of the stairwell's two lanes, and the flight in it, which leaves a hand's width either side. */
+const LANE = 2.0;
+const FLIGHT_W = LANE - 0.3;
+/**
+ * A landing's depth: `LANDING`, and a lap over the head of its flight. The
+ * flight's collider is a pitched slab, whose top face ends 5 cm short of where
+ * it arrives, and the ground probe is a point that would fall through the slot.
+ */
+const LANDING_D = LANDING + 0.12;
 /** The stair's doorway through each long wall of the ground floor. */
 const DOOR_W = 1.8;
 const DOOR_H = 2.4;
@@ -71,6 +82,14 @@ const DOOR_H = 2.4;
  * bond's stagger), bedded on a darker mortar.
  */
 const BLOCK = { course: 0.2, len: 0.4, pitch: 0.42, half: 0.21, color: CONCRETE, ground: DARK_CONCRETE } as const;
+
+/**
+ * What a lamp left burning gives: its reach in metres, its strength, and its
+ * waver, which stays UNDER `CONFIG.gi.flickerFrom`. At or over that a lamp is
+ * a flame to the bounce light and is traced again every frame, which cost a
+ * millisecond a frame on a desktop.
+ */
+const LAMP = { range: 17, intensity: 1.25, flicker: 0.02 } as const;
 
 /** The bit that leaves a member's TOP out, where it is cast into a slab. */
 const HIDE_UP = 1 << 2;
@@ -113,9 +132,19 @@ const onlyFront = (s: Side): number => ALL & ~hideBack(opp(s));
  * three identical floors, which is the thing this whole file is trying not to
  * build.
  *
- * `depth` carries the stair exactly as the house's does, and at `STOREY_RC` the
- * flights are longer — 10.9 m of run, so 14 m is the least depth that works and
- * `assertClimbable` says so.
+ * ## The stairwell, which is two lanes and must stay two
+ *
+ * At `STOREY_RC` a flight is 10.9 m of run, so 14 m is the least depth that
+ * works and `assertClimbable` says so. That run is most of the depth, so two
+ * flights in ONE lane cross: the second's foot hangs over the first's head,
+ * and a body climbing meets its underside two metres short of the floor. So
+ * the flights take turns — odd ones against the +X wall, even ones beside them
+ * — and each floor is whole but for the lane its own flight comes up through.
+ * A flight's foot therefore always stands on floor, and what is over any
+ * flight is the one two storeys up.
+ *
+ * What is left of the roof past the shear is on the side the last flight
+ * climbs to, or that flight would land on a ledge with no roof joined to it.
  *
  * ## What it is drawn as
  *
@@ -133,7 +162,8 @@ const onlyFront = (s: Side): number => ALL & ~hideBack(opp(s));
  * blockwork and pocked; the frame carries downpipes, the roof starter bars
  * for the storey nobody built, dishes, an aerial and a sniper's mattress.
  * Inside, every floor has its partitions' footings and its tiles, and what
- * was left in the rooms; the ceilings have their beams, fans and bulbs. The
+ * was left in the rooms; the ceilings have their beams, fans and bulbs,
+ * and one weak lamp a storey still burns (`lamps`). The
  * shear has a broken edge with its bars hanging out of it, the stubs of the
  * columns it took and their bars, scorch, and slab lying on the floor under
  * it; the heap inside the ground floor is rubble with its bars standing in it.
@@ -158,35 +188,44 @@ export function buildShellBlock(
   const d = p.depth ?? 15;
   const floors = Math.max(2, Math.min(4, p.floors ?? 3));
   const ys = levels(floors, STOREY_RC);
-  const { plateW, plateX } = laneGeom(w);
+  const well = stairwell(w);
+  const edge = well.inner - LANE / 2;
+  const plateW = edge + w / 2;
+  const plateX = (edge - w / 2) / 2;
   const plateD = d - 2 * T;
-  /** What is left of the top plate after the shear. */
-  const topW = plateW * 0.58;
-  const topX = plateX - (plateW - topW) / 2;
-  const rw = plateW - topW;
+  /** Which lane the flight up to level `k` climbs in. */
+  const laneOf = (k: number): number => (k % 2 === 1 ? well.outer : well.inner);
+  /** What is left of the top plate after the shear, as a share of the plate one lane would leave. */
+  const topW = (plateW + LANE) * 0.58;
+  const topX = (topW - w) / 2;
+  const xe = topX + topW / 2;
   assertClimbable("shellBlock", d, ys[1] - ys[0]);
 
   // --- the colliders, restated in their order ----------------------------------
   // 1 — the plinth.
   b.block({ w: w + 0.8, h: PLINTH, d: d + 0.8, x: 0, y: PLINTH / 2, z: 0 });
-  // 2 — the flights, alternating in the one lane; they draw their own treads.
+  // 2 — the flights, taking turns in the two lanes and turning at each floor,
+  // each with the landing it arrives on.
   const dir0: 1 | -1 = (p.rampSide ?? -1) === 1 ? 1 : -1;
+  const dirOf = (k: number): 1 | -1 => (k % 2 === 1 ? dir0 : ((-dir0) as 1 | -1));
+  const landZ = plateD / 2 - LANDING_D / 2;
   for (let k = 1; k <= floors; k++) {
-    const dir: 1 | -1 = k % 2 === 1 ? dir0 : ((-dir0) as 1 | -1);
-    laneFlight(b, w, d, ys[k - 1], ys[k], dir, DARK_CONCRETE);
+    flight(b, laneOf(k), plateD / 2, ys[k - 1], ys[k], dirOf(k));
+    b.block({ w: LANE, h: SLAB, d: LANDING_D, x: laneOf(k), y: ys[k] - SLAB / 2, z: dirOf(k) * landZ });
   }
-  // 3 — the slabs, the last of them sheared, and the spur left on the -Z side
-  // of the break, so the shear runs across the floor at an angle rather than
-  // cutting it straight in two.
-  for (let k = 1; k <= floors; k++) {
-    const top = k === floors;
-    const pw = top ? topW : plateW;
-    const px = top ? topX : plateX;
-    b.block({ w: pw, h: SLAB, d: plateD, x: px, y: ys[k] - SLAB / 2, z: 0 });
-    if (top) {
-      b.block({ w: rw, h: SLAB, d: plateD * 0.46, x: px + topW / 2 + rw / 2, y: ys[k] - SLAB / 2, z: -plateD * 0.27 });
-    }
+  // 3 — the slabs: each floor's plate, and the lane the NEXT flight climbs
+  // off, whole. The roof is sheared instead, and its spur left on the side
+  // the last flight climbs to, so the shear runs across it at an angle rather
+  // than cutting it straight in two.
+  const side = dirOf(floors);
+  const spurX = laneOf(floors) - LANE / 2;
+  const spurD = plateD * 0.46;
+  for (let k = 1; k < floors; k++) {
+    b.block({ w: plateW, h: SLAB, d: plateD, x: plateX, y: ys[k] - SLAB / 2, z: 0 });
+    b.block({ w: LANE, h: SLAB, d: plateD, x: laneOf(k + 1), y: ys[k] - SLAB / 2, z: 0 });
   }
+  b.block({ w: topW, h: SLAB, d: plateD, x: topX, y: ys[floors] - SLAB / 2, z: 0 });
+  b.block({ w: spurX - xe, h: SLAB, d: spurD, x: (xe + spurX) / 2, y: ys[floors] - SLAB / 2, z: side * plateD * 0.27 });
   // 4 — the frame. The ground floor is enclosed with two doorways and every
   // floor above it is a spandrel under an open band, which is the gradient this
   // building is: a dark room to get into, a gallery to hold.
@@ -215,6 +254,13 @@ export function buildShellBlock(
       b.block({ w: T, h: LINTEL, d: plateD, x: (w - T) / 2, y: y + STOREY_RC - 0.21, z: 0 });
     }
   }
+  // The floors' edge beams where the stair's opening leaves nothing behind
+  // them: down the +X wall, and across the end the flight sets off from.
+  for (let k = 1; k < floors; k++) {
+    const y = ys[k] - SLAB / 2;
+    b.block({ w: T, h: SLAB, d: plateD, x: (w - T) / 2, y, z: 0 });
+    b.block({ w: LANE, h: SLAB, d: T, x: laneOf(k), y, z: (-dirOf(k) * (d - T)) / 2 });
+  }
   // 5 — what is left of the roof parapet, and the heap inside the ground floor
   // with its bars standing in it. All of it after every walked surface.
   const roofY = ys[floors];
@@ -222,13 +268,15 @@ export function buildShellBlock(
     b.block({ w: topW, h: PARAPET, d: PARAPET_T, x: topX, y: roofY + PARAPET / 2, z: (sz * (d - PARAPET_T)) / 2 });
   }
   b.block({ w: PARAPET_T, h: PARAPET, d: plateD, x: topX - (topW - PARAPET_T) / 2, y: roofY + PARAPET / 2, z: 0 });
+  // Both stand clear of the first flight, in the outer lane.
+  const clear = well.outer - LANE / 2 - 0.35;
   const heaps: Heap[] = [
-    { w: 3.6, h: 1.15, d: 3.0, x: w * 0.3, y: PLINTH + 0.575, z: d * 0.24 },
-    { w: 2.6, h: 0.8, d: 2.4, x: w * 0.36, y: PLINTH + 0.4, z: -d * 0.1 },
+    { w: 3.6, h: 1.15, d: 3.0, x: Math.min(w * 0.3, clear - 1.8), y: PLINTH + 0.575, z: d * 0.24 },
+    { w: 2.6, h: 0.8, d: 2.4, x: Math.min(w * 0.36, clear - 1.3), y: PLINTH + 0.4, z: -d * 0.1 },
   ];
   for (const h of heaps) b.block({ w: h.w, h: h.h, d: h.d, x: h.x, y: h.y, z: h.z });
   for (let i = 0; i < 5; i++) {
-    b.strut(0.08, 1.5, 0.08, w * 0.3 + (i - 2) * 0.5, PLINTH + 1.6, d * 0.24 + (i % 2) * 0.4, IRON);
+    b.strut(0.08, 1.5, 0.08, heaps[0].x + (i - 2) * 0.5, PLINTH + 1.6, d * 0.24 + (i % 2) * 0.4, IRON);
   }
 
   // --- the drawing ---------------------------------------------------------------
@@ -240,16 +288,17 @@ export function buildShellBlock(
     floors,
     ys,
     plateD,
-    edge: plateX + plateW / 2,
+    edge,
     topW,
     topX,
-    xe: topX + topW / 2,
-    spurZ: -plateD * 0.27 + (plateD * 0.46) / 2,
+    xe,
+    side,
+    spurX,
+    spurZ: side * (plateD * 0.27 - spurD / 2),
     roofY,
     skin,
     frame: skin === BLOCK_RENDER ? CONCRETE : DARK_CONCRETE,
     grid: rhythm(w, 0),
-    topDir: floors % 2 === 1 ? dir0 : ((-dir0) as 1 | -1),
     plans: [],
     rnd,
     ground: (lx: number, lz: number): number => {
@@ -279,29 +328,30 @@ export function buildShellBlock(
   // (tiles, or the screed at the slab's own height): a top under a tiled
   // room is a floor shaded twice, which measured 3.5% standing in one.
   const slabs = new Lay();
-  for (let f = 1; f < floors; f++) slabs.sb.box(plateW, SLAB, plateD, plateX, ys[f] - SLAB / 2, 0, CONCRETE, undefined, HIDE_UP);
+  for (let f = 1; f < floors; f++) {
+    slabs.sb.box(plateW, SLAB, plateD, plateX, ys[f] - SLAB / 2, 0, CONCRETE, undefined, HIDE_UP);
+    slabs.sb.box(LANE, SLAB, plateD, laneOf(f + 1), ys[f] - SLAB / 2, 0, CONCRETE);
+  }
+  for (let f = 1; f <= floors; f++) slabs.sb.box(LANE, SLAB, LANDING_D, laneOf(f), ys[f] - SLAB / 2, dirOf(f) * landZ, CONCRETE);
   slabs.flush(b);
   for (let f = 1; f <= floors; f++) {
     const top = f === floors;
-    const pw = top ? topW : plateW;
-    const px = top ? topX : plateX;
-    if (top) b.box(pw, SLAB, plateD, px, ys[f] - SLAB / 2, 0, CONCRETE);
-    if (top) b.box(rw, SLAB, plateD * 0.46, px + topW / 2 + rw / 2, ys[f] - SLAB / 2, -plateD * 0.27, CONCRETE);
+    if (top) b.box(topW, SLAB, plateD, topX, ys[f] - SLAB / 2, 0, CONCRETE);
+    if (top) b.box(spurX - xe, SLAB, spurD, (xe + spurX) / 2, ys[f] - SLAB / 2, side * plateD * 0.27, CONCRETE);
     // The slab's edge beam, brought out to the face of the wall under it: the
-    // floor line every storey of a frame is read by. Over the plate, and over
-    // the column at the lane's far side; the lane itself is the stair's slot.
+    // floor line every storey of a frame is read by. Right round a floor, and
+    // on the roof as far as the slab behind it goes.
     for (const sz of [-1, 1] as const) {
-      const x1 = top ? (sz > 0 ? k.xe : k.edge) : k.edge;
-      const zc = sz * (d / 2 - T / 2);
-      b.box(x1 + w / 2, SLAB, T, (x1 - w / 2) / 2, ys[f] - SLAB / 2, zc, k.frame);
-      if (!top) b.box(T, SLAB, T, (w - T) / 2, ys[f] - SLAB / 2, zc, k.frame);
+      const x1 = top ? (sz === side ? spurX + LANE : xe) : w / 2;
+      b.box(x1 + w / 2, SLAB, T, (x1 - w / 2) / 2, ys[f] - SLAB / 2, sz * (d / 2 - T / 2), k.frame);
     }
+    if (!top) b.box(T, SLAB, plateD, (w - T) / 2, ys[f] - SLAB / 2, 0, k.frame);
   }
   // The ground floor's walls: the two doorways' pieces and the two ends.
-  const side = (w - DOOR_W) / 2;
+  const pier = (w - DOOR_W) / 2;
   for (const sz of [-1, 1] as const) {
     const z = (sz * (d - T)) / 2;
-    for (const e of [-1, 1]) b.box(side, STOREY_RC, T, e * (DOOR_W / 2 + side / 2), PLINTH + STOREY_RC / 2, z, skin);
+    for (const e of [-1, 1]) b.box(pier, STOREY_RC, T, e * (DOOR_W / 2 + pier / 2), PLINTH + STOREY_RC / 2, z, skin);
     b.box(DOOR_W, STOREY_RC - DOOR_H, T, 0, PLINTH + DOOR_H + (STOREY_RC - DOOR_H) / 2, z, skin);
   }
   for (const sx of [-1, 1] as const) b.box(T, STOREY_RC, plateD, (sx * (w - T)) / 2, PLINTH + STOREY_RC / 2, 0, skin);
@@ -337,8 +387,39 @@ export function buildShellBlock(
   inside.flush(b);
   const under = new Lay();
   ceilings(under, k);
+  lamps(under, b, k);
   under.flush(b);
   return b;
+}
+
+/** The centres of the stairwell's two lanes: against the +X wall, and beside it. */
+function stairwell(w: number): { outer: number; inner: number } {
+  const outer = w / 2 - T - LANE / 2;
+  return { outer, inner: outer - LANE };
+}
+
+/**
+ * One cast flight in the lane centred on `x`, climbing toward `dir` to a
+ * landing `LANDING` deep against the wall at `hd`: `Build.flight`'s collider,
+ * and concrete steps drawn on it, each tread on the walked plane at its middle.
+ */
+function flight(b: Build, x: number, hd: number, fromY: number, toY: number, dir: 1 | -1): void {
+  const rise = toY - fromY;
+  const run = rise / GRADE;
+  const topZ = dir * (hd - LANDING);
+  const steps = Math.round(rise / 0.19);
+  b.flight({ x, w: FLIGHT_W, topZ, topY: toY, run, rise, dir, steps, color: DARK_CONCRETE, drawn: false });
+  const pitch = Math.atan(GRADE);
+  const tread = run / steps;
+  const riser = rise / steps;
+  const thick = 0.3;
+  const mid = (fromY + toY) / 2;
+  b.box(FLIGHT_W, thick, Math.hypot(run, rise), x, mid - 0.05 - thick / 2 / Math.cos(pitch), topZ - (dir * run) / 2, DARK_CONCRETE, { x: -dir * pitch });
+  for (let i = 0; i < steps; i++) {
+    const z = topZ - dir * (run - (i + 0.5) * tread);
+    const y = fromY + (i + 0.5) * riser;
+    b.box(FLIGHT_W - 0.06, riser + 0.06, tread + 0.03, x, y - riser / 2 - 0.01, z, CONCRETE);
+  }
 }
 
 /**
@@ -392,13 +473,17 @@ interface Shell {
   floors: number;
   ys: number[];
   plateD: number;
-  /** The plate's +X edge, where the stair lane begins. */
+  /** The plate's +X edge, where the stairwell begins. */
   edge: number;
   topW: number;
   topX: number;
   /** The shear's line across the plate: the top storey and the roof stop here. */
   xe: number;
-  /** The spur's free edge: past `xe`, what is left of the roof runs from the -Z face to here. */
+  /** Which face the roof's spur stands against, as a sign on Z: the one the last flight climbs to. */
+  side: 1 | -1;
+  /** The spur's +X edge, where the last flight's lane begins. */
+  spurX: number;
+  /** The spur's free edge: past `xe`, what is left of the roof runs from the `side` face to here. */
   spurZ: number;
   roofY: number;
   /** The infill's render, and the frame's concrete, a value apart from it. */
@@ -406,8 +491,6 @@ interface Shell {
   frame: string;
   /** Where the frame's columns stand across the whole front. */
   grid: number[];
-  /** Which way the last flight climbs: to +Z, its landing is left on its own. */
-  topDir: 1 | -1;
   /** Each floor's plan: the spine wall's line and the cross walls'. */
   plans: { spine: number; cross: number[] }[];
   rnd: () => number;
@@ -1016,7 +1099,7 @@ function ceilings(lay: Lay, k: Shell): void {
     for (const x of k.grid) {
       if (x <= -k.w / 2 + 0.5 || x >= k.edge - 0.3) continue;
       if (x < reach - 0.3) lay.sb.box(0.3, 0.3, k.plateD, x, soffit - 0.15, 0, k.frame, undefined, HIDE_UP);
-      else if (top) lay.sb.box(0.3, 0.3, k.spurZ + zh, x, soffit - 0.15, (k.spurZ - zh) / 2, k.frame, undefined, HIDE_UP);
+      else if (top) lay.sb.box(0.3, 0.3, zh - Math.abs(k.spurZ), x, soffit - 0.15, (k.spurZ + k.side * zh) / 2, k.frame, undefined, HIDE_UP);
     }
     const { spine, cross } = k.plans[f - 1];
     const bx = [-k.w / 2 + T, ...cross, k.edge];
@@ -1043,6 +1126,46 @@ function ceilings(lay: Lay, k: Shell): void {
   }
 }
 
+/**
+ * What still burns: one lamp to a storey beside the stairwell, which is what
+ * the rooms and the flights are found by, and a second across the ground
+ * floor, the one storey with no windows. Half of them are strip lights hanging
+ * off one end; the rest a bulb on its flex. Weak on purpose, and one
+ * `Build.light` each, since the slots are the map's (`LightingSystem`).
+ */
+function lamps(lay: Lay, b: Build, k: Shell): void {
+  for (let f = 0; f < k.floors; f++) {
+    const top = f === k.floors - 1;
+    // Between the ceiling's beams, and under what is left of the roof.
+    lamp(lay, b, k, f, top ? k.xe - 1.6 : k.edge - 1.9, (k.rnd() - 0.5) * 3);
+    if (f === 0) lamp(lay, b, k, f, -k.w * 0.29, (k.rnd() - 0.5) * 3);
+  }
+}
+
+/** One lamp under storey `f`'s ceiling at `(x, z)`: a strip hung by one end, or a bulb. */
+function lamp(lay: Lay, b: Build, k: Shell, f: number, x: number, z: number): void {
+  const { rnd } = k;
+  const soffit = k.ys[f + 1] - SLAB;
+  if (rnd() < 0.5) {
+    // The batten, its tube under it, and the flex the dropped end swings on.
+    const e = rnd() < 0.5 ? -1 : 1;
+    const a = 0.22 + rnd() * 0.16;
+    const L = 1.2;
+    const y = soffit - 0.06 - (L / 2) * Math.sin(a);
+    lay.sb.box(L, 0.05, 0.14, x, y, z, WHITE_PAINT, { z: e * a });
+    b.glow(L - 0.16, 0.035, 0.035, x + e * 0.045 * Math.sin(a), y - 0.045 * Math.cos(a), z, WINDOW_LIGHT).rotation.set(0, 0, e * a);
+    const lx = x - e * (L / 2 - 0.05) * Math.cos(a);
+    rod(lay, [lx, y - (L / 2) * Math.sin(a) + 0.04, z], [lx - e * 0.12, soffit, z + 0.05], 0.012);
+    b.light(WINDOW_LIGHT, LAMP.range, LAMP.intensity, LAMP.flicker, x, y - 0.3, z);
+    return;
+  }
+  const drop = 0.45 + rnd() * 0.15;
+  lay.sb.box(0.012, drop, 0.012, x, soffit - drop / 2, z, IRON);
+  lay.sb.box(0.06, 0.07, 0.06, x, soffit - drop - 0.03, z, IRON);
+  b.glow(0.075, 0.1, 0.075, x, soffit - drop - 0.11, z, FLAME);
+  b.light(FLAME, LAMP.range, LAMP.intensity, LAMP.flicker, x, soffit - drop - 0.15, z);
+}
+
 /** A ceiling fan: rod, hub and three blades, at a head's height plus a hand. */
 function fan(lay: Lay, x: number, soffit: number, z: number, rnd: () => number): void {
   lay.sb.box(0.025, 0.35, 0.025, x, soffit - 0.175, z, IRON);
@@ -1063,10 +1186,10 @@ function fan(lay: Lay, x: number, soffit: number, z: number, rnd: () => number):
  * spandrels along the floor's open edge.
  */
 function shear(lay: Lay, k: Shell): void {
-  const { w, d, rnd, xe, edge, spurZ, roofY } = k;
+  const { w, d, rnd, xe, side, spurX, spurZ, roofY } = k;
   const zh = k.plateD / 2;
-  broken(lay, k, [xe, spurZ], [xe, zh], [1, 0]);
-  broken(lay, k, [xe, spurZ], [edge, spurZ], [0, 1]);
+  broken(lay, k, [xe, spurZ], [xe, -side * zh], [1, 0]);
+  broken(lay, k, [xe, spurZ], [spurX, spurZ], [0, -side]);
   // The top storey's fronts, toothed where they stop, and the beam's bars.
   const y = k.ys[k.floors - 1];
   for (const s of LONG) {
@@ -1103,14 +1226,13 @@ function shear(lay: Lay, k: Shell): void {
       }
     }
   }
-  // The top flight's landing, where it lands at the end the spur does not
-  // reach: what is left of the slab it was, torn off along its inner edge.
-  if (k.topDir === 1) broken(lay, k, [edge, k.d / 2 - T], [edge, k.d / 2 - T - LANDING], [-1, 0]);
+  // The last flight's landing, torn off along its outer edge.
+  broken(lay, k, [spurX + LANE, side * zh], [spurX + LANE, side * (zh - LANDING_D)], [1, 0]);
   // Bars hanging off the spur's soffit over the open floor.
   for (let i = 0; i < 6; i++) {
-    const x = xe + 0.4 + rnd() * (edge - xe - 0.8);
-    const z = spurZ - 0.1 - rnd() * 0.4;
-    rod(lay, [x, roofY - SLAB + 0.02, z], [x + (rnd() - 0.5) * 0.3, roofY - SLAB - 0.4 - rnd() * 0.5, z + rnd() * 0.3], 0.016);
+    const x = xe + 0.4 + rnd() * (spurX - xe - 0.8);
+    const z = spurZ + side * (0.1 + rnd() * 0.4);
+    rod(lay, [x, roofY - SLAB + 0.02, z], [x + (rnd() - 0.5) * 0.3, roofY - SLAB - 0.4 - rnd() * 0.5, z - side * rnd() * 0.3], 0.016);
   }
 }
 

@@ -3483,3 +3483,29 @@ So a tilt read off one roll is not the design's until a second roll shows it too
 Which boulders do it is not known. The honest fix is dressing that does not decide a
 round: the blocking fields on the routes between flags placed by hand, or a stream of its
 own for each region, so one count moves one field.
+
+## 85. On Sarab, the upper floor and the roof of every two-storey house with a stair are sealed
+
+**Status:** open. The same fault `shellBlock` had, in the two builders that
+still call `laneFlight` twice in one lane (`adobeHouse` and `windTower`).
+
+### What is measured
+
+`reach.mjs` on the wind tower at (82, 118): floor 73 surfaces sealed, roof 69,
+none walkable on either. On the adobe house at (-233.95, 115.5): floor 34,
+roof 34, none walkable, and its GROUND floor is sealed too (42 of 43), which
+the stair does not explain.
+
+### What is derived
+
+The second flight's foot stands over the first one's head, so its underside
+meets a climbing body before the first floor. 77 placements in
+`sarab/layout.ts` carry `rampSide` with two floors or more; the two above were
+measured, the rest follow from the shared arithmetic.
+
+### What would settle it
+
+A second lane is 2 m of a house 8 or 9 m wide, so `shellBlock`'s answer may not
+fit: a flight down the other side wall, or an outside stair to the roof, are
+the alternatives. It owes a re-bake, and it opens 77 roofs to both sides, so
+it is a balance change as well as a fix.

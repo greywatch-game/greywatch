@@ -179,9 +179,9 @@ export function assertClimbable(kind: string, depth: number, rise: number): void
 /**
  * One flight and its landing, in the +X lane of a footprint `w` x `d`.
  *
- * `dir` is which way the flight climbs, and consecutive levels alternate it, so
- * the two flights of a two-storey house pass each other in the same shaft
- * rather than one landing on top of the other.
+ * `dir` is which way the flight climbs. **One flight is all a lane holds**: a
+ * second turning back over it leaves no headroom at the first one's top (the
+ * set's header, and `FINDINGS.md` 85 for the two builders that still do it).
  */
 export function laneFlight(
   b: Build,
