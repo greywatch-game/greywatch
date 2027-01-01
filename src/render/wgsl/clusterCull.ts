@@ -164,9 +164,7 @@ export function blockKeyOf(block: string | null): number {
  *   out in w, a bit each, row by row — 0 in y, z and w for every other view.
  * - word 10: the share of its size a scatter LEVEL dissolves over
  *   (`ReachGate.dissolve`), read by the instance cull alone; 0 for a view that
- *   draws the near level whole. In y, the smallest a building's small parts
- *   may draw, in pixels, squared (`ReachGate.partPx2`), read by the cluster
- *   cull alone; 0 for every view but the main pass's, which drops none.
+ *   draws the near level whole.
  */
 export const CULL_DECLARATIONS = /* wgsl */ `
 @group(0) @binding(0) var<uniform> cull: array<vec4u, 11>;
@@ -182,7 +180,6 @@ fn bands2() -> vec3f { return bitcast<vec3f>(cull[7].xyz); }
 fn rigReach() -> f32 { return bitcast<f32>(cull[7].w); }
 fn itemCount() -> u32 { return cull[8].x; }
 fn passMask() -> u32 { return cull[9].x; }
-fn partPx2() -> f32 { return bitcast<f32>(cull[10].y); }
 fn sphereReach() -> bool { return (cull[9].y & ${PROBE_SPHERE_REACH}u) != 0u; }
 
 /** \`a\` over \`b\`, rounded DOWN as \`Math.floor\` is — WGSL's integer division rounds toward zero. */
@@ -220,8 +217,7 @@ struct Cluster {
   hi: vec4u,
   // group, block, surface, piece.
   refs: vec4u,
-  // The ramp weight as float bits, whether it is rigged (bit 0) under the size
-  // of its largest small part in millimetres (0: none), the passes it is
+  // The ramp weight as float bits, whether it is rigged, the passes it is
   // drawn in (\`PASS_CASTS\`, \`PASS_SOLID\`, \`PASS_LAMPS\`, \`PASS_PROBE\`,
   // \`PASS_GLOW\`) and \`LIGHT_SOURCE\`, and its surface's block (\`blockKey\`;
   // an instanced part's carries none).
@@ -277,8 +273,7 @@ export function writeCluster(
   u[o + 7] = cl.indexCount;
   for (let r = 0; r < 4; r++) u[o + 8 + r] = refs[r];
   f[o + 12] = cl.ramp;
-  // Rounded up, so a part is never dropped early and never reads as none.
-  u[o + 13] = (cl.rigged ? 1 : 0) | (Math.ceil(cl.size * 1000) << 1);
+  u[o + 13] = cl.rigged ? 1 : 0;
   u[o + 14] = passes;
   u[o + 15] = key;
 }
@@ -414,15 +409,9 @@ fn visible(c: Cluster) -> bool {
       if (w * w < px2() * d2) { return false; }
     }
   }
-  let grow = bitcast<f32>(c.sway.x) * rampReach() + select(0.0, rigReach(), (c.sway.y & 1u) != 0u) + SLACK;
+  let grow = bitcast<f32>(c.sway.x) * rampReach() + select(0.0, rigReach(), c.sway.y != 0u) + SLACK;
   let lo = bitcast<vec3f>(c.lo.xyz);
   let hi = bitcast<vec3f>(c.hi.xyz);
-  // A building's small parts, by the largest here and the nearest they stand.
-  let part = c.sway.y >> 1u;
-  if (part != 0u && partPx2() > 0.0) {
-    let w = f32(part) * 0.001 * perRad();
-    if (w * w < partPx2() * dist2(lo, hi)) { return false; }
-  }
   let mid = 0.5 * (lo + hi);
   let half = 0.5 * (hi - lo);
   return !(outsideBox(plane(cull[0]), mid, half, grow) || outsideBox(plane(cull[1]), mid, half, grow) ||

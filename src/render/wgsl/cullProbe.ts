@@ -178,14 +178,14 @@ fn rOld(i: u32) -> R {
   let c = oldClusters[i];
   let b = oldBlocks[c.block];
   // The passes are word 14 in both forms (\`_a\` here).
-  return R(c.lo, c.hi, b.lo, b.hi, spheres[c.surface], c.ramp, (c.rigged & 1u) != 0u, (c._a & ${LIGHT_SOURCE}u) != 0u);
+  return R(c.lo, c.hi, b.lo, b.hi, spheres[c.surface], c.ramp, c.rigged != 0u, (c._a & ${LIGHT_SOURCE}u) != 0u);
 }
 
 fn rNew(i: u32) -> R {
   let c = clusters[i];
   let b = blocks[c.refs.y];
   return R(bitcast<vec3f>(c.lo.xyz), bitcast<vec3f>(c.hi.xyz), b.lo.xyz, b.hi.xyz, spheres[c.refs.z],
-    bitcast<f32>(c.sway.x), (c.sway.y & 1u) != 0u, (c.sway.z & ${LIGHT_SOURCE}u) != 0u);
+    bitcast<f32>(c.sway.x), c.sway.y != 0u, (c.sway.z & ${LIGHT_SOURCE}u) != 0u);
 }
 
 fn grow(u: U, r: R) -> f32 {

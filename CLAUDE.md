@@ -1041,7 +1041,7 @@ block's own *vertex data* (`GameMap.terrainGeometry`, no mesh). It emits no
 a horizontal step, vertical placement is the ground probe's job, and bots never sweep.
 ### Mesh metadata is a contract
 
-Seven flags and two values, all read elsewhere; new geometry that omits them
+Six flags and two values, all read elsewhere; new geometry that omits them
 misbehaves silently. **A collider's are fields on its BOX** (`BoxSpec` onto the
 `WorldBox`) **or the ray's answer** (`surface`), and there is no `solid` flag: a
 box in `colliderBoxes` or a strut in `rayGroups` IS the solid world, and nothing
@@ -1089,9 +1089,6 @@ surface:
 - `shadowOnly: true` — that something: in the shadow maps and in no picture, no bake and no
   mask (`BlockHandover.takeShade`). Closed, block-merged and casting, or the map is REFUSED,
   and standing INSIDE what it casts for, or it shades its lit side.
-- `allParts: true` — a building's small parts drawn at any distance (`Lay.flush`). Where a map's kind is
-  named in `culling.parts.kinds` the cull drops each part too small to see, FOUND in what was built and
-  never declared, so a thing that stands on thin legs owes this or it floats.
 - `block: "3,2"` — which map block a merged visual came from (the block's side
   is `MapLayout.blockSize`, 48 m by default). A **value**,
   like `surface`, and **absent on everything that is not block-merged — the

@@ -298,7 +298,6 @@ export class WorldCulling {
     perRad: 0,
     px2: 0,
     dissolve: CONFIG.graphics.culling.levels.dissolve,
-    partPx2: CONFIG.graphics.culling.parts.minPixels ** 2,
   };
 
   /** Set when what a cell offers no longer matches the state above. */

@@ -4587,27 +4587,6 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   0.86 M as it ships. **Sarab's date palm** was redrawn with its levels too: ~8.0 k
   vertices near, ~5.0 k in the middle and ~1.6 k far on `high`, where the tree of
   planks it replaced was ~0.6 k at any distance.
-- **The small parts of a building** (`render/smallParts.ts`,
-  `CONFIG.graphics.culling.parts`) leave the picture when too small to see. The
-  size gate measures a whole merged surface, 96 m of Sarab, so until this a door's
-  hasp was drawn at 500 m. At the cut, the triangles of each placement whose kind
-  is named there are sorted into the separate SOLIDS they make (joined by corners
-  at one position), each is measured — its breadth twice and its length once, as a
-  mean, in its broadest face, so the answer does not turn with the house — and
-  those under `keep` are ordered smallest first, so a cluster holds parts of about
-  one size. The cluster's record carries the largest (`sway.y`, over the rigged
-  bit), and `visible` drops it under `minPixels` at the nearest of its box.
-  - **No builder declares a part**, and one override exists: `allParts`
-    (`Lay.flush`), for what stands on thin legs. The roofs' tanks floated over the
-    town without it.
-  - **It is the MAIN pass's alone**, the glow's view with it: a shadow, a lamp and a
-    probe keep every part. Walls, roofs, windows and doors are over `keep`, so no
-    cover changes. There is no fade: a house's parts go a cluster at a time.
-  - **On a Googlebook it bought nothing by itself** (`FINDINGS.md` 85).
-
-  Sarab's 490 adobe houses, three views: 15-18% of the blocks' triangles in view
-  gone, which is about 90% of what every small part would be; clusters 25.4 k.
-  A desktop's frame time does not move. `?allparts` draws them all, for an A/B.
 - **Snow lies on a leaf's UPPER side only** (`celSurface.ts`, `CEL_LEAF`): a
   patch of leaf has one normal for both its sides, so the sheet's own facing is
   asked, or a snowed crown is white from under it.
@@ -4672,7 +4651,7 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   not — until the draw was bounded; the clear stops at the bound too. The
   indirect arguments, and the prefix's writing of them, are gone.
   - **The bound replays `visible` over RUNS**, up to 16 consecutive clusters of one
-    surface (a house or two; 2,836 on Sarab, 46 us a dispatch on a desktop), each
+    surface (a house or two; 1,709 on Sarab, 24 us a dispatch on a desktop), each
     test widened past float error, so it is never short of a survivor: **a test in
     `visible` that KEEPS more owes `ClusterCull.bound` the same**, or walls vanish
     without a word. It serves every view: the main pass, the glow, the shadow
@@ -4680,8 +4659,16 @@ The build hands the sets over once (`BuildOptions.onScatter`), and
   - Checked by reading each dispatch's verdicts back off the GPU: 270 random eyes
     on three maps and every shadow and lamp dispatch of ten views, none short, and
     ten frozen frames byte-identical under it and without. Mean corners read, in
-    triangles: Sarab 3.0 M to 0.51, Coldharbour 1.70 to 0.41, Kurenai 1.46 to 0.35.
+    triangles: Sarab 3.0 M to 0.56, Coldharbour 1.70 to 0.41, Kurenai 1.46 to 0.35.
     `?wholelist` draws the whole range, for an A/B.
+  - **On a Googlebook it doubles the frame rate** (2027-01-01, `?bench=sarab&gpu`, render
+    scale 0.5): 59 / 58 / 46 fps over the vantages, the path and the fight at 12.5 / 12.7 /
+    18.4 ms of `gpu.frame`, where the build before read 33 / 27 / 30 at 18.8 / 20.9 / 27.5.
+    `?wholelist` that day read 20 / 16 / 19, on a GPU that had slowed: quote the former.
+  - **What a far building is made of is not worth dropping once the list is bounded.**
+    Tried the day before and taken out: the separate solids of Sarab's 490 adobe houses
+    found at the cut, and those under 1.5 px culled. 15-18% of the triangles in view went,
+    and the same runs read 2-4% of `gpu.frame`, inside their noise.
 - **Why: an Intel Xe-LPG (a laptop's Chrome, 2026-10-17/18) dropped single
   indirect draws at random.** Kurenai's structures flickered out standing
   still, in bursts, on two or three loads of four, showing what was behind

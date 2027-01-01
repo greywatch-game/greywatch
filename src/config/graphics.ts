@@ -1454,20 +1454,6 @@ export const graphics = {
       },
     },
     /**
-     * The SMALL PARTS of a building — a cable, a joist's end, a window's bars
-     * — dropped from the picture when too small to see, whatever size the
-     * building is (`render/smallParts.ts` finds and measures them; no builder
-     * marks one). The shadows, the lamps and the reflections keep them all.
-     */
-    parts: {
-      /** The smallest a part may draw, by its size, in CSS pixels as `minPixels` is; 0 drops none. */
-      minPixels: 1.5,
-      /** The size, metres, from which a part is never dropped: a window, a door's leaf, a tank, every wall. */
-      keep: 0.35,
-      /** The placement kinds whose parts are sorted out. Each costs the build a little time and the cull some clusters. */
-      kinds: ["adobeHouse"] as readonly string[],
-    },
-    /**
      * How a BODY leaves at the two gates that take it off whole — the
      * distance (`bodyDrawDistance`) and the size gate above — instead of
      * popping (`BABYLON_EXIT.md` X4.1e, `PERF_PLAN.md` A4): a screen-door

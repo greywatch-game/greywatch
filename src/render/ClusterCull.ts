@@ -91,8 +91,6 @@ export interface ReachGate {
   px2: number;
   /** The share of its size a scatter level dissolves over (`CONFIG.graphics.culling.levels`); 0 draws the near one at any size. */
   dissolve: number;
-  /** The smallest a building's small parts may draw, in pixels, squared (`CONFIG.graphics.culling.parts`); 0 drops none. */
-  partPx2: number;
 }
 
 /**
@@ -111,14 +109,12 @@ export type CullMode = "full" | "nofrustum" | "none";
 export interface CullDiagnostics {
   readonly mode: CullMode;
   readonly report: CullReport | null;
-  /** Every small part of a building drawn at any distance (`?allparts`), to price dropping them. */
-  readonly allParts: boolean;
   /** Every draw over its group's whole list (`?wholelist`), to price the bound (`ClusterCull.corners`). */
   readonly wholeList: boolean;
 }
 
 /** Every test, and no check: what a cull runs with but for a diagnostic. */
-export const NO_DIAGNOSTICS: CullDiagnostics = { mode: "full", report: null, allParts: false, wholeList: false };
+export const NO_DIAGNOSTICS: CullDiagnostics = { mode: "full", report: null, wholeList: false };
 
 /**
  * Opens the tests `mode` turns off in a cull's uniform block, after the frame
@@ -137,7 +133,6 @@ function openTests(mode: CullMode, f: Float32Array, u: Uint32Array): void {
   if (mode === "nofrustum") return;
   f[23] = F32_MAX;
   u[26] = 0;
-  f[41] = 0;
 }
 
 /**
@@ -197,8 +192,6 @@ export interface CullInputs {
   px2: number;
   /** `ReachGate.dissolve`, or 0 for a view that draws the near level whole: every view but the main pass's. */
   dissolve: number;
-  /** `ReachGate.partPx2`, or 0 for a view that draws every small part: every view but the main pass's. */
-  partPx2: number;
   /** The most a ramp weight of 1, and a rigged vertex, moves this frame: 0 for a pass that draws no sway. */
   rampReach: number;
   rigReach: number;
@@ -224,7 +217,6 @@ export function createCullInputs(): CullInputs {
     perRad: 0,
     px2: 0,
     dissolve: 0,
-    partPx2: 0,
     rampReach: 0,
     rigReach: 0,
     mask: 0,
@@ -243,7 +235,6 @@ export function frameInputs(frame: FrameUniforms, gate: ReachGate, out: CullInpu
   out.perRad = gate.perRad;
   out.px2 = gate.px2;
   out.dissolve = gate.perRad > 0 ? gate.dissolve : 0;
-  out.partPx2 = gate.perRad > 0 ? gate.partPx2 : 0;
   out.rampReach = rampReach(frame);
   out.rigReach = rigReach(frame);
   out.mask = 0;
@@ -273,7 +264,6 @@ export function writeInputs(inputs: CullInputs, mode: CullMode, f: Float32Array,
   u[38] = inputs.probeCell;
   u[39] = inputs.probeServed;
   f[40] = inputs.dissolve;
-  f[41] = inputs.partPx2;
   openTests(mode, f, u);
 }
 
@@ -366,8 +356,8 @@ const BOUND_SLACK = 0.1;
 const BOUND_SHARE = 1.001;
 
 /**
- * Runs of consecutive clusters of ONE surface, all holding small parts or
- * none, each with the box of their boxes and the most of whatever keeps one.
+ * Runs of consecutive clusters of ONE surface, each with the box of their
+ * boxes and the most of whatever keeps one.
  */
 interface ClusterRuns {
   readonly count: number;
@@ -375,8 +365,6 @@ interface ClusterRuns {
   readonly box: Float64Array;
   readonly ramp: Float64Array;
   readonly rigged: Uint8Array;
-  /** The largest small part's size, metres; 0 for a run of what is never dropped. */
-  readonly part: Float64Array;
   readonly passes: Uint32Array;
   readonly group: Uint32Array;
   readonly indices: Uint32Array;
@@ -395,8 +383,7 @@ function clusterRuns(tables: CullTables): ClusterRuns {
     const o = c * CLUSTER_WORDS;
     const p = o - CLUSTER_WORDS;
     const first = starts[starts.length - 1];
-    const joins =
-      c > 0 && c - first < RUN_CLUSTERS && u[o + 10] === u[p + 10] && u[o + 8] === u[p + 8] && u[o + 13] >>> 1 !== 0 === (u[p + 13] >>> 1 !== 0);
+    const joins = c > 0 && c - first < RUN_CLUSTERS && u[o + 10] === u[p + 10] && u[o + 8] === u[p + 8];
     if (!joins) starts.push(c);
   }
   const n = starts.length;
@@ -405,7 +392,6 @@ function clusterRuns(tables: CullTables): ClusterRuns {
     box: new Float64Array(n * 6),
     ramp: new Float64Array(n),
     rigged: new Uint8Array(n),
-    part: new Float64Array(n),
     passes: new Uint32Array(n),
     group: new Uint32Array(n),
     indices: new Uint32Array(n),
@@ -426,8 +412,7 @@ function clusterRuns(tables: CullTables): ClusterRuns {
         runs.box[r * 6 + 3 + a] = Math.max(runs.box[r * 6 + 3 + a], f[o + 4 + a]);
       }
       runs.ramp[r] = Math.max(runs.ramp[r], f[o + 12]);
-      runs.rigged[r] |= u[o + 13] & 1;
-      runs.part[r] = Math.max(runs.part[r], (u[o + 13] >>> 1) * 0.001);
+      runs.rigged[r] |= u[o + 13];
       runs.passes[r] |= u[o + 14];
       runs.indices[r] += u[o + 7];
       runs.group[r] = u[o + 8];
@@ -663,12 +648,10 @@ export class ClusterCull {
     const ey = f[21];
     const ez = f[22];
     const reach2 = f[23] * BOUND_SHARE;
-    const perRad = f[24] * BOUND_SHARE;
     const ramp = f[27];
     const rig = f[31];
     const mask = this.u32[36];
     const probe = this.u32[37] !== 0;
-    const partPx2 = f[41];
     const { box } = runs;
     for (let r = 0; r < runs.count; r++) {
       if (mask !== 0 && (runs.passes[r] & mask) === 0) continue;
@@ -682,14 +665,6 @@ export class ClusterCull {
       const o = r * 6;
       const lx = box[o], ly = box[o + 1], lz = box[o + 2];
       const hx = box[o + 3], hy = box[o + 4], hz = box[o + 5];
-      const part = runs.part[r];
-      if (part > 0 && partPx2 > 0) {
-        const dx = Math.max(lx - ex, 0, ex - hx);
-        const dy = Math.max(ly - ey, 0, ey - hy);
-        const dz = Math.max(lz - ez, 0, ez - hz);
-        const w = part * perRad;
-        if (w * w < partPx2 * (dx * dx + dy * dy + dz * dz)) continue;
-      }
       const out = -(runs.ramp[r] * ramp + (runs.rigged[r] !== 0 ? rig : 0) + BOUND_SLACK);
       let kept = true;
       for (let k = 0; k < 20 && kept; k += 4) {
@@ -827,7 +802,7 @@ function clusterReplay(
   const cu = new Uint32Array(tables.clusters);
   const sp = tables.spheres;
   const grow = (f: Float32Array, o: number): number =>
-    cf[o + 12] * f[27] + ((cu[o + 13] & 1) !== 0 ? f[31] : 0) + 0.05;
+    cf[o + 12] * f[27] + (cu[o + 13] !== 0 ? f[31] : 0) + 0.05;
   /** Plane k's value at the cluster's far corner. */
   const plane = (f: Float32Array, o: number, k: number): number => {
     let v = f[k * 4 + 3];

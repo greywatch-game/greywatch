@@ -3439,13 +3439,13 @@ maple, the pine and the date palm; the bamboo is not.
 
 ### What is open
 
-**Kurenai runs at 11 fps on that Googlebook, and not for its trees.** The maple's levels
+**Kurenai ran at 11 fps on that Googlebook, and not for its trees.** The maple's levels
 took 67-70% of the scatter's corners at four flags on `high` (42-51% at two on `low`), and
-the user read 11 fps before them (6c1db754) and 11 after (008d07d8). So what holds the map
-there is something else, unnamed: the levels were kept for when it is found. The first
-step is a `?bench=kurenai&gpu` capture on that machine beside one of Greyfen, which says
-whether the frame is the GPU's or the CPU's; then the same spot at half the render scale,
-which says whether it is pixels.
+the user read 11 fps before them (6c1db754) and 11 after (008d07d8). The bounded
+block draws (`docs/rendering.md`, `ClusterCull.corners`) seem to have been the rest of it: the
+user thinks that map is cured with them (2027-01-01), and `?bench=kurenai&gpu` there reads 60 / 55 /
+50 fps over the vantages, the path and the fight, at 14.1 / 16.7 / 17.7 ms of `gpu.frame`. No capture
+was kept from before, so a round at 11 fps again reopens it: save one with `F3`.
 
 The redrawn pine on a small GPU: a stand costs more corners than the tree it replaced
 (0.55 to 0.86 M on Harrowmead, 0.17 to 0.52 M on Skarnvik, Trees `high`), and Coldharbour
@@ -3483,26 +3483,3 @@ So a tilt read off one roll is not the design's until a second roll shows it too
 Which boulders do it is not known. The honest fix is dressing that does not decide a
 round: the blocking fields on the routes between flags placed by hand, or a stream of its
 own for each region, so one count moves one field.
-
-## 85. A Googlebook holds Sarab at 30 fps because its GPU frame just misses 16.7 ms
-
-**Status:** open. The draws are bounded now (`docs/rendering.md`, `ClusterCull.corners`);
-what that buys on that machine is not read.
-
-### What is measured
-
-- **With the 490 adobe houses drawn as bare walls**, 22% of the map's vertices gone: about 30
-  fps to about 50 (the user, 2026-12-31, off the screen, no capture).
-- **With their small parts dropped by size** (`culling.parts`), `?bench=sarab&gpu` at a09a11c5
-  against `&allparts`, render scale 0.5, one fight hash: vantages 32.5 fps against 32.7, path
-  26.5 and 26.5, fight 29.7 against 30.5, `gpu.frame` 20.5 ms against 19.0 on a GPU that slowed
-  through both runs. Nothing gained.
-- The CPU's frame is 1-3 ms. Most frames take two refreshes, so a few milliseconds of GPU time
-  are the whole of 30 against 60: read `gpu.frame`, never the fps, for the size of a saving.
-- At that build every draw of the blocks read all 3.0 M triangles of the map, dropped or out of
-  view alike, which the bare walls had shortened and the small parts had not.
-
-### How to settle it
-
-`?bench=sarab&gpu` against `&wholelist` on that machine. If the bound pays, price `&allparts`
-again under it, and drop the small parts' gate if it still buys nothing.
