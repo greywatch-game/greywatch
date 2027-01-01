@@ -2420,14 +2420,13 @@ is one machine's:
   `corecheck` prints, and (with `--bench f.json`) the benchmark's fights below,
   graded against the bank in `plans/sim-ref/ref/`; `--keep dir` before a step
   and `--diff dir` after it name the first event that moved.
-- **The BENCHMARK's fight is the page's oracle for the same claim**, and it
-  is read off a static build: `npx vite build --outDir <scratch>/dist-x`, `node
-  node_modules/vite/bin/vite.js preview --outDir <scratch>/dist-x --port 4931
-  --strictPort`, then `node plans/webgpu-ref/bench.mjs <maps> --runs 2 --size
-  1280x720 --url http://localhost:4931 --out f.json`, which reads
-  `__profile.last().bench.fight.hash` and fails on runs that disagree (about a
-  minute and a half a map; the hash is viewport-independent). A static build is
-  not rebuilt by an edit mid-run, which is the point. `--query simpage`
+- **The BENCHMARK's fight is the page's oracle for the same claim**, read off the
+  DEV server: `node plans/webgpu-ref/bench.mjs <maps> --runs 2 --size 1280x720
+  --out f.json` boots one, reads `__profile.last().bench.fight.hash` and fails on
+  runs that disagree (the hash is viewport-independent; four processes of two maps
+  each take about six minutes, and nothing may be edited while they run). **Never
+  point it at a production build with `--url`**: it waits on `window.__celshock`,
+  which only a DEV build has, and it waits forty minutes. `--query simpage`
   rides the same run (the local match in the page's thread rather than its
   Worker), and its fight must hash the same.
 - **It is also where a server TIMING question is answered, and no browser can
