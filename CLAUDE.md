@@ -1375,10 +1375,11 @@ page's `Player` predicting it), without which the round is a respawn queue.
 stand and walk to it from, drawn off the round's spawn stream and refused
 where a living enemy can see it. The layout's own flag spawn is what the
 deploy map marks and the fallback, so nothing may read it as where a body
-WILL be; a home spawn is still a point with a scatter. **A person may come back
+WILL be; a home spawn is still a point with a scatter. **A body may come back
 in beside a SQUADMATE too** (`entities/squads.ts`: a run of four slots), never one
 under fire, in a hull or with no hidden ground near (`SimCore.squadmateFor`, the
-one copy of that rule), **and the page is TOLD which (`SquadMessage`) and never
+one copy of that rule): a person by asking, a bot where the mate is nearer its
+objective (`spawnBotAt`), on a person as on a bot. **And the page is TOLD which (`SquadMessage`) and never
 works it out**.
 
 **A round is SCORED as well as counted, and the score is not the kills.**

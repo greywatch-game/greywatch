@@ -1373,6 +1373,9 @@ async function squadSpawn(world: World, c: Checks): Promise<void> {
         other.spawn(far, 0);
         other.seat = 0;
         await expect("and in a seat", "elsewhere", 1, false);
+        core.dispose();
+        botSquadSpawn(world, c);
+        return;
       } else {
         const squads = () => h.transport.frames.filter((f) => f.t === "squad");
         const interval = TICK_HZ / SNAPSHOT_HZ;
@@ -1395,6 +1398,61 @@ async function squadSpawn(world: World, c: Checks): Promise<void> {
       core.dispose();
     });
   }
+}
+
+/**
+ * **A BOT comes back in on its squad too** (`SimCore.spawnBotAt`), and only on a
+ * mate nearer the squad's objective than the spawn it would have been given: here
+ * home, nobody holding a flag. Fixtures: the orders, where the mates stand, a
+ * death with its clock run out.
+ */
+function botSquadSpawn(world: World, c: Checks): void {
+  const h = new CoreHost();
+  h.start(world);
+  const core = h.core;
+  const bots = core.battle.bots;
+  const m = map(h);
+  const home = m.spawns.find((s) => s.team === PERSON_TEAM)!.pos;
+  const off = (a: Vector3Like, b: Vector3Like) => Math.hypot(a.x - b.x, a.z - b.z);
+  const flag = [...m.controlPoints].sort((a, b) => off(b.pos, home) - off(a.pos, home))[0];
+  const far = core.spawnGround.pick(flag.id, PERSON_TEAM, mulberry32(SEED))!.pos;
+  const radius = CONFIG.conquest.squadSpawn.radius;
+  // The last squad of the side, all four bots: slots 4 to 7 of the eight.
+  const [lone, near, rest1, rest2] = [4, 5, 6, 7].map((s) => bots[s]);
+  const order = (pointId: string) => {
+    core.battle.planSquads = (_team, centroids) => centroids.map(() => ({ pointId, defend: false }));
+    for (let i = 0; i < TICK_HZ * 4; i++) h.step();
+  };
+  /** Kills `lone`, and says whether it comes back beside `near`, standing at `at`. */
+  const beside = (at: Vector3Like, trouble: () => void = () => {}): boolean => {
+    for (const bot of [lone, rest1, rest2]) if (bot.alive) bot.takeDamage(1e4);
+    for (const bot of [rest1, rest2]) bot.respawnT = 1e4;
+    if (!near.alive) near.spawn(at, 0);
+    near.underFireT = 0;
+    near.nudgeTo(new Vector3(at.x, at.y, at.z));
+    trouble();
+    lone.respawnT = 0;
+    h.step();
+    return lone.alive && off(lone.position, at) <= radius + 1;
+  };
+  order(flag.id);
+  c.that("bots: a squadmate nearer the objective than home is come back in on", beside(far));
+  c.that("bots: not one under fire", !beside(far, () => near.takeDamage(1, far)));
+  c.that("bots: and again once it is quiet", beside(far));
+  const nearest = [...m.controlPoints].sort((a, b) => off(a.pos, home) - off(b.pos, home))[0];
+  order(nearest.id);
+  c.that("bots: not one farther from the objective than home is", !beside(far));
+  order(flag.id);
+  near.takeDamage(1e4);
+  near.respawnT = 1e4;
+  const person = core.addPlayer(5, PERSON_TEAM);
+  person.spawn(far, 0);
+  for (const bot of [lone, rest1, rest2]) if (bot.alive) bot.takeDamage(1e4);
+  rest1.respawnT = rest2.respawnT = 1e4;
+  lone.respawnT = 0;
+  h.step();
+  c.that("bots: a PERSON in the squad is come back in on too", lone.alive && off(lone.position, far) <= radius + 1);
+  core.dispose();
 }
 
 /**

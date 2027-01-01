@@ -871,11 +871,10 @@ export class BattleSystem {
     for (const bot of this.bots) {
       if (this.aside(bot)) continue;
       if (bot.alive || bot.respawnT > 0) continue;
+      // The order first: where a body comes back depends on where it is going.
+      this.applyOrder(bot);
       const spawn = this.spawnPointFor(bot);
-      if (spawn) {
-        this.applyOrder(bot);
-        bot.spawn(spawn.pos, spawn.yaw);
-      }
+      if (spawn) bot.spawn(spawn.pos, spawn.yaw);
     }
 
     this.updateSquads(dt);

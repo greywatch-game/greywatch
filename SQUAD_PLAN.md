@@ -5,8 +5,8 @@ find, and spawn on.** Six steps, each landable and playable alone.
 `CLAUDE.md` and the companions under `docs/` stay the contract; a step that
 changes one rewrites it in the same commit.
 
-> **Status: S1 to S5 are built (2027-01-01), a phone reading of the deploy screen
-> owed; S6 is not, so bots do not come back in on each other.**
+> **Status: all six steps are built (2027-01-01). Owed: a phone reading of the deploy
+> screen, and the user's play of S6, which decides whether its rule stands.**
 > Written 2027-01-01 from reading the code, not from measuring it. Move to `plans/done/` when S6 lands.
 > The user decided the three rows marked **DECIDED** below the same day.
 
@@ -215,6 +215,11 @@ fight**: every banked hash moves, and its parent must be a tree where none did.
   end much sooner. Levers in order: a longer window, a wait between spawns on one
   mate, then no spawning on a mate inside an enemy-held ring.
 - Re-bank `plans/sim-ref`, the bench hashes included.
+
+**As built:** the rule as first written here, with no lever on it. 960 rounds each
+side of it (`docs/bots.md`, "Squads and objectives"): flags change hands about twice
+as often, rounds last about as long and finish closer, and a squad's stay on an enemy
+flag is no longer than it was. Nearer is measured by the walk, not the straight line.
 
 **Done when:** the numbers are in `docs/bots.md`, the banks are retaken, and the
 user has played it.

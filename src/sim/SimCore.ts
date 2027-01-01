@@ -159,7 +159,8 @@ import {
 } from "../entities/hullSeats";
 import { resolveOrdnance } from "../entities/equipment";
 import type { ThrowableId } from "../entities/throwables";
-import type { GameMap } from "../world/MapBuilder";
+import type { GameMap, SpawnPointDef } from "../world/MapBuilder";
+import { FLOW_UNREACHED } from "../world/NavGrid";
 import type { MapDef } from "../world/maps";
 import type { MapCollision } from "../world/collision";
 import type { Heightfield } from "../world/layout";
@@ -1243,7 +1244,7 @@ export class SimCore {
       emitSlot(this.events, EV.botReload, this.tick, this.battle.bots.indexOf(bot));
     this.battle.onBotStepped = (bot) =>
       emitSlot(this.events, EV.botStep, this.tick, this.battle.bots.indexOf(bot));
-    this.battle.spawnPointFor = (bot) => this.spawnPointFor(bot.team);
+    this.battle.spawnPointFor = (bot) => this.spawnBotAt(bot);
     this.battle.musterPoint = (team) => this.conquest.spawnFor(team)?.pos ?? null;
     this.battle.planSquads = (team, centroids, previous) =>
       this.conquest.planSquads(team, centroids, previous);
@@ -2465,7 +2466,49 @@ export class SimCore {
     const pick =
       (requested != null ? this.conquest.deployAt(team, requested) : null) ??
       this.conquest.spawnFor(team);
+    return pick && this.placeAt(pick, team);
+  }
+
+  /**
+   * Where a bot comes back: on a SQUADMATE who is a shorter walk from the
+   * squad's objective than the spawn it was going to be given, and that spawn
+   * otherwise. The nearest to the objective first, each on a person's terms
+   * (`squadmateFor`, `pickBeside`), and a person is a mate like any other.
+   *
+   * So a squad on the attack comes back behind its own men and one falling back
+   * on its flag does not come back out in the field.
+   */
+  private spawnBotAt(bot: Bot): SpawnPick | null {
+    const pick = this.conquest.spawnFor(bot.team);
     if (!pick) return null;
+    const own = this.battle.bots.indexOf(bot);
+    const mates: { at: Vector3Like; steps: number }[] = [];
+    const limit = this.stepsTo(bot.objective, pick.pos);
+    const first = own - (own % CONFIG.bots.squadSize);
+    for (let slot = first; slot < first + CONFIG.bots.squadSize; slot++) {
+      const mate = this.squadmateFor(own, slot);
+      if (!mate) continue;
+      const steps = this.stepsTo(bot.objective, mate.position);
+      if (steps < limit) mates.push({ at: mate.position, steps });
+    }
+    mates.sort((a, b) => a.steps - b.steps);
+    for (const { at } of mates) {
+      const beside = this.spawnGround.pickBeside(at, bot.team, this.conquest.spawnRand);
+      if (beside) return beside;
+    }
+    return this.placeAt(pick, bot.team);
+  }
+
+  /** The walk from `at` to an objective in nav steps, `FLOW_UNREACHED` where there is none. */
+  private stepsTo(objective: string, at: Vector3Like): number {
+    const nav = this.map?.nav;
+    const surface = nav?.surfaceAt(at.x, at.y, at.z) ?? -1;
+    const field = surface < 0 ? undefined : nav?.field(objective);
+    return field?.dist[surface] ?? FLOW_UNREACHED;
+  }
+
+  /** The place in `pick` a body of `team` lands. */
+  private placeAt(pick: SpawnPointDef, team: Team): SpawnPick {
     const rand = this.conquest.spawnRand;
     const area = pick.controlPoint
       ? this.spawnGround.pick(pick.controlPoint, team, rand)
