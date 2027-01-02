@@ -171,6 +171,12 @@ export class BattleSystem {
    */
   planSquads: (team: Team, centroids: readonly Vector3Like[], previous: string[]) => SquadOrder[] =
     () => [];
+  /**
+   * Wired by `SimCore`: where the PERSON leading a squad is, or null where none
+   * does or they are down. Their squad is planned from there, so it works the
+   * ground its leader is on.
+   */
+  squadLeaderAt: (team: Team, squad: number) => Vector3Like | null = () => null;
   /** Wired by `SimCore`: what is this bot standing on? */
   zoneFor: (bot: Bot) => BotZone = () => "none";
   /**
@@ -947,7 +953,8 @@ export class BattleSystem {
       centroids.length = 0;
       held.length = 0;
 
-      // Centroid of each squad's living members. A dead squad still needs an
+      // Where each squad is planned FROM: a living leader, or the centroid of its
+      // living members. A dead squad still needs an
       // entry so the order array stays indexed by squad number.
       const counts: number[] = [];
       for (const bot of this.bots) {
@@ -962,7 +969,9 @@ export class BattleSystem {
         counts[bot.squad] += 1;
       }
       for (let i = 0; i < centroids.length; i++) {
-        if (counts[i] > 0) centroids[i].scaleInPlace(1 / counts[i]);
+        const leader = this.squadLeaderAt(team, i);
+        if (leader) centroids[i].copyFromFloats(leader.x, leader.y, leader.z);
+        else if (counts[i] > 0) centroids[i].scaleInPlace(1 / counts[i]);
         else {
           // Nobody left: plan from where they will come back.
           const at = this.musterPoint(team);

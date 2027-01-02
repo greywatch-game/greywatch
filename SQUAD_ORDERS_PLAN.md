@@ -9,7 +9,8 @@ give orders. **Phase 2** adds the squad screen, where the lead is handed over.
 Each step can land and be played alone. `CLAUDE.md` and the companions under
 `docs/` stay the contract; a step that changes one rewrites it in the same commit.
 
-> **O1 to O4 are built**, on `feature/squad-orders`. Next is O5.
+> **Phase 1 is built** (O1 to O5), on `feature/squad-orders`, and waits to be PLAYED
+> before phase 2.
 > Written 2027-01-01 from reading the code, not from measuring it.
 > Rows marked **DECIDED** are the user's. The rest are proposals.
 
@@ -171,6 +172,10 @@ will do. The leader's line on the squad strip names the button until an order is
 **Done when:** fight hashes are unmoved, and a scripted person walking between flags
 on Sarab and Cinderhaven ends up with the squad at the same flag clearly more often
 than before. Record the before and after in `docs/bots.md`.
+
+**As built:** the place alone was not enough, so the bonus is in, at 110. The numbers,
+and a first look at whether orders win rounds too easily (they do not, given by a simple
+rule), are in `docs/bots.md`.
 
 ## Stop here and play it
 

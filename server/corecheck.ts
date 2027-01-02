@@ -1513,6 +1513,19 @@ function squadOrders(world: World, c: Checks): void {
   const now = standing();
   c.that("orders: within a second the whole squad has it", going([1, 2, 3], flag) && now.ordered && now.flag === flag, JSON.stringify(now));
 
+  // With no order it leans to the flag its leader is on, and only while they stand.
+  order(PERSON_SLOT, -1);
+  const leans = points.map((p, i) => {
+    h.player().spawn({ x: p.def.pos.x, y: groundY(h, p.def.pos.x, p.def.pos.z), z: p.def.pos.z }, 0);
+    steps(1);
+    return standing().flag === i && !standing().ordered;
+  });
+  c.that("orders: given none, the squad works the flag its leader stands on", leans.every(Boolean), JSON.stringify(leans));
+  const on = core.battle.squadLeaderAt(PERSON_TEAM, 0);
+  h.player().takeDamage(1e4);
+  c.that("orders: but is planned from its own bodies once they are down", on !== null && core.battle.squadLeaderAt(PERSON_TEAM, 0) === null);
+  c.that("orders: as a squad with nobody in it always is", core.battle.squadLeaderAt(PERSON_TEAM, 1) === null);
+  order(PERSON_SLOT, flag);
   const second = core.addPlayer(2, PERSON_TEAM);
   core.addPlayer(width, 1);
   c.that("orders: a second person in does not take the lead, and is refused", core.leaderOf(2) === PERSON_SLOT && !order(2, planned));

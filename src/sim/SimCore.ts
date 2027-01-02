@@ -1247,7 +1247,13 @@ export class SimCore {
     this.battle.spawnPointFor = (bot) => this.spawnBotAt(bot);
     this.battle.musterPoint = (team) => this.conquest.spawnFor(team)?.pos ?? null;
     this.battle.planSquads = (team, centroids, previous) =>
-      this.conquest.planSquads(team, centroids, previous);
+      this.conquest.planSquads(team, centroids, previous, (squad) => this.battle.squadLeaderAt(team, squad));
+    this.battle.squadLeaderAt = (team, squad) => {
+      if (this.playerList.length === 0) return null;
+      const first = team * (this.battle.bots.length / 2) + squad * CONFIG.bots.squadSize;
+      const leader = this.players.get(this.leaderOf(first));
+      return leader?.alive ? leader.position : null;
+    };
     this.battle.zoneFor = (bot) => this.conquest.zoneFor(bot);
     // A bot asking for a grenade on a position. The arm has the last word: a
     // solve it cannot make returns false and the bot spends nothing.

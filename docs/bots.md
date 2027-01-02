@@ -623,6 +623,31 @@ else, since a flag is the only place there is a flow field to.
 - It reaches the bots in the step it is given (`BattleSystem.squadOrdered`), one
   coming back in on that step included, and a new round clears it.
 
+**With no order given, a led squad stays near its leader.** While they stand it is
+planned from where THEY are and not from the middle of its bots
+(`BattleSystem.squadLeaderAt`), and the flag they are standing on is worth
+`squad.leaderOn` (110) more. The place alone was not enough, distance being worth at
+most 85 across a map. A scripted person walking between flags, 45 s on each, five
+rounds of 15 minutes a row:
+
+| | squad on the same flag, Sarab | Cinderhaven |
+| --- | --- | --- |
+| planned from its bots, as it was | 44% | 19% |
+| planned from the leader, no bonus | 35% | 36% |
+| bonus 60 | 53% | 56% |
+| **bonus 110** | **77%** | **89%** |
+| bonus 160 | 100% | 100% |
+
+At 110 a flag of ours about to fall can still call them away; at 160 nothing can. It
+is the flag they WORK: on maps this size they are often still walking to it.
+
+**Orders are not a free win.** A person parked at home out of the fight, ordering the
+squad by a simple rule (the flag not ours with fewest enemies on it), against the same
+person ordering nothing, 60 rounds a row: won 53% against 40% on Greyfen, 15% against
+12% on Hollowmere, 23% against 23% on Kurenai. Shares that size are good to about 9
+points each, so Greyfen's is a lean and not a finding. A person who reads the round
+better than that rule is not measured.
+
 **Squad orders are planned as a group** (`ConquestSystem.planSquads`), on their own
 2 Hz timer rather than per bot per think. What it replaced was `ranked[squad %
 ranked.length]`: squad N took the Nth-best flag, so a team with two squads only ever

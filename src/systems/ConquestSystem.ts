@@ -407,9 +407,15 @@ export class ConquestSystem {
    * wander off from the fight that decided the game.
    *
    * A squad whose leader has ordered a flag goes there whatever it scores, and
-   * claims it before anybody chooses, so the others spread round it.
+   * claims it before anybody chooses, so the others spread round it. One whose
+   * leader has ordered nothing leans to the flag they are standing on.
    */
-  planSquads(team: Team, centroids: readonly Vector3Like[], previous: string[]): SquadOrder[] {
+  planSquads(
+    team: Team,
+    centroids: readonly Vector3Like[],
+    previous: string[],
+    leaderAt: (squad: number) => Vector3Like | null = () => null,
+  ): SquadOrder[] {
     const out: SquadOrder[] = [];
     if (this.points.length === 0) {
       for (let i = 0; i < centroids.length; i++) out.push({ pointId: "", defend: false });
@@ -430,6 +436,8 @@ export class ConquestSystem {
       }
       const from = centroids[i];
       const held = previous[i] ?? "";
+      const leader = leaderAt(i);
+      const under = leader && this.pointAt(leader);
       let best = this.points[0];
       let bestScore = -Infinity;
       for (const p of this.points) {
@@ -438,6 +446,7 @@ export class ConquestSystem {
         // Hysteresis, on the squad rather than the bot: the score of two
         // flags crossing must not make a squad turn round mid-approach.
         if (p.def.id === held) score += s.switchMargin;
+        if (p === under) score += s.leaderOn;
         if (score > bestScore) {
           bestScore = score;
           best = p;
