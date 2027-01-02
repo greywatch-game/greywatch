@@ -203,6 +203,8 @@ export function readClientMessage(raw: string): ClientMessage | null {
     // An index too, and -1 is a meaning. Whose order it is, the core asks.
     case "order":
       return Number.isInteger(m.flag) ? msg : null;
+    case "lead":
+      return Number.isInteger(m.slot) ? msg : null;
 
     case "deploy":
       // An INDEX, so integer rather than merely finite. `onDeploy` asks the

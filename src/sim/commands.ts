@@ -245,6 +245,15 @@ export interface OrderCommand {
   flag: number;
 }
 
+/**
+ * "Slot `slot` leads my squad": the leader handing it over, to a person or a bot,
+ * or anybody in a squad a BOT leads naming themselves (`SimCore.appoint`).
+ */
+export interface LeadCommand {
+  t: "lead";
+  slot: number;
+}
+
 /** Everything `SimCore.submit` takes. */
 export type SimCommand =
   | MoveCommand
@@ -259,4 +268,5 @@ export type SimCommand =
   | GunCommand
   | ShellCommand
   | MgCommand
-  | OrderCommand;
+  | OrderCommand
+  | LeadCommand;

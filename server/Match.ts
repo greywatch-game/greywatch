@@ -616,6 +616,7 @@ type RoundMessage = Extract<
       | "shot"
       | "grenade"
       | "order"
+      | "lead"
       | "reload"
       | "drive"
       | "gunner"
@@ -2700,6 +2701,7 @@ export class Match {
       case "mg":
       case "ordnance":
       case "order":
+      case "lead":
         // The ones that belong to a round in progress, gated on the same fact
         // `step` is: between a round ending and the next one being built there
         // is a window in which `game.map` is the map of the round that ended,
@@ -2787,6 +2789,9 @@ export class Match {
       // Nothing to validate past its shape: who may give one is the core's rule.
       case "order":
         this.game.submit(peer.slot, { t: "order", flag: msg.flag });
+        break;
+      case "lead":
+        this.game.submit(peer.slot, { t: "lead", slot: msg.slot });
         break;
       default: {
         const unhandled: never = msg;

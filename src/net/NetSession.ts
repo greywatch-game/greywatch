@@ -566,6 +566,12 @@ export class NetSession {
     this.conn.send({ t: "order", flag });
   }
 
+  /** Hands our squad's lead to `slot`, or takes it for ourselves from a bot. On `sendOrder`'s terms. */
+  sendLead(slot: number): void {
+    if (!this.seated || !this.order) return;
+    this.conn.send({ t: "lead", slot });
+  }
+
   private flushDeploy(): void {
     if (!this.seated || this.pendingDeploy === null) return;
     this.conn.send({ t: "deploy", ...this.pendingDeploy });

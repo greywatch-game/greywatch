@@ -1578,6 +1578,80 @@ function squadOrders(world: World, c: Checks): void {
 }
 
 /**
+ * **Who leads a squad may be changed** (`SimCore.appoint`), through both doors.
+ * Three people in one squad and a bot, and one who comes and goes. Fixture: the
+ * people seated where the case wants them, past the roster.
+ */
+async function squadLead(world: World, c: Checks): Promise<void> {
+  for (const which of ["core", "match"] as const) {
+    await quietly(async () => {
+      const h: CoreHost | MatchHost = which === "core" ? new CoreHost() : new MatchHost(world.def);
+      if (h instanceof CoreHost) h.start(world);
+      else await h.start(world);
+      for (let i = 0; i < 30; i++) h.step();
+      const core = h.core;
+      const width = core.battle.bots.length / 2;
+      // The person under test speaks through the host's own door.
+      const lead = (slot: unknown) => {
+        if (h instanceof MatchHost) h.transport.deliver({ t: "lead", slot });
+        else if (Number.isInteger(slot)) core.submit(PERSON_SLOT, { t: "lead", slot: slot as number });
+      };
+      const leads = () => core.leaderOf(PERSON_SLOT);
+      const ordered = () => core.squadStanding(PERSON_SLOT).ordered;
+      const order = (slot: number) => core.submit(slot, { t: "order", flag: 2 });
+      const that = (name: string, ok: boolean) => c.that(`${which} lead: ${name}`, ok, `leader ${leads()}`);
+      core.addPlayer(1, PERSON_TEAM);
+
+      for (const bad of [PERSON_SLOT, 4, width, width * 2, -1, 0.5, "1"]) lead(bad);
+      that("their own slot, another squad's, the enemy's, none at all and no number change nothing", leads() === PERSON_SLOT);
+      that("who does not lead may not take it from a person", !core.submit(1, { t: "lead", slot: 1 }) && !core.submit(1, { t: "lead", slot: 2 }));
+      order(PERSON_SLOT);
+      lead(1);
+      that("handed to a person, who orders now, and the order stands", leads() === 1 && ordered() && !order(PERSON_SLOT) && order(1));
+      lead(PERSON_SLOT);
+      that("and is not taken back", leads() === 1);
+      core.submit(1, { t: "lead", slot: PERSON_SLOT });
+      lead(3);
+      that("handed to a bot, the squad chooses, and nobody orders", leads() === 3 && !ordered() && !order(PERSON_SLOT) && !order(1));
+      that("nor is it planned from anybody", core.battle.squadLeaderAt(PERSON_TEAM, 0) === null);
+      core.addPlayer(2, PERSON_TEAM);
+      that("a bot keeps it when another person joins", leads() === 3);
+      lead(1);
+      that("nobody may give away what a bot leads", leads() === 3);
+      lead(PERSON_SLOT);
+      that("but anybody may take it for themselves", leads() === PERSON_SLOT);
+      // Both speak before a step: the second is judged by what the first did.
+      lead(1);
+      lead(2);
+      that("two hand-overs in a breath leave the first", leads() === 1);
+      core.removePlayer(1);
+      that("the one it was given to gone, it is the longest in the squad's", leads() === PERSON_SLOT);
+      lead(3);
+      core.startRound(roundOf(world));
+      that("a new round leaves it where it was", leads() === 3);
+      core.addPlayer(3, PERSON_TEAM);
+      that("a person who sits down in the bot's place has its lead", leads() === 3 && order(3));
+      core.removePlayer(3);
+      lead(1);
+      core.removePlayer(2);
+      if (h instanceof MatchHost) h.transport.hangUp();
+      else core.removePlayer(PERSON_SLOT);
+      that("the last person out leaves a squad nobody leads", leads() === -1);
+      core.addPlayer(2, PERSON_TEAM);
+      that("and the next one in leads it", leads() === 2);
+      core.dispose();
+    });
+  }
+  // A botless match: the empty places cannot be given it.
+  const h = new CoreHost();
+  h.start(world, 0);
+  h.step();
+  h.core.submit(PERSON_SLOT, { t: "lead", slot: 1 });
+  c.that("core lead: an empty place in a botless match cannot lead", h.core.leaderOf(PERSON_SLOT) === PERSON_SLOT);
+  h.core.dispose();
+}
+
+/**
  * **The same through `Match`**: an order as a client's message, and what each
  * person is told of who leads and where the squad is going. Three people, seated
  * as the roster seats them: the leader, an enemy, and a second in the leader's
@@ -3447,6 +3521,7 @@ async function main(): Promise<void> {
     await squadSpawn(world, checks);
     squadOrders(world, checks);
     await quietly(() => squadOrderWire(world, checks));
+    await squadLead(world, checks);
     for (const r of checks.results) report(checks.tag, r);
   }
 

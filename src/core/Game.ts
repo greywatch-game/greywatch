@@ -10135,7 +10135,11 @@ export class Game {
     // planner changing its mind, and what stood when we arrived, are only shown.
     net.onOrder = (now, was) => {
       if (!was) return;
-      if (now.leader === net.slot && was.leader !== net.slot) this.hud.toast("You lead the squad now");
+      if (now.leader !== was.leader) {
+        const row = net.slots.findIndex((s) => s.index === now.leader);
+        if (now.leader === net.slot) this.hud.toast("You lead the squad now");
+        else if (row >= 0) this.hud.toast(`${bodyName(net.slots[row], row)} leads the squad now`);
+      }
       if (!now.ordered || (was.ordered && was.flag === now.flag)) return;
       this.sfx.order();
       const task = this.refreshTask();
