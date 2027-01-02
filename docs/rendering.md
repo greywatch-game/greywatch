@@ -536,7 +536,7 @@ a scatter of probes for a second. So lights are split by RATE, never by kind:
 - **Slow** — the sun, the sky, and every steady fixture (`RoomLight.fast`
   false) at its BASE intensity. Traced on the rolling budget.
 - **Fast** — every transient pulse (muzzle flashes, blasts), every carried
-  light (the player's lamp, the kit bench), anything registered with
+  light (the kit bench, a map's shoulder lamp), anything registered with
   `LightingSystem.add(..., fast = true)`, and the FLICKER of the steady fires
   within `flickerReach` of the eye, as the difference from their base (which
   the slow layer already carries). Re-bounced from scratch every frame in
@@ -558,7 +558,7 @@ as long as it holds a slot** (`GiVolume.assignChannels`; the shader reads
 because `LightingSystem` orders its slots transients first — one muzzle flash
 shifts every lantern down a slot, and every slot's answer had to be re-traced
 every frame. Per channel, a lantern is traced once, on the frame it wins a
-slot; a light is re-traced only when it is new or has MOVED (the carried lamp,
+slot; a light is re-traced only when it is new or has MOVED (a carried lamp,
 every frame it walks), and a probe re-traces every channel only when its own
 position is new. Each probe keeps its mask in a buffer between frames for that.
 

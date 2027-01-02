@@ -1837,8 +1837,8 @@ outside a round is whatever the last gameplay frame left and `Vector3.Zero()` be
 the first, so a kit opened off the main menu would fog the weapon to a grey
 silhouette. It also puts up the three bench lamps (`CONFIG.lighting.kitLamps`),
 through `LightingSystem` like every other light because a carried light always wins
-a slot; they are far brighter than the shoulder lamp on purpose, since moonlight
-alone on a night game's albedo is a black silhouette. **And they are no brighter
+a slot; they are bright on purpose, since moonlight alone on a night game's
+albedo is a black silhouette. **And they are no brighter
 than a day is, because this is where a finish is CHOSEN**: at twice these figures
 walnut was orange here and brown in a round, and every pale finish was one white.
 **The third of them stands

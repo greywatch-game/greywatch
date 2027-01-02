@@ -690,13 +690,13 @@ export interface EnvironmentSpec {
      */
     shadowWindow?: number;
     /**
-     * The player's own shoulder lamp, overriding `CONFIG.lighting.lampIntensity`.
+     * A shoulder lamp for the player on this map, overriding
+     * `CONFIG.lighting.lampIntensity`, which is 0: absent is no lamp.
      *
-     * **Zero removes it entirely, and that is the point of the field.** The
-     * lamp exists because a night village between fixtures is too dark to
-     * fight in; under a lit sky it is a torch at noon, and it is not merely
-     * redundant — carried lights always win one of the sixteen shader slots,
-     * so an unwanted one is a lantern somewhere that stops being drawn.
+     * **A map that states one pays twice.** It lights whatever the player is
+     * near, so the dark between the fixtures goes; and carried lights always
+     * win one of the sixteen shader slots, so it is a lantern somewhere that
+     * stops being drawn.
      */
     lampIntensity?: number;
   };

@@ -12162,9 +12162,9 @@ export class Game {
     );
     if (player) {
       const lc = CONFIG.lighting;
-      // The map decides whether the player carries a lamp at all. A carried
-      // light always wins one of the sixteen slots, so a daylight map leaving
-      // it on does not merely add nothing — it costs a lantern somewhere.
+      // The map decides whether the player carries a lamp at all, and one
+      // that says nothing gets none. A carried light always wins one of the
+      // sixteen slots, so an unwanted one costs a lantern somewhere.
       const lampIntensity =
         this.mapDef.environment.lighting.lampIntensity ?? lc.lampIntensity;
       if (lampIntensity > 0) {

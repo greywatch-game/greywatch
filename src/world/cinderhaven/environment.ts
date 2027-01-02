@@ -247,21 +247,10 @@ export const CinderhavenEnvironment: EnvironmentSpec = {
      * Coldharbour's 9.8 and Hollowmere's 5.4.
      */
     shadowWindow: 185,
-    /**
-     * **The lamp STAYS, and this is the only map in the tree since Hollowmere
-     * that keeps it.** Greyfen, Harrowmead and Sarab all zero it, and all three
-     * have the same reason: a carried flame under a lit sky is a torch at noon
-     * and it costs one of the sixteen shader slots to prove it. Neither half of
-     * that applies here. The sky is dark, the island's own fixtures are eleven
-     * lamp posts and a handful of kilns and drums over 1,500 m, and the ground
-     * between them — the moor, the lava field, the strand, and the four
-     * hundred metres of open bay between the two waterfronts — has no light on
-     * it at all beyond a mountain twelve
-     * hundred metres away. It is dimmer than the shipped 1.6 because the key
-     * light IS warm here and a full-strength shoulder lamp on top of it makes
-     * the nearest three metres of ground the brightest thing in the frame.
-     */
-    lampIntensity: 1.2,
+    // No shoulder lamp, though the sky is dark and most of the island has no
+    // fixture on it: the key light is warm here, and a lamp on top of it makes
+    // the nearest three metres of ground the brightest thing in the frame.
+    lampIntensity: 0,
   },
   /**
    * The volcano's own weather: a plume charged by the ash grinding inside it

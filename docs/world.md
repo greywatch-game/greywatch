@@ -845,8 +845,9 @@ exist because each turned out to be a statement about Hollowmere rather than abo
 the game: `grade` (the map scales the paper grain pass; the PLAYER still decides whether it runs
 at all, and its `shade` and `glow` are the hues of the map's shadow and of its sun —
 `docs/rendering.md`), and `groundSpec` (the wet cobble sheen, which `config/graphics.ts` warns is tuned to the
-key light's elevation), and `lighting.lampIntensity` (0 removes the player's
-shoulder lamp, which otherwise spends one of the sixteen light slots).
+key light's elevation), and `lighting.lampIntensity` (a shoulder lamp for the
+player: the default is 0, no lamp, and a map that states one spends one of the sixteen
+light slots on it).
 
 **`groundSpec` is re-applied over the material cache, not folded into the cache
 key**, and that is the whole reason it works. `getGlossy` keys on `\0gloss-<hex>`

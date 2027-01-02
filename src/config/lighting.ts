@@ -53,11 +53,6 @@ export const lighting = {
   explosionPowerIntensity: 0.4,
   explosionPowerLife: 0.25,
   /**
-   * Shoulder lamp the player carries. Without it these arenas are too dark
-   * to fight in between fixtures — and it gives the character a light of
-   * their own to be silhouetted against.
-   */
-  /**
    * How much of a lightning flash reaches what can see the sky, as a share of
    * the flash its own key gets (`LightningStrikes`, `celGi`'s `giSkySeen`).
    * The key is one direction and throws the strike's shadows; this is the rest
@@ -65,9 +60,15 @@ export const lighting = {
    * alley under eaves stays dark while the square beside it goes white.
    */
   lightningFill: 0.45,
+  /**
+   * The player's own shoulder lamp, and at 0 there is none: the dark between a
+   * map's fixtures is its atmosphere, and a light that follows the player
+   * washes it out. A map that wants one states
+   * `EnvironmentSpec.lighting.lampIntensity`; 1.6 is a full-strength lamp.
+   */
   lampColor: "#ffd9a8",
   lampRange: 18,
-  lampIntensity: 1.6,
+  lampIntensity: 0,
   /** Above `Player.center` — a carried light rides the body, not the ground. */
   lampHeight: 1.45,
   /**
@@ -79,9 +80,9 @@ export const lighting = {
    * frame's fixtures happen to be doing to a gun held at hip height in a
    * dark village — and on the one screen whose entire job is to show you the
    * weapon, that is a black silhouette. The weapon's albedo is a night
-   * game's albedo, so this is deliberately far brighter than the shoulder
-   * lamp: `col = albedo * light` in the cel shader, and a #2a-ish receiver
-   * needs light well past 1 before it reads as metal rather than as a hole.
+   * game's albedo, so this is deliberately bright: `col = albedo * light` in
+   * the cel shader, and a #2a-ish receiver needs light well past 1 before it
+   * reads as metal rather than as a hole.
    *
    * **And no brighter than a day is, because this is where a FINISH is chosen**:
    * a gun has to come off this stage the colour it is then carried in. At twice

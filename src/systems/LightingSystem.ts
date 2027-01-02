@@ -3,7 +3,7 @@
  * Babylon lights; this uploads the winning slots to the cel materials (and
  * water) once per frame via setPointLights().
  * Invariants: MAX_POINT_LIGHTS (16) is an absolute shader cap. Transient
- * pulses (muzzle flash) and carried lights (player lamp) always get a slot;
+ * pulses (muzzle flash) and carried lights (the kit bench) always get a slot;
  * static fixtures compete nearest-first — so fixtures must be hand-placed
  * SPATIALLY SPREAD, and any new per-bot transient light must be budgeted
  * through Game.spendMuzzleLightBudget. update() runs after the camera update
@@ -188,15 +188,14 @@ export class LightingSystem {
   }
 
   /**
-   * Creates or moves a light attached to something that moves (the player's
-   * shoulder lamp, a boss's aura). Carried lights never lose their slot —
-   * they are the ones the player is actually reading the room by.
+   * Creates or moves a light attached to something that moves (the kit
+   * bench, a shoulder lamp on a map that states one). Carried lights never
+   * lose their slot.
    *
-   * Casts NOTHING by default: the two carried lights that exist ride the eye
-   * (the shoulder lamp, the kit bench), and a light at the eye throws every
-   * shadow directly behind what it lights. A torch held out front says
-   * `moving`, and `spot` gives it its cone — the cone's axis is held by
-   * reference, so a caller aims it by writing into its own vector.
+   * Casts NOTHING by default: both of those ride the eye, and a light at the
+   * eye throws every shadow directly behind what it lights. A torch held out
+   * front says `moving`, and `spot` gives it its cone — the cone's axis is
+   * held by reference, so a caller aims it by writing into its own vector.
    */
   setCarried(
     id: string,
