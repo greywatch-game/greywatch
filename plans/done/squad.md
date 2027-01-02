@@ -9,7 +9,7 @@ changes one rewrites it in the same commit.
 > All six steps are built and the user has played them: S6's rule stands as built.
 > The contracts are `docs/multiplayer.md`, `docs/ui.md`, `docs/states.md` and
 > `docs/bots.md`. Still owed: a look at the deploy screen on a phone. Orders, under
-> "What comes after", are not started. Where a step was built differently it says so.
+> "What comes after", are `squad-orders.md` beside this. Where a step was built differently it says so.
 > Written 2027-01-01 from reading the code, not from measuring it.
 > The user decided the three rows marked **DECIDED** below the same day.
 

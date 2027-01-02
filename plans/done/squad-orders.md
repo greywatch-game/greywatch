@@ -9,10 +9,11 @@ give orders. **Phase 2** adds the squad screen, where the lead is handed over.
 Each step can land and be played alone. `CLAUDE.md` and the companions under
 `docs/` stay the contract; a step that changes one rewrites it in the same commit.
 
-> **Both phases are built**, on `feature/squad-orders`. Both are played and work.
-> O4's look-to-choose was hard to use, nothing in the field marking a flag, so the order
-> button now brings up a WHEEL of the flags (`docs/ui.md`), which waits to be played.
-> Nothing is merged.
+> **LANDED 2027-01-01, merged to develop as `e242ab9b`. This is a record, not a plan.**
+> Both phases are built and the user has played them. O4's look-to-choose was hard to
+> use, nothing in the field marking a flag, so the order button brings up a WHEEL of the
+> flags instead (`docs/ui.md`), played too. The contracts are `docs/bots.md`,
+> `docs/multiplayer.md`, `docs/ui.md` and `docs/states.md`. "What comes after" is not started.
 > Written 2027-01-01 from reading the code, not from measuring it.
 > Rows marked **DECIDED** are the user's. The rest are proposals.
 
