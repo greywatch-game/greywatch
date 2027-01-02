@@ -1013,6 +1013,15 @@ wire, once, for this, the minimap and the Tab board's marked rows.
 - **The words are the wire's** (`SquadOrderMessage`, `Game.refreshTask`): "Attack C"
   or "Defend C" by who holds C now. The leader alone is told "Your order", or "You
   lead" when they have given none; everybody else sees a star by the leader's name.
+- **A leader orders by holding a button, looking at a flag and letting go**
+  (`Game.updateOrder`: `Q`, the pad's left bumper, ORDER on glass, in any seat of a
+  hull as on foot). The flag is the one bearing nearest the look, through walls, or
+  the one underfoot where the look is at none; the flag already ordered takes the
+  order back. **The choice is lit on the flag strip and said under it
+  (`HUD.setFlagAsk`), never over the flag**, which is in the middle of the screen
+  because it is being looked at. Only a press that began in play counts, and a death,
+  a pause or a lost window drops it. ORDER is on the glass for a leader alone and
+  turns the view as FIRE does.
 - **An ORDER is announced once**, a line and a cue (`Sfx.order`), to the whole squad.
   The planner changing its mind is only shown, and so is what stood when the player
   arrived.

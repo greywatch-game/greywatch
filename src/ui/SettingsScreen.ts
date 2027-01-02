@@ -165,6 +165,8 @@ const BINDINGS: readonly Binding[] = [
   // verb — and it steps a menu everywhere else, which is the same double duty
   // the north already does.
   ["Fire mode", "D-pad ↓", "B"],
+  // Held, and given on letting go: the caption under the flags says the rest.
+  ["Squad order", "LB", "Q"],
   ["Sprint", "L3", "Shift"],
   // Two keys because they behave differently — Ctrl is held, C latches, and
   // on the pad B latches too. The table's grammar is one cap per key and it

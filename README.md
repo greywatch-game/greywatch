@@ -220,6 +220,7 @@ either way round, with no setting to find.
 | Swap weapon         | Y / △                       | Mouse wheel            |
 | Draw slot           | —                           | 1 / 2 / 3              |
 | Fire mode           | D-pad Down                  | B                      |
+| Squad order (hold)  | LB                          | Q                      |
 | Board / leave       | X / ▢ when offered, D-pad Up | E                    |
 | Change seat         | Y / △ (in a vehicle)        | F                      |
 | Climb / descend     | A / B (flying)              | Space / Ctrl (flying)  |

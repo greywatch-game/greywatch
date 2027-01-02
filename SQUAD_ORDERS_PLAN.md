@@ -9,7 +9,7 @@ give orders. **Phase 2** adds the squad screen, where the lead is handed over.
 Each step can land and be played alone. `CLAUDE.md` and the companions under
 `docs/` stay the contract; a step that changes one rewrites it in the same commit.
 
-> **O1 to O3 are built**, on `feature/squad-orders`. Next is O4.
+> **O1 to O4 are built**, on `feature/squad-orders`. Next is O5.
 > Written 2027-01-01 from reading the code, not from measuring it.
 > Rows marked **DECIDED** are the user's. The rest are proposals.
 
@@ -154,6 +154,10 @@ says so in a line of text.
 
 **Done when:** driven by mouse, pad and touch, on foot and in both seats of a hull; a
 non-leader's press does nothing but say who leads.
+
+**As built:** looking at no flag while standing in one orders that one, since "hold this"
+is otherwise hard to say from inside it. The line under the strip says what letting go
+will do. The leader's line on the squad strip names the button until an order is given.
 
 ## O5 — With no order, the squad stays near its leader
 

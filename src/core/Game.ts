@@ -1937,6 +1937,8 @@ export class Game {
   private matesOf: readonly unknown[] = [];
   /** Where the squad is going, in words, or null. See `refreshTask`. */
   private task: SquadTask | null = null;
+  /** The order button went down in play and has not come up. See `updateOrder`. */
+  private choosing = false;
   private readonly markerAt = new Vector3();
   private readonly markerOut = new Vector3();
   /** The frame's transform, copied into a matrix of its own for the projection. */
@@ -8429,6 +8431,7 @@ export class Game {
     );
     this.prof.end(P.zones);
     this.prof.begin(P.hud);
+    this.updateOrder();
     this.updateHud(dt);
     this.prof.end(P.hud);
   }
@@ -12387,6 +12390,65 @@ export class Game {
     return mates;
   }
 
+  /**
+   * The leader's order: hold, look at a flag, let go. It is the flag bearing
+   * nearest the look, through anything, and the one underfoot where the look is
+   * at none; the standing order's own flag takes the order back. Only a press
+   * that began in play counts, and only one that is let go of in it.
+   *
+   * After the camera, so the flag is the one this frame's picture is looking at.
+   */
+  private updateOrder(): void {
+    const order = this.net?.order;
+    if (this.input.orderPressed && order) {
+      const row = this.net!.slots.findIndex((s) => s.index === order.leader);
+      if (order.leader === this.net!.slot) this.choosing = true;
+      else if (row >= 0) this.hud.toast(`${bodyName(this.net!.slots[row], row)} leads the squad`);
+    }
+    if (!this.choosing) return;
+    // The lead can go while the button is down.
+    if (!order || order.leader !== this.net!.slot) return this.dropChoice();
+    const flag = this.flagInView();
+    if (this.input.orderHeld) {
+      const name = this.conquest.points[flag]?.def.name;
+      const back = order.ordered && order.flag === flag;
+      this.hud.setFlagAsk(!name ? "Look at a flag" : back ? "Cancel the order" : `Squad to ${name}`, flag);
+      return;
+    }
+    if (this.input.orderReleased && flag >= 0) {
+      const back = order.ordered && order.flag === flag;
+      this.net!.sendOrder(back ? -1 : flag);
+      if (back) this.hud.toast("Squad: order cancelled");
+    }
+    this.dropChoice();
+  }
+
+  /** Stops choosing, with nothing ordered. */
+  private dropChoice(): void {
+    this.choosing = false;
+    this.hud.setFlagAsk(null);
+  }
+
+  /** The flag an order given now is for, by its place in the conquest's points, or -1. */
+  private flagInView(): number {
+    const eye = this.cameraSys.camera.position;
+    const look = this.cameraSys.lookDirection();
+    const bearing = Math.atan2(look.x, look.z);
+    let best = -1;
+    let least = (CONFIG.squadMarks.orderCone * Math.PI) / 180;
+    for (let i = 0; i < this.conquest.points.length; i++) {
+      const at = this.conquest.points[i].def.pos;
+      const off = Math.atan2(at.x - eye.x, at.z - eye.z) - bearing;
+      const angle = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+      if (angle >= least) continue;
+      least = angle;
+      best = i;
+    }
+    if (best >= 0) return best;
+    const under = this.conquest.pointAt(this.player.position);
+    return under ? this.conquest.points.indexOf(under) : -1;
+  }
+
   /** The flag our squad is working, by its place in the conquest's points, or -1. */
   private get squadFlag(): number {
     return this.net?.order?.flag ?? -1;
@@ -12402,12 +12464,17 @@ export class Game {
     const point = order && this.conquest.points[order.flag];
     if (!order || !point) return (this.task = null);
     const text = `${point.owner === this.player.team ? "Defend" : "Attack"} ${point.def.id}`;
-    const note = order.leader !== this.net?.slot ? "" : order.ordered ? "Your order" : "You lead";
+    const note = order.leader !== this.net?.slot ? "" : order.ordered ? "Your order" : this.leadNote;
     const t = this.task;
     if (!t || t.flag !== order.flag || t.text !== text || t.note !== note || t.leader !== order.leader) {
       this.task = { flag: order.flag, text, note, leader: order.leader };
     }
     return this.task;
+  }
+
+  /** What a leader who has given no order is told: that they lead, and with what. */
+  private get leadNote(): string {
+    return this.input.touchActive ? "You lead" : this.input.padInHand ? "You lead: LB" : "You lead: Q";
   }
 
   /**
@@ -12421,8 +12488,10 @@ export class Game {
    * in a hull is somewhere else, and all of them go as a sight comes up.
    */
   private pushSquad(): void {
-    if (this.screens.lidUp) return;
     const alive = this.state === "playing";
+    // A death, a pause or a round's end is not a hand let go of the button.
+    if (this.choosing && !alive) this.dropChoice();
+    if (this.screens.lidUp) return;
     const live = alive || this.state === "dying";
     const task = live ? this.refreshTask() : null;
     this.squadHud.setStrip(live ? this.mates : NO_MATES, task);
@@ -12844,6 +12913,7 @@ export class Game {
     // them; glass has nothing to press until this puts it there, which is why
     // a phone could not get into a tank at all.
     this.touch.setUse(this.useOffer);
+    this.touch.setLeading(this.net !== null && this.net.order?.leader === this.net.slot);
     // …and the collective, for the identical reason one paragraph up: a phone
     // has no Space and no Ctrl, so a helicopter is unflyable on glass until
     // this puts the pair there. Only for a PILOT — a gunner has no sticks at

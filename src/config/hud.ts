@@ -112,6 +112,8 @@ export const squadMarks = {
   near: 3,
   /** Metres over the ground the flag's own mark stands. */
   flagLift: 6,
+  /** How far off the look a flag may bear and still be the one an order is for (degrees). */
+  orderCone: 15,
 } as const;
 
 /**

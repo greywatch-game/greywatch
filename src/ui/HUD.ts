@@ -423,6 +423,10 @@ export class HUD {
   /** The wedge under the squad's flag, one element moved from cell to cell, and where it was last put. */
   private flagTask: HTMLElement | null = null;
   private lastFlagTask = -1;
+  /** What letting go of the order button would do, under the strip. */
+  private flagAsk: HTMLElement;
+  private lastAsk: string | null = null;
+  private flagPick = -1;
   private flagCells: { wrap: HTMLElement; fill: HTMLElement }[] = [];
   /** The reinforcement gauge's parts — written every frame, never rebuilt. */
   private ticketParts: {
@@ -639,6 +643,7 @@ export class HUD {
         <div class="side theirs"><span class="n"></span><span class="tag"></span></div>
       </div>
       <div id="flag-strip"></div>
+      <div id="flag-ask" class="hidden"></div>
       <div id="hitmarker" class="hidden">
         <i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i>
       </div>
@@ -738,6 +743,7 @@ export class HUD {
       cap: this.stowed.querySelector(".n em") as HTMLElement,
     };
     this.flagStrip = document.getElementById("flag-strip")!;
+    this.flagAsk = document.getElementById("flag-ask")!;
     this.hitmarker = document.getElementById("hitmarker")!;
     this.vignette = document.getElementById("vignette")!;
     this.damageDirs = document.getElementById("damage-dirs")!;
@@ -1346,7 +1352,7 @@ export class HUD {
       // there are two of them per cell across five cells. A flag's owner and
       // contested state change a handful of times in a round; the meter moves
       // only while someone is standing in the zone.
-      const cls = `flag ${owner}${p.contested ? " contested" : ""}`;
+      const cls = `flag ${owner}${p.contested ? " contested" : ""}${i === this.flagPick ? " pick" : ""}`;
       if (cls !== this.lastFlagClass[i]) {
         this.lastFlagClass[i] = cls;
         cell.wrap.className = cls;
@@ -1368,6 +1374,21 @@ export class HUD {
         cell.fill.className = fill;
       }
     }
+  }
+
+  /**
+   * A leader is choosing a flag to send the squad to: `flag` is the one they are
+   * looking at, lit on the strip by the next `setFlags`, and `ask` says what
+   * letting go would do. Null takes it down. **The choice is shown HERE and not
+   * over the flag**, which is chosen by looking at it: a mark there would stand
+   * in the middle of the screen.
+   */
+  setFlagAsk(ask: string | null, flag = -1): void {
+    this.flagPick = flag;
+    if (ask === this.lastAsk) return;
+    this.lastAsk = ask;
+    this.flagAsk.classList.toggle("hidden", ask === null);
+    if (ask !== null) this.flagAsk.textContent = ask;
   }
 
   /**

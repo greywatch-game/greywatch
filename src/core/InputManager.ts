@@ -56,6 +56,7 @@ export interface TouchSource {
     swap: boolean;
     scoreboard: boolean;
     use: boolean;
+    order: boolean;
     lift: number;
   };
 }
@@ -78,6 +79,16 @@ export interface GyroSource {
  */
 export class InputManager {
   // --- composed per-frame state (read these) ---
+  /**
+   * The squad order: `Q`, the pad's left bumper, or its button on glass. Held
+   * to choose, let go to give (`Game.updateOrder`), so all three are needed.
+   * Both keys turn a menu's pages and nothing else, and no menu is up where
+   * this is read. A hold the window's blur ended was not let go of, and is never
+   * `orderReleased`.
+   */
+  orderPressed = false;
+  orderHeld = false;
+  orderReleased = false;
   /** Strafe axis, -1 (left) .. 1 (right). */
   moveX = 0;
   /** Forward axis, -1 (back) .. 1 (forward). */
@@ -551,6 +562,7 @@ export class InputManager {
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => {
       this.keys.clear();
+      this.orderHeld = false;
       this.pointerMask = 0;
       this.mouseMask = 0;
       this.padSprintOn = false;
@@ -708,6 +720,7 @@ export class InputManager {
     // of a menu, the weapon swap inside a round — read once here so they cannot
     // disagree about the button.
     const padLoadout = pad ? buttonHeld(pad, 3, trig) : false;
+    const padOrder = pad ? buttonHeld(pad, 4, trig) : false;
     const padStart = pad ? buttonHeld(pad, 9, trig) : false;
     const padSprint = pad ? buttonHeld(pad, 10, trig) : false;
 
@@ -737,6 +750,7 @@ export class InputManager {
         padJump ||
         padCrouch ||
         padX ||
+        padOrder ||
         padStart ||
         padSprint ||
         buttonHeld(pad, 8, trig));
@@ -958,6 +972,11 @@ export class InputManager {
     const backNow = this.keys.has("Backspace") || padCrouch;
     this.menuBackPressed = backNow && !this.prevMenuBack;
     this.prevMenuBack = backNow;
+
+    const orderNow = this.keys.has("KeyQ") || padOrder || (t ? t.order : false);
+    this.orderPressed = orderNow && !this.orderHeld;
+    this.orderReleased = !orderNow && this.orderHeld;
+    this.orderHeld = orderNow;
 
     // The vehicle verb. Button 12 is the d-pad's north, which the menus also
     // read — see `usePressed` on why that is safe rather than merely
