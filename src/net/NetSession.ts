@@ -43,6 +43,7 @@ import {
   INPUT_HZ,
   type MapVoteMessage,
   type SquadMessage,
+  type SquadOrderMessage,
   type ServerEvent,
   type ServerMessage,
   type SlotState,
@@ -209,6 +210,12 @@ export class NetSession {
    * and by nobody in between, so only a deploy screen may believe it.
    */
   squad: SquadMessage["mates"] | null = null;
+  /**
+   * Who leads our squad and the flag it is working, as the authority last stated
+   * them, or null before it has — which a server with no leaders never does, so
+   * null is also "there is no order to give".
+   */
+  order: SquadOrderMessage | null = null;
 
   /** Wired by Game: a new round has begun on this map. */
   onRoundStart: (mapId: string) => void = () => {};
@@ -546,6 +553,17 @@ export class NetSession {
     this.conn.send({ t: "vote", map: index });
   }
 
+  /**
+   * Orders our squad to a flag, by its index into the map's control points, or
+   * hands the choice back with -1. Only a leader's is sent, and only to a server
+   * that has named one: an older one calls the message malformed and hangs up.
+   * The answer is the next `orders`.
+   */
+  sendOrder(flag: number): void {
+    if (!this.seated || this.order?.leader !== this.slot) return;
+    this.conn.send({ t: "order", flag });
+  }
+
   private flushDeploy(): void {
     if (!this.seated || this.pendingDeploy === null) return;
     this.conn.send({ t: "deploy", ...this.pendingDeploy });
@@ -708,6 +726,7 @@ export class NetSession {
         this.brokenPanes = msg.brokenPanes ?? [];
         this.seated = true;
         this.squad = null;
+        this.order = null;
         // Interpreting the welcome is this class's job, not `Connection`'s —
         // so the match we actually landed in is handed back down for the
         // reconnect to aim at. See `Connection.pinMatch` for why a retry that
@@ -765,6 +784,7 @@ export class NetSession {
         // A request is about a ROUND, and this is a different round.
         this.pendingDeploy = null;
         this.squad = null;
+        this.order = null;
         // The ballot this round-start is the ANSWER to. It closed on the
         // authority before the map was built, and a client holding one past
         // that would draw a vote over a round that is already being played.
@@ -807,6 +827,10 @@ export class NetSession {
       // rotation does not touch.
       case "squad":
         this.squad = msg.mates;
+        break;
+
+      case "orders":
+        this.order = msg;
         break;
 
       case "pings":

@@ -9,7 +9,7 @@ give orders. **Phase 2** adds the squad screen, where the lead is handed over.
 Each step can land and be played alone. `CLAUDE.md` and the companions under
 `docs/` stay the contract; a step that changes one rewrites it in the same commit.
 
-> **O1 is built**, on `feature/squad-orders`. Next is O2.
+> **O1 and O2 are built**, on `feature/squad-orders`. Next is O3.
 > Written 2027-01-01 from reading the code, not from measuring it.
 > Rows marked **DECIDED** are the user's. The rest are proposals.
 
@@ -109,6 +109,12 @@ browser; it seats nobody, and `corecheck` plays its Greyfen fight.
 **Done when:** `corecheck` sends orders through the validated door, and it works
 offline, in a server's match, and for somebody joining a round
 already going.
+
+**As built:** no rate gate. A snapshot carries one answer however many orders arrive,
+the planner runs once a step at most, and the message allowance bounds the rest. The
+message does not say attack or defend, the page reading that off who owns the flag. An
+order came back in about 40 ms in a browser, in the page's own match and through a
+server process.
 
 ## O3 — You can see what your squad is doing
 

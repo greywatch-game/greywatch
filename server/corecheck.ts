@@ -123,6 +123,7 @@ import { DRIVER, GUNNER, type CrewSeat } from "../src/entities/hullSeats";
 import { DEFAULT_WEAPON, PRIMARY_SLOT, weaponSetup } from "../src/entities/weapons";
 import { DEFAULT_EQUIPMENT, equipmentSetup } from "../src/entities/equipment";
 import { DEFAULT_THROWABLE, throwableCarried } from "../src/entities/throwables";
+import { squadmates } from "../src/entities/squads";
 import { perTeamOf } from "../src/world/layout";
 import { crushSweep, type HullRules } from "../src/systems/hullRules";
 import type { ControlPoint } from "../src/systems/ConquestSystem";
@@ -1561,6 +1562,90 @@ function squadOrders(world: World, c: Checks): void {
   core.startRound(roundOf(world));
   c.that("orders: a new round begins with none, and the same leader", !standing().ordered && core.leaderOf(1) === PERSON_SLOT);
   core.dispose();
+}
+
+/**
+ * **The same through `Match`**: an order as a client's message, and what each
+ * person is told of who leads and where the squad is going. Three people, seated
+ * as the roster seats them: the leader, an enemy, and a second in the leader's
+ * squad who joins a round already going.
+ */
+async function squadOrderWire(world: World, c: Checks): Promise<void> {
+  const h = new MatchHost(world.def);
+  await h.start(world);
+  const snapshots = (n: number) => {
+    for (let i = 0; i < (n * TICK_HZ) / SNAPSHOT_HZ; i++) h.step();
+  };
+  const told = (t: FakeTransport) => t.frames.filter((f) => f.t === "orders");
+  const last = (t: FakeTransport) => told(t).at(-1);
+  const join = async () => {
+    const t = new FakeTransport();
+    await h.match.admit(t, "corecheck");
+    clearInterval(h.match["timer"] ?? undefined);
+    return { t, slot: t.frames.find((f) => f.t === "welcome")?.slot as number };
+  };
+  const me = h.transport;
+  snapshots(20);
+  const planned = last(me);
+  c.that(
+    "order wire: the first person is told they lead, and the planner's flag",
+    planned?.leader === PERSON_SLOT && planned.ordered === false && (planned.flag as number) >= 0,
+    JSON.stringify(planned),
+  );
+  const enemy = await join();
+  const second = await join();
+  snapshots(1);
+  c.that(
+    "order wire: somebody joining a round already going is told at once, an enemy of their own squad",
+    squadmates(second.slot, PERSON_SLOT, h.core.battle.bots.length / 2) &&
+      last(second.t)?.leader === PERSON_SLOT && last(enemy.t)?.leader === enemy.slot,
+    `${second.slot} ${JSON.stringify(last(second.t))}, ${enemy.slot} ${JSON.stringify(last(enemy.t))}`,
+  );
+
+  const flag = h.core.conquest.points.findIndex((_, i) => i !== last(me)?.flag);
+  const standing = () => h.core.squadStanding(PERSON_SLOT);
+  for (const bad of ["1", 0.5, null, undefined]) me.deliver({ t: "order", flag: bad });
+  me.deliver({ t: "order", flag: 99 });
+  second.t.deliver({ t: "order", flag });
+  c.that("order wire: no index, no such flag and no leader are all no order", !standing().ordered);
+  me.deliver({ t: "order", flag });
+  const heard = told(enemy.t).length;
+  snapshots(1);
+  const want = { t: "orders", leader: PERSON_SLOT, flag, ordered: true };
+  c.that(
+    "order wire: the leader's is taken, and the squad is told on the next snapshot",
+    standing().ordered && isDeepStrictEqual(last(me), want) && isDeepStrictEqual(last(second.t), want),
+    `${JSON.stringify(last(me))} ${JSON.stringify(last(second.t))}`,
+  );
+  c.that(
+    "order wire: and nobody on the other side ever is",
+    told(enemy.t).slice(heard).every((f) => f.leader === enemy.slot && !f.ordered),
+  );
+  const before = told(me).length;
+  snapshots(20);
+  c.that("order wire: nothing is said again while nothing changes", told(me).length === before);
+
+  for (let i = 0; i < 50; i++) me.deliver({ t: "order", flag: i % 2 === 0 ? -1 : flag });
+  snapshots(1);
+  c.that("order wire: fifty orders in a breath are one message", told(me).length <= before + 1);
+  me.hangUp();
+  snapshots(1);
+  c.that(
+    "order wire: the leader gone, the next person is told they lead and the order stands",
+    last(second.t)?.leader === second.slot && last(second.t)?.ordered === true && last(second.t)?.flag === flag,
+    JSON.stringify(last(second.t)),
+  );
+  await h.match["nextRound"](world.def, { seed: SEED, difficulty: 1 });
+  const frames = second.t.frames;
+  const start = frames.map((f) => f.t).lastIndexOf("roundstart");
+  snapshots(20);
+  const fresh = frames.slice(start).filter((f) => f.t === "orders").at(-1);
+  c.that(
+    "order wire: a new round tells them again, the order gone",
+    start >= 0 && fresh?.leader === second.slot && fresh.ordered === false,
+    JSON.stringify(fresh),
+  );
+  h.core.dispose();
 }
 
 /**
@@ -3348,6 +3433,7 @@ async function main(): Promise<void> {
     const world: World = { def, ...(await loadSimWorld(def)) };
     await squadSpawn(world, checks);
     squadOrders(world, checks);
+    await quietly(() => squadOrderWire(world, checks));
     for (const r of checks.results) report(checks.tag, r);
   }
 
