@@ -474,6 +474,13 @@ export const bots = {
      * how you lose it; holding it from the doorway across the street is not.
      */
     defendStandoff: 6,
+    /**
+     * Seconds a flag a leader ordered TAKEN must be the squad's own, with no
+     * enemy on it, before the order is done and the planner has them back.
+     * Without an end a forgotten order parks a squad on a flag all round; much
+     * shorter and they walk off before the counter-attack.
+     */
+    orderQuiet: 30,
   },
 
   /**

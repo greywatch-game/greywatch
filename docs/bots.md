@@ -606,6 +606,23 @@ What it did to a round, 120 seeded rounds a map each side of it, bots alone:
 - A share of wins is good to about 5 points on 120 rounds. The tick's mean is
   unmoved within a few microseconds (0.11 to 0.12 ms on Sarab).
 
+**A squad a PERSON is in has a leader, whose order outranks the planner**
+(`SimCore.leaderOf`, `ConquestSystem.orderSquad`). An order is a FLAG and nothing
+else, since a flag is the only place there is a flow field to.
+
+- **The leader is whoever has been in the squad longest**, worked out from the join
+  order rather than held, so it passes on by itself when they leave. Dying does not
+  move it. A squad with no person in it has none, and is the planner's: **only a
+  person can change an order**, so no `simulate` or benchmark fight can move for one.
+- **An ordered squad claims its flag before any other squad chooses**, so the rest
+  spread round it by `claimPenalty` as they do round each other.
+- **An ATTACK ends; a DEFENCE does not.** Which it is, is who owned the flag when the
+  order was given. An attack is done once the flag has been ours with no enemy on it
+  for `squad.orderQuiet` (30 s), or a forgotten order would park the squad there all
+  round. A defended flag that falls is gone back for.
+- It reaches the bots in the step it is given (`BattleSystem.squadOrdered`), one
+  coming back in on that step included, and a new round clears it.
+
 **Squad orders are planned as a group** (`ConquestSystem.planSquads`), on their own
 2 Hz timer rather than per bot per think. What it replaced was `ranked[squad %
 ranked.length]`: squad N took the Nth-best flag, so a team with two squads only ever

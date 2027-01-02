@@ -973,6 +973,22 @@ export class BattleSystem {
     }
   }
 
+  /** What a squad is doing now, ordered or planned; null before its first plan. */
+  squadOrder(team: Team, squad: number): SquadOrder | null {
+    return this.squadOrders[team][squad] ?? null;
+  }
+
+  /**
+   * A squad's orders have changed: it follows `order` from this instant, a body
+   * about to come back in included, and both sides are planned again on the
+   * next step rather than up to half a second on. Null waits for that plan.
+   */
+  squadOrdered(team: Team, squad: number, order: SquadOrder | null): void {
+    const orders = this.squadOrders[team];
+    if (order && squad < orders.length) orders[squad] = order;
+    this.squadT = 0;
+  }
+
   /** Pushes the squad's current order onto one bot. */
   private applyOrder(bot: Bot): void {
     const order = this.squadOrders[bot.team][bot.squad];

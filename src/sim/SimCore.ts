@@ -102,7 +102,7 @@
 import { CONFIG } from "../config";
 import { Vector3, type Vector3Like } from "../math";
 import { Bot } from "../entities/Bot";
-import { squadmates, type MateState } from "../entities/squads";
+import { squadmates, squadOf, type MateState } from "../entities/squads";
 import type { Combatant, Team } from "../entities/Combatant";
 import { BattleSystem } from "../systems/BattleSystem";
 import {
@@ -1471,6 +1471,8 @@ export class SimCore {
         return this.mount(player, cmd.tank, cmd.seat);
       case "dismount":
         return this.dismount(player);
+      case "order":
+        return this.orderSquad(player, cmd.flag);
       case "drive":
         // The look first, onto the body it belongs to — the chase camera's
         // aim, which the shell's cone is measured against — then the hull,
@@ -2117,6 +2119,8 @@ export class SimCore {
     this.battle.removeHuman(player);
     const bot = this.battle.bots[slot];
     if (bot) this.battle.setBenched(bot, false);
+    // The last person out of a squad leaves nobody to change its order.
+    if (this.map && this.leaderOf(slot) < 0) this.dropOrder(slot, player.team);
   }
 
   /**
@@ -2417,6 +2421,59 @@ export class SimCore {
     if (!body.alive) return "down";
     if (body instanceof SimPlayer ? body.seat >= 0 : this.battle.aside(body)) return "hull";
     return body.underFireT > 0 ? "fire" : null;
+  }
+
+  /**
+   * The roster slot of whoever LEADS the squad slot `slot` is in, or -1 where
+   * nobody does and the planner chooses its flag. **The one place that is
+   * decided**: the person who has been in it longest, `playerList` being in join
+   * order. So the lead passes on by itself when they leave, and a death does not
+   * move it.
+   */
+  leaderOf(slot: number): number {
+    const width = this.battle.bots.length / 2;
+    for (const person of this.playerList) {
+      if (person.slot === slot || squadmates(person.slot, slot, width)) return person.slot;
+    }
+    return -1;
+  }
+
+  /**
+   * Who leads slot `slot`'s squad (-1 for nobody), the flag it is working as an
+   * index into the map's (-1 before its first plan), and whether that was
+   * `ordered` or is the planner's choice.
+   */
+  squadStanding(slot: number): { leader: number; flag: number; defend: boolean; ordered: boolean } {
+    const team: Team = slot < this.battle.bots.length / 2 ? 0 : 1;
+    const squad = squadOf(slot, this.battle.bots.length / 2);
+    const order = this.battle.squadOrder(team, squad);
+    return {
+      leader: this.leaderOf(slot),
+      flag: this.conquest.points.findIndex((p) => p.def.id === order?.pointId),
+      defend: order?.defend ?? false,
+      ordered: this.conquest.orderFor(team, squad) !== null,
+    };
+  }
+
+  /** A person orders their squad to a flag, or hands it back to the planner with -1. */
+  private orderSquad(player: SimPlayer, flag: number): boolean {
+    if (this.leaderOf(player.slot) !== player.slot) return false;
+    if (flag === -1) {
+      this.dropOrder(player.slot, player.team);
+      return true;
+    }
+    const squad = squadOf(player.slot, this.battle.bots.length / 2);
+    if (!this.conquest.orderSquad(player.team, squad, flag)) return false;
+    this.battle.squadOrdered(player.team, squad, this.conquest.orderFor(player.team, squad));
+    return true;
+  }
+
+  /** Slot `slot`'s squad goes back to the planner. */
+  private dropOrder(slot: number, team: Team): void {
+    const squad = squadOf(slot, this.battle.bots.length / 2);
+    if (!this.conquest.orderFor(team, squad)) return;
+    this.conquest.dropOrder(team, squad);
+    this.battle.squadOrdered(team, squad, null);
   }
 
   /**

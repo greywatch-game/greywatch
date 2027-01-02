@@ -1473,6 +1473,97 @@ function botSquadSpawn(world: World, c: Checks): void {
 }
 
 /**
+ * **A squad's LEADER sends it to a flag** (`SimCore.leaderOf`, `orderSquad`), on
+ * the bare core: who leads, who is refused, which bots go, and what ends an
+ * order. Fixtures: two more people, who owns a flag, every body kept out of the
+ * way while a flag has to stay quiet.
+ */
+function squadOrders(world: World, c: Checks): void {
+  const h = new CoreHost();
+  h.start(world);
+  const core = h.core;
+  const bots = core.battle.bots;
+  const width = bots.length / 2;
+  const points = core.conquest.points;
+  const steps = (seconds: number) => {
+    for (let i = 0; i < Math.ceil(seconds * TICK_HZ); i++) h.step();
+  };
+  const order = (slot: number, flag: number) => core.submit(slot, { t: "order", flag });
+  const standing = () => core.squadStanding(PERSON_SLOT);
+  const going = (slots: number[], flag: number) => slots.every((s) => bots[s].objective === points[flag].def.id);
+  steps(2);
+
+  c.that("orders: the first person in leads, and an enemy squad has no leader", core.leaderOf(2) === PERSON_SLOT && core.leaderOf(width) === -1);
+  c.that("orders: nor does the side's next squad", core.leaderOf(4) === -1);
+  c.that("orders: with none given the squad is the planner's", !standing().ordered && standing().flag >= 0);
+
+  const planned = standing().flag;
+  const flag = points.findIndex((_, i) => i !== planned);
+  const others = bots.slice(4, width).map((b) => b.objective);
+  c.that("orders: a flag that is not there is refused", !order(PERSON_SLOT, points.length) && !order(PERSON_SLOT, -2) && !order(PERSON_SLOT, 0.5));
+  // One who is down with the clock run out as the order lands comes back under it.
+  bots[1].takeDamage(1e4);
+  bots[1].respawnT = 0;
+  c.that("orders: the leader's is taken, dead as they are", !h.player().alive && order(PERSON_SLOT, flag));
+  c.that("orders: the next squad is not ordered by it", isDeepStrictEqual(bots.slice(4, width).map((b) => b.objective), others));
+  h.step();
+  c.that("orders: a body coming back in that instant comes back under it", going([1], flag));
+  steps(1);
+  const now = standing();
+  c.that("orders: within a second the whole squad has it", going([1, 2, 3], flag) && now.ordered && now.flag === flag, JSON.stringify(now));
+
+  const second = core.addPlayer(2, PERSON_TEAM);
+  core.addPlayer(width, 1);
+  c.that("orders: a second person in does not take the lead, and is refused", core.leaderOf(2) === PERSON_SLOT && !order(2, planned));
+  c.that("orders: an enemy orders only their own squad", order(width, planned) && standing().flag === flag);
+  c.that("orders: handed back, the planner has the squad again", order(PERSON_SLOT, -1) && !standing().ordered);
+
+  // Nobody near anything, so a flag changes hands only when this says so.
+  const clear = () => {
+    for (const bot of bots) {
+      if (bot.alive) bot.takeDamage(1e4);
+      bot.respawnT = 1e4;
+    }
+  };
+  const own = (team: Team | null) => {
+    points[flag].owner = team;
+    points[flag].meter = team === null ? 0 : team === 0 ? -1 : 1;
+  };
+  clear();
+  const quiet = CONFIG.bots.squad.orderQuiet;
+  own(1);
+  order(PERSON_SLOT, flag);
+  steps(quiet + 1);
+  c.that("orders: an attack stands while the flag is the enemy's", standing().ordered && !standing().defend);
+  own(PERSON_TEAM);
+  steps(quiet - 2);
+  c.that("orders: and for a while once it is ours, held", standing().ordered && standing().defend);
+  own(1);
+  steps(1);
+  own(PERSON_TEAM);
+  steps(quiet - 2);
+  c.that("orders: losing it again starts that while over", standing().ordered);
+  steps(3);
+  c.that("orders: then it is done", !standing().ordered);
+  order(PERSON_SLOT, flag);
+  steps(quiet + 1);
+  c.that("orders: a defence has no end of its own", standing().ordered && standing().defend);
+  own(1);
+  steps(1);
+  c.that("orders: the flag being lost included, which is an attack then", standing().ordered && !standing().defend && standing().flag === flag);
+
+  core.removePlayer(PERSON_SLOT);
+  c.that("orders: the lead passes to the next person, and the order stands", core.leaderOf(PERSON_SLOT) === second.slot && standing().ordered);
+  core.removePlayer(2);
+  c.that("orders: with the last person out nobody leads and the planner has it", core.leaderOf(PERSON_SLOT) === -1 && !standing().ordered);
+  core.addPlayer(PERSON_SLOT, PERSON_TEAM);
+  order(PERSON_SLOT, flag);
+  core.startRound(roundOf(world));
+  c.that("orders: a new round begins with none, and the same leader", !standing().ordered && core.leaderOf(1) === PERSON_SLOT);
+  core.dispose();
+}
+
+/**
  * The benchmark's round (`?bench=<map>`): its seed and the difficulty the
  * page plays it at, and how many fixed steps it runs — the lead, then the
  * measured fight (`BenchScript`'s two legs, each its seconds over the step).
@@ -3254,7 +3345,9 @@ async function main(): Promise<void> {
     const def = MAPS.find((m) => m.id === "greyfen");
     if (!def) throw new Error("no map greyfen");
     const checks = new Checks("greyfen/squad");
-    await squadSpawn({ def, ...(await loadSimWorld(def)) }, checks);
+    const world: World = { def, ...(await loadSimWorld(def)) };
+    await squadSpawn(world, checks);
+    squadOrders(world, checks);
     for (const r of checks.results) report(checks.tag, r);
   }
 
