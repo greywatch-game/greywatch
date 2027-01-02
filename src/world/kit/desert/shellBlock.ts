@@ -81,11 +81,12 @@ const DOOR_H = 2.4;
 const BLOCK = { course: 0.2, len: 0.4, pitch: 0.42, half: 0.21, color: CONCRETE, ground: DARK_CONCRETE } as const;
 
 /**
- * What a lamp left burning gives: its reach in metres, its strength, and its
- * waver, which stays UNDER `CONFIG.gi.flickerFrom`: an electric lamp's, whose
- * bounce holds still.
+ * What a lamp left burning gives: its reach in metres, its strength, and how
+ * far a bulb and a failing strip waver. Both are over `CONFIG.gi.flickerFrom`,
+ * so the light they throw off the walls wavers with them, and each holds one
+ * of the `GI_FLAMES` channels near the eye.
  */
-const LAMP = { range: 17, intensity: 1.25, flicker: 0.02 } as const;
+const LAMP = { range: 17, intensity: 1.25, bulb: 0.06, strip: 0.35 } as const;
 
 /** The bit that leaves a member's TOP out, where it is cast into a slab. */
 const HIDE_UP = 1 << 2;
@@ -1126,7 +1127,7 @@ function ceilings(lay: Lay, k: Shell): void {
  * What still burns: one lamp to a storey beside the stairwell, which is what
  * the rooms and the flights are found by, and a second across the ground
  * floor, the one storey with no windows. Half of them are strip lights hanging
- * off one end; the rest a bulb on its flex. Weak on purpose, and one
+ * off one end, and failing; the rest a bulb on its flex. Weak on purpose, and one
  * `Build.light` each, since the slots are the map's (`LightingSystem`).
  */
 function lamps(lay: Lay, b: Build, k: Shell): void {
@@ -1152,14 +1153,14 @@ function lamp(lay: Lay, b: Build, k: Shell, f: number, x: number, z: number): vo
     b.glow(L - 0.16, 0.035, 0.035, x + e * 0.045 * Math.sin(a), y - 0.045 * Math.cos(a), z, WINDOW_LIGHT).rotation.set(0, 0, e * a);
     const lx = x - e * (L / 2 - 0.05) * Math.cos(a);
     rod(lay, [lx, y - (L / 2) * Math.sin(a) + 0.04, z], [lx - e * 0.12, soffit, z + 0.05], 0.012);
-    b.light(WINDOW_LIGHT, LAMP.range, LAMP.intensity, LAMP.flicker, x, y - 0.3, z);
+    b.light(WINDOW_LIGHT, LAMP.range, LAMP.intensity, LAMP.strip, x, y - 0.3, z);
     return;
   }
   const drop = 0.45 + rnd() * 0.15;
   lay.sb.box(0.012, drop, 0.012, x, soffit - drop / 2, z, IRON);
   lay.sb.box(0.06, 0.07, 0.06, x, soffit - drop - 0.03, z, IRON);
   b.glow(0.075, 0.1, 0.075, x, soffit - drop - 0.11, z, FLAME);
-  b.light(FLAME, LAMP.range, LAMP.intensity, LAMP.flicker, x, soffit - drop - 0.15, z);
+  b.light(FLAME, LAMP.range, LAMP.intensity, LAMP.bulb, x, soffit - drop - 0.15, z);
 }
 
 /** A ceiling fan: rod, hub and three blades, at a head's height plus a hand. */
