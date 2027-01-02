@@ -1307,7 +1307,8 @@ export class HUD {
    * CSS border away with everything else outside the polygon.
    *
    * `objective` is the flag the player's squad is working, by its place in
-   * `points`, or -1: a wedge under that cell (`mapPaint.paintObjective`'s mark).
+   * `points`, or -1: a ring round that cell and a wedge under it
+   * (`mapPaint.paintObjective`'s mark).
    */
   setFlags(points: ControlPoint[], playerTeam: number, objective: number): void {
     if (this.flagCells.length !== points.length) {
@@ -1321,10 +1322,11 @@ export class HUD {
         this.flagStrip.appendChild(wrap);
         return { wrap, fill: wrap.querySelector(".cap-fill") as HTMLElement };
       });
-      this.flagTask = document.createElement("i");
+      this.flagTask = document.createElement("div");
       this.flagTask.id = "flag-task";
       this.flagTask.className = "hidden";
-      this.flagStrip.appendChild(this.flagTask);
+      this.flagTask.innerHTML = `<i class="ring"></i><i class="wedge"></i>`;
+      this.flagStrip.prepend(this.flagTask);
       this.lastFlagTask = -1;
       // The cells are new, so nothing has been written to them yet.
       this.lastFlagClass = [];
@@ -1335,6 +1337,8 @@ export class HUD {
       this.lastFlagTask = objective;
       this.flagTask.classList.toggle("hidden", objective < 0);
       this.flagTask.style.setProperty("--at", String(Math.max(0, objective)));
+      // Put back where it stands, which is what plays its landing again.
+      this.flagStrip.prepend(this.flagTask);
     }
     for (let i = 0; i < points.length; i++) {
       const p = points[i];

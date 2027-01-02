@@ -252,8 +252,10 @@
 
 /* --- conquest: the A..E flag strip ---
    A hexagon per point, filling from the bottom with the capture meter.
-   `clip-path` clips a border away, so the coloured hull IS the outer
-   element and `.core` is the dark inset that leaves a 2px rim. */
+   `clip-path` clips a border away, so the cell is a coloured hull
+   (`::before`) with `.core` the dark inset that leaves a 2px rim. **The cell
+   itself is never clipped**: a clip cuts off its own element's filter, and the
+   contested glow is one. */
 #flag-strip {
   position: absolute;
   top: calc(58 * var(--hud-u));
@@ -267,11 +269,16 @@
   position: relative;
   width: calc(36 * var(--hud-u));
   height: calc(42 * var(--hud-u));
+}
+.flag::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   clip-path: var(--hex);
   background: var(--neutral);
 }
-.flag.mine { background: var(--mine); }
-.flag.theirs { background: var(--theirs); }
+.flag.mine::before { background: var(--mine); }
+.flag.theirs::before { background: var(--theirs); }
 .flag .core {
   position: absolute;
   inset: 2px;
@@ -303,30 +310,88 @@
 }
 .flag.mine .id { color: var(--mine); }
 .flag.theirs .id { color: var(--theirs); }
-/* The squad's objective: a wedge pointing up at its cell, which --at counts
-   along (a cell and its gap, and to the cell's middle). Outside the cells, whose
-   hull clips anything of theirs. */
+/* The squad's objective: a white ring standing off its cell and a wedge under it
+   pointing up. It is the strip's first child, so the cells paint over the ring,
+   and --at is which cell it stands on (a cell and its gap).
+   **The ring holds STILL, a pulse on this strip being a contested flag's**
+   (below): what moves is the wedge, and the ring once, as it lands on a new flag
+   (`HUD.setFlags`). */
 #flag-task {
   position: absolute;
-  top: calc(46 * var(--hud-u));
-  left: calc((43 * var(--at, 0) + 18) * var(--hud-u));
-  width: calc(13 * var(--hud-u));
-  height: calc(9 * var(--hud-u));
-  transform: translateX(-50%);
-  background: #fff;
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  top: 0;
+  left: calc(43 * var(--at, 0) * var(--hud-u));
+  width: calc(36 * var(--hud-u));
+  height: calc(42 * var(--hud-u));
 }
 #flag-task.hidden { display: none; }
-/* A contested flag pulses so it reads from the corner of the eye. It has
-   to be `drop-shadow` and not `box-shadow`: the hull is clipped to the
-   hexagon, and a box shadow is clipped away with the corners. The capture
-   panel used to borrow these keyframes and no longer does — it is
-   un-panelled now and pulses its own state line (`capPulse`), for the
-   reason written down there. */
+#flag-task .ring,
+#flag-task .ring::after {
+  position: absolute;
+  clip-path: polygon(50% 0, 100% 26%, 100% 74%, 50% 100%, 0 74%, 0 26%);
+}
+#flag-task .ring {
+  inset: calc(-5.5 * var(--hud-u));
+  background: #fff;
+  animation: taskLand 0.5s cubic-bezier(0.16, 0.84, 0.36, 1);
+}
+#flag-task .ring::after {
+  content: "";
+  inset: max(1.5px, calc(2.5 * var(--hud-u)));
+  background: rgb(6, 8, 13);
+}
+/* Two layers, for the dark edge the maps' wedge has (`mapPaint.paintObjective`):
+   white alone is lost on a noon sky. */
+#flag-task .wedge,
+#flag-task .wedge::after {
+  position: absolute;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+#flag-task .wedge {
+  top: calc(49 * var(--hud-u));
+  left: calc(5 * var(--hud-u));
+  width: calc(26 * var(--hud-u));
+  height: calc(17.5 * var(--hud-u));
+  background: rgba(6, 9, 14, 0.85);
+  animation: taskBob 0.8s ease-in-out infinite alternate;
+}
+#flag-task .wedge::after {
+  content: "";
+  inset: calc(3.5 * var(--hud-u)) calc(4 * var(--hud-u)) calc(2 * var(--hud-u));
+  background: #fff;
+}
+@keyframes taskLand {
+  from { transform: scale(1.9); opacity: 0; }
+}
+@keyframes taskBob {
+  to { transform: translateY(calc(4 * var(--hud-u))); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #flag-task :is(.ring, .wedge) { animation: none; }
+}
+/* A contested flag pulses so it reads from the corner of the eye, in two halves
+   on one clock. The GLOW is off the whole hexagon, and is a `drop-shadow` because
+   a box shadow is the rectangle's; the WASH lights the cell from inside, under its
+   fill and its letter, because a glow alone is lost on a pale sky and in the
+   objective's ring. The capture panel pulses its own state line instead
+   (`capPulse`), for the reason written down there. */
 .flag.contested { animation: flagPulse 0.7s ease-in-out infinite alternate; }
+.flag .core::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+}
+.flag.contested .core::before { animation: flagWash 0.7s ease-in-out infinite alternate; }
+/* White, its side's colour sinking into the lit cell; the rim and the fill still
+   say whose it is. */
+.flag.contested .id { color: #fff; }
 @keyframes flagPulse {
   from { filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0)); }
-  to { filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.85)); }
+  to { filter: drop-shadow(0 0 calc(5 * var(--hud-u)) #fff); }
+}
+@keyframes flagWash {
+  to { opacity: 0.34; }
 }
 
 /* --- conquest: the "you are standing in it" panel ---

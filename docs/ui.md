@@ -1008,6 +1008,11 @@ wire, once, for this, the minimap and the Tab board's marked rows.
   five places: under its cell on the flag strip, on the minimap and the deploy map
   (`mapPaint.paintObjective`), on the strip's first line, and over the flag in the
   field on a mark of its own. White, since a colour there is whose ground it is.
+  On the flag strip the cell wears a white RING as well, the wedge alone being too
+  small to find at a glance. **The ring holds still**, a pulse on that strip being a
+  contested flag's; the wedge bobs, and the ring lands once when the objective moves.
+  That pulse is a glow off the cell AND a wash inside it, the glow alone being lost on
+  a pale sky, and **nothing may clip the cell itself**, or the glow is cut off unseen.
   The field's mark obeys the rule above like a squadmate's, so **it goes as the
   player looks straight at the flag**, and it is not drawn from inside the ring.
 - **The words are the wire's** (`SquadOrderMessage`, `Game.refreshTask`): "Attack C"
