@@ -306,6 +306,8 @@ import { kitLabel, LoadoutScreen } from "../ui/LoadoutScreen";
 import { SettingsScreen } from "../ui/SettingsScreen";
 import { LobbyScreen } from "../ui/LobbyScreen";
 import { Minimap } from "../ui/Minimap";
+import { OrderWheel, type WheelFlag } from "../ui/OrderWheel";
+import { WheelPick } from "./WheelPick";
 import { SquadScreen, type SquadView } from "../ui/SquadScreen";
 import { SquadHud, type SquadMate, type SquadTask } from "../ui/SquadHud";
 import { TouchControls } from "../ui/TouchControls";
@@ -1941,6 +1943,8 @@ export class Game {
   private task: SquadTask | null = null;
   /** The order button went down in play and has not come up. See `updateOrder`. */
   private choosing = false;
+  private readonly wheelPick = new WheelPick();
+  private readonly orderWheel: OrderWheel;
   private readonly markerAt = new Vector3();
   private readonly markerOut = new Vector3();
   /** The frame's transform, copied into a matrix of its own for the projection. */
@@ -2366,6 +2370,7 @@ export class Game {
     this.minimap = new Minimap(this.overrides.minimap);
     this.squadHud = new SquadHud(CONFIG.bots.squadSize - 1);
     this.squadScreen = new SquadScreen();
+    this.orderWheel = new OrderWheel();
     this.touch = new TouchControls();
     // After the HUD like every other thing on `#hud`, and before
     // `applySettings` below, which is what may arm it on a reload.
@@ -8492,6 +8497,8 @@ export class Game {
     // here, the view stays on the wreck and the death cam takes it next frame,
     // which is what the cut should look like.
     const driven = this.driving;
+    // Before anything reads the look or the trigger, which the wheel takes.
+    this.updateOrder(dt);
     if (driven) {
       this.prof.begin(P.driver);
       this.updateDriver(dt, driven);
@@ -8520,7 +8527,6 @@ export class Game {
     );
     this.prof.end(P.zones);
     this.prof.begin(P.hud);
-    this.updateOrder();
     this.updateHud(dt);
     this.prof.end(P.hud);
   }
@@ -12485,31 +12491,38 @@ export class Game {
   }
 
   /**
-   * The leader's order: hold, look at a flag, let go. It is the flag bearing
-   * nearest the look, through anything, and the one underfoot where the look is
-   * at none; the standing order's own flag takes the order back. Only a press
-   * that began in play counts, and only one that is let go of in it.
+   * The leader's order: hold, push toward a flag on the wheel, let go. The standing
+   * order's own flag takes the order back, and the middle changes nothing. Only a
+   * press that began in play counts, and only one that is let go of in it.
    *
-   * After the camera, so the flag is the one this frame's picture is looking at.
+   * **First in the frame**: while it is up the look and the trigger are the wheel's
+   * (`InputManager.takeLook`), on foot and in either seat of a hull. The feet and a
+   * hull's sticks are not, so nobody has to stand still to give one.
    */
-  private updateOrder(): void {
+  private updateOrder(dt: number): void {
     const order = this.net?.order;
     if (this.input.orderPressed && order) {
       const row = this.net!.slots.findIndex((s) => s.index === order.leader);
-      if (order.leader === this.net!.slot) this.choosing = true;
-      else if (row >= 0) this.hud.toast(`${bodyName(this.net!.slots[row], row)} leads the squad`);
+      if (order.leader === this.net!.slot) {
+        this.choosing = true;
+        this.wheelPick.begin();
+      } else if (row >= 0) this.hud.toast(`${bodyName(this.net!.slots[row], row)} leads the squad`);
     }
-    if (!this.choosing) return;
+    if (!this.choosing) return this.input.settleStick();
     // The lead can go while the button is down.
     if (!order || order.leader !== this.net!.slot) return this.dropChoice();
-    const flag = this.flagInView();
+    const points = this.conquest.points;
     if (this.input.orderHeld) {
-      const name = this.conquest.points[flag]?.def.name;
-      const back = order.ordered && order.flag === flag;
-      this.hud.setFlagAsk(!name ? "Look at a flag" : back ? "Cancel the order" : `Squad to ${name}`, flag);
+      this.wheelPick.push(this.input, this.settings.mouseSensitivity, dt);
+      this.input.takeLook();
+      const pick = this.wheelPick.slice(points.length);
+      const to = points[pick];
+      const verb = !to ? "Pick a flag" : order.ordered && order.flag === pick ? "Cancel" : to.owner === this.player.team ? "Defend" : "Attack";
+      this.orderWheel.draw(this.wheelFlags(), pick, order.flag, verb, to ? to.def.name : "");
       return;
     }
-    if (this.input.orderReleased && flag >= 0) {
+    const flag = this.input.orderReleased ? this.wheelPick.release(points.length) : -1;
+    if (flag >= 0) {
       const back = order.ordered && order.flag === flag;
       this.net!.sendOrder(back ? -1 : flag);
       if (back) this.hud.toast("Squad: order cancelled");
@@ -12520,27 +12533,21 @@ export class Game {
   /** Stops choosing, with nothing ordered. */
   private dropChoice(): void {
     this.choosing = false;
-    this.hud.setFlagAsk(null);
+    this.orderWheel.hide();
+    this.input.settleStick();
   }
 
-  /** The flag an order given now is for, by its place in the conquest's points, or -1. */
-  private flagInView(): number {
-    const eye = this.cameraSys.camera.position;
-    const look = this.cameraSys.lookDirection();
-    const bearing = Math.atan2(look.x, look.z);
-    let best = -1;
-    let least = (CONFIG.squadMarks.orderCone * Math.PI) / 180;
-    for (let i = 0; i < this.conquest.points.length; i++) {
-      const at = this.conquest.points[i].def.pos;
-      const off = Math.atan2(at.x - eye.x, at.z - eye.z) - bearing;
-      const angle = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
-      if (angle >= least) continue;
-      least = angle;
-      best = i;
-    }
-    if (best >= 0) return best;
-    const under = this.conquest.pointAt(this.player.position);
-    return under ? this.conquest.points.indexOf(under) : -1;
+  /** The flags as the wheel draws them: whose, how far, and which way from the view. */
+  private wheelFlags(): WheelFlag[] {
+    const at = this.player.position;
+    const yaw = this.viewYaw(false);
+    return this.conquest.points.map(({ def, owner }) => ({
+      id: def.id,
+      name: def.name,
+      owner: owner === null ? "neutral" : owner === this.player.team ? "mine" : "theirs",
+      metres: Math.hypot(def.pos.x - at.x, def.pos.z - at.z),
+      bearing: Math.atan2(def.pos.x - at.x, def.pos.z - at.z) - yaw,
+    }));
   }
 
   /** The flag our squad is working, by its place in the conquest's points, or -1. */

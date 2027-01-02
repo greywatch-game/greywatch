@@ -429,7 +429,9 @@ the aiming model rather than a gauge nobody got round to.** Hip fire is
 UNAIMED: `Player.spread` is still simulated and still reaches every round, it
 is simply not drawn. **Two marks are drawn there anyway and both are exempt
 because neither is an aim** — `#hitmarker` reports a round that has already
-landed, and a hull's `#gun-marker` is drawn where the barrel points. **Anything
+landed, and a hull's `#gun-marker` is drawn where the barrel points. The order
+WHEEL stands there only while a held button has the look and the trigger
+(`Game.updateOrder`). **Anything
 new in the middle of the screen owes that test**: **a squadmate's mark fades out
 before it gets there** (`CONFIG.squadMarks`), and **the hit confirmation is
 ANCHORED to the gun marker**, written from `HUD.setGunMarker` itself and back at

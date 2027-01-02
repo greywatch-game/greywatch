@@ -948,6 +948,8 @@ src/
                         #   (PipelineCache's CompileProgress) — under
                         #   oursCapMs. Decides WHEN and draws nothing; the
                         #   vantages it stood the camera at went at X5.4c
+    WheelPick.ts        # Which slice of a wheel the mouse, stick or finger is
+                        #   being pushed toward, and what is no pick at all
     FrameCap.ts         # The frame-rate cap (Settings.fpsCap): the ADMITTER
                         #   our loop asks of every refresh (FrameLoop, X5.4g;
                         #   the engine's frame requester before), refusing a
@@ -2545,6 +2547,8 @@ src/
     SquadHud.ts         # The player's squadmates in the field: a mark over each
       squad.css         #   body, never near the middle of the screen or with a
                         #   sight up, and a strip of names under the minimap
+    OrderWheel.ts       # The flags round a wheel while a squad's leader holds
+      orderwheel.css    #   the order button, and what letting go would do
     Scoreboard.ts       # The Tab board, a screen whose lifetime is the ROUND's
       scoreboard.css    #   (pushed from tick on playing, dying and deploy), set
                         #   on the FRONT END's unit: the two reinforcement

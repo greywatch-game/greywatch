@@ -452,8 +452,6 @@ subsystem under [`docs/`](docs/) and a one-line-per-file module map in
 ## Next steps for expansion
 
 - An eighth map: one new `layout.ts` plus an `EnvironmentSpec`.
-- Player-issued squad orders. Bots already plan their objectives as squads;
-  what is missing is a way for you to tell one which flag to take.
 - Another weapon or optic — both are a config entry plus a builder.
 - **Bots that route around a parked hull.** `NavGrid`, `CoverMap` and
   `ObstacleField` are all baked once from the finished collider set, and a hull

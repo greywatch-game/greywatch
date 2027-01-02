@@ -31,7 +31,7 @@ import { touch } from "./touch";
 import { audio } from "./audio";
 import { mix } from "./mix";
 import { graphics, effects } from "./graphics";
-import { minimap, damageIndicator, pauseCard, squadMarks } from "./hud";
+import { minimap, damageIndicator, pauseCard, squadMarks, orderWheel } from "./hud";
 import { net } from "./net";
 import { profiling } from "./profiling";
 import { lighting } from "./lighting";
@@ -85,6 +85,7 @@ export const CONFIG = {
   graphics,
   minimap,
   squadMarks,
+  orderWheel,
   damageIndicator,
   pauseCard,
   net,

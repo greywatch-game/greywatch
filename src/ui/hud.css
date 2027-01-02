@@ -317,25 +317,6 @@
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 #flag-task.hidden { display: none; }
-/* The flag an order would go to while the button is held, and what letting go
-   does, in the strip's own column. */
-.flag.pick { background: #fff; transform: scale(1.22); }
-.flag.pick .core { background: rgba(70, 78, 92, 0.95); }
-.flag.pick .id { color: #fff; }
-#flag-ask {
-  position: absolute;
-  top: calc(120 * var(--hud-u));
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-size: calc(13 * var(--hud-cap));
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #fff;
-  text-shadow: 0 0 2px #000, 0 1px 1px #000, 0 1px 5px rgba(0, 0, 0, 0.85);
-}
-#flag-ask.hidden { display: none; }
 /* A contested flag pulses so it reads from the corner of the eye. It has
    to be `drop-shadow` and not `box-shadow`: the hull is clipped to the
    hexagon, and a box shadow is clipped away with the corners. The capture
@@ -1320,7 +1301,6 @@
 @media (max-aspect-ratio: 4 / 5) {
   #ticket-bar { top: calc(var(--hud-map) + 30 * var(--hud-u)); }
   #flag-strip { top: calc(var(--hud-map) + 74 * var(--hud-u)); }
-  #flag-ask { top: calc(var(--hud-map) + 136 * var(--hud-u)); }
   #killfeed { top: calc(var(--hud-map) + 120 * var(--hud-u)); }
 }
 
@@ -1347,10 +1327,6 @@
    its scrim would say it twice. */
 #hud.overlaid #ticket-bar,
 #hud.overlaid #flag-strip,
-#hud.overlaid #flag-ask,
-#hud.paused #flag-ask,
-#hud.dying #flag-ask,
-#hud.deploying #flag-ask,
 #hud.overlaid #capture-status,
 #hud.overlaid #hitmarker,
 #hud.overlaid #damage-dirs,

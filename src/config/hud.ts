@@ -112,8 +112,19 @@ export const squadMarks = {
   near: 3,
   /** Metres over the ground the flag's own mark stands. */
   flagLift: 6,
-  /** How far off the look a flag may bear and still be the one an order is for (degrees). */
-  orderCone: 15,
+} as const;
+
+/** The wheel of flags a squad's leader orders from (`core/WheelPick.ts`). */
+export const orderWheel = {
+  /** Mouse counts, at a sensitivity of 1, and a finger's pixels from the middle to the rim. */
+  mouseReach: 90,
+  touchReach: 50,
+  /** The share of the way out within which nothing is picked. */
+  dead: 0.4,
+  /** Seconds a stick let go still stands for what it last said, its thumb and the button's being two. */
+  stickGrace: 0.25,
+  /** A press shorter than this orders nothing (seconds). */
+  tap: 0.15,
 } as const;
 
 /**

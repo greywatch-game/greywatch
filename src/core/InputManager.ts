@@ -81,7 +81,8 @@ export class InputManager {
   // --- composed per-frame state (read these) ---
   /**
    * The squad order: `Q`, the pad's left bumper, or its button on glass. Held
-   * to choose, let go to give (`Game.updateOrder`), so all three are needed.
+   * to choose off a wheel the LOOK then steers (`takeLook`), let go to give
+   * (`Game.updateOrder`), so all three are needed.
    * Both keys turn a menu's pages and nothing else, and no menu is up where
    * this is read. A hold the window's blur ended was not let go of, and is never
    * `orderReleased`.
@@ -89,6 +90,8 @@ export class InputManager {
   orderPressed = false;
   orderHeld = false;
   orderReleased = false;
+  /** The right stick steered something else and has not come back to the middle. See `takeLook`. */
+  private stickTaken = false;
   /** Strafe axis, -1 (left) .. 1 (right). */
   moveX = 0;
   /** Forward axis, -1 (back) .. 1 (forward). */
@@ -696,6 +699,7 @@ export class InputManager {
     this.accumY = 0;
     this.stickLookX = pad ? applyDeadzone(pad.axes[2] ?? 0, dz) : 0;
     this.stickLookY = pad ? applyDeadzone(pad.axes[3] ?? 0, dz) : 0;
+    if (this.stickLookX === 0 && this.stickLookY === 0) this.stickTaken = false;
     // Already consumed above, so this is a copy rather than an accumulator
     // drain — the drag was zeroed by the layer that handed it over.
     this.touchLookX = t ? t.lookX : 0;
@@ -1075,6 +1079,30 @@ export class InputManager {
    */
   consumeFire(): void {
     this.fireBlocked = true;
+  }
+
+  /**
+   * The frame's look has been spent on something that is not the view, and no hand
+   * that is choosing is on a trigger: takes the look, the trigger and the throw off
+   * everything that reads them after this. The trigger must come up to fire again.
+   */
+  takeLook(): void {
+    this.mouseLookX = this.mouseLookY = 0;
+    this.stickLookX = this.stickLookY = 0;
+    this.touchLookX = this.touchLookY = 0;
+    this.gyroYaw = this.gyroPitch = 0;
+    this.stickTaken = true;
+    this.fire = false;
+    this.grenadePressed = false;
+    this.consumeFire();
+  }
+
+  /**
+   * A stick still out from `takeLook` turns nothing until it has been let go, or
+   * the view would swing off the moment the wheel closed.
+   */
+  settleStick(): void {
+    if (this.stickTaken) this.stickLookX = this.stickLookY = 0;
   }
 
   /**
