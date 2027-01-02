@@ -497,7 +497,7 @@ fetch and no mask.
   receives exactly what the flat path gives it. The workgroup reduces its rays
   to the probe's harmonics.
 - **compose** — one thread per probe, every frame: the probe's history plus
-  the FAST layer, out to the textures.
+  the FLAMES and the FAST layer, out to the textures.
 - **vis** — one thread per probe, every frame: which lights holding a slot
   each probe can see.
 
@@ -526,20 +526,22 @@ coprime to every tier's probe count), because in order a change in the light —
 a pane broken, a lamp lit — reaches the picture as a line sweeping across the
 map. Scattered, it arrives as a dissolve of 2 m probes over a sweep.
 
-### Two layers, split by how FAST a light changes
+### Three layers, split by how FAST a light changes
 
 A light that changes faster than a sweep would be averaged into nothing by the
 rolling trace — which at blend 1 means it would reach the picture as whatever
 it was doing when each probe happened to be traced: a muzzle flash frozen into
-a scatter of probes for a second. So lights are split by RATE, never by kind:
+a scatter of probes for a second. So lights are split by RATE, and by whether
+anything but their brightness changes, never by kind:
 
 - **Slow** — the sun, the sky, and every steady fixture (`RoomLight.fast`
   false) at its BASE intensity. Traced on the rolling budget.
+- **Flames** — the FLICKER of the steady fires within `flickerReach` of the
+  eye, as the difference from their base (which the slow layer already
+  carries). Traced once per probe and kept, below.
 - **Fast** — every transient pulse (muzzle flashes, blasts), every carried
-  light (the kit bench, a map's shoulder lamp), anything registered with
-  `LightingSystem.add(..., fast = true)`, and the FLICKER of the steady fires
-  within `flickerReach` of the eye, as the difference from their base (which
-  the slow layer already carries). Re-bounced from scratch every frame in
+  light (the kit bench) and anything registered with
+  `LightingSystem.add(..., fast = true)`. Re-bounced from scratch every frame in
   compose and never remembered, so the bounce rises and dies exactly with the
   light's own envelope. Clustered (`fastCluster`), so a spreading fire costs
   one fast light however many emitters it has, and capped (`fastLights`).
@@ -547,6 +549,47 @@ a scatter of probes for a second. So lights are split by RATE, never by kind:
 **A thrown fire needs nothing new here**: register its emitters `fast` and
 they bounce. A flash is the world answering a shot, not motion that drives
 itself, so it passes the look's rule where a crawl does not.
+
+### A flame's bounce is kept, and only its brightness moves
+
+**A hearth stands still and so do the walls round it, so where its bounce lands
+is a constant and the flicker is one number.** The bounce is LINEAR in the
+light's colour and the ray set is fixed, so tracing it again every frame
+returned the same answer times a scalar. Each flame near the eye therefore holds
+a CHANNEL (`GiVolume.assignFlames`, `GI_FLAMES` of them), and compose traces a
+probe's bounce off it once, at the fire's colour, keeps it in a buffer
+(`gi-flames`, six half floats a channel a probe) and adds it every frame scaled
+by `intensity - baseIntensity`. What makes it trace again:
+
+- **the probe**: its record is another column's, because the window scrolled.
+  Never seen near a fire in play, since a fire's reach ends well inside the
+  window;
+- **the fire**: moved, re-ranged or re-coloured, or its channel given to
+  another. A channel outlives the walk away from its fire until a newcomer needs
+  it, so walking back traces nothing;
+- **a HULL inside the fire's reach** that is not where it was (`hullsNear`, to a
+  tenth of a metre): the one thing the trace meets that is not the map's. A
+  hull driving past a fire costs what every flame cost every frame before, and
+  a parked one nothing. **A new MOVING thing in the trace owes that sum a line**,
+  or its shadow in a flame's bounce stays where it first stood. A pane owes
+  nothing: light goes through it, so it is in no trace.
+
+**A dirty bit clears the channel in EVERY probe, in reach or out of it**, which
+is what lets a probe that had no answer yet that frame trace it on the frame it
+gets one, and what makes a fresh buffer need no clear.
+
+**Flames are not clustered.** `fastCluster` merges a spreading fire's emitters
+into one light standing between them; done to flames it stood the manor's two
+hearths, one above the other 3.6 m apart, in the floor between them, and lit
+neither room right. Kept bounces cost nothing to hold apart.
+
+Checked on frozen flicker: kept against traced every frame, equal to half-float
+rounding at six fires on three maps, and exactly so after a hull had driven past
+and left and after a walk out of reach and back (with the hull sum stubbed out
+the same comparison reads 0.01). GPU at the busiest fires of Greyfen, Hollowmere
+and Cinderhaven, the RTX box, 1920x1080: compose 1.2-1.4 ms -> 0.02 (high),
+0.8-1.0 -> 0.01 (low); frame time about -0.8 ms. The buffer is 11 MB on high and
+4 on low.
 
 ### Point lights that stop at walls, and why a channel follows a LIGHT
 
@@ -650,7 +693,8 @@ half line for line; what changed is where its decisions are RECORDED.
   where it asked Babylon's `isReady`; the modules are the source as written
   (Babylon's processor reflowed the text and prepended two comment lines; the
   tokens were always the source's).
-- **Babylon's resources, descriptor for descriptor**: six buffers of
+- **Babylon's resources, descriptor for descriptor** (the flames' buffer is
+  the game's own, on the same descriptor): six buffers of
   `StorageBuffer`'s sizes and usage (140), written by the same `writeBuffer`s
   at the same offsets; seven `3d` textures of one mip and usage 15 (`COPY_SRC`
   kept, so a probe reads them back), each with ONE view of the descriptor

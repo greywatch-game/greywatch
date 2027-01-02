@@ -89,20 +89,20 @@ export const gi = {
   slowLights: 48,
   /**
    * The most lights the FAST layer bounces in one frame — muzzle flashes,
-   * blasts, anything registered `fast`, the carried lamp, and the flicker of
-   * the fires nearest the eye. Nearest the eye first.
+   * blasts, anything registered `fast` and the carried lamp. Nearest the eye
+   * first. A steady fire's flicker is not among them: it holds a channel of
+   * its own (`GI_FLAMES`).
    */
   fastLights: 6,
   /**
    * How near the eye a steady fire has to be before its FLICKER is bounced.
    * The flicker is a garnish on a bounce the slow layer already carries, and
-   * spent on every fire in the window it took the whole fast budget from the
-   * muzzle flashes it exists for.
+   * there are `GI_FLAMES` channels for it: a longer reach wants more of them.
    */
   flickerReach: 24,
   /**
    * The least `flicker` that is a flame's. An electric lamp's 0.02 moves its bounce by less than
-   * anybody can see, and re-bouncing the lamps of one house every frame is 2 ms of GPU.
+   * anybody can see, and it would hold a channel (`GI_FLAMES`) a fire could have had.
    */
   flickerFrom: 0.05,
   /** Metres a fire's emitters are clustered over before they cost a fast light. */

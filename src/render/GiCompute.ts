@@ -1,14 +1,14 @@
 /**
  * render/GiCompute.ts — The irradiance volume's GPU half as OUR renderer's
- * (`BABYLON_EXIT.md` X5.1b): the three compute passes, their six buffers and
+ * (`BABYLON_EXIT.md` X5.1b): the three compute passes, their seven buffers and
  * the seven 3D textures the frame reads the volume through. `GiVolume` is
  * its CPU half and decides everything; this records what it was told.
  * Owns: `GiCompute` — the five compute pipelines (the trace and compose at
  * each tier, the visibility pass once), asked at construction on `"auto"`
  * layouts and declared on `Game.roundPipelines` as "the irradiance volume"
- * (`ready`); the params buffer (made once), the tier's state and visibility
- * buffers and the map's boxes, index and heights (each replaced whole by its
- * door); the seven textures at the tier's size (one texel each until the first `setTier`), one
+ * (`ready`); the params buffer (made once), the tier's state, visibility and
+ * flame buffers and the map's boxes, index and heights (each replaced whole by
+ * its door); the seven textures at the tier's size (one texel each until the first `setTier`), one
  * view each, and the one sampler the frame reads them with, handed to the
  * frame as `OwnTexture`s whose view is rewritten in place (`frameTextures`);
  * the bind groups over them, made at the first dispatch after anything behind
@@ -29,7 +29,8 @@
  * every bind group is at Babylon's binding numbers, in its entry order, each
  * buffer bound whole (offset 0, its size) — the trace's 0-4 the four read
  * buffers and the state, 5 and 6 the cloud field's sampler and view; compose
- * 0-4, then its three storage views at 5-7; vis 0-4, 5 the visibility buffer,
+ * 0-4, then its three storage views at 5-7 and the flame buffer, the game's
+ * own, at 8; vis 0-4, 5 the visibility buffer,
  * 6-9 its four views; the CLOUD FIELD is `Sky`'s texture as our renderer
  * holds it (`TextureMaker`'s since `BABYLON_EXIT.md` X5.4d: its own view and
  * sampler, read at each dispatch — the host's view and sampler until then, the
@@ -102,7 +103,7 @@
  * readiness gate asking the pipelines alone (above).
  */
 import { CONFIG } from "../config";
-import { GI_STATE_VEC4, giComposeSource, giTraceSource, giVisSource } from "../shaders/wgsl/giTrace";
+import { GI_FLAME_U32, GI_STATE_VEC4, giComposeSource, giTraceSource, giVisSource } from "../shaders/wgsl/giTrace";
 import { OwnTexture } from "./HostBindGroup";
 import type { FramePrepare, Renderer } from "./Renderer";
 
@@ -161,6 +162,8 @@ const VIS_PASS: GPUComputePassDescriptor = { label: "gi: vis" };
 interface Resources {
   readonly state: GPUBuffer | null;
   readonly vis: GPUBuffer | null;
+  /** The flames' kept bounces, compose's alone (`GI_FLAME_U32` a probe). */
+  readonly flames: GPUBuffer | null;
   readonly boxes: GPUBuffer | null;
   readonly index: GPUBuffer | null;
   readonly heights: GPUBuffer | null;
@@ -230,7 +233,7 @@ export class GiCompute {
     }
     this.frameTextures = frame;
     const off = this.makeTextures(null);
-    this.res = this.resources(null, null, null, null, null, off.textures, off.views);
+    this.res = this.resources(null, null, null, null, null, null, off.textures, off.views);
 
     // Every tier's, asked now: a tier switched in a round compiles nothing.
     const pipelines = renderer.pipelines;
@@ -277,7 +280,7 @@ export class GiCompute {
   /** Whether everything a dispatch reads is standing: a tier's buffers and a map's. */
   get traceable(): boolean {
     const r = this.res;
-    return r.state !== null && r.vis !== null && r.boxes !== null && r.index !== null && r.heights !== null;
+    return r.state !== null && r.vis !== null && r.flames !== null && r.boxes !== null && r.index !== null && r.heights !== null;
   }
 
   /** Whether a map's boxes are uploaded — `writeHulls` writes into them. */
@@ -293,12 +296,14 @@ export class GiCompute {
     const r = this.res;
     this.retire(r.state);
     this.retire(r.vis);
+    this.retire(r.flames);
     for (const t of r.textures) this.retire(t);
     const total = tier.columns * tier.columns * tier.layers;
     const state = this.buffer("gi-state", total * GI_STATE_VEC4 * 16);
     const vis = this.buffer("gi-vis", total * 16);
+    const flames = this.buffer("gi-flames", total * GI_FLAME_U32 * 4);
     const set = this.makeTextures(tier);
-    this.res = this.resources(state, vis, r.boxes, r.index, r.heights, set.textures, set.views);
+    this.res = this.resources(state, vis, flames, r.boxes, r.index, r.heights, set.textures, set.views);
   }
 
   /** A map's traceable world, replacing the last one's (`GiVolume.uploadMap`). */
@@ -312,7 +317,7 @@ export class GiCompute {
     q.writeBuffer(b, 0, boxes);
     q.writeBuffer(i, 0, index);
     q.writeBuffer(h, 0, heights);
-    this.res = this.resources(r.state, r.vis, b, i, h, r.textures, r.views);
+    this.res = this.resources(r.state, r.vis, r.flames, b, i, h, r.textures, r.views);
   }
 
   /** No map: the traced world's buffers retired (`GiVolume.clearMap`, and `uploadMap` first). */
@@ -320,7 +325,11 @@ export class GiCompute {
     this.dropMap();
   }
 
-  /** A fresh history: the state and the visibility buffers zeroed ahead of the next dispatch. */
+  /**
+   * A fresh history: the state and the visibility buffers zeroed ahead of the
+   * next dispatch. The flames' needs none: `GiVolume` dirties every channel
+   * with it, and a dirty channel's records are not read.
+   */
   clearHistory(): void {
     const r = this.res;
     if (r.state) this.pendingClears.push(r.state);
@@ -368,8 +377,8 @@ export class GiCompute {
     return this.res.views[GI_TEXTURES.findIndex((t) => t.name === name)];
   }
 
-  /** One of the six buffers by the probe's name, or null. */
-  bufferOf(name: "params" | "state" | "vis" | "boxes" | "index" | "heights"): GPUBuffer | null {
+  /** One of the seven buffers by the probe's name, or null. */
+  bufferOf(name: "params" | "state" | "vis" | "flames" | "boxes" | "index" | "heights"): GPUBuffer | null {
     return name === "params" ? this.params : this.res[name];
   }
 
@@ -380,7 +389,7 @@ export class GiCompute {
     this.armedClears.length = 0;
     this.pendingClears.length = 0;
     const r = this.res;
-    for (const b of [this.params, r.state, r.vis, r.boxes, r.index, r.heights]) b?.destroy();
+    for (const b of [this.params, r.state, r.vis, r.flames, r.boxes, r.index, r.heights]) b?.destroy();
     for (const t of r.textures) t.destroy();
     for (const x of this.retired) x.destroy();
     this.retired.length = 0;
@@ -502,6 +511,7 @@ export class GiCompute {
         { binding: 5, resource: v[0] },
         { binding: 6, resource: v[1] },
         { binding: 7, resource: v[2] },
+        { binding: 8, resource: whole(res.flames!) },
       ],
     });
     res.composeOf = compose;
@@ -583,6 +593,7 @@ export class GiCompute {
   private resources(
     state: GPUBuffer | null,
     vis: GPUBuffer | null,
+    flames: GPUBuffer | null,
     boxes: GPUBuffer | null,
     index: GPUBuffer | null,
     heights: GPUBuffer | null,
@@ -594,6 +605,7 @@ export class GiCompute {
     return {
       state,
       vis,
+      flames,
       boxes,
       index,
       heights,
@@ -615,7 +627,7 @@ export class GiCompute {
     this.retire(r.boxes);
     this.retire(r.index);
     this.retire(r.heights);
-    this.res = this.resources(r.state, r.vis, null, null, null, r.textures, r.views);
+    this.res = this.resources(r.state, r.vis, r.flames, null, null, null, r.textures, r.views);
   }
 
   /** Destroyed after the frame's submit (`frameEnd`); a clear still waiting on it is dropped. */

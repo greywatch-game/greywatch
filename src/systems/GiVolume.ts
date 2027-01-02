@@ -2,12 +2,13 @@
  * GiVolume.ts — The irradiance volume: this game's answer to what Lumen does,
  * sized for a browser and cut to the cel look.
  * Owns: the volume's CPU half — a camera-centred window of light probes, the
- * choice each frame of which lights bounce, the visibility channels, the hull
- * slots, the params and the map's traceable world as arrays, and the schedule
- * (the rolling cursor, the warm budget, `converged`) — and its GPU half,
+ * choice each frame of which lights bounce, the visibility channels, the flame
+ * channels, the hull slots, the params and the map's traceable world as
+ * arrays, and the schedule (the rolling cursor, the warm budget, `converged`)
+ * — and its GPU half,
  * `gpu`: OUR renderer's `render/GiCompute.ts` since `BABYLON_EXIT.md` X5.1b
  * (the three compute passes that trace the probes against the collider
- * world, `shaders/wgsl/giTrace.ts`, their six buffers and the seven 3D
+ * world, `shaders/wgsl/giTrace.ts`, their seven buffers and the seven 3D
  * textures the cel shader reads them through), which records what this
  * decides and decides nothing.
  * Invariants: constructed BEFORE the first cel material, and it keeps a full
@@ -57,11 +58,17 @@
  * within a sweep.
  *
  * AND HOW IT MOVES WHEN IT SHOULD. A light that changes faster than that
- * sweep can follow — a muzzle flash, a blast, a thrown fire, the flicker of a
- * burning drum, the lamp a player carries — would be averaged into nothing.
- * Those are FAST lights (`RoomLight.fast`, plus every transient and carried
- * light), and they are re-bounced from scratch every frame near the eye and
- * never remembered, so their bounce rises and dies exactly with the light.
+ * sweep can follow — a muzzle flash, a blast, a thrown fire, the lamp a player
+ * carries — would be averaged into nothing. Those are FAST lights
+ * (`RoomLight.fast`, plus every transient and carried light), and they are
+ * re-bounced from scratch every frame near the eye and never remembered, so
+ * their bounce rises and dies exactly with the light.
+ *
+ * AND A FLAME IS NEITHER. A hearth's brightness changes every frame and nothing
+ * else about it does: where its bounce lands is a fact of the walls. So each
+ * fire near the eye holds a CHANNEL (`assignFlames`), its bounce is traced once
+ * a probe and kept, and a frame costs one multiply by how far the flame burns
+ * off its base.
  */
 import { Color3, Vector3, type Vector3Like, Vector4 } from "../math";
 import { CONFIG } from "../config";
@@ -70,7 +77,7 @@ import { GiCompute } from "../render/GiCompute";
 import type { OwnTexture } from "../render/HostBindGroup";
 import type { Renderer } from "../render/Renderer";
 import type { CelMaterialFactory, GiBinding, PointLightData } from "../shaders/CelShader";
-import { GI_HULL_SLOTS, GI_LAYOUT, GI_MAX_FAST, GI_MAX_SLOW, GI_SLOTS } from "../shaders/wgsl/giTrace";
+import { GI_FLAMES, GI_HULL_SLOTS, GI_LAYOUT, GI_MAX_FAST, GI_MAX_SLOW, GI_SLOTS } from "../shaders/wgsl/giTrace";
 import type { GameMap, WorldBox } from "../world/MapBuilder";
 import type { RayHull } from "../world/RayWorld";
 import type { LightingSystem, RoomLight } from "./LightingSystem";
@@ -89,6 +96,9 @@ const MAP_SIZED = 200;
 const GRID_REACH = 300;
 /** Probes per workgroup in the two per-probe passes. */
 const GROUP = 64;
+/** How finely `hullsNear` tells two poses apart: steps a metre, and steps over a sine. */
+const HULL_STEPS = 10;
+const HULL_TURNS = 32;
 /** `CONFIG.gi.hullAlbedo`, parsed once. */
 const HULL_ALBEDO = Color3.FromHexString(CONFIG.gi.hullAlbedo);
 /** The trace's permutation stride — `giTrace.ts`'s `7919u`, which see. */
@@ -193,6 +203,23 @@ export class GiVolume {
   private readonly chanTaken = new Uint8Array(GI_SLOTS);
   private readonly chanPending: number[] = [];
   private frame = 0;
+
+  /**
+   * The steady fires whose kept bounce is scaled this frame: which fixture
+   * owns each channel, how it stood when that channel was last traced
+   * (position, range, colour; eight floats), the hulls round it then, and the
+   * frame it was last wanted — see `assignFlames`.
+   */
+  private readonly flameLight: (RoomLight | null)[] = new Array(GI_FLAMES).fill(null);
+  private readonly flameAt = new Float32Array(GI_FLAMES * 8);
+  private readonly flameHulls = new Int32Array(GI_FLAMES);
+  private readonly flameSeen = new Int32Array(GI_FLAMES);
+  /** A bit per channel whose bounce every probe must trace again. */
+  private flameDirty = 0;
+  /** This frame's fires, nearest first, and how far each is. */
+  private readonly flamePick: (RoomLight | null)[] = new Array(GI_FLAMES).fill(null);
+  private readonly flameDist = new Float64Array(GI_FLAMES);
+  private flameCount = 0;
 
   constructor(
     renderer: Renderer,
@@ -317,10 +344,12 @@ export class GiVolume {
     } else {
       this.slow.length = 0;
       this.fast.length = 0;
+      this.flameCount = 0;
       this.slowOf = -1;
     }
     const hullCount = this.writeHulls(hulls, eye);
     this.assignChannels(lighting.activeLights);
+    this.assignFlames(hullCount);
     const budget = Math.min(
       total,
       this.warmFrames > 0 ? tier.warmProbesPerFrame : tier.probesPerFrame,
@@ -345,6 +374,7 @@ export class GiVolume {
     // Only now is a channel's trace recorded, so a frame that returned early
     // above leaves its dirty channels dirty for the next one.
     this.chanDirty.fill(0);
+    this.flameDirty = 0;
     this.binding.shade.w = 1;
   }
 
@@ -588,11 +618,10 @@ export class GiVolume {
   }
 
   /**
-   * This frame's fast lights: the pulses, the carried lights, anything
-   * registered `fast`, and the FLICKER of the steady fires nearest the eye —
-   * as the difference from their base, since the base is already bounced by
-   * the slow layer. Clustered, so a spreading fire costs one light, and
-   * nearest the eye first.
+   * This frame's fast lights: the pulses, the carried lights and anything
+   * registered `fast`, clustered, so a spreading fire costs one light, and
+   * nearest the eye first — and, on the same walk of the fixtures, this
+   * frame's FLAMES, for `assignFlames`.
    */
   private chooseFast(eye: Vector3Like, lighting: LightingSystem): void {
     // Every record here is POOLED: this runs every frame, and a candidate
@@ -608,14 +637,16 @@ export class GiVolume {
     // array iterator is an allocation per loop, and the cluster test's inner
     // loop runs once per candidate.
     const transients = lighting.transients;
-    for (let i = 0; i < transients.length; i++) this.fillCand(transients[i], eye, false);
+    for (let i = 0; i < transients.length; i++) this.fillCand(transients[i], eye);
     const carried = lighting.carriedLights;
-    for (let i = 0; i < carried.length; i++) this.fillCand(carried[i], eye, false);
+    for (let i = 0; i < carried.length; i++) this.fillCand(carried[i], eye);
     const fixtures = lighting.fixtures;
+    this.flameCount = 0;
     for (let i = 0; i < fixtures.length; i++) {
       const l = fixtures[i];
       const kind = this.fastKind(l, eye);
-      if (kind !== FAST_NONE) this.fillCand(l, eye, kind === FAST_FLICKER);
+      if (kind === FAST_WHOLE) this.fillCand(l, eye);
+      else if (kind === FAST_FLAME) this.pickFlame(l, eye);
     }
     sortByScore(cands);
     const cluster2 = CONFIG.gi.fastCluster * CONFIG.gi.fastCluster;
@@ -657,7 +688,7 @@ export class GiVolume {
   }
 
   /**
-   * Whether a fixture is a fast candidate this frame, and which kind — an
+   * Whether a fixture is a fast light or a flame this frame, or neither — an
    * integer, and no double in or out. It is its own method for the JIT rather
    * than for the reader: `chooseFast` runs once a frame and V8 leaves it on
    * its mid tier, which does not inline `Vector3`'s getters, so every
@@ -673,22 +704,21 @@ export class GiVolume {
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (d - l.range > this.binding.window.y) return FAST_NONE;
     if (l.fast) return FAST_WHOLE;
-    return l.flicker >= CONFIG.gi.flickerFrom && d < CONFIG.gi.flickerReach ? FAST_FLICKER : FAST_NONE;
+    return l.flicker >= CONFIG.gi.flickerFrom && d < CONFIG.gi.flickerReach ? FAST_FLAME : FAST_NONE;
   }
 
   /**
    * One pooled candidate for `chooseFast`, scored nearest-first past its own
-   * reach. `flicker` takes only what the flame adds over its base, which the
-   * slow layer already bounces. Computes its own distance rather than taking
-   * one, so no double is passed in (see `chooseFast`).
+   * reach. Computes its own distance rather than taking one, so no double is
+   * passed in (see `chooseFast`).
    */
-  private fillCand(l: PointLightData, eye: Vector3Like, flicker: boolean): void {
+  private fillCand(l: PointLightData, eye: Vector3Like): void {
     const c = this.takeCand();
     const p = l.position;
     const dx = p.x - eye.x;
     const dy = p.y - eye.y;
     const dz = p.z - eye.z;
-    const k = flicker ? l.intensity - (l as RoomLight).baseIntensity : l.intensity;
+    const k = l.intensity;
     c.x = p.x;
     c.y = p.y;
     c.z = p.z;
@@ -698,6 +728,132 @@ export class GiVolume {
     c.b = l.color.b * k;
     c.score = Math.sqrt(dx * dx + dy * dy + dz * dz) - l.range;
     this.fastCands.push(c);
+  }
+
+  /**
+   * One flame into this frame's list, held sorted nearest first; the farthest
+   * falls off the end once every channel is spoken for.
+   */
+  private pickFlame(l: RoomLight, eye: Vector3Like): void {
+    const p = l.position;
+    const dx = p.x - eye.x;
+    const dy = p.y - eye.y;
+    const dz = p.z - eye.z;
+    const d = dx * dx + dy * dy + dz * dz;
+    const pick = this.flamePick;
+    const dist = this.flameDist;
+    const full = this.flameCount === GI_FLAMES;
+    if (full && d >= dist[GI_FLAMES - 1]) return;
+    let j = full ? GI_FLAMES - 1 : this.flameCount++;
+    while (j > 0 && dist[j - 1] > d) {
+      dist[j] = dist[j - 1];
+      pick[j] = pick[j - 1];
+      j--;
+    }
+    dist[j] = d;
+    pick[j] = l;
+  }
+
+  /**
+   * Hands each of this frame's flames a CHANNEL, whose bounce the GPU keeps
+   * per probe, and marks the ones whose kept bounce is out of date.
+   *
+   * **A channel follows a fire for as long as nobody needs it**, as a
+   * visibility channel does (`assignChannels`): one the player has walked away
+   * from keeps its channel until a newcomer takes it, oldest-unwanted first,
+   * so walking back traces nothing. It is traced again when the fire itself is
+   * moved or re-coloured, and when a HULL near it is not where it was — the
+   * one thing the trace meets that is not the map's. (A pane is not in the
+   * trace, so breaking one changes nothing here.) Its BRIGHTNESS never dirties
+   * it: that is the number the kept bounce is scaled by.
+   *
+   * After `writeHulls`, whose slots it reads, and `assignChannels`, which
+   * counts the frame.
+   */
+  private assignFlames(hullCount: number): void {
+    const frame = this.frame;
+    const lights = this.flameLight;
+    const seen = this.flameSeen;
+    // The ones that hold a channel already say so first, so that a newcomer
+    // can only take one that is not wanted this frame.
+    for (let i = 0; i < this.flameCount; i++) {
+      const ch = lights.indexOf(this.flamePick[i]);
+      if (ch >= 0) seen[ch] = frame;
+    }
+    for (let i = 0; i < this.flameCount; i++) {
+      const l = this.flamePick[i]!;
+      let ch = lights.indexOf(l);
+      if (ch < 0) {
+        ch = 0;
+        for (let c = 1; c < GI_FLAMES; c++) if (seen[c] < seen[ch]) ch = c;
+        lights[ch] = l;
+        seen[ch] = frame;
+        this.flameDirty |= 1 << ch;
+      }
+      this.stampFlame(ch, l, hullCount);
+    }
+  }
+
+  /** Records how a channel's fire and the hulls round it stand, dirtying it if either has changed. */
+  private stampFlame(ch: number, l: RoomLight, hullCount: number): void {
+    const a = this.flameAt;
+    const o = ch * 8;
+    const p = l.position;
+    const c = l.color;
+    // Against the float the array holds, so a resting fire compares equal.
+    if (
+      a[o] !== Math.fround(p.x) ||
+      a[o + 1] !== Math.fround(p.y) ||
+      a[o + 2] !== Math.fround(p.z) ||
+      a[o + 3] !== Math.fround(l.range) ||
+      a[o + 4] !== Math.fround(c.r) ||
+      a[o + 5] !== Math.fround(c.g) ||
+      a[o + 6] !== Math.fround(c.b)
+    ) {
+      a[o] = p.x;
+      a[o + 1] = p.y;
+      a[o + 2] = p.z;
+      a[o + 3] = l.range;
+      a[o + 4] = c.r;
+      a[o + 5] = c.g;
+      a[o + 6] = c.b;
+      this.flameDirty |= 1 << ch;
+    }
+    const hulls = this.hullsNear(o, hullCount);
+    if (hulls !== this.flameHulls[ch]) {
+      this.flameHulls[ch] = hulls;
+      this.flameDirty |= 1 << ch;
+    }
+  }
+
+  /**
+   * The hulls a flame's bounce can meet, as one number that changes when any
+   * of them arrives, leaves, moves a hand's breadth or turns: 0 for none. A
+   * sum over the hulls, so which slot each holds says nothing.
+   */
+  private hullsNear(o: number, hullCount: number): number {
+    const a = this.flameAt;
+    const h = this.hullData;
+    let sum = 0;
+    for (let k = 0; k < hullCount; k++) {
+      const b = k * 16;
+      const dx = h[b] - a[o];
+      const dy = h[b + 1] - a[o + 1];
+      const dz = h[b + 2] - a[o + 2];
+      // Everything a kept bounce is made of — the probe, what its ray met and
+      // the flame — is inside the flame's reach, and so is every line between
+      // them: a hull outside it can stand in the way of none.
+      const reach = a[o + 3] + h[b + 4] + h[b + 5] + h[b + 6];
+      if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
+      let s = Math.round(h[b] * HULL_STEPS);
+      s = Math.imul(s, 31) + Math.round(h[b + 1] * HULL_STEPS);
+      s = Math.imul(s, 31) + Math.round(h[b + 2] * HULL_STEPS);
+      s = Math.imul(s, 31) + Math.round(h[b + 3] * HULL_TURNS);
+      s = Math.imul(s, 31) + Math.round(h[b + 7] * HULL_TURNS);
+      s = Math.imul(s ^ (s >>> 15), 0x2c1b3c6d);
+      sum = (sum + (s ^ (s >>> 13))) | 0;
+    }
+    return sum;
   }
 
   /**
@@ -768,8 +924,14 @@ export class GiVolume {
     if (moved) this.chanDirty[ch] = 1;
   }
 
-  /** Every channel unowned and dirty — a fresh map, a fresh tier. */
+  /** Every channel of both kinds unowned and dirty — a fresh map, a fresh tier. */
   private forgetChannels(): void {
+    this.flameLight.fill(null);
+    this.flamePick.fill(null);
+    this.flameCount = 0;
+    this.flameHulls.fill(0);
+    this.flameSeen.fill(0);
+    this.flameDirty = (1 << GI_FLAMES) - 1;
     this.chanLight.fill(null);
     this.chanAt.fill(0);
     this.chanDirty.fill(1);
@@ -832,7 +994,7 @@ export class GiVolume {
   /**
    * The whole params buffer for this frame: the map's rows, the light the
    * surfaces are lit by (read live, so the viewer's work light reaches the
-   * bounce), the window, and the three light lists.
+   * bounce), the window, and the four light lists.
    */
   private writeParams(tier: Tier, total: number, hullCount: number): void {
     const p = this.paramData;
@@ -856,7 +1018,7 @@ export class GiVolume {
       s + 36,
       this.slow.length,
       this.fast.length,
-      0,
+      this.flameDirty,
       Math.min(hullCount, GI_HULL_SLOTS),
     );
     put4(p, s + 40, this.ox, this.oz, this.refY, total);
@@ -884,6 +1046,15 @@ export class GiVolume {
     }
     for (let i = 0; i < this.fast.length; i++) {
       writeLight(p, (GI_LAYOUT.fast + i * 2) * 4, this.fast[i]);
+    }
+    // The flames: where each stands and its colour, and how far it burns off
+    // its base this frame — 0 for a channel nobody wants, which is skipped.
+    for (let i = 0; i < GI_FLAMES; i++) {
+      const l = this.flameLight[i];
+      if (!l || this.flameSeen[i] !== this.frame) continue;
+      const o = (GI_LAYOUT.flames + i * 2) * 4;
+      for (let j = 0; j < 7; j++) p[o + j] = this.flameAt[i * 8 + j];
+      p[o + 7] = l.intensity - l.baseIntensity;
     }
     // The visibility channels: where each one's light stands, whether it
     // must be re-traced this frame, and whether it has a light at all.
@@ -922,7 +1093,7 @@ function lightOf(l: PointLightData, intensity: number, score: number): GiLight {
 /** `GiVolume.fastKind`'s answers. */
 const FAST_NONE = 0;
 const FAST_WHOLE = 1;
-const FAST_FLICKER = 2;
+const FAST_FLAME = 2;
 
 function blankLight(): GiLight {
   return { x: 0, y: 0, z: 0, range: 0, r: 0, g: 0, b: 0, score: 0 };
