@@ -7,7 +7,7 @@
  */
 import { Matrix } from "../../../math";
 import type { CelMaterialFactory } from "../../../shaders/CelShader";
-import { caskData } from "../../props/cask";
+import { CASK_BELLY, CASK_H, caskData } from "../../props/cask";
 import { mulberry32 } from "../../rng";
 import {
   Build,
@@ -174,7 +174,8 @@ export function buildLampPost(
 }
 
 /**
- * Stack of crates and a barrel — waist-to-chest cover for yards and docks.
+ * Stack of crates and a barrel: two crates at the waist, one on top of them
+ * over a standing head, and a cask in the corner — for yards and docks.
  *
  * The barrel stood against the stack is the scatter's cask (`caskData` in
  * `props/cask.ts`), so it is the same barrel as the ones lying loose in the
@@ -185,8 +186,18 @@ export function buildLampPost(
  * what puts `crates` in `CONFORMS_TO_TERRAIN`; an open one's lost hoop lies on
  * the side away from the crates.
  *
- * The collider is unchanged and the cask stays inside it but for the hoop,
- * 4.5 cm high on the ground.
+ * **Every crate is its own collider and so is the cask, each the size it is
+ * drawn**, so a round over a low crate or past the cask goes where it looks as
+ * if it will. One box round the lot is 2.3 m of wall over crates that stop at
+ * 1.1. The cask's is the loose barrel's square (`PROP_BODIES`), stood where the
+ * cask is; its lost hoop, 4.5 cm high on the ground, is in none.
+ *
+ * **The CORE is the one box nothing is drawn for.** It is for the bots:
+ * `CoverMap` reads a box footed off the ground as a lintel, so the top crate
+ * alone is no cover at all and the two under it are too low to be. It stands
+ * from the ground to the top inside the bottom crate and the turned top one
+ * both, so nothing ever meets it first, and it must stay inside them. The
+ * `claim` is the scatter's: nothing is sown in among the pieces.
  */
 export function buildCrates(
   mats: CelMaterialFactory,
@@ -194,10 +205,13 @@ export function buildCrates(
   ctx?: BuildCtx,
 ): Structure {
   const b = new Build(mats, "crates");
-  b.box(1.5, 1.2, 1.4, -0.6, 0.6, 0, PLANK);
-  b.box(1.3, 1.1, 1.3, 0.8, 0.55, 0.3, TIMBER);
+  b.wall(1.5, 1.2, 1.4, -0.6, 0.6, 0, PLANK);
+  b.wall(1.3, 1.1, 1.3, 0.8, 0.55, 0.3, TIMBER);
   b.box(1.2, 1.0, 1.1, -0.35, 1.7, -0.15, TIMBER, { y: 0.4 });
-  b.block({ w: 3.2, h: 2.3, d: 2.6, x: 0.1, y: 1.15, z: 0 });
+  b.block({ w: 1.2, h: 1.0, d: 1.1, x: -0.35, y: 1.7, z: -0.15, rotY: 0.4 });
+  // The core.
+  b.block({ w: 0.86, h: 2.19, d: 0.78, x: -0.35, y: 1.095, z: -0.15 });
+  b.claim = { w: 3.2, h: 2.3, d: 2.6, x: 0.1, y: 1.15, z: 0 };
 
   // The barrel stood against the stack, on the ground where it stands.
   const bx = 0.9;
@@ -208,6 +222,7 @@ export function buildCrates(
     const sin = Math.sin(ctx.rotY);
     foot = ctx.terrain.surfaceAt(ctx.x + bx * cos + bz * sin, ctx.z - bx * sin + bz * cos) - ctx.y;
   }
+  b.block({ w: CASK_BELLY * 2, h: CASK_H, d: CASK_BELLY * 2, x: bx, y: foot + CASK_H / 2, z: bz });
   const cask = caskData(mulberry32(streetSeed(3.2, 2.6, 2.3, ctx)), { a: Math.atan2(bx - 0.1, bz), spread: 1.4 });
   const at = Matrix.Translation(bx, foot, bz);
   b.surface(cask.wood.transform(at), PLANK);

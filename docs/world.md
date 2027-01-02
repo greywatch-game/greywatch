@@ -1315,6 +1315,10 @@ in the layouts — it is a reason to re-bake (`npm run collision`) and re-check
 (`npm run parity`) when one changes, since the staleness guard hashes the LAYOUT and
 this is a change in the BUILDER.
 
+**A structure whose COLLIDERS are cut closer to its drawing need not pay that**:
+`Structure.claim` is a box the burial test reads and nothing else does, so the
+scatter goes on being refused the ground the old box held. The crate stack states one.
+
 **A ROAD MAY BE A PATH, and then where it stops is the NETWORK's decision
 rather than the layout's** (`world/roadPaths.ts`). A `road` placement with
 `params.path` states its CENTRELINE — points in the placement's own frame, so

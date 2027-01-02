@@ -1081,6 +1081,8 @@ export class MapBuilder {
         if (box.rayOnly) continue;
         this.collider(box, origin, rotY);
       }
+      // The scatter's alone: in `boxIndex` and never in `boxes`, so it is solid to nothing.
+      if (built.claim) insertBox(this.boxIndex, this.worldBoxOf(built.claim, origin, rotY));
       const strutSpecs = built.colliders.filter((box) => box.rayOnly);
       if (strutSpecs.length > 0) this.struts(strutSpecs, origin, rotY);
       // Glazing LAST of the three.

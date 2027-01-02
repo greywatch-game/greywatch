@@ -20,12 +20,14 @@
  * behind it, and only within `crouchProbe` of it), and 1.7 (`hardHeight` —
  * stops one at a body standing up). Trough (1.0) and the fence's run (1.4, and
  * `porous`, so in no mask at all) are *low*: a step over with the eyes, not
- * the body. Cart (1.7), woodpile (1.9), haystack (2.2) and crates (2.3) are
- * all at or over the hard line — cover you stand and shoot from, not cover you
- * duck behind. Stone wall, shed, silo and kiln break sightlines outright. The
- * fence is the one thing here that is cover from nothing but its own timber —
- * its coarse box is `porous` and its posts and rails are `strut`s, so it turns
- * a route without turning a sightline, and stops only what actually hits wood.
+ * the body. Cart (1.7), woodpile (1.9) and haystack (2.2) are all at or over
+ * the hard line — cover you stand and shoot from, not cover you duck behind.
+ * Crates are both: 2.2 m where the top one stands and 1.1 to 1.2 beside it,
+ * which a man shoots over. Stone wall, shed, silo and kiln break sightlines
+ * outright. The fence is the one thing here that is cover from nothing but its
+ * own timber — its coarse box is `porous` and its posts and rails are `strut`s,
+ * so it turns a route without turning a sightline, and stops only what actually
+ * hits wood.
  *
  * **A ROUND prop's collider is its body at the height rounds arrive at, not a
  * square drawn round its widest circle.** `b.cyl`'s diameter is a

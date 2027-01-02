@@ -25,8 +25,8 @@ import { BARK, DARK_METAL } from "./palette";
  */
 const CASK_WOOD = "#4a4034";
 /** Height over the chimes, and the outer radius at the bilge and at each end. */
-const CASK_H = 1.2;
-const CASK_BELLY = 0.44;
+export const CASK_H = 1.2;
+export const CASK_BELLY = 0.44;
 const CASK_END = 0.37;
 /** A stave's thickness, and how far its ends stand past the head (the chime). */
 const STAVE_T = 0.024;

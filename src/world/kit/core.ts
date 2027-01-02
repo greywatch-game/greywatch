@@ -619,6 +619,14 @@ export interface Structure {
    * cottage's stones would bald the whole square they stand in.
    */
   freeform: Set<Part>;
+  /**
+   * Ground the SCATTER may not be sown on, over and above the colliders, and
+   * solid to nothing: for a structure of several small boxes that is one thing
+   * to walk round. Without it a fern grows between the pieces — and a region is
+   * one seeded stream, so a collider cut closer to what is drawn lets one prop
+   * land where it was refused and moves every prop sown after it.
+   */
+  claim?: BoxSpec;
 }
 
 /**
@@ -922,6 +930,7 @@ export class Build implements Structure {
   paneMeshes: Part[] = [];
   panes: PaneSpec[] = [];
   freeform = new Set<Part>();
+  claim?: BoxSpec;
 
   constructor(
     private mats: CelMaterialFactory,
