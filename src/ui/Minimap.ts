@@ -35,6 +35,7 @@ import type { EnvironmentSpec } from "../world/environment";
 import type { GameMap } from "../world/MapBuilder";
 import {
   paintFlagIcon,
+  paintObjective,
   paintPlan,
   paintSquadmate,
   paintZone,
@@ -404,6 +405,8 @@ export class Minimap {
     bodies: readonly Combatant[],
     playerTeam: Team,
     mates: readonly SquadMate[],
+    /** The flag the squad is working, by its place in `points`, or -1. */
+    objective: number,
   ): void {
     if (!this.base) return;
     const c = this.ctx;
@@ -488,6 +491,10 @@ export class Minimap {
         contested: p.contested,
         face: this.face,
       });
+      // Turned back with the icon, so it stands over it on the glass.
+      if (p === points[objective]) {
+        paintObjective(c, x, y, Math.max(7 * k, MIN_GLYPH * 0.78), playerYaw - Math.PI / 2);
+      }
     }
 
     // --- friendlies ---
@@ -596,6 +603,8 @@ export class Minimap {
         alpha: p.contested ? pulse : 1,
         face: this.face,
       });
+      // On its inner side: the chevron has the outer one, and past it is the rim.
+      if (p === points[objective]) paintObjective(c, x, y, edgeR * 0.8, Math.atan2(-sy, -sx));
     }
 
     // --- player: view cone + arrow ---

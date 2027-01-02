@@ -306,7 +306,7 @@ import { kitLabel, LoadoutScreen } from "../ui/LoadoutScreen";
 import { SettingsScreen } from "../ui/SettingsScreen";
 import { LobbyScreen } from "../ui/LobbyScreen";
 import { Minimap } from "../ui/Minimap";
-import { SquadHud, type SquadMate } from "../ui/SquadHud";
+import { SquadHud, type SquadMate, type SquadTask } from "../ui/SquadHud";
 import { TouchControls } from "../ui/TouchControls";
 import { GyroInput } from "./GyroInput";
 import { CullCheckPanel } from "../ui/CullCheckPanel";
@@ -1935,6 +1935,8 @@ export class Game {
   /** The player's squadmates this frame, and what the list was last made from. See `refreshMates`. */
   private readonly mates: SquadMate[] = [];
   private matesOf: readonly unknown[] = [];
+  /** Where the squad is going, in words, or null. See `refreshTask`. */
+  private task: SquadTask | null = null;
   private readonly markerAt = new Vector3();
   private readonly markerOut = new Vector3();
   /** The frame's transform, copied into a matrix of its own for the projection. */
@@ -5162,6 +5164,7 @@ export class Game {
       );
     }
     this.deployScreen.setSquad(this.squadPlaces());
+    this.deployScreen.setObjective(this.squadFlag);
     this.deployScreen.update(this.respawnT);
     // Enter / gamepad A deploys at the current selection; the map takes its
     // own clicks and the kit button takes its own, so the MOUSE IS LEFT OUT
@@ -8298,7 +8301,7 @@ export class Game {
       this.conquest.tickets,
       team,
     );
-    this.hud.setFlags(this.conquest.points, team);
+    this.hud.setFlags(this.conquest.points, team, this.squadFlag);
     // Only when it is already up. `enterDeploy` shows it a moment after a
     // build, so doing it there too would be the same paint twice — and a team
     // that changed UNDER a standing deploy screen has to go back through
@@ -10125,6 +10128,17 @@ export class Game {
     // (`launchRocket`), off the local copy that flies out of their hands.
     net.ordnance.onLaunch = (x, y, z) => this.sfx.launcher(this.launchHeard.set(x, y, z));
 
+    // Where the squad is sent is heard and said once, by everybody in it; the
+    // planner changing its mind, and what stood when we arrived, are only shown.
+    net.onOrder = (now, was) => {
+      if (!was) return;
+      if (now.leader === net.slot && was.leader !== net.slot) this.hud.toast("You lead the squad now");
+      if (!now.ordered || (was.ordered && was.flag === now.flag)) return;
+      this.sfx.order();
+      const task = this.refreshTask();
+      if (task) this.hud.toast(`Squad: ${task.text}`);
+    };
+
     // The ballot for the next map, and the countdown that goes with it. Both
     // halves land here because the card may or may not be up yet: the first
     // one arrives a message ahead of the `roundover` that raises it (which
@@ -11255,7 +11269,7 @@ export class Game {
       this.conquest.tickets,
       this.player.team,
     );
-    this.hud.setFlags(this.conquest.points, this.player.team);
+    this.hud.setFlags(this.conquest.points, this.player.team, this.squadFlag);
   }
 
   /**
@@ -11306,6 +11320,7 @@ export class Game {
     if (!this.screens.lidUp || this.screens.under !== "deploy") return;
     this.respawnT -= dt;
     this.deployScreen.setSquad(this.squadPlaces());
+    this.deployScreen.setObjective(this.squadFlag);
     this.deployScreen.update(this.respawnT);
   }
 
@@ -12191,7 +12206,7 @@ export class Game {
       this.conquest.tickets,
       this.player.team,
     );
-    this.hud.setFlags(this.conquest.points, this.player.team);
+    this.hud.setFlags(this.conquest.points, this.player.team, this.squadFlag);
     // Null while dying: `captureStatus` asks which zone the PLAYER is standing
     // in, and a body on the ground is not standing in one — a panel counting a
     // capture nobody is contributing to is worse than no panel.
@@ -12217,6 +12232,7 @@ export class Game {
       this.mapBodies(),
       this.player.team,
       this.refreshMates(),
+      this.squadFlag,
     );
   }
 
@@ -12371,10 +12387,34 @@ export class Game {
     return mates;
   }
 
+  /** The flag our squad is working, by its place in the conquest's points, or -1. */
+  private get squadFlag(): number {
+    return this.net?.order?.flag ?? -1;
+  }
+
   /**
-   * The squad on the glass: the strip, and a mark over each living mate. Called
-   * from `tick` in every state, so nothing has to remember to take it down; a
-   * LID leaves it as it was, and the stylesheets say which of them hide it.
+   * Where the squad is going, as the strip and the flag's mark say it. Attack or
+   * defend is who holds that flag NOW, which is what the bots go by. Made again
+   * only when something in it changed, so it may be asked every frame.
+   */
+  private refreshTask(): SquadTask | null {
+    const order = this.net?.order;
+    const point = order && this.conquest.points[order.flag];
+    if (!order || !point) return (this.task = null);
+    const text = `${point.owner === this.player.team ? "Defend" : "Attack"} ${point.def.id}`;
+    const note = order.leader !== this.net?.slot ? "" : order.ordered ? "Your order" : "You lead";
+    const t = this.task;
+    if (!t || t.flag !== order.flag || t.text !== text || t.note !== note || t.leader !== order.leader) {
+      this.task = { flag: order.flag, text, note, leader: order.leader };
+    }
+    return this.task;
+  }
+
+  /**
+   * The squad on the glass: the strip, a mark over each living mate and one over
+   * the flag they are working. Called from `tick` in every state, so nothing has
+   * to remember to take it down; a LID leaves it as it was, and the stylesheets
+   * say which of them hide it.
    *
    * **No mark may stand where the player is aiming** (`CONFIG.squadMarks`): each
    * fades out toward the middle of the screen and toward the gun marker, which
@@ -12383,7 +12423,9 @@ export class Game {
   private pushSquad(): void {
     if (this.screens.lidUp) return;
     const alive = this.state === "playing";
-    this.squadHud.setStrip(alive || this.state === "dying" ? this.mates : NO_MATES);
+    const live = alive || this.state === "dying";
+    const task = live ? this.refreshTask() : null;
+    this.squadHud.setStrip(live ? this.mates : NO_MATES, task);
     const c = CONFIG.squadMarks;
     const sight = this.opticUp ? 1 : this.driving ? 0 : this.cameraSys.adsBlend;
     const up = alive ? 1 - sight / c.adsGone : 0;
@@ -12407,12 +12449,32 @@ export class Game {
         continue;
       }
       const { x, y } = this.markerOut;
-      let off = Math.hypot(x - w / 2, y - h / 2);
-      const gun = this.hud.gunMarkerAt;
-      if (gun) off = Math.min(off, Math.hypot(x - gun.x * w, y - gun.y * h));
-      const fade = Math.min(1, Math.max(0, (off / h - c.clear) / (c.full - c.clear)));
-      this.squadHud.setMark(i, mate, x / w, y / h, fade * Math.min(1, up), metres);
+      this.squadHud.setMark(i, mate, x / w, y / h, this.markFade(w, h) * Math.min(1, up), metres);
     }
+    // The flag's, which a player standing in its ring has no use for.
+    const flag = task && up > 0 ? this.conquest.points[task.flag].def : null;
+    const at = this.player.position;
+    const metres = flag ? Math.hypot(flag.pos.x - at.x, flag.pos.z - at.z) : 0;
+    if (flag) {
+      const ground = this.map?.terrain.heightAt(flag.pos.x, flag.pos.z) ?? 0;
+      this.markerAt.set(flag.pos.x, ground + c.flagLift, flag.pos.z);
+    }
+    if (!flag || metres < flag.radius || !this.projectMarker()) {
+      this.squadHud.setFlagMark(null);
+      return;
+    }
+    const { x, y } = this.markerOut;
+    this.squadHud.setFlagMark(task!.text, x / w, y / h, this.markFade(w, h) * Math.min(1, up), metres);
+  }
+
+  /** How much of a mark at `markerOut` may be drawn: none of it where the player, or a hull's gun, is aiming. */
+  private markFade(w: number, h: number): number {
+    const c = CONFIG.squadMarks;
+    const { x, y } = this.markerOut;
+    let off = Math.hypot(x - w / 2, y - h / 2);
+    const gun = this.hud.gunMarkerAt;
+    if (gun) off = Math.min(off, Math.hypot(x - gun.x * w, y - gun.y * h));
+    return Math.min(1, Math.max(0, (off / h - c.clear) / (c.full - c.clear)));
   }
 
   private captureStatus(): CaptureStatus | null {
@@ -12556,7 +12618,7 @@ export class Game {
       this.conquest.tickets,
       this.player.team,
     );
-    this.hud.setFlags(this.conquest.points, this.player.team);
+    this.hud.setFlags(this.conquest.points, this.player.team, this.squadFlag);
     this.overlayT = 0;
     this.minimap.setVisible(false);
     document.exitPointerLock();

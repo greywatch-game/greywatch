@@ -38,6 +38,7 @@ import { OTHER_TEAM, type Team } from "../entities/Combatant";
 import { teamLook } from "../core/teamView";
 import {
   paintFlagIcon,
+  paintObjective,
   paintPlan,
   paintSquadmate,
   paintZone,
@@ -224,6 +225,7 @@ export class DeployScreen {
   private env!: EnvironmentSpec;
   private team: Team = 0;
   private squad: readonly SquadPlace[] = [];
+  private objective = -1;
   private positions: Position[] = [];
   private selected = 0;
   /**
@@ -462,6 +464,11 @@ export class DeployScreen {
 
   get visible(): boolean {
     return !this.root.classList.contains("hidden");
+  }
+
+  /** The flag the squad is working, by its place in the conquest's points, or -1. Pushed as `setSquad` is. */
+  setObjective(flag: number): void {
+    this.objective = flag;
   }
 
   /** The squadmates on offer, pushed by `Game` ahead of every `update`. */
@@ -1012,6 +1019,7 @@ export class DeployScreen {
         contested: p.contested,
         face: FACE,
       });
+      if (p === conquest.points[this.objective]) paintObjective(c, x, y, 13 * k);
       c.save();
       c.textAlign = "center";
       c.textBaseline = "top";

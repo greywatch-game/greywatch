@@ -303,6 +303,20 @@
 }
 .flag.mine .id { color: var(--mine); }
 .flag.theirs .id { color: var(--theirs); }
+/* The squad's objective: a wedge pointing up at its cell, which --at counts
+   along (a cell and its gap, and to the cell's middle). Outside the cells, whose
+   hull clips anything of theirs. */
+#flag-task {
+  position: absolute;
+  top: calc(46 * var(--hud-u));
+  left: calc((43 * var(--at, 0) + 18) * var(--hud-u));
+  width: calc(13 * var(--hud-u));
+  height: calc(9 * var(--hud-u));
+  transform: translateX(-50%);
+  background: #fff;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+#flag-task.hidden { display: none; }
 /* A contested flag pulses so it reads from the corner of the eye. It has
    to be `drop-shadow` and not `box-shadow`: the hull is clipped to the
    hexagon, and a box shadow is clipped away with the corners. The capture

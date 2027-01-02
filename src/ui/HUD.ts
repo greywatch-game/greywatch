@@ -420,6 +420,9 @@ export class HUD {
   private magBuilt = -1;
   private flagStrip: HTMLElement;
   /** One cell per flag, rebuilt only when the roster changes. */
+  /** The wedge under the squad's flag, one element moved from cell to cell, and where it was last put. */
+  private flagTask: HTMLElement | null = null;
+  private lastFlagTask = -1;
   private flagCells: { wrap: HTMLElement; fill: HTMLElement }[] = [];
   /** The reinforcement gauge's parts — written every frame, never rebuilt. */
   private ticketParts: {
@@ -1302,8 +1305,11 @@ export class HUD {
    * without looking at it. The two-layer shape (`.core` inset inside the
    * coloured hull) is how the cell gets a border at all: `clip-path` clips a
    * CSS border away with everything else outside the polygon.
+   *
+   * `objective` is the flag the player's squad is working, by its place in
+   * `points`, or -1: a wedge under that cell (`mapPaint.paintObjective`'s mark).
    */
-  setFlags(points: ControlPoint[], playerTeam: number): void {
+  setFlags(points: ControlPoint[], playerTeam: number, objective: number): void {
     if (this.flagCells.length !== points.length) {
       this.flagStrip.innerHTML = "";
       this.flagCells = points.map((p) => {
@@ -1315,10 +1321,20 @@ export class HUD {
         this.flagStrip.appendChild(wrap);
         return { wrap, fill: wrap.querySelector(".cap-fill") as HTMLElement };
       });
+      this.flagTask = document.createElement("i");
+      this.flagTask.id = "flag-task";
+      this.flagTask.className = "hidden";
+      this.flagStrip.appendChild(this.flagTask);
+      this.lastFlagTask = -1;
       // The cells are new, so nothing has been written to them yet.
       this.lastFlagClass = [];
       this.lastFlagHeight = [];
       this.lastFlagFill = [];
+    }
+    if (objective !== this.lastFlagTask && this.flagTask) {
+      this.lastFlagTask = objective;
+      this.flagTask.classList.toggle("hidden", objective < 0);
+      this.flagTask.style.setProperty("--at", String(Math.max(0, objective)));
     }
     for (let i = 0; i < points.length; i++) {
       const p = points[i];

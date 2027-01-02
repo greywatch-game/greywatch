@@ -1744,6 +1744,13 @@ export class Sfx {
     setTimeout(() => this.tone(bus, 340, 0.2, "sine", 0.06, 0.7), 130);
   }
 
+  /** The squad's leader has sent it somewhere: two short level clicks of a radio, no flag's rise or fall. */
+  order(): void {
+    const bus = this.bus("order", "objective");
+    this.tone(bus, 880, 0.05, "triangle", 0.06, 1);
+    setTimeout(() => this.tone(bus, 880, 0.09, "triangle", 0.06, 1), 90);
+  }
+
   // --- world-space ---
 
   /**

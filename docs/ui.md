@@ -1004,6 +1004,18 @@ wire, once, for this, the minimap and the Tab board's marked rows.
 - **A STRIP of their names under the minimap**, saying only what is wrong: under
   fire, in a vehicle, down. A mate who is fine is a bare name. Upright it stands
   beside the map, the top centre's column having come down under it.
+- **Where the squad is going is a white WEDGE pointing at a flag**, one shape in
+  five places: under its cell on the flag strip, on the minimap and the deploy map
+  (`mapPaint.paintObjective`), on the strip's first line, and over the flag in the
+  field on a mark of its own. White, since a colour there is whose ground it is.
+  The field's mark obeys the rule above like a squadmate's, so **it goes as the
+  player looks straight at the flag**, and it is not drawn from inside the ring.
+- **The words are the wire's** (`SquadOrderMessage`, `Game.refreshTask`): "Attack C"
+  or "Defend C" by who holds C now. The leader alone is told "Your order", or "You
+  lead" when they have given none; everybody else sees a star by the leader's name.
+- **An ORDER is announced once**, a line and a cue (`Sfx.order`), to the whole squad.
+  The planner changing its mind is only shown, and so is what stood when the player
+  arrived.
 - **Which states hide them is in `squad.css`, in one rule.** A pause hides both,
   its own column standing where the strip does; the death cam drops the marks, the
   eye having left the player, and keeps the strip, which is still true.

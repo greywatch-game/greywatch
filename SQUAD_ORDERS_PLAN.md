@@ -9,7 +9,7 @@ give orders. **Phase 2** adds the squad screen, where the lead is handed over.
 Each step can land and be played alone. `CLAUDE.md` and the companions under
 `docs/` stay the contract; a step that changes one rewrites it in the same commit.
 
-> **O1 and O2 are built**, on `feature/squad-orders`. Next is O3.
+> **O1 to O3 are built**, on `feature/squad-orders`. Next is O4.
 > Written 2027-01-01 from reading the code, not from measuring it.
 > Rows marked **DECIDED** are the user's. The rest are proposals.
 
@@ -132,6 +132,10 @@ Worth having alone: it shows you the planner's choice before you can change it.
 
 **Done when:** photographed in a round on a desktop and a phone viewport, and no mark
 is drawn in the middle of the screen or inside the aimed picture.
+
+**As built:** the shape is a white wedge pointing at the flag. The mark is also gone
+from inside the flag's ring, where the capture panel says it all. Being handed the lead
+says so in a line of text.
 
 ## O4 — The order button
 

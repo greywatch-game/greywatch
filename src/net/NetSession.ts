@@ -216,6 +216,8 @@ export class NetSession {
    * null is also "there is no order to give".
    */
   order: SquadOrderMessage | null = null;
+  /** Wired by Game: that moved. `was` is null for the first word of it in a seat or a round. */
+  onOrder: (now: SquadOrderMessage, was: SquadOrderMessage | null) => void = () => {};
 
   /** Wired by Game: a new round has begun on this map. */
   onRoundStart: (mapId: string) => void = () => {};
@@ -829,9 +831,12 @@ export class NetSession {
         this.squad = msg.mates;
         break;
 
-      case "orders":
+      case "orders": {
+        const was = this.order;
         this.order = msg;
+        this.onOrder(msg, was);
         break;
+      }
 
       case "pings":
         this.slotPings.length = 0;
