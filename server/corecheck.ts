@@ -123,6 +123,7 @@ import { DRIVER, GUNNER, type CrewSeat } from "../src/entities/hullSeats";
 import { DEFAULT_WEAPON, PRIMARY_SLOT, weaponSetup } from "../src/entities/weapons";
 import { DEFAULT_EQUIPMENT, equipmentSetup } from "../src/entities/equipment";
 import { DEFAULT_THROWABLE, throwableCarried } from "../src/entities/throwables";
+import { squadmates } from "../src/entities/squads";
 import { perTeamOf } from "../src/world/layout";
 import { crushSweep, type HullRules } from "../src/systems/hullRules";
 import type { ControlPoint } from "../src/systems/ConquestSystem";
@@ -1470,6 +1471,268 @@ function botSquadSpawn(world: World, c: Checks): void {
   h.step();
   c.that("bots: a PERSON in the squad is come back in on too", lone.alive && off(lone.position, far) <= radius + 1);
   core.dispose();
+}
+
+/**
+ * **A squad's LEADER sends it to a flag** (`SimCore.leaderOf`, `orderSquad`), on
+ * the bare core: who leads, who is refused, which bots go, and what ends an
+ * order. Fixtures: two more people, who owns a flag, every body kept out of the
+ * way while a flag has to stay quiet.
+ */
+function squadOrders(world: World, c: Checks): void {
+  const h = new CoreHost();
+  h.start(world);
+  const core = h.core;
+  const bots = core.battle.bots;
+  const width = bots.length / 2;
+  const points = core.conquest.points;
+  const steps = (seconds: number) => {
+    for (let i = 0; i < Math.ceil(seconds * TICK_HZ); i++) h.step();
+  };
+  const order = (slot: number, flag: number) => core.submit(slot, { t: "order", flag });
+  const standing = () => core.squadStanding(PERSON_SLOT);
+  const going = (slots: number[], flag: number) => slots.every((s) => bots[s].objective === points[flag].def.id);
+  steps(2);
+
+  c.that("orders: the first person in leads, and an enemy squad has no leader", core.leaderOf(2) === PERSON_SLOT && core.leaderOf(width) === -1);
+  c.that("orders: nor does the side's next squad", core.leaderOf(4) === -1);
+  c.that("orders: with none given the squad is the planner's", !standing().ordered && standing().flag >= 0);
+
+  const planned = standing().flag;
+  const flag = points.findIndex((_, i) => i !== planned);
+  const others = bots.slice(4, width).map((b) => b.objective);
+  c.that("orders: a flag that is not there is refused", !order(PERSON_SLOT, points.length) && !order(PERSON_SLOT, -2) && !order(PERSON_SLOT, 0.5));
+  // One who is down with the clock run out as the order lands comes back under it.
+  bots[1].takeDamage(1e4);
+  bots[1].respawnT = 0;
+  c.that("orders: the leader's is taken, dead as they are", !h.player().alive && order(PERSON_SLOT, flag));
+  c.that("orders: the next squad is not ordered by it", isDeepStrictEqual(bots.slice(4, width).map((b) => b.objective), others));
+  h.step();
+  c.that("orders: a body coming back in that instant comes back under it", going([1], flag));
+  steps(1);
+  const now = standing();
+  c.that("orders: within a second the whole squad has it", going([1, 2, 3], flag) && now.ordered && now.flag === flag, JSON.stringify(now));
+
+  // With no order it leans to the flag its leader is on, and only while they stand.
+  order(PERSON_SLOT, -1);
+  const leans = points.map((p, i) => {
+    h.player().spawn({ x: p.def.pos.x, y: groundY(h, p.def.pos.x, p.def.pos.z), z: p.def.pos.z }, 0);
+    steps(1);
+    return standing().flag === i && !standing().ordered;
+  });
+  c.that("orders: given none, the squad works the flag its leader stands on", leans.every(Boolean), JSON.stringify(leans));
+  const on = core.battle.squadLeaderAt(PERSON_TEAM, 0);
+  h.player().takeDamage(1e4);
+  c.that("orders: but is planned from its own bodies once they are down", on !== null && core.battle.squadLeaderAt(PERSON_TEAM, 0) === null);
+  c.that("orders: as a squad with nobody in it always is", core.battle.squadLeaderAt(PERSON_TEAM, 1) === null);
+  order(PERSON_SLOT, flag);
+  const second = core.addPlayer(2, PERSON_TEAM);
+  core.addPlayer(width, 1);
+  c.that("orders: a second person in does not take the lead, and is refused", core.leaderOf(2) === PERSON_SLOT && !order(2, planned));
+  c.that("orders: an enemy orders only their own squad", order(width, planned) && standing().flag === flag);
+  c.that("orders: handed back, the planner has the squad again", order(PERSON_SLOT, -1) && !standing().ordered);
+
+  // Nobody near anything, so a flag changes hands only when this says so.
+  const clear = () => {
+    for (const bot of bots) {
+      if (bot.alive) bot.takeDamage(1e4);
+      bot.respawnT = 1e4;
+    }
+  };
+  const own = (team: Team | null) => {
+    points[flag].owner = team;
+    points[flag].meter = team === null ? 0 : team === 0 ? -1 : 1;
+  };
+  clear();
+  const quiet = CONFIG.bots.squad.orderQuiet;
+  own(1);
+  order(PERSON_SLOT, flag);
+  steps(quiet + 1);
+  c.that("orders: an attack stands while the flag is the enemy's", standing().ordered && !standing().defend);
+  own(PERSON_TEAM);
+  steps(quiet - 2);
+  c.that("orders: and for a while once it is ours, held", standing().ordered && standing().defend);
+  own(1);
+  steps(1);
+  own(PERSON_TEAM);
+  steps(quiet - 2);
+  c.that("orders: losing it again starts that while over", standing().ordered);
+  steps(3);
+  c.that("orders: then it is done", !standing().ordered);
+  order(PERSON_SLOT, flag);
+  steps(quiet + 1);
+  c.that("orders: a defence has no end of its own", standing().ordered && standing().defend);
+  own(1);
+  steps(1);
+  c.that("orders: the flag being lost included, which is an attack then", standing().ordered && !standing().defend && standing().flag === flag);
+
+  core.removePlayer(PERSON_SLOT);
+  c.that("orders: the lead passes to the next person, and the order stands", core.leaderOf(PERSON_SLOT) === second.slot && standing().ordered);
+  core.removePlayer(2);
+  c.that("orders: with the last person out nobody leads and the planner has it", core.leaderOf(PERSON_SLOT) === -1 && !standing().ordered);
+  core.addPlayer(PERSON_SLOT, PERSON_TEAM);
+  order(PERSON_SLOT, flag);
+  core.startRound(roundOf(world));
+  c.that("orders: a new round begins with none, and the same leader", !standing().ordered && core.leaderOf(1) === PERSON_SLOT);
+  core.dispose();
+}
+
+/**
+ * **Who leads a squad may be changed** (`SimCore.appoint`), through both doors.
+ * Three people in one squad and a bot, and one who comes and goes. Fixture: the
+ * people seated where the case wants them, past the roster.
+ */
+async function squadLead(world: World, c: Checks): Promise<void> {
+  for (const which of ["core", "match"] as const) {
+    await quietly(async () => {
+      const h: CoreHost | MatchHost = which === "core" ? new CoreHost() : new MatchHost(world.def);
+      if (h instanceof CoreHost) h.start(world);
+      else await h.start(world);
+      for (let i = 0; i < 30; i++) h.step();
+      const core = h.core;
+      const width = core.battle.bots.length / 2;
+      // The person under test speaks through the host's own door.
+      const lead = (slot: unknown) => {
+        if (h instanceof MatchHost) h.transport.deliver({ t: "lead", slot });
+        else if (Number.isInteger(slot)) core.submit(PERSON_SLOT, { t: "lead", slot: slot as number });
+      };
+      const leads = () => core.leaderOf(PERSON_SLOT);
+      const ordered = () => core.squadStanding(PERSON_SLOT).ordered;
+      const order = (slot: number) => core.submit(slot, { t: "order", flag: 2 });
+      const that = (name: string, ok: boolean) => c.that(`${which} lead: ${name}`, ok, `leader ${leads()}`);
+      core.addPlayer(1, PERSON_TEAM);
+
+      for (const bad of [PERSON_SLOT, 4, width, width * 2, -1, 0.5, "1"]) lead(bad);
+      that("their own slot, another squad's, the enemy's, none at all and no number change nothing", leads() === PERSON_SLOT);
+      that("who does not lead may not take it from a person", !core.submit(1, { t: "lead", slot: 1 }) && !core.submit(1, { t: "lead", slot: 2 }));
+      order(PERSON_SLOT);
+      lead(1);
+      that("handed to a person, who orders now, and the order stands", leads() === 1 && ordered() && !order(PERSON_SLOT) && order(1));
+      lead(PERSON_SLOT);
+      that("and is not taken back", leads() === 1);
+      core.submit(1, { t: "lead", slot: PERSON_SLOT });
+      lead(3);
+      that("handed to a bot, the squad chooses, and nobody orders", leads() === 3 && !ordered() && !order(PERSON_SLOT) && !order(1));
+      that("nor is it planned from anybody", core.battle.squadLeaderAt(PERSON_TEAM, 0) === null);
+      core.addPlayer(2, PERSON_TEAM);
+      that("a bot keeps it when another person joins", leads() === 3);
+      lead(1);
+      that("nobody may give away what a bot leads", leads() === 3);
+      lead(PERSON_SLOT);
+      that("but anybody may take it for themselves", leads() === PERSON_SLOT);
+      // Both speak before a step: the second is judged by what the first did.
+      lead(1);
+      lead(2);
+      that("two hand-overs in a breath leave the first", leads() === 1);
+      core.removePlayer(1);
+      that("the one it was given to gone, it is the longest in the squad's", leads() === PERSON_SLOT);
+      lead(3);
+      core.startRound(roundOf(world));
+      that("a new round leaves it where it was", leads() === 3);
+      core.addPlayer(3, PERSON_TEAM);
+      that("a person who sits down in the bot's place has its lead", leads() === 3 && order(3));
+      core.removePlayer(3);
+      lead(1);
+      core.removePlayer(2);
+      if (h instanceof MatchHost) h.transport.hangUp();
+      else core.removePlayer(PERSON_SLOT);
+      that("the last person out leaves a squad nobody leads", leads() === -1);
+      core.addPlayer(2, PERSON_TEAM);
+      that("and the next one in leads it", leads() === 2);
+      core.dispose();
+    });
+  }
+  // A botless match: the empty places cannot be given it.
+  const h = new CoreHost();
+  h.start(world, 0);
+  h.step();
+  h.core.submit(PERSON_SLOT, { t: "lead", slot: 1 });
+  c.that("core lead: an empty place in a botless match cannot lead", h.core.leaderOf(PERSON_SLOT) === PERSON_SLOT);
+  h.core.dispose();
+}
+
+/**
+ * **The same through `Match`**: an order as a client's message, and what each
+ * person is told of who leads and where the squad is going. Three people, seated
+ * as the roster seats them: the leader, an enemy, and a second in the leader's
+ * squad who joins a round already going.
+ */
+async function squadOrderWire(world: World, c: Checks): Promise<void> {
+  const h = new MatchHost(world.def);
+  await h.start(world);
+  const snapshots = (n: number) => {
+    for (let i = 0; i < (n * TICK_HZ) / SNAPSHOT_HZ; i++) h.step();
+  };
+  const told = (t: FakeTransport) => t.frames.filter((f) => f.t === "orders");
+  const last = (t: FakeTransport) => told(t).at(-1);
+  const join = async () => {
+    const t = new FakeTransport();
+    await h.match.admit(t, "corecheck");
+    clearInterval(h.match["timer"] ?? undefined);
+    return { t, slot: t.frames.find((f) => f.t === "welcome")?.slot as number };
+  };
+  const me = h.transport;
+  snapshots(20);
+  const planned = last(me);
+  c.that(
+    "order wire: the first person is told they lead, and the planner's flag",
+    planned?.leader === PERSON_SLOT && planned.ordered === false && (planned.flag as number) >= 0,
+    JSON.stringify(planned),
+  );
+  const enemy = await join();
+  const second = await join();
+  snapshots(1);
+  c.that(
+    "order wire: somebody joining a round already going is told at once, an enemy of their own squad",
+    squadmates(second.slot, PERSON_SLOT, h.core.battle.bots.length / 2) &&
+      last(second.t)?.leader === PERSON_SLOT && last(enemy.t)?.leader === enemy.slot,
+    `${second.slot} ${JSON.stringify(last(second.t))}, ${enemy.slot} ${JSON.stringify(last(enemy.t))}`,
+  );
+
+  const flag = h.core.conquest.points.findIndex((_, i) => i !== last(me)?.flag);
+  const standing = () => h.core.squadStanding(PERSON_SLOT);
+  for (const bad of ["1", 0.5, null, undefined]) me.deliver({ t: "order", flag: bad });
+  me.deliver({ t: "order", flag: 99 });
+  second.t.deliver({ t: "order", flag });
+  c.that("order wire: no index, no such flag and no leader are all no order", !standing().ordered);
+  me.deliver({ t: "order", flag });
+  const heard = told(enemy.t).length;
+  snapshots(1);
+  const want = { t: "orders", leader: PERSON_SLOT, flag, ordered: true };
+  c.that(
+    "order wire: the leader's is taken, and the squad is told on the next snapshot",
+    standing().ordered && isDeepStrictEqual(last(me), want) && isDeepStrictEqual(last(second.t), want),
+    `${JSON.stringify(last(me))} ${JSON.stringify(last(second.t))}`,
+  );
+  c.that(
+    "order wire: and nobody on the other side ever is",
+    told(enemy.t).slice(heard).every((f) => f.leader === enemy.slot && !f.ordered),
+  );
+  const before = told(me).length;
+  snapshots(20);
+  c.that("order wire: nothing is said again while nothing changes", told(me).length === before);
+
+  for (let i = 0; i < 50; i++) me.deliver({ t: "order", flag: i % 2 === 0 ? -1 : flag });
+  snapshots(1);
+  c.that("order wire: fifty orders in a breath are one message", told(me).length <= before + 1);
+  me.hangUp();
+  snapshots(1);
+  c.that(
+    "order wire: the leader gone, the next person is told they lead and the order stands",
+    last(second.t)?.leader === second.slot && last(second.t)?.ordered === true && last(second.t)?.flag === flag,
+    JSON.stringify(last(second.t)),
+  );
+  await h.match["nextRound"](world.def, { seed: SEED, difficulty: 1 });
+  const frames = second.t.frames;
+  const start = frames.map((f) => f.t).lastIndexOf("roundstart");
+  snapshots(20);
+  const fresh = frames.slice(start).filter((f) => f.t === "orders").at(-1);
+  c.that(
+    "order wire: a new round tells them again, the order gone",
+    start >= 0 && fresh?.leader === second.slot && fresh.ordered === false,
+    JSON.stringify(fresh),
+  );
+  h.core.dispose();
 }
 
 /**
@@ -3254,7 +3517,11 @@ async function main(): Promise<void> {
     const def = MAPS.find((m) => m.id === "greyfen");
     if (!def) throw new Error("no map greyfen");
     const checks = new Checks("greyfen/squad");
-    await squadSpawn({ def, ...(await loadSimWorld(def)) }, checks);
+    const world: World = { def, ...(await loadSimWorld(def)) };
+    await squadSpawn(world, checks);
+    squadOrders(world, checks);
+    await quietly(() => squadOrderWire(world, checks));
+    await squadLead(world, checks);
     for (const r of checks.results) report(checks.tag, r);
   }
 

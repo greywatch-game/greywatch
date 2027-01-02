@@ -1242,6 +1242,34 @@ export interface SquadMessage {
 }
 
 /**
+ * Who leads this client's squad, and the flag it is working.
+ *
+ * **Addressed, and to that squad's own people alone**: it says where four bodies
+ * of one side are heading. Sent when it changes, on a snapshot tick
+ * (`Match.orders`), and again after a `roundstart`. Apart from `SquadMessage`
+ * because that one is the dead's.
+ *
+ * It is also what says this server takes an `OrderMessage`: a client that has
+ * heard none sends none, since an older server calls one malformed. Additive, no
+ * `PROTOCOL_VERSION` bump.
+ */
+export interface SquadOrderMessage {
+  t: "orders";
+  /**
+   * The leader's roster slot, which may be the reader's own. A BOT's means the
+   * planner chooses and any person may take it. -1: nobody leads.
+   */
+  leader: number;
+  /**
+   * The flag, as an index into the map's control points, or -1 for none yet.
+   * Attack or defend is not stated: it is who owns that flag in the snapshot.
+   */
+  flag: number;
+  /** The leader chose it. False: the planner did, and may change its mind. */
+  ordered: boolean;
+}
+
+/**
  * Every mine on the field, whole.
  *
  * **Sent only when the set changes**, which is `ScoresMessage`'s cadence and
@@ -1320,6 +1348,7 @@ export type ServerMessage =
   | EventsMessage
   | ScoresMessage
   | SquadMessage
+  | SquadOrderMessage
   | PingsMessage
   | MinesMessage
   | Correction
@@ -1860,9 +1889,34 @@ export interface VoteMessage {
   map: number;
 }
 
+/**
+ * A squad LEADER's order: the flag their squad goes to, as an index into the
+ * map's control points, or -1 to hand the choice back. A claim like any other:
+ * the core refuses it from anybody who does not lead (`SimCore.leaderOf`), and
+ * the answer is the next `SquadOrderMessage`. Sent only to a server that has
+ * sent one of those, alive or dead.
+ */
+export interface OrderMessage {
+  t: "order";
+  flag: number;
+}
+
+/**
+ * "Slot `slot` leads our squad": a leader handing it to a squadmate, person or
+ * bot, or anybody in a squad a bot leads naming their own. The core judges it
+ * (`SimCore.appoint`) and the next `SquadOrderMessage` is the answer; sent on
+ * `OrderMessage`'s terms.
+ */
+export interface LeadMessage {
+  t: "lead";
+  slot: number;
+}
+
 export type ClientMessage =
   | Join
   | VoteMessage
+  | OrderMessage
+  | LeadMessage
   | MoveMessage
   | ShotMessage
   | GrenadeMessage

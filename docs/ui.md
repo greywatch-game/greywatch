@@ -61,7 +61,7 @@ caption nobody can read.
 
 **A screen over another SCREEN hides it; a screen over the SCENE does not.** A
 front-end lid raised over other screens takes them off the glass —
-`#hud.kitting`, `.setting`, `.lobbying`, by `visibility` so they come back
+`#hud.kitting`, `.setting`, `.lobbying`, `.squadding`, by `visibility` so they come back
 unredrawn — and lays a scrim shaped like its own layout over what is left. A
 veil tuned to let a village through lets a wordmark and a rail of buttons
 through with it, which reads as two screens up at once; the shell answered
@@ -1004,12 +1004,67 @@ wire, once, for this, the minimap and the Tab board's marked rows.
 - **A STRIP of their names under the minimap**, saying only what is wrong: under
   fire, in a vehicle, down. A mate who is fine is a bare name. Upright it stands
   beside the map, the top centre's column having come down under it.
+- **Where the squad is going is a white WEDGE pointing at a flag**, one shape in
+  five places: under its cell on the flag strip, on the minimap and the deploy map
+  (`mapPaint.paintObjective`), on the strip's first line, and over the flag in the
+  field on a mark of its own. White, since a colour there is whose ground it is.
+  The field's mark obeys the rule above like a squadmate's, so **it goes as the
+  player looks straight at the flag**, and it is not drawn from inside the ring.
+- **The words are the wire's** (`SquadOrderMessage`, `Game.refreshTask`): "Attack C"
+  or "Defend C" by who holds C now. The leader alone is told "Your order", or "You
+  lead" when they have given none; everybody else sees a star by the leader's name.
+- **A leader orders off a WHEEL** (`OrderWheel`, `orderwheel.css`, `core/WheelPick.ts`,
+  `Game.updateOrder`): hold `Q`, the pad's left bumper or ORDER on glass, push the
+  mouse, the right stick or the finger toward a flag, let go. A flag cannot be asked
+  for by LOOKING at it: nothing in the field marks one, on purpose, so the player would
+  be hunting for what they cannot see.
+  - **Every flag has a fixed slice**, the first at the top and the rest clockwise,
+    whatever way the player faces, so a flag is always the same flick. Which way it
+    really lies is a small arrow beside its distance.
+  - **It may stand in the middle of the screen because nothing can be aimed while it
+    does.** The look, the trigger and the throw are the wheel's for as long as it is up
+    (`InputManager.takeLook`), on foot and in both seats of a hull; the feet and a
+    hull's sticks are not, and nothing slows down. A trigger held through it has to come
+    up first, and **a stick still pushed when it closes turns nothing until it is let
+    go** (`settleStick`), or the view would swing off on every order.
+  - **Nothing is ordered by accident**: the middle changes nothing, a tap orders nothing
+    (`CONFIG.orderWheel.tap`; a button brushed in a turn has the turn's whole movement
+    behind it), and a death, a pause or a lost window drops it. Only a press that began
+    in play counts. The flag already ordered takes the order back, and the middle says so.
+  - A stick let go stands for what it last said for `stickGrace`, a thumb springing home
+    sooner than the finger on the bumper.
+  - ORDER is on the glass for a leader alone.
+- **An ORDER is announced once**, a line and a cue (`Sfx.order`), to the whole squad.
+  The planner changing its mind is only shown, and so is what stood when the player
+  arrived.
 - **Which states hide them is in `squad.css`, in one rule.** A pause hides both,
   its own column standing where the strip does; the death cam drops the marks, the
   eye having left the player, and keeps the strip, which is still true.
 - A botless match has slots with nobody in them and the roster does not say which,
   so a bot's slot the authority left out of its own list of the squad
   (`SquadMessage`) is not shown as a mate who is always down.
+
+## The squad screen
+
+`SquadScreen` (`squadscreen.css`) is who leads the squad and where it is going, over
+the deploy screen (its system corner, or the order button's own keys) and the pause
+(its second plate). Its title is THE FLAG BEING WORKED, which is what the screen is
+about whatever the cursor is on; under it are the flags, then the four people, then
+what the cursor's row means.
+
+- **It is where a dead leader gives an order**, the order button being a living one's.
+- **Every row says what a confirm on it would do** ("Attack", "Cancel", "Make leader",
+  "Take the lead") or, where that is not the player's to do, only what it is. What a
+  confirm asks for is worked out at the PRESS (`offer`), since the lead can change, and
+  people come and go, while it is up. The cursor keeps its place by flag or by slot.
+- **It draws the authority's answer and never its own guess**: a pick is an ask, and the
+  row changes when the next `SquadOrderMessage` does. A held match answers too
+  (`Match.hold`), or an order given from the pause would look ignored until the resume.
+- Its cursor follows a hover, as the pause's does: nothing under its rows fires off it.
+- A phone held sideways lays the people two across; left and right step them too, so
+  they are reached the way they look.
+- The deploy screen's system corner has two buttons for it, and on a phone held sideways
+  they are marks without words, the title's own lines running up to them.
 
 ## The menu's backdrop
 

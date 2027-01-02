@@ -1150,6 +1150,37 @@ export function paintSquadmate(
 }
 
 /**
+ * The SQUAD'S OBJECTIVE: a white wedge pointing at a flag's icon, which is what
+ * the HUD's strip and the mark in the field wear too. White, because a colour on
+ * a map is whose ground it is, and clear of the icon's meter. `r` is the icon's;
+ * `side` is the bearing the wedge stands on, twelve o'clock unless told.
+ */
+export function paintObjective(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  side = -Math.PI / 2,
+): void {
+  const s = Math.max(4, r * 0.62);
+  c.save();
+  c.translate(x, y);
+  c.rotate(side);
+  c.beginPath();
+  c.moveTo(r * 1.75, 0);
+  c.lineTo(r * 1.75 + s * 1.2, -s);
+  c.lineTo(r * 1.75 + s * 1.2, s);
+  c.closePath();
+  c.lineJoin = "round";
+  c.strokeStyle = "rgba(6, 9, 14, 0.9)";
+  c.lineWidth = Math.max(2, s * 0.5);
+  c.stroke();
+  c.fillStyle = "#fff";
+  c.fill();
+  c.restore();
+}
+
+/**
  * A control point's ICON: the same flattened hexagon the HUD's flag strip is
  * built out of (`--hex` in `hud.css`), its letter, and the capture meter as an
  * arc round it.

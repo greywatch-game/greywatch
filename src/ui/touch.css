@@ -365,6 +365,17 @@
   font-size: 9px;
 }
 .tb-score { right: 78px; }
+/* Beside them rather than in the cluster: it is held for a look round, never in
+   a fight. Upright, the squad's own lines are where that would be. */
+.tb-order {
+  top: 0;
+  right: 156px;
+  width: 70px;
+  height: 62px;
+  font-size: 9px;
+  --frame-edge: rgba(255, 255, 255, 0.5);
+}
+@media (max-aspect-ratio: 4 / 5) { .tb-order { top: 48px; right: 0; } }
 .tb-menu { right: 0; }
 
 /* The magazine is out. Pulses rather than merely colouring, because this is

@@ -233,6 +233,27 @@ export interface MgCommand {
   early: number;
 }
 
+/**
+ * A squad LEADER's order: the flag their squad goes to, as an index into the
+ * map's control points, or -1 to hand the choice back to the planner. Whether
+ * that is an attack or a defence is who owns the flag when it is given
+ * (`ConquestSystem.orderSquad`). Refused from anybody who does not lead, and
+ * taken from a leader alive or dead, on foot or in a hull.
+ */
+export interface OrderCommand {
+  t: "order";
+  flag: number;
+}
+
+/**
+ * "Slot `slot` leads my squad": the leader handing it over, to a person or a bot,
+ * or anybody in a squad a BOT leads naming themselves (`SimCore.appoint`).
+ */
+export interface LeadCommand {
+  t: "lead";
+  slot: number;
+}
+
 /** Everything `SimCore.submit` takes. */
 export type SimCommand =
   | MoveCommand
@@ -246,4 +267,6 @@ export type SimCommand =
   | DriveCommand
   | GunCommand
   | ShellCommand
-  | MgCommand;
+  | MgCommand
+  | OrderCommand
+  | LeadCommand;

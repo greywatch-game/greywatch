@@ -8,7 +8,8 @@
  * onCaptured/onNeutralised callbacks wired in Game — never import other
  * systems. Squad orders are planned for a whole team at once (planSquads) so
  * squads can be spread — or deliberately stacked — relative to each other; a
- * claimed flag is penalised, never excluded. Round numbers come from
+ * claimed flag is penalised, never excluded — and a flag a squad's leader
+ * ORDERED outranks the planner (orderSquad). Round numbers come from
  * CONFIG.conquest, squad ones from CONFIG.bots.squad. Babylon-free: positions
  * are read as `Vector3Like` and the one it hands out (`scatterSpawn`) is
  * `src/math`'s, so a caller feeding Babylon copies it by its fields.
@@ -29,6 +30,15 @@ import { STREAM, type Rand, type RoundRandom } from "./RoundRandom";
 export interface SquadOrder {
   pointId: string;
   defend: boolean;
+}
+
+/** A leader's order, standing. See `ConquestSystem.orderSquad`. */
+interface GivenOrder {
+  point: ControlPoint;
+  /** Given for a flag that was not ours, so it is done once the flag is ours and quiet. */
+  attack: boolean;
+  /** Seconds the flag has been ours with no enemy on it. */
+  quiet: number;
 }
 
 /** Live state of one flag. */
@@ -113,6 +123,11 @@ export class ConquestSystem {
    */
   private span = CONFIG.map.size * Math.SQRT2;
   private bleedT = 0;
+  /** What each side's leaders have ordered, by squad. A squad not in it is the planner's. */
+  private readonly given: readonly [Map<number, GivenOrder>, Map<number, GivenOrder>] = [
+    new Map(),
+    new Map(),
+  ];
 
   constructor(random: RoundRandom) {
     this.spawnRand = random.stream(STREAM.spawn);
@@ -135,6 +150,7 @@ export class ConquestSystem {
     this.tickets[1] = CONFIG.conquest.tickets;
     this.winner = null;
     this.bleedT = 0;
+    for (const orders of this.given) orders.clear();
   }
 
   /** Charges a team one ticket for a death. */
@@ -226,6 +242,8 @@ export class ConquestSystem {
         this.onCaptured(p, team);
       }
     }
+
+    this.spendOrders(dt);
 
     // --- ticket bleed ---
     this.bleedT += dt;
@@ -330,6 +348,48 @@ export class ConquestSystem {
   }
 
   /**
+   * A leader sends their squad to flag `index`, until something ends it: another
+   * order, `dropOrder`, a new round or, for an ATTACK, the flag being ours and
+   * quiet for `squad.orderQuiet`. An order for a flag we already own is a
+   * DEFENCE and has no end of its own, the flag being lost included: the squad
+   * goes back for it. False, and nothing changes, for a flag that is not there.
+   *
+   * WHO may give one is `SimCore`'s; this only ever hears orders that stand.
+   */
+  orderSquad(team: Team, squad: number, index: number): boolean {
+    const point = this.points[index];
+    if (!point || this.winner !== null) return false;
+    this.given[team].set(squad, { point, attack: point.owner !== team, quiet: 0 });
+    return true;
+  }
+
+  /** Hands a squad back to the planner. */
+  dropOrder(team: Team, squad: number): void {
+    this.given[team].delete(squad);
+  }
+
+  /** What a squad's leader has ordered, as its plan reads, or null for the planner's choice. */
+  orderFor(team: Team, squad: number): SquadOrder | null {
+    const order = this.given[team].get(squad);
+    if (!order) return null;
+    return { pointId: order.point.def.id, defend: order.point.owner === team };
+  }
+
+  /** Ends each attack whose flag has been ours and quiet for long enough. */
+  private spendOrders(dt: number): void {
+    for (const team of [0, 1] as const) {
+      if (this.given[team].size === 0) continue;
+      for (const [squad, order] of this.given[team]) {
+        if (!order.attack) continue;
+        const { owner, present } = order.point;
+        const quiet = owner === team && present[team === 0 ? 1 : 0] === 0;
+        order.quiet = quiet ? order.quiet + dt : 0;
+        if (order.quiet >= CONFIG.bots.squad.orderQuiet) this.given[team].delete(squad);
+      }
+    }
+  }
+
+  /**
    * Orders for one team's squads, resolved together.
    *
    * Together, because the interesting part is what the squads do *relative to
@@ -345,8 +405,17 @@ export class ConquestSystem {
    * *penalised*, not excluded: when the round hinges on one flag, two squads
    * stacking on it is the right answer, and forced spreading is what made bots
    * wander off from the fight that decided the game.
+   *
+   * A squad whose leader has ordered a flag goes there whatever it scores, and
+   * claims it before anybody chooses, so the others spread round it. One whose
+   * leader has ordered nothing leans to the flag they are standing on.
    */
-  planSquads(team: Team, centroids: readonly Vector3Like[], previous: string[]): SquadOrder[] {
+  planSquads(
+    team: Team,
+    centroids: readonly Vector3Like[],
+    previous: string[],
+    leaderAt: (squad: number) => Vector3Like | null = () => null,
+  ): SquadOrder[] {
     const out: SquadOrder[] = [];
     if (this.points.length === 0) {
       for (let i = 0; i < centroids.length; i++) out.push({ pointId: "", defend: false });
@@ -356,8 +425,19 @@ export class ConquestSystem {
     const s = CONFIG.bots.squad;
     const claims = new Map<string, number>();
     for (let i = 0; i < centroids.length; i++) {
+      const order = this.orderFor(team, i);
+      if (order) claims.set(order.pointId, (claims.get(order.pointId) ?? 0) + 1);
+    }
+    for (let i = 0; i < centroids.length; i++) {
+      const order = this.orderFor(team, i);
+      if (order) {
+        out.push(order);
+        continue;
+      }
       const from = centroids[i];
       const held = previous[i] ?? "";
+      const leader = leaderAt(i);
+      const under = leader && this.pointAt(leader);
       let best = this.points[0];
       let bestScore = -Infinity;
       for (const p of this.points) {
@@ -366,6 +446,7 @@ export class ConquestSystem {
         // Hysteresis, on the squad rather than the bot: the score of two
         // flags crossing must not make a squad turn round mid-approach.
         if (p.def.id === held) score += s.switchMargin;
+        if (p === under) score += s.leaderOn;
         if (score > bestScore) {
           bestScore = score;
           best = p;

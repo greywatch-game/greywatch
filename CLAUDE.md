@@ -429,7 +429,9 @@ the aiming model rather than a gauge nobody got round to.** Hip fire is
 UNAIMED: `Player.spread` is still simulated and still reaches every round, it
 is simply not drawn. **Two marks are drawn there anyway and both are exempt
 because neither is an aim** — `#hitmarker` reports a round that has already
-landed, and a hull's `#gun-marker` is drawn where the barrel points. **Anything
+landed, and a hull's `#gun-marker` is drawn where the barrel points. The order
+WHEEL stands there only while a held button has the look and the trigger
+(`Game.updateOrder`). **Anything
 new in the middle of the screen owes that test**: **a squadmate's mark fades out
 before it gets there** (`CONFIG.squadMarks`), and **the hit confirmation is
 ANCHORED to the gun marker**, written from `HUD.setGunMarker` itself and back at
@@ -546,7 +548,7 @@ being a STATE rather than a lid, takes only the HUD's gameplay chrome off
 (`#hud.deploying`), because it draws the tickets and the flags itself; a new
 gauge that must be read between lives owes that list a look. **A front-end lid
 raised over other SCREENS takes them off the glass** (`#hud.kitting`,
-`#hud.setting`, `#hud.lobbying`, and the dev viewer's `#hud.editing` — `visibility`, so they return unredrawn) and
+`#hud.setting`, `#hud.lobbying`, `#hud.squadding`, and the dev viewer's `#hud.editing` — `visibility`, so they return unredrawn) and
 is laid over the SCENE, so a new child of `#hud` that must survive one is carved
 out of every such rule by name, as `#hud-fps` is.
 
@@ -1380,7 +1382,9 @@ in beside a SQUADMATE too** (`entities/squads.ts`: a run of four slots), never o
 under fire, in a hull or with no hidden ground near (`SimCore.squadmateFor`, the
 one copy of that rule): a person by asking, a bot where the mate is nearer its
 objective (`spawnBotAt`), on a person as on a bot. **And the page is TOLD which
-(`SquadMessage`) and never works it out**.
+(`SquadMessage`) and never works it out**. **A squad with a person in it has a
+LEADER** (`SimCore.leaderOf`, the one copy), whose order of a flag outranks the
+planner and who may hand the lead over; nothing but a person may change one, or every banked fight moves.
 
 **A round is SCORED as well as counted, and the score is not the kills.**
 `ScoreBook` is ONE ledger — one row per roster SLOT, held by the one core

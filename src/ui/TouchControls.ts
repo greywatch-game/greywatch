@@ -118,6 +118,8 @@ export interface TouchFrame {
    * downstream knows a finger asked.
    */
   use: boolean;
+  /** Held while a flag is being chosen for the squad (`InputManager.orderHeld`). */
+  order: boolean;
   /**
    * The COLLECTIVE, -1..1, from the two contextual buttons — folded into
    * `InputManager.lift` beside Space/Ctrl and the pad's A/B, so nothing
@@ -154,6 +156,7 @@ type ButtonId =
   | "use"
   | "climb"
   | "descend"
+  | "order"
   | "score"
   | "menu";
 
@@ -230,6 +233,9 @@ const BUTTONS: readonly ButtonSpec[] = [
   { id: "climb", label: "UP", kind: "hold", group: "main", modes: ["driver"] },
   { id: "descend", label: "DOWN", kind: "hold", group: "main", modes: ["driver"] },
   { id: "fire2", label: "FIRE", kind: "hold", group: "left", look: true, modes: ANY },
+  // A LEADER's alone, and it steers: the finger holding it is what pushes the
+  // wheel toward a flag (`WheelPick`), off the same drag that turns the view.
+  { id: "order", label: "ORDER", kind: "hold", group: "top", look: true, modes: ANY },
   { id: "score", label: "SCORE", kind: "latch", group: "top", modes: ANY },
   { id: "menu", label: "MENU", kind: "tap", group: "top", modes: ANY },
 ];
@@ -300,6 +306,8 @@ export class TouchControls {
   private seatOffer: string | null = null;
   /** Whether the collective pair is on screen. See `setFlying`. */
   private flying = false;
+  /** Whether this player may order their squad. See `setLeading`. */
+  private leading = false;
   /** Whether a fire button also aims right now. Pushed; see `setAutoAds`. */
   private autoAds = false;
   /** Whether the sight is far enough up for a round to leave. Pushed. */
@@ -325,6 +333,7 @@ export class TouchControls {
     swap: false,
     scoreboard: false,
     use: false,
+    order: false,
     lift: 0,
   };
 
@@ -489,6 +498,13 @@ export class TouchControls {
     this.refresh();
   }
 
+  /** Whether this player leads their squad, which is what puts ORDER on the glass. Guarded. */
+  setLeading(on: boolean): void {
+    if (on === this.leading) return;
+    this.leading = on;
+    this.refresh();
+  }
+
   /**
    * Whether one button is on the glass right now — the ONE place that decides
    * it, which is what lets the mode table and four pushed facts meet without
@@ -510,6 +526,8 @@ export class TouchControls {
       case "climb":
       case "descend":
         return this.flying;
+      case "order":
+        return this.leading;
       case "swap":
         return this.mode === "foot" || this.seatOffer !== null;
       default:
@@ -641,6 +659,7 @@ export class TouchControls {
     f.grenade = this.held("grenade");
     f.swap = this.held("swap");
     f.use = this.held("use");
+    f.order = this.held("order");
     f.lift = (this.held("climb") ? 1 : 0) - (this.held("descend") ? 1 : 0);
     for (const state of this.buttons.values()) state.pending = false;
     return f;
@@ -670,6 +689,7 @@ export class TouchControls {
     // `refresh` is what draws the answer, here as everywhere else.
     this.useOffer = null;
     this.flying = false;
+    this.leading = false;
     this.mode = "foot";
     this.trigger = true;
     this.seatOffer = null;

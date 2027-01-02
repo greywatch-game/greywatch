@@ -306,7 +306,10 @@ import { kitLabel, LoadoutScreen } from "../ui/LoadoutScreen";
 import { SettingsScreen } from "../ui/SettingsScreen";
 import { LobbyScreen } from "../ui/LobbyScreen";
 import { Minimap } from "../ui/Minimap";
-import { SquadHud, type SquadMate } from "../ui/SquadHud";
+import { OrderWheel, type WheelFlag } from "../ui/OrderWheel";
+import { WheelPick } from "./WheelPick";
+import { SquadScreen, type SquadView } from "../ui/SquadScreen";
+import { SquadHud, type SquadMate, type SquadTask } from "../ui/SquadHud";
 import { TouchControls } from "../ui/TouchControls";
 import { GyroInput } from "./GyroInput";
 import { CullCheckPanel } from "../ui/CullCheckPanel";
@@ -701,6 +704,7 @@ export class Game {
   private lobbyScreen: LobbyScreen;
   private minimap: Minimap;
   private squadHud: SquadHud;
+  private squadScreen: SquadScreen;
   /**
    * The on-screen controls, drawn only while a phone is what is playing.
    *
@@ -1935,6 +1939,12 @@ export class Game {
   /** The player's squadmates this frame, and what the list was last made from. See `refreshMates`. */
   private readonly mates: SquadMate[] = [];
   private matesOf: readonly unknown[] = [];
+  /** Where the squad is going, in words, or null. See `refreshTask`. */
+  private task: SquadTask | null = null;
+  /** The order button went down in play and has not come up. See `updateOrder`. */
+  private choosing = false;
+  private readonly wheelPick = new WheelPick();
+  private readonly orderWheel: OrderWheel;
   private readonly markerAt = new Vector3();
   private readonly markerOut = new Vector3();
   /** The frame's transform, copied into a matrix of its own for the projection. */
@@ -2359,6 +2369,8 @@ export class Game {
     this.lobbyScreen = new LobbyScreen(backdrop);
     this.minimap = new Minimap(this.overrides.minimap);
     this.squadHud = new SquadHud(CONFIG.bots.squadSize - 1);
+    this.squadScreen = new SquadScreen();
+    this.orderWheel = new OrderWheel();
     this.touch = new TouchControls();
     // After the HUD like every other thing on `#hud`, and before
     // `applySettings` below, which is what may arm it on a reload.
@@ -3397,6 +3409,10 @@ export class Game {
     this.overlayScreen.onOpenMultiplayer = () => this.openLobby();
     this.settingsScreen.onChange = (key, value) => this.setSetting(key, value);
     this.settingsScreen.onClose = () => this.closeSettings();
+    this.deployScreen.onOpenSquad = () => this.openSquad();
+    this.squadScreen.onClose = () => this.lowerLid("squad");
+    this.squadScreen.onOrder = (flag) => this.net?.sendOrder(flag);
+    this.squadScreen.onLead = (slot) => this.net?.sendLead(slot);
     // The row's own map and its own SERVER travel with its id: a match is
     // played on the map it is running and joined where it is running, and the
     // row the player picked is where both are already known. A match id is
@@ -3420,6 +3436,7 @@ export class Game {
       // hides the overlay and ends in `enterDeploy`, which sets the state.
       if (action === "resume") this.resume();
       else if (action === "settings") this.openSettings();
+      else if (action === "squad") this.openSquad();
       // Not drawn in a server's match (`showPause`), and refused here for
       // `onStart`'s reason: restarting is the authority's, and Quit to menu is
       // what a player reaching for this in a match actually wants. In the
@@ -3622,6 +3639,9 @@ export class Game {
       case "lobby":
         this.lobbyScreen.hide();
         return;
+      case "squad":
+        this.squadScreen.hide();
+        return;
       case "viewer":
         this.closeViewer();
         return;
@@ -3695,6 +3715,74 @@ export class Game {
     this.settingsScreen.setGyroStatus(this.gyro.status);
     this.settingsScreen.setValues(this.settings);
     this.settingsScreen.show();
+  }
+
+  /** The squad screen, over the deploy screen or the pause. Nothing to open before a server has named a leader. */
+  private openSquad(): void {
+    const view = this.squadView();
+    if (!view || !this.raiseLid("squad")) return;
+    this.squadScreen.show(view);
+  }
+
+  /** What the squad screen draws, off the wire, or null where there is no squad to draw. */
+  private squadView(): SquadView | null {
+    const net = this.net;
+    const order = net?.order;
+    if (!net || !order) return null;
+    const members: SquadView["members"][number][] = [];
+    const mates = this.refreshMates();
+    for (const slot of net.slots) {
+      const you = slot.index === net.slot;
+      const mate = mates.find((m) => m.slot === slot.index);
+      if (!you && !mate) continue;
+      members.push({
+        slot: slot.index,
+        name: you ? "You" : mate!.name,
+        you,
+        bot: slot.occupant.kind === "bot",
+        condition: you
+          ? this.screens.under === "playing" ? (this.driving ? "hull" : "up") : "down"
+          : mate!.condition,
+      });
+    }
+    const team = this.player.team;
+    return {
+      members,
+      flags: this.conquest.points.map((p, index) => ({
+        index,
+        id: p.def.id,
+        name: p.def.name,
+        owner: p.owner === null ? "neutral" : p.owner === team ? "mine" : "theirs",
+        contested: p.contested,
+        friends: p.present[team],
+        foes: p.present[1 - team],
+      })),
+      leader: order.leader,
+      flag: order.flag,
+      ordered: order.ordered,
+    };
+  }
+
+  /** The squad screen's input, and its picture off this frame's wire. */
+  private updateSquadScreen(): void {
+    const view = this.squadView();
+    if (!view || this.input.menuBackPressed || this.input.pausePressed || this.input.orderPressed) {
+      // B is the pad's crouch toggle as well, as in `updateSettingsScreen`.
+      if (this.input.menuBackPressed) this.input.clearCrouchToggle();
+      this.lowerLid("squad");
+      return;
+    }
+    if (this.input.menuUpPressed) this.squadScreen.moveRow(-1);
+    if (this.input.menuDownPressed) this.squadScreen.moveRow(1);
+    if (this.input.menuLeftPressed) this.squadScreen.stepRow(-1);
+    if (this.input.menuRightPressed) this.squadScreen.stepRow(1);
+    if (this.input.menuConfirmPressed) this.squadScreen.activate();
+    if (this.input.anyDeviceUsed) {
+      this.squadScreen.setInputDevice(
+        this.input.padInHand ? "pad" : this.input.touchActive ? "touch" : "kbm",
+      );
+    }
+    this.squadScreen.update(view);
   }
 
   private closeSettings(): void {
@@ -4744,6 +4832,9 @@ export class Game {
       case "lobby":
         this.updateLobbyScreen();
         break;
+      case "squad":
+        this.updateSquadScreen();
+        break;
       // The server's frame a pause does not stop is `updateRoundBehind`'s,
       // above. The lid stays on the half of the frame that is genuinely this
       // client's: the player does not move, does not shoot, and reports nothing
@@ -5134,6 +5225,11 @@ export class Game {
       this.openLoadout();
       return;
     }
+    // The order button's own keys, for the screen that gives one from here.
+    if (this.input.orderPressed && this.net?.order) {
+      this.openSquad();
+      return;
+    }
     this.respawnT -= dt;
     // The round carries on without us, and this is the screen that reads it —
     // the map below is drawn from `conquest.points`, which the wire keeps
@@ -5162,6 +5258,8 @@ export class Game {
       );
     }
     this.deployScreen.setSquad(this.squadPlaces());
+    this.deployScreen.setObjective(this.squadFlag);
+    this.deployScreen.setOrders(this.net?.order != null);
     this.deployScreen.update(this.respawnT);
     // Enter / gamepad A deploys at the current selection; the map takes its
     // own clicks and the kit button takes its own, so the MOUSE IS LEFT OUT
@@ -6361,6 +6459,7 @@ export class Game {
       map: this.mapDef,
       index: MAPS.indexOf(this.mapDef),
       solo: !this.remoteRound,
+      squad: this.net?.order != null,
       enemy: this.remoteRound ? null : (difficultyNames()[this.difficulty] ?? "Bots"),
       flagsMine: this.conquest.flagsHeld(us),
       board: this.scoreRows().map((r) => ({
@@ -8298,7 +8397,7 @@ export class Game {
       this.conquest.tickets,
       team,
     );
-    this.hud.setFlags(this.conquest.points, team);
+    this.hud.setFlags(this.conquest.points, team, this.squadFlag);
     // Only when it is already up. `enterDeploy` shows it a moment after a
     // build, so doing it there too would be the same paint twice — and a team
     // that changed UNDER a standing deploy screen has to go back through
@@ -8398,6 +8497,8 @@ export class Game {
     // here, the view stays on the wreck and the death cam takes it next frame,
     // which is what the cut should look like.
     const driven = this.driving;
+    // Before anything reads the look or the trigger, which the wheel takes.
+    this.updateOrder(dt);
     if (driven) {
       this.prof.begin(P.driver);
       this.updateDriver(dt, driven);
@@ -10125,6 +10226,21 @@ export class Game {
     // (`launchRocket`), off the local copy that flies out of their hands.
     net.ordnance.onLaunch = (x, y, z) => this.sfx.launcher(this.launchHeard.set(x, y, z));
 
+    // Where the squad is sent is heard and said once, by everybody in it; the
+    // planner changing its mind, and what stood when we arrived, are only shown.
+    net.onOrder = (now, was) => {
+      if (!was) return;
+      if (now.leader !== was.leader) {
+        const row = net.slots.findIndex((s) => s.index === now.leader);
+        if (now.leader === net.slot) this.hud.toast("You lead the squad now");
+        else if (row >= 0) this.hud.toast(`${bodyName(net.slots[row], row)} leads the squad now`);
+      }
+      if (!now.ordered || (was.ordered && was.flag === now.flag)) return;
+      this.sfx.order();
+      const task = this.refreshTask();
+      if (task) this.hud.toast(`Squad: ${task.text}`);
+    };
+
     // The ballot for the next map, and the countdown that goes with it. Both
     // halves land here because the card may or may not be up yet: the first
     // one arrives a message ahead of the `roundover` that raises it (which
@@ -11255,7 +11371,7 @@ export class Game {
       this.conquest.tickets,
       this.player.team,
     );
-    this.hud.setFlags(this.conquest.points, this.player.team);
+    this.hud.setFlags(this.conquest.points, this.player.team, this.squadFlag);
   }
 
   /**
@@ -11306,6 +11422,8 @@ export class Game {
     if (!this.screens.lidUp || this.screens.under !== "deploy") return;
     this.respawnT -= dt;
     this.deployScreen.setSquad(this.squadPlaces());
+    this.deployScreen.setObjective(this.squadFlag);
+    this.deployScreen.setOrders(this.net?.order != null);
     this.deployScreen.update(this.respawnT);
   }
 
@@ -12191,7 +12309,7 @@ export class Game {
       this.conquest.tickets,
       this.player.team,
     );
-    this.hud.setFlags(this.conquest.points, this.player.team);
+    this.hud.setFlags(this.conquest.points, this.player.team, this.squadFlag);
     // Null while dying: `captureStatus` asks which zone the PLAYER is standing
     // in, and a body on the ground is not standing in one — a panel counting a
     // capture nobody is contributing to is worse than no panel.
@@ -12217,6 +12335,7 @@ export class Game {
       this.mapBodies(),
       this.player.team,
       this.refreshMates(),
+      this.squadFlag,
     );
   }
 
@@ -12372,18 +12491,111 @@ export class Game {
   }
 
   /**
-   * The squad on the glass: the strip, and a mark over each living mate. Called
-   * from `tick` in every state, so nothing has to remember to take it down; a
-   * LID leaves it as it was, and the stylesheets say which of them hide it.
+   * The leader's order: hold, push toward a flag on the wheel, let go. The standing
+   * order's own flag takes the order back, and the middle changes nothing. Only a
+   * press that began in play counts, and only one that is let go of in it.
+   *
+   * **First in the frame**: while it is up the look and the trigger are the wheel's
+   * (`InputManager.takeLook`), on foot and in either seat of a hull. The feet and a
+   * hull's sticks are not, so nobody has to stand still to give one.
+   */
+  private updateOrder(dt: number): void {
+    const order = this.net?.order;
+    if (this.input.orderPressed && order) {
+      const row = this.net!.slots.findIndex((s) => s.index === order.leader);
+      if (order.leader === this.net!.slot) {
+        this.choosing = true;
+        this.wheelPick.begin();
+      } else if (row >= 0) this.hud.toast(`${bodyName(this.net!.slots[row], row)} leads the squad`);
+    }
+    if (!this.choosing) return this.input.settleStick();
+    // The lead can go while the button is down.
+    if (!order || order.leader !== this.net!.slot) return this.dropChoice();
+    const points = this.conquest.points;
+    if (this.input.orderHeld) {
+      this.wheelPick.push(this.input, this.settings.mouseSensitivity, dt);
+      this.input.takeLook();
+      const pick = this.wheelPick.slice(points.length);
+      const to = points[pick];
+      const verb = !to ? "Pick a flag" : order.ordered && order.flag === pick ? "Cancel" : to.owner === this.player.team ? "Defend" : "Attack";
+      this.orderWheel.draw(this.wheelFlags(), pick, order.flag, verb, to ? to.def.name : "");
+      return;
+    }
+    const flag = this.input.orderReleased ? this.wheelPick.release(points.length) : -1;
+    if (flag >= 0) {
+      const back = order.ordered && order.flag === flag;
+      this.net!.sendOrder(back ? -1 : flag);
+      if (back) this.hud.toast("Squad: order cancelled");
+    }
+    this.dropChoice();
+  }
+
+  /** Stops choosing, with nothing ordered. */
+  private dropChoice(): void {
+    this.choosing = false;
+    this.orderWheel.hide();
+    this.input.settleStick();
+  }
+
+  /** The flags as the wheel draws them: whose, how far, and which way from the view. */
+  private wheelFlags(): WheelFlag[] {
+    const at = this.player.position;
+    const yaw = this.viewYaw(false);
+    return this.conquest.points.map(({ def, owner }) => ({
+      id: def.id,
+      name: def.name,
+      owner: owner === null ? "neutral" : owner === this.player.team ? "mine" : "theirs",
+      metres: Math.hypot(def.pos.x - at.x, def.pos.z - at.z),
+      bearing: Math.atan2(def.pos.x - at.x, def.pos.z - at.z) - yaw,
+    }));
+  }
+
+  /** The flag our squad is working, by its place in the conquest's points, or -1. */
+  private get squadFlag(): number {
+    return this.net?.order?.flag ?? -1;
+  }
+
+  /**
+   * Where the squad is going, as the strip and the flag's mark say it. Attack or
+   * defend is who holds that flag NOW, which is what the bots go by. Made again
+   * only when something in it changed, so it may be asked every frame.
+   */
+  private refreshTask(): SquadTask | null {
+    const order = this.net?.order;
+    const point = order && this.conquest.points[order.flag];
+    if (!order || !point) return (this.task = null);
+    const text = `${point.owner === this.player.team ? "Defend" : "Attack"} ${point.def.id}`;
+    const note = order.leader !== this.net?.slot ? "" : order.ordered ? "Your order" : this.leadNote;
+    const t = this.task;
+    if (!t || t.flag !== order.flag || t.text !== text || t.note !== note || t.leader !== order.leader) {
+      this.task = { flag: order.flag, text, note, leader: order.leader };
+    }
+    return this.task;
+  }
+
+  /** What a leader who has given no order is told: that they lead, and with what. */
+  private get leadNote(): string {
+    return this.input.touchActive ? "You lead" : this.input.padInHand ? "You lead: LB" : "You lead: Q";
+  }
+
+  /**
+   * The squad on the glass: the strip, a mark over each living mate and one over
+   * the flag they are working. Called from `tick` in every state, so nothing has
+   * to remember to take it down; a LID leaves it as it was, and the stylesheets
+   * say which of them hide it.
    *
    * **No mark may stand where the player is aiming** (`CONFIG.squadMarks`): each
    * fades out toward the middle of the screen and toward the gun marker, which
    * in a hull is somewhere else, and all of them go as a sight comes up.
    */
   private pushSquad(): void {
-    if (this.screens.lidUp) return;
     const alive = this.state === "playing";
-    this.squadHud.setStrip(alive || this.state === "dying" ? this.mates : NO_MATES);
+    // A death, a pause or a round's end is not a hand let go of the button.
+    if (this.choosing && !alive) this.dropChoice();
+    if (this.screens.lidUp) return;
+    const live = alive || this.state === "dying";
+    const task = live ? this.refreshTask() : null;
+    this.squadHud.setStrip(live ? this.mates : NO_MATES, task);
     const c = CONFIG.squadMarks;
     const sight = this.opticUp ? 1 : this.driving ? 0 : this.cameraSys.adsBlend;
     const up = alive ? 1 - sight / c.adsGone : 0;
@@ -12407,12 +12619,32 @@ export class Game {
         continue;
       }
       const { x, y } = this.markerOut;
-      let off = Math.hypot(x - w / 2, y - h / 2);
-      const gun = this.hud.gunMarkerAt;
-      if (gun) off = Math.min(off, Math.hypot(x - gun.x * w, y - gun.y * h));
-      const fade = Math.min(1, Math.max(0, (off / h - c.clear) / (c.full - c.clear)));
-      this.squadHud.setMark(i, mate, x / w, y / h, fade * Math.min(1, up), metres);
+      this.squadHud.setMark(i, mate, x / w, y / h, this.markFade(w, h) * Math.min(1, up), metres);
     }
+    // The flag's, which a player standing in its ring has no use for.
+    const flag = task && up > 0 ? this.conquest.points[task.flag].def : null;
+    const at = this.player.position;
+    const metres = flag ? Math.hypot(flag.pos.x - at.x, flag.pos.z - at.z) : 0;
+    if (flag) {
+      const ground = this.map?.terrain.heightAt(flag.pos.x, flag.pos.z) ?? 0;
+      this.markerAt.set(flag.pos.x, ground + c.flagLift, flag.pos.z);
+    }
+    if (!flag || metres < flag.radius || !this.projectMarker()) {
+      this.squadHud.setFlagMark(null);
+      return;
+    }
+    const { x, y } = this.markerOut;
+    this.squadHud.setFlagMark(task!.text, x / w, y / h, this.markFade(w, h) * Math.min(1, up), metres);
+  }
+
+  /** How much of a mark at `markerOut` may be drawn: none of it where the player, or a hull's gun, is aiming. */
+  private markFade(w: number, h: number): number {
+    const c = CONFIG.squadMarks;
+    const { x, y } = this.markerOut;
+    let off = Math.hypot(x - w / 2, y - h / 2);
+    const gun = this.hud.gunMarkerAt;
+    if (gun) off = Math.min(off, Math.hypot(x - gun.x * w, y - gun.y * h));
+    return Math.min(1, Math.max(0, (off / h - c.clear) / (c.full - c.clear)));
   }
 
   private captureStatus(): CaptureStatus | null {
@@ -12556,7 +12788,7 @@ export class Game {
       this.conquest.tickets,
       this.player.team,
     );
-    this.hud.setFlags(this.conquest.points, this.player.team);
+    this.hud.setFlags(this.conquest.points, this.player.team, this.squadFlag);
     this.overlayT = 0;
     this.minimap.setVisible(false);
     document.exitPointerLock();
@@ -12782,6 +13014,7 @@ export class Game {
     // them; glass has nothing to press until this puts it there, which is why
     // a phone could not get into a tank at all.
     this.touch.setUse(this.useOffer);
+    this.touch.setLeading(this.net !== null && this.net.order?.leader === this.net.slot);
     // …and the collective, for the identical reason one paragraph up: a phone
     // has no Space and no Ctrl, so a helicopter is unflyable on glass until
     // this puts the pair there. Only for a PILOT — a gunner has no sticks at

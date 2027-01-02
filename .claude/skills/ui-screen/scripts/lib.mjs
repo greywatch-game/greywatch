@@ -83,6 +83,18 @@ export const SCREENS = {
   menu: { open: "", root: "#overlay" },
   kit: { open: "g.openLoadout();", root: "#loadout" },
   settings: { open: "g.openSettings();", root: "#settings" },
+  squad: {
+    open: "g.startRound(); await until(() => g.state === 'deploy' && g.net?.order?.flag >= 0); g.openSquad();",
+    root: "#squad",
+  },
+  // The same under a stranger's longest name, leading, with the player a follower.
+  "squad-net": {
+    open:
+      "g.startRound(); await until(() => g.state === 'deploy' && g.net?.order?.flag >= 0);" +
+      " const v = g.squadView.bind(g); g.squadView = () => { const s = v(); const m = s.members.map((x, i) => i === 1 ? { ...x, name: 'WWWWWWWWWWWWWWWWWWWW', bot: false } : x); return { ...s, members: m, leader: m[1].slot, ordered: true }; };" +
+      " g.openSquad();",
+    root: "#squad",
+  },
   lobby: { open: "g.openLobby();", root: "#lobby" },
   deploy: { open: "g.startRound(); await until(() => g.state === 'deploy');", root: "#deploy" },
   // The same at its LONGEST: every flag offered, and a squad with a stranger's

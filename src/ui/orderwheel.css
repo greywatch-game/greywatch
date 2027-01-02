@@ -1,0 +1,91 @@
+/**
+ * orderwheel.css — The flags round a wheel while the order button is held.
+ * Owns: #order-wheel, and which of the HUD's states hide it.
+ *
+ * In the middle of the screen, and see-through for it: the round goes on behind it.
+ * Colour is whose ground a flag is, so the slice being picked is WHITE, and the flag
+ * the squad is working has the white wedge it has everywhere (squad.css).
+ * Sized on the chrome's ladder (base.css) over a floor a name can be read at.
+ */
+#order-wheel {
+  --wheel: min(max(calc(430 * var(--hud-u)), 264px), 84vh, 88vw);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--wheel);
+  height: var(--wheel);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  text-transform: uppercase;
+  text-align: center;
+  line-height: 1.1;
+  color: #fff;
+  text-shadow: 0 0 2px #000, 0 1px 1px #000, 0 1px 5px rgba(0, 0, 0, 0.85);
+}
+#order-wheel.hidden,
+#hud:is(.overlaid, .paused, .dying, .deploying) #order-wheel { display: none; }
+#hud.ordering :is(#squad-marks, #toasts) { visibility: hidden; }
+
+#order-wheel svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#order-wheel path { fill: rgba(8, 11, 18, 0.58); stroke: rgba(255, 255, 255, 0.16); stroke-width: 0.5; }
+#order-wheel path.pick { fill: rgba(255, 255, 255, 0.26); stroke: #fff; stroke-width: 1; }
+
+.ow-flag {
+  /* Nobody's is paler than elsewhere, having the white slice to be read on. */
+  --side: #e2e7ef;
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 31%;
+  gap: calc(2 * var(--hud-u));
+  transform: translate(-50%, -50%);
+}
+.ow-flag.mine { --side: var(--mine); }
+.ow-flag.theirs { --side: var(--theirs); }
+.ow-flag b { font-size: calc(24 * var(--hud-cap)); font-weight: 900; color: var(--side); }
+.ow-flag span { font-size: calc(11.5 * var(--hud-cap)); font-weight: 700; letter-spacing: 0.03em; }
+.ow-flag em {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-style: normal;
+  font-size: calc(11.5 * var(--hud-cap));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ow-flag u { text-decoration: none; text-transform: none; }
+/* Which way it is: up is the way the player faces. */
+.ow-flag i {
+  width: 0.8em;
+  height: 1em;
+  background: #fff;
+  clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
+}
+.ow-flag.task b { position: relative; }
+.ow-flag.task b::before {
+  content: "";
+  position: absolute;
+  right: calc(100% + 0.25em);
+  top: 50%;
+  width: 0.34em;
+  height: 0.5em;
+  background: #fff;
+  transform: translateY(-50%);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+/* --- the middle: what letting go does --- */
+.ow-mid {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--hud-u));
+  width: 36%;
+  transform: translate(-50%, -50%);
+}
+.ow-mid b { font-size: calc(12 * var(--hud-cap)); font-weight: 700; letter-spacing: 0.14em; color: #ffe680; }
+.ow-mid span { font-size: calc(15 * var(--hud-cap)); font-weight: 900; letter-spacing: 0.04em; }
+.ow-mid span:empty { display: none; }

@@ -537,6 +537,28 @@ it, 0.2 to 0.3 ms a time and 1 ms at worst on the dev box, and sends what change
 to that body's own side (`Match.sendSnapshot`): whom the other side's rounds are
 finding is theirs to guess.
 
+### A squad's LEADER orders it to a flag, and only that squad is told
+
+`OrderMessage.flag` is an index into the map's control points, or -1 to hand the
+choice back to the planner. Its shape is all `server/wire.ts` and `Match` ask: who
+leads is the core's rule (`SimCore.leaderOf`, `docs/bots.md`), and a refusal is
+silent, the page having been told who leads.
+
+**`SquadOrderMessage` is the answer and the standing fact**: the leader's slot, the
+flag being worked, and whether the leader chose it or the planner did. `Match.orders`
+sends it on the snapshot after it changes, and again after a `roundstart`, **to the
+people of that squad and nobody else**, because it says where four bodies of one side
+are heading. However fast a leader sends orders, a snapshot carries one answer.
+
+**`LeadMessage` hands the lead over**, or takes it from a bot, and names a roster slot:
+the core judges it (`SimCore.appoint`), and the same message is the answer. An owned
+match answers both while it is HELD as well (`Match.hold`), no snapshot being due.
+
+**A client that has heard no `SquadOrderMessage` sends no order**
+(`NetSession.sendOrder`). An older server calls a message it does not know malformed
+and closes the connection, so the message it never sends is what says it cannot take
+one. Neither type moves `PROTOCOL_VERSION`.
+
 ### The KIT rides the deploy, because it is chosen more than once
 
 **A player picks a loadout at the menu and then picks it again on every death,

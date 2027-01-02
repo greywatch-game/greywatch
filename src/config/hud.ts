@@ -93,7 +93,8 @@ export const damageIndicator = {
 } as const;
 
 /**
- * The marks over the player's squadmates. **The first two are what keep the
+ * The marks over the player's squadmates, and over the flag the squad is working.
+ * **The first two are what keep the
  * middle of the screen empty**: shares of the screen's HEIGHT from the middle
  * (or from the gun marker, in a hull) inside which a mark is not drawn at all,
  * and past which it is drawn in full. `clear` has to hold half a mark's width
@@ -109,6 +110,21 @@ export const squadMarks = {
   hullLift: 2.6,
   /** Nearer than this, in metres, a squadmate needs no mark. */
   near: 3,
+  /** Metres over the ground the flag's own mark stands. */
+  flagLift: 6,
+} as const;
+
+/** The wheel of flags a squad's leader orders from (`core/WheelPick.ts`). */
+export const orderWheel = {
+  /** Mouse counts, at a sensitivity of 1, and a finger's pixels from the middle to the rim. */
+  mouseReach: 90,
+  touchReach: 50,
+  /** The share of the way out within which nothing is picked. */
+  dead: 0.4,
+  /** Seconds a stick let go still stands for what it last said, its thumb and the button's being two. */
+  stickGrace: 0.25,
+  /** A press shorter than this orders nothing (seconds). */
+  tap: 0.15,
 } as const;
 
 /**

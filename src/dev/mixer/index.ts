@@ -123,6 +123,7 @@ const CHANNEL_LABELS: Record<MixChannel, string> = {
   pickup: "pickup",
   capture: "flag taken",
   flagLost: "flag lost",
+  order: "squad order",
 };
 
 /** Which channels sit under a family, derived so the two cannot disagree. */
@@ -741,6 +742,9 @@ const AUDITIONS: Record<MixChannel, Audition | null> = {
   },
   flagLost: ({ sfx }) => {
     sfx.flagLost();
+  },
+  order: ({ sfx }) => {
+    sfx.order();
   },
 };
 

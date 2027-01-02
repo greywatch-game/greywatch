@@ -102,7 +102,7 @@
 import { CONFIG } from "../config";
 import { Vector3, type Vector3Like } from "../math";
 import { Bot } from "../entities/Bot";
-import { squadmates, type MateState } from "../entities/squads";
+import { squadmates, squadOf, type MateState } from "../entities/squads";
 import type { Combatant, Team } from "../entities/Combatant";
 import { BattleSystem } from "../systems/BattleSystem";
 import {
@@ -377,6 +377,12 @@ export class SimCore {
    * by `addPlayer` and `removePlayer` and by nothing else.
    */
   private readonly playerList: SimPlayer[] = [];
+  /**
+   * Who a squad was GIVEN to, a person's slot or a bot's, by the squad's first
+   * slot. A squad not in it leads itself (`leaderOf`). It outlives a round, as
+   * the seats do, and ends with the squad's last person.
+   */
+  private readonly appointed = new Map<number, number>();
 
   /**
    * Position history, so a shot resolves against what its shooter saw —
@@ -1247,7 +1253,13 @@ export class SimCore {
     this.battle.spawnPointFor = (bot) => this.spawnBotAt(bot);
     this.battle.musterPoint = (team) => this.conquest.spawnFor(team)?.pos ?? null;
     this.battle.planSquads = (team, centroids, previous) =>
-      this.conquest.planSquads(team, centroids, previous);
+      this.conquest.planSquads(team, centroids, previous, (squad) => this.battle.squadLeaderAt(team, squad));
+    this.battle.squadLeaderAt = (team, squad) => {
+      if (this.playerList.length === 0) return null;
+      const first = team * (this.battle.bots.length / 2) + squad * CONFIG.bots.squadSize;
+      const leader = this.players.get(this.leaderOf(first));
+      return leader?.alive ? leader.position : null;
+    };
     this.battle.zoneFor = (bot) => this.conquest.zoneFor(bot);
     // A bot asking for a grenade on a position. The arm has the last word: a
     // solve it cannot make returns false and the bot spends nothing.
@@ -1471,6 +1483,10 @@ export class SimCore {
         return this.mount(player, cmd.tank, cmd.seat);
       case "dismount":
         return this.dismount(player);
+      case "order":
+        return this.orderSquad(player, cmd.flag);
+      case "lead":
+        return this.appoint(player, cmd.slot);
       case "drive":
         // The look first, onto the body it belongs to — the chase camera's
         // aim, which the shell's cone is measured against — then the hull,
@@ -2117,6 +2133,13 @@ export class SimCore {
     this.battle.removeHuman(player);
     const bot = this.battle.bots[slot];
     if (bot) this.battle.setBenched(bot, false);
+    // What was given to them goes back to whoever has been in longest, and the
+    // last person out leaves nobody to change an order or take the lead off a bot.
+    if (!this.map) return;
+    const first = this.squadStart(slot);
+    const left = this.longestIn(slot) < 0;
+    if (left || this.appointed.get(first) === slot) this.appointed.delete(first);
+    if (left) this.dropOrder(slot, player.team);
   }
 
   /**
@@ -2420,6 +2443,94 @@ export class SimCore {
   }
 
   /**
+   * The roster slot of whoever LEADS the squad slot `slot` is in, or -1 where
+   * nobody does and the planner chooses its flag. **The one place that is
+   * decided**: whoever it was given to (`appoint`), and otherwise the person who
+   * has been in it longest, so the lead passes on by itself when they leave. A
+   * death does not move it. A BOT leads only by being given it, which means the
+   * planner chooses; a person who sits down in that bot's slot has its lead too.
+   */
+  leaderOf(slot: number): number {
+    return this.appointed.get(this.squadStart(slot)) ?? this.longestIn(slot);
+  }
+
+  /** The first slot of the squad `slot` is in, which is what names a squad here. */
+  private squadStart(slot: number): number {
+    const width = this.battle.bots.length / 2;
+    return (slot < width ? 0 : width) + squadOf(slot, width) * CONFIG.bots.squadSize;
+  }
+
+  /**
+   * Gives `player`'s squad to the body in `slot`. Theirs to give while they lead
+   * it; while a BOT does, theirs to take for themselves and nothing else. An
+   * order stands under another person, and goes with the planner's choosing.
+   */
+  private appoint(player: SimPlayer, slot: number): boolean {
+    const leader = this.leaderOf(player.slot);
+    const own = leader === player.slot;
+    if (own ? !squadmates(player.slot, slot, this.battle.bots.length / 2) : slot !== player.slot) return false;
+    if (!own && this.players.has(leader)) return false;
+    const person = this.players.has(slot);
+    if (!person && this.emptySlot(slot)) return false;
+    this.appointed.set(this.squadStart(slot), slot);
+    if (!person) this.dropOrder(slot, player.team);
+    return true;
+  }
+
+  /** A slot with nobody in it: a bot this round does not field, or one left out of a botless match. */
+  private emptySlot(slot: number): boolean {
+    const body = this.bodyIn(slot);
+    return body instanceof Bot && !body.alive && this.battle.aside(body);
+  }
+
+  /** The person who has been longest in `slot`'s squad, `playerList` being in join order, or -1. */
+  private longestIn(slot: number): number {
+    const width = this.battle.bots.length / 2;
+    for (const person of this.playerList) {
+      if (person.slot === slot || squadmates(person.slot, slot, width)) return person.slot;
+    }
+    return -1;
+  }
+
+  /**
+   * Who leads slot `slot`'s squad (-1 for nobody), the flag it is working as an
+   * index into the map's (-1 before its first plan), and whether that was
+   * `ordered` or is the planner's choice.
+   */
+  squadStanding(slot: number): { leader: number; flag: number; defend: boolean; ordered: boolean } {
+    const team: Team = slot < this.battle.bots.length / 2 ? 0 : 1;
+    const squad = squadOf(slot, this.battle.bots.length / 2);
+    const order = this.battle.squadOrder(team, squad);
+    return {
+      leader: this.leaderOf(slot),
+      flag: this.conquest.points.findIndex((p) => p.def.id === order?.pointId),
+      defend: order?.defend ?? false,
+      ordered: this.conquest.orderFor(team, squad) !== null,
+    };
+  }
+
+  /** A person orders their squad to a flag, or hands it back to the planner with -1. */
+  private orderSquad(player: SimPlayer, flag: number): boolean {
+    if (this.leaderOf(player.slot) !== player.slot) return false;
+    if (flag === -1) {
+      this.dropOrder(player.slot, player.team);
+      return true;
+    }
+    const squad = squadOf(player.slot, this.battle.bots.length / 2);
+    if (!this.conquest.orderSquad(player.team, squad, flag)) return false;
+    this.battle.squadOrdered(player.team, squad, this.conquest.orderFor(player.team, squad));
+    return true;
+  }
+
+  /** Slot `slot`'s squad goes back to the planner. */
+  private dropOrder(slot: number, team: Team): void {
+    const squad = squadOf(slot, this.battle.bots.length / 2);
+    if (!this.conquest.orderFor(team, squad)) return;
+    this.conquest.dropOrder(team, squad);
+    this.battle.squadOrdered(team, squad, null);
+  }
+
+  /**
    * What the person in `slot` may be told of their squad: every squadmate in the
    * round, and whether a `deploy` naming it would be honoured this instant. It
    * is the same questions `deployPerson` asks, so a screen that believes it is
@@ -2431,9 +2542,7 @@ export class SimCore {
     for (let i = 0; i < this.battle.bots.length; i++) {
       if (!squadmates(slot, i, width)) continue;
       const body = this.bodyIn(i);
-      // A slot with nobody in it: a bot this round does not field, or one left
-      // out of a botless match. A bot in a hull is aside too, and alive.
-      if (body instanceof Bot && !body.alive && this.battle.aside(body)) continue;
+      if (this.emptySlot(i)) continue;
       const open = this.mateTrouble(i) ??
         (this.spawnGround.openBeside(body.position, body.team) ? "open" : "exposed");
       out.push({ slot: i, state: open });

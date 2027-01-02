@@ -220,6 +220,7 @@ either way round, with no setting to find.
 | Swap weapon         | Y / △                       | Mouse wheel            |
 | Draw slot           | —                           | 1 / 2 / 3              |
 | Fire mode           | D-pad Down                  | B                      |
+| Squad order (hold)  | LB                          | Q                      |
 | Board / leave       | X / ▢ when offered, D-pad Up | E                    |
 | Change seat         | Y / △ (in a vehicle)        | F                      |
 | Climb / descend     | A / B (flying)              | Space / Ctrl (flying)  |
@@ -451,8 +452,6 @@ subsystem under [`docs/`](docs/) and a one-line-per-file module map in
 ## Next steps for expansion
 
 - An eighth map: one new `layout.ts` plus an `EnvironmentSpec`.
-- Player-issued squad orders. Bots already plan their objectives as squads;
-  what is missing is a way for you to tell one which flag to take.
 - Another weapon or optic — both are a config entry plus a builder.
 - **Bots that route around a parked hull.** `NavGrid`, `CoverMap` and
   `ObstacleField` are all baked once from the finished collider set, and a hull

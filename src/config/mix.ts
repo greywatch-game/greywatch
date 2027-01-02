@@ -156,7 +156,8 @@ export type MixChannel =
 
   // --- the round
   | "capture"
-  | "flagLost";
+  | "flagLost"
+  | "order";
 
 /**
  * Which group fader each channel passes through — and it is a LIST, because
@@ -235,6 +236,7 @@ export const CHANNEL_GROUPS = {
 
   capture: ["objective"],
   flagLost: ["objective"],
+  order: ["objective"],
 } as const satisfies Record<MixChannel, readonly MixGroup[]>;
 
 /**
@@ -326,6 +328,7 @@ export const channels = {
   pickup: 1,
   capture: 1,
   flagLost: 1,
+  order: 1,
 } as const satisfies Record<MixChannel, number>;
 
 export const mix = { groups, channels } as const;

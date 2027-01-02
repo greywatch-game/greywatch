@@ -56,6 +56,7 @@ export interface TouchSource {
     swap: boolean;
     scoreboard: boolean;
     use: boolean;
+    order: boolean;
     lift: number;
   };
 }
@@ -78,6 +79,19 @@ export interface GyroSource {
  */
 export class InputManager {
   // --- composed per-frame state (read these) ---
+  /**
+   * The squad order: `Q`, the pad's left bumper, or its button on glass. Held
+   * to choose off a wheel the LOOK then steers (`takeLook`), let go to give
+   * (`Game.updateOrder`), so all three are needed.
+   * Both keys turn a menu's pages and nothing else, and no menu is up where
+   * this is read. A hold the window's blur ended was not let go of, and is never
+   * `orderReleased`.
+   */
+  orderPressed = false;
+  orderHeld = false;
+  orderReleased = false;
+  /** The right stick steered something else and has not come back to the middle. See `takeLook`. */
+  private stickTaken = false;
   /** Strafe axis, -1 (left) .. 1 (right). */
   moveX = 0;
   /** Forward axis, -1 (back) .. 1 (forward). */
@@ -551,6 +565,7 @@ export class InputManager {
     window.addEventListener("keyup", (e) => this.keys.delete(e.code));
     window.addEventListener("blur", () => {
       this.keys.clear();
+      this.orderHeld = false;
       this.pointerMask = 0;
       this.mouseMask = 0;
       this.padSprintOn = false;
@@ -684,6 +699,7 @@ export class InputManager {
     this.accumY = 0;
     this.stickLookX = pad ? applyDeadzone(pad.axes[2] ?? 0, dz) : 0;
     this.stickLookY = pad ? applyDeadzone(pad.axes[3] ?? 0, dz) : 0;
+    if (this.stickLookX === 0 && this.stickLookY === 0) this.stickTaken = false;
     // Already consumed above, so this is a copy rather than an accumulator
     // drain — the drag was zeroed by the layer that handed it over.
     this.touchLookX = t ? t.lookX : 0;
@@ -708,6 +724,7 @@ export class InputManager {
     // of a menu, the weapon swap inside a round — read once here so they cannot
     // disagree about the button.
     const padLoadout = pad ? buttonHeld(pad, 3, trig) : false;
+    const padOrder = pad ? buttonHeld(pad, 4, trig) : false;
     const padStart = pad ? buttonHeld(pad, 9, trig) : false;
     const padSprint = pad ? buttonHeld(pad, 10, trig) : false;
 
@@ -737,6 +754,7 @@ export class InputManager {
         padJump ||
         padCrouch ||
         padX ||
+        padOrder ||
         padStart ||
         padSprint ||
         buttonHeld(pad, 8, trig));
@@ -959,6 +977,11 @@ export class InputManager {
     this.menuBackPressed = backNow && !this.prevMenuBack;
     this.prevMenuBack = backNow;
 
+    const orderNow = this.keys.has("KeyQ") || padOrder || (t ? t.order : false);
+    this.orderPressed = orderNow && !this.orderHeld;
+    this.orderReleased = !orderNow && this.orderHeld;
+    this.orderHeld = orderNow;
+
     // The vehicle verb. Button 12 is the d-pad's north, which the menus also
     // read — see `usePressed` on why that is safe rather than merely
     // convenient — and `padXUse` is the pad's real binding for this, already
@@ -1056,6 +1079,30 @@ export class InputManager {
    */
   consumeFire(): void {
     this.fireBlocked = true;
+  }
+
+  /**
+   * The frame's look has been spent on something that is not the view, and no hand
+   * that is choosing is on a trigger: takes the look, the trigger and the throw off
+   * everything that reads them after this. The trigger must come up to fire again.
+   */
+  takeLook(): void {
+    this.mouseLookX = this.mouseLookY = 0;
+    this.stickLookX = this.stickLookY = 0;
+    this.touchLookX = this.touchLookY = 0;
+    this.gyroYaw = this.gyroPitch = 0;
+    this.stickTaken = true;
+    this.fire = false;
+    this.grenadePressed = false;
+    this.consumeFire();
+  }
+
+  /**
+   * A stick still out from `takeLook` turns nothing until it has been let go, or
+   * the view would swing off the moment the wheel closed.
+   */
+  settleStick(): void {
+    if (this.stickTaken) this.stickLookX = this.stickLookY = 0;
   }
 
   /**

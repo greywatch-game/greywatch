@@ -171,6 +171,12 @@ export class BattleSystem {
    */
   planSquads: (team: Team, centroids: readonly Vector3Like[], previous: string[]) => SquadOrder[] =
     () => [];
+  /**
+   * Wired by `SimCore`: where the PERSON leading a squad is, or null where none
+   * does or they are down. Their squad is planned from there, so it works the
+   * ground its leader is on.
+   */
+  squadLeaderAt: (team: Team, squad: number) => Vector3Like | null = () => null;
   /** Wired by `SimCore`: what is this bot standing on? */
   zoneFor: (bot: Bot) => BotZone = () => "none";
   /**
@@ -947,7 +953,8 @@ export class BattleSystem {
       centroids.length = 0;
       held.length = 0;
 
-      // Centroid of each squad's living members. A dead squad still needs an
+      // Where each squad is planned FROM: a living leader, or the centroid of its
+      // living members. A dead squad still needs an
       // entry so the order array stays indexed by squad number.
       const counts: number[] = [];
       for (const bot of this.bots) {
@@ -962,7 +969,9 @@ export class BattleSystem {
         counts[bot.squad] += 1;
       }
       for (let i = 0; i < centroids.length; i++) {
-        if (counts[i] > 0) centroids[i].scaleInPlace(1 / counts[i]);
+        const leader = this.squadLeaderAt(team, i);
+        if (leader) centroids[i].copyFromFloats(leader.x, leader.y, leader.z);
+        else if (counts[i] > 0) centroids[i].scaleInPlace(1 / counts[i]);
         else {
           // Nobody left: plan from where they will come back.
           const at = this.musterPoint(team);
@@ -971,6 +980,22 @@ export class BattleSystem {
       }
       this.squadOrders[team] = this.planSquads(team, centroids, held);
     }
+  }
+
+  /** What a squad is doing now, ordered or planned; null before its first plan. */
+  squadOrder(team: Team, squad: number): SquadOrder | null {
+    return this.squadOrders[team][squad] ?? null;
+  }
+
+  /**
+   * A squad's orders have changed: it follows `order` from this instant, a body
+   * about to come back in included, and both sides are planned again on the
+   * next step rather than up to half a second on. Null waits for that plan.
+   */
+  squadOrdered(team: Team, squad: number, order: SquadOrder | null): void {
+    const orders = this.squadOrders[team];
+    if (order && squad < orders.length) orders[squad] = order;
+    this.squadT = 0;
   }
 
   /** Pushes the squad's current order onto one bot. */

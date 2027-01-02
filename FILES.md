@@ -948,6 +948,8 @@ src/
                         #   (PipelineCache's CompileProgress) — under
                         #   oursCapMs. Decides WHEN and draws nothing; the
                         #   vantages it stood the camera at went at X5.4c
+    WheelPick.ts        # Which slice of a wheel the mouse, stick or finger is
+                        #   being pushed toward, and what is no pick at all
     FrameCap.ts         # The frame-rate cap (Settings.fpsCap): the ADMITTER
                         #   our loop asks of every refresh (FrameLoop, X5.4g;
                         #   the engine's frame requester before), refusing a
@@ -2545,6 +2547,8 @@ src/
     SquadHud.ts         # The player's squadmates in the field: a mark over each
       squad.css         #   body, never near the middle of the screen or with a
                         #   sight up, and a strip of names under the minimap
+    OrderWheel.ts       # The flags round a wheel while a squad's leader holds
+      orderwheel.css    #   the order button, and what letting go would do
     Scoreboard.ts       # The Tab board, a screen whose lifetime is the ROUND's
       scoreboard.css    #   (pushed from tick on playing, dying and deploy), set
                         #   on the FRONT END's unit: the two reinforcement
@@ -2655,6 +2659,9 @@ src/
                         #   `markDevice`, the `dev-*` class write) — shared by
                         #   the five title screens; the kbd.gl rules and the
                         #   shared `--u` unit are base.css's
+    SquadScreen.ts      # Who leads the squad and where it goes, over the deploy
+      squadscreen.css   #   screen and the pause: the flag being worked as its
+                        #   title, the flags to order it to, its four people
     SettingsScreen.ts   # A title screen for the PAGE of settings, laid out as
       settings.css      #   the menu and the kit are: the page's name is the
                         #   title, the pages a tab strip the bumpers turn, the

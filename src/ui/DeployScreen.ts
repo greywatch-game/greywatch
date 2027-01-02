@@ -38,6 +38,7 @@ import { OTHER_TEAM, type Team } from "../entities/Combatant";
 import { teamLook } from "../core/teamView";
 import {
   paintFlagIcon,
+  paintObjective,
   paintPlan,
   paintSquadmate,
   paintZone,
@@ -55,6 +56,7 @@ import type { GameMap, SpawnPointDef } from "../world/MapBuilder";
 /** Line icons in the menu's own drawing: a 24-unit box, square caps, no fill. */
 const svg = (d: string) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter">${d}</svg>`;
+const ICON_SQUAD = svg(`<path d="M12 3l3.500 3.500L12 10 8.500 6.500z"/><path d="M5.500 13l3 3-3 3-3-3zM18.500 13l3 3-3 3-3-3z"/>`);
 const ICON_PAUSE = svg(`<path d="M8 5v14M16 5v14"/>`);
 
 /**
@@ -208,6 +210,9 @@ export class DeployScreen {
    * there is no way off a round from here under a finger at all.
    */
   onPause: () => void = () => {};
+  /** Wired by Game: the system corner's Squad, who leads and where to. */
+  onOpenSquad: () => void = () => {};
+  private ordersBtn: HTMLElement;
 
   private map: GameMap | null = null;
   private conquest: ConquestSystem | null = null;
@@ -224,6 +229,7 @@ export class DeployScreen {
   private env!: EnvironmentSpec;
   private team: Team = 0;
   private squad: readonly SquadPlace[] = [];
+  private objective = -1;
   private positions: Position[] = [];
   private selected = 0;
   /**
@@ -280,6 +286,7 @@ export class DeployScreen {
           <span class="dp-word">Deploy</span>
         </div>
         <div class="dp-sys">
+          <button class="dp-sysbtn dp-orders hidden">${ICON_SQUAD}<b>Squad</b>${glyph("Q", "LB")}</button>
           <button class="dp-sysbtn dp-pause">${ICON_PAUSE}<b>Pause</b>${glyph("Esc", "Start")}</button>
         </div>
       </div>
@@ -346,6 +353,8 @@ export class DeployScreen {
     // `spawnPlayer` has put the state into `playing`.
     this.goBtn.onpointerdown = () => this.confirm();
     q(".dp-pause").onclick = () => this.onPause();
+    this.ordersBtn = q(".dp-orders");
+    this.ordersBtn.onclick = () => this.onOpenSquad();
 
     // The map PICKS and never fires: a click on a marker moves the cursor onto
     // it, and Deploy spends it. It used to deploy on the spot, which is a row
@@ -462,6 +471,16 @@ export class DeployScreen {
 
   get visible(): boolean {
     return !this.root.classList.contains("hidden");
+  }
+
+  /** The flag the squad is working, by its place in the conquest's points, or -1. Pushed as `setSquad` is. */
+  setObjective(flag: number): void {
+    this.objective = flag;
+  }
+
+  /** Whether there is a squad screen to open, which is what puts its button up. */
+  setOrders(on: boolean): void {
+    this.ordersBtn.classList.toggle("hidden", !on);
   }
 
   /** The squadmates on offer, pushed by `Game` ahead of every `update`. */
@@ -1012,6 +1031,7 @@ export class DeployScreen {
         contested: p.contested,
         face: FACE,
       });
+      if (p === conquest.points[this.objective]) paintObjective(c, x, y, 13 * k);
       c.save();
       c.textAlign = "center";
       c.textBaseline = "top";

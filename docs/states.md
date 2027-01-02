@@ -277,11 +277,14 @@ booked and never reached (a build that failed under it) is dropped by
 `docs/profiling.md`, "The benchmark", has the run itself.
 
 **`dying` is the death cam and is a STEP, not a lid** — `updateWorld` runs in full
-underneath it. **`loadout`, `settings`, `lobby`, `paused` and the dev-only
+underneath it. **`loadout`, `settings`, `lobby`, `squad`, `paused` and the dev-only
 `viewer` are lids**: a screen laid over a state, which taking it off puts back
 rather than moving the game on. The loadout screen covers `menu` or `deploy`; a
 pause covers `playing`, `dying` or `deploy`, so a pause taken while waiting out a
 respawn returns to the deploy map rather than dropping the player into the world;
+the squad screen covers `deploy` and `paused`, and never `playing`, where the order
+button is; it holds nothing itself, so over a pause the page's own match stays held
+and over the deploy screen the round goes on;
 the viewer covers the pause's three (below, "The map viewer's lid").
 
 ## The table, and why it is a table
@@ -294,7 +297,7 @@ new screen does not compile until it has answered all four questions, and
 
 | field | the question | answered `true` by |
 | --- | --- | --- |
-| `covers` | which states may this be raised over? (`null` makes it a step) | the five lids |
+| `covers` | which states may this be raised over? (`null` makes it a step) | the six lids |
 | `holdsWorld` | in the page's own match, is the world under this genuinely stopped — the HUD's clock and the audio with it? | `paused`, `viewer` |
 | `roundBehind` | in a server's match, does the authority's fight carry on behind this with nothing else stepping it? | the four lids that can cover a round, and `deploy` |
 | `inRound` | is the player in a round here — is the scoreboard owed? | `deploy`, `playing`, `dying`, `bench` |

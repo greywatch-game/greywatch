@@ -108,6 +108,11 @@ export type StepState =
  * `loading -> deploy -> playing` cycle, differing only in who hosts the match
  * (`NetSession.local`).
  *
+ * `squad` is who leads the player's squad and where it goes, and it covers the
+ * two screens a round is read from without being fought: the deploy screen, where
+ * a dead leader gives an order, and the pause. Never `playing` itself, where the
+ * order button is.
+ *
  * `viewer` is the dev-only map viewer (`F2`, `src/viewer/`): a free camera,
  * the nav graph and the layout's marks on a plan, laid over a ROUND rather than built beside one — so it covers the three states
  * a round is in, exactly as the pause does, and holds the page's own match as
@@ -116,7 +121,7 @@ export type StepState =
  * screen under it writes no camera of its own. It never ships — the table
  * names it in every build, and only a DEV build's `F2` can raise it.
  */
-export type LidState = "paused" | "loadout" | "settings" | "lobby" | "viewer";
+export type LidState = "paused" | "loadout" | "settings" | "lobby" | "squad" | "viewer";
 
 export type GameState = StepState | LidState;
 
@@ -246,6 +251,14 @@ const SCREENS: Record<GameState, ScreenSpec> = {
     covers: ["menu"],
     holdsWorld: false,
     roundBehind: false,
+    inRound: false,
+  },
+  // Holds nothing of its own, as the settings do not: a pause under it still
+  // holds the page's own match, and the round goes on over the deploy screen.
+  squad: {
+    covers: ["deploy", "paused"],
+    holdsWorld: false,
+    roundBehind: true,
     inRound: false,
   },
   // The pause's row, and for the pause's reasons: the round's three states and

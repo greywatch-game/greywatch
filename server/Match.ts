@@ -359,6 +359,8 @@ interface Peer {
   pingAt: number;
   /** The squad this peer was last told of, as sent, or "" while alive. See `squads`. */
   squadSaid: string;
+  /** The same of who leads it and where it is going. See `orders`. */
+  orderSaid: string;
 }
 
 /**
@@ -613,6 +615,8 @@ type RoundMessage = Extract<
       | "move"
       | "shot"
       | "grenade"
+      | "order"
+      | "lead"
       | "reload"
       | "drive"
       | "gunner"
@@ -1107,6 +1111,7 @@ export class Match {
       ping: -1,
       pingAt: 0,
       squadSaid: "",
+      orderSaid: "",
     };
     this.peers.set(id, peer);
     // Somebody came back before the world was thrown away.
@@ -1678,7 +1683,8 @@ export class Match {
     this.sentMineVersion = -1;
     // …and each person's squad, which a client drops on the `roundstart` below:
     // one still dead would be told nothing until a squadmate's state changed.
-    for (const peer of this.peers.values()) peer.squadSaid = "";
+    // The same for who leads it, which a client drops there too.
+    for (const peer of this.peers.values()) peer.squadSaid = peer.orderSaid = "";
     // `game.now` and not the wall clock, for `welcome`'s reason: one stamp on a
     // different clock poisons the offset window every body is drawn against.
     this.broadcast({ t: "roundstart", mapId: this.mapId, now: this.game.now });
@@ -1777,6 +1783,9 @@ export class Match {
     if (this.starting) throw new Error(`[${this.id}] hold: a round is being built — await begin`);
     if (!this.running) throw new Error(`[${this.id}] hold: no round standing`);
     if (!(dt >= 0 && dt < Infinity)) throw new Error(`[${this.id}] hold: dt ${dt}`);
+    // A squad's own affairs are not the world's: an order given from the pause is
+    // taken under it (`submit`), and no snapshot is coming to say so.
+    this.orders();
     this.game.drop(dt * 1000);
   }
 
@@ -2170,6 +2179,7 @@ export class Match {
     }
 
     this.squads();
+    this.orders();
 
     // What each connection is costing, once a second: the last sweep's answers
     // go out, and then the next sweep leaves. In that order because the table
@@ -2252,6 +2262,22 @@ export class Match {
       if (said === peer.squadSaid) continue;
       peer.squadSaid = said;
       this.send(peer, { t: "squad", mates });
+    }
+  }
+
+  /**
+   * Tells each person who leads their squad and which flag it is working, when
+   * that has changed — see `SquadOrderMessage`. Asked on a snapshot tick, which
+   * is what bounds a leader sending orders as fast as their allowance permits
+   * to one message a snapshot each to the three people who hear them.
+   */
+  private orders(): void {
+    for (const peer of this.peers.values()) {
+      const { leader, flag, ordered } = this.game.squadStanding(peer.slot);
+      const said = `${leader} ${flag} ${ordered}`;
+      if (said === peer.orderSaid) continue;
+      peer.orderSaid = said;
+      this.send(peer, { t: "orders", leader, flag, ordered });
     }
   }
 
@@ -2677,6 +2703,8 @@ export class Match {
       case "shell":
       case "mg":
       case "ordnance":
+      case "order":
+      case "lead":
         // The ones that belong to a round in progress, gated on the same fact
         // `step` is: between a round ending and the next one being built there
         // is a window in which `game.map` is the map of the round that ended,
@@ -2760,6 +2788,13 @@ export class Match {
         break;
       case "ordnance":
         this.onOrdnance(peer, msg);
+        break;
+      // Nothing to validate past its shape: who may give one is the core's rule.
+      case "order":
+        this.game.submit(peer.slot, { t: "order", flag: msg.flag });
+        break;
+      case "lead":
+        this.game.submit(peer.slot, { t: "lead", slot: msg.slot });
         break;
       default: {
         const unhandled: never = msg;

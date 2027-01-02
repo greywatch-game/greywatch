@@ -328,7 +328,7 @@ body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
    and centres it, so 21:9 is used edge to edge and 32:9 keeps the
    composition together.
    ===================================================================== */
-:is(#overlay.card-menu, #overlay.card-building, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy, #scoreboard) {
+:is(#overlay.card-menu, #overlay.card-building, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy, #scoreboard) {
   --u: clamp(0.5px, calc(100vmin / 1080), 2.4px);
   --hit: 0px;
   --gx: max(clamp(16px, 3.4vw, 104px), calc((100% - 240vh) / 2));
@@ -342,7 +342,7 @@ body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
   --cut: max(6px, calc(10 * var(--u)));
 }
 @media (pointer: coarse) {
-  :is(#overlay.card-menu, #overlay.card-building, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy) { --hit: 44px; }
+  :is(#overlay.card-menu, #overlay.card-building, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy) { --hit: 44px; }
 }
 
 /* --- the prompts (`prompts.ts`) ---
@@ -351,7 +351,7 @@ body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
    turns every prompt on the screen over in one class write. A prompt with no
    label for the device in hand is not drawn, and under a finger none are —
    the control under the thumb is its own prompt. */
-:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy) kbd.gl {
+:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy) kbd.gl {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -371,15 +371,15 @@ body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26);
   clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
 }
-:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy) kbd.gl::before { content: attr(data-k); }
-:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy).dev-pad kbd.gl::before { content: attr(data-p); }
-:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy).dev-kbm kbd.gl:not([data-k]),
-:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy).dev-pad kbd.gl:not([data-p]),
-:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy).dev-touch kbd.gl { display: none; }
+:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy) kbd.gl::before { content: attr(data-k); }
+:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy).dev-pad kbd.gl::before { content: attr(data-p); }
+:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy).dev-kbm kbd.gl:not([data-k]),
+:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy).dev-pad kbd.gl:not([data-p]),
+:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy).dev-touch kbd.gl { display: none; }
 /* A pad's face buttons are drawn as the buttons are — round, and in the four
    colours the controller itself prints — because a prompt is read by the
    hand, and the hand knows the green one. The bumpers are a tab. */
-:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy).dev-pad kbd.gl:is([data-p="A"], [data-p="B"], [data-p="X"], [data-p="Y"]) {
+:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy).dev-pad kbd.gl:is([data-p="A"], [data-p="B"], [data-p="X"], [data-p="Y"]) {
   width: max(20px, calc(28 * var(--u)));
   min-width: 0;
   padding: 0;
@@ -388,11 +388,11 @@ body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
   color: #0b0d12;
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
 }
-:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy).dev-pad kbd.gl[data-p="A"] { background: #6fdc6a; }
-:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy).dev-pad kbd.gl[data-p="B"] { background: #ff6b5e; }
-:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy).dev-pad kbd.gl[data-p="X"] { background: #5ca8ff; }
-:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy).dev-pad kbd.gl[data-p="Y"] { background: #ffd24a; }
-:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy).dev-pad kbd.gl:is([data-p="LB"], [data-p="RB"]) {
+:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy).dev-pad kbd.gl[data-p="A"] { background: #6fdc6a; }
+:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy).dev-pad kbd.gl[data-p="B"] { background: #ff6b5e; }
+:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy).dev-pad kbd.gl[data-p="X"] { background: #5ca8ff; }
+:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy).dev-pad kbd.gl[data-p="Y"] { background: #ffd24a; }
+:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy).dev-pad kbd.gl:is([data-p="LB"], [data-p="RB"]) {
   clip-path: none;
   border-radius: 7px 7px 3px 3px;
   color: #0b0d12;
@@ -401,7 +401,7 @@ body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
 }
 /* Start is the small oval between the sticks on every pad. It keeps the
    plate's own colours, so it sits on Deploy's hot fill as a key cap does. */
-:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #deploy).dev-pad kbd.gl[data-p="Start"] {
+:is(#overlay.card-menu, #overlay.card-roundover, #overlay.card-pause, #loadout, #settings, #lobby, #squad, #deploy).dev-pad kbd.gl[data-p="Start"] {
   clip-path: none;
   border-radius: 999px;
 }
