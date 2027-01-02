@@ -419,11 +419,10 @@ export class HUD {
   private magTicks: HTMLElement[] = [];
   private magBuilt = -1;
   private flagStrip: HTMLElement;
-  /** One cell per flag, rebuilt only when the roster changes. */
   /** The wedge under the squad's flag, one element moved from cell to cell, and where it was last put. */
   private flagTask: HTMLElement | null = null;
   private lastFlagTask = -1;
-  /** What letting go of the order button would do, under the strip. */
+  /** One cell per flag, rebuilt only when the roster changes. */
   private flagCells: { wrap: HTMLElement; fill: HTMLElement }[] = [];
   /** The reinforcement gauge's parts — written every frame, never rebuilt. */
   private ticketParts: {

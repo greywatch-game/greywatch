@@ -1276,6 +1276,10 @@
   #deploy .dp-mapwrap::before,
   #deploy .dp-mapwrap::after { display: none; }
 }
+/* The smallest phone: "Position 01 / 01 · Under attack" beside the two buttons. */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 720px) {
+  #deploy .dp-mode { letter-spacing: 0; }
+}
 /* The smallest phones (a 667x375 and down): the system corner's label goes
    and its mark stays, as the menu's system bar does, and the plates go back
    to one column — two would ellipsize every name on the map. */

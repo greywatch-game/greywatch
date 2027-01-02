@@ -233,8 +233,8 @@ const BUTTONS: readonly ButtonSpec[] = [
   { id: "climb", label: "UP", kind: "hold", group: "main", modes: ["driver"] },
   { id: "descend", label: "DOWN", kind: "hold", group: "main", modes: ["driver"] },
   { id: "fire2", label: "FIRE", kind: "hold", group: "left", look: true, modes: ANY },
-  // A LEADER's alone, and it steers: a flag is chosen by looking at it while
-  // this is held, so the finger on it has to be able to turn the view.
+  // A LEADER's alone, and it steers: the finger holding it is what pushes the
+  // wheel toward a flag (`WheelPick`), off the same drag that turns the view.
   { id: "order", label: "ORDER", kind: "hold", group: "top", look: true, modes: ANY },
   { id: "score", label: "SCORE", kind: "latch", group: "top", modes: ANY },
   { id: "menu", label: "MENU", kind: "tap", group: "top", modes: ANY },
