@@ -610,9 +610,14 @@ What it did to a round, 120 seeded rounds a map each side of it, bots alone:
 (`SimCore.leaderOf`, `ConquestSystem.orderSquad`). An order is a FLAG and nothing
 else, since a flag is the only place there is a flow field to.
 
-- **The leader is whoever has been in the squad longest**, worked out from the join
-  order rather than held, so it passes on by itself when they leave. Dying does not
-  move it. A squad with no person in it has none, and is the planner's: **only a
+- **The leader is whoever the lead was GIVEN to, and otherwise whoever has been in the
+  squad longest**, worked out from the join order, so it passes on by itself when they
+  leave. Dying does not move it, nor a new round.
+- **Only the leader gives it away** (`SimCore.appoint`), to any squadmate. Given to a
+  BOT it means the planner chooses: the order goes, and anybody in the squad may take
+  the lead for themselves, or an idle hand-over would be for good. Under another person
+  the order stands. A person who sits down in that bot's slot has its lead too.
+- A squad with no person in it has none, and is the planner's: **only a
   person can change an order**, so no `simulate` or benchmark fight can move for one.
 - **An ordered squad claims its flag before any other squad chooses**, so the rest
   spread round it by `claimPenalty` as they do round each other.

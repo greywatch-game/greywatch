@@ -61,7 +61,7 @@ caption nobody can read.
 
 **A screen over another SCREEN hides it; a screen over the SCENE does not.** A
 front-end lid raised over other screens takes them off the glass —
-`#hud.kitting`, `.setting`, `.lobbying`, by `visibility` so they come back
+`#hud.kitting`, `.setting`, `.lobbying`, `.squadding`, by `visibility` so they come back
 unredrawn — and lays a scrim shaped like its own layout over what is left. A
 veil tuned to let a village through lets a wordmark and a rail of buttons
 through with it, which reads as two screens up at once; the shell answered
@@ -1031,6 +1031,28 @@ wire, once, for this, the minimap and the Tab board's marked rows.
 - A botless match has slots with nobody in them and the roster does not say which,
   so a bot's slot the authority left out of its own list of the squad
   (`SquadMessage`) is not shown as a mate who is always down.
+
+## The squad screen
+
+`SquadScreen` (`squadscreen.css`) is who leads the squad and where it is going, over
+the deploy screen (its system corner, or the order button's own keys) and the pause
+(its second plate). Its title is THE FLAG BEING WORKED, which is what the screen is
+about whatever the cursor is on; under it are the flags, then the four people, then
+what the cursor's row means.
+
+- **It is where a dead leader gives an order**, the order button being a living one's.
+- **Every row says what a confirm on it would do** ("Attack", "Cancel", "Make leader",
+  "Take the lead") or, where that is not the player's to do, only what it is. What a
+  confirm asks for is worked out at the PRESS (`offer`), since the lead can change, and
+  people come and go, while it is up. The cursor keeps its place by flag or by slot.
+- **It draws the authority's answer and never its own guess**: a pick is an ask, and the
+  row changes when the next `SquadOrderMessage` does. A held match answers too
+  (`Match.hold`), or an order given from the pause would look ignored until the resume.
+- Its cursor follows a hover, as the pause's does: nothing under its rows fires off it.
+- A phone held sideways lays the people two across; left and right step them too, so
+  they are reached the way they look.
+- The deploy screen's system corner has two buttons for it, and on a phone held sideways
+  they are marks without words, the title's own lines running up to them.
 
 ## The menu's backdrop
 

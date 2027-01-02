@@ -2655,6 +2655,9 @@ src/
                         #   `markDevice`, the `dev-*` class write) — shared by
                         #   the five title screens; the kbd.gl rules and the
                         #   shared `--u` unit are base.css's
+    SquadScreen.ts      # Who leads the squad and where it goes, over the deploy
+      squadscreen.css   #   screen and the pause: the flag being worked as its
+                        #   title, the flags to order it to, its four people
     SettingsScreen.ts   # A title screen for the PAGE of settings, laid out as
       settings.css      #   the menu and the kit are: the page's name is the
                         #   title, the pages a tab strip the bumpers turn, the

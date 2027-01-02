@@ -550,6 +550,10 @@ sends it on the snapshot after it changes, and again after a `roundstart`, **to 
 people of that squad and nobody else**, because it says where four bodies of one side
 are heading. However fast a leader sends orders, a snapshot carries one answer.
 
+**`LeadMessage` hands the lead over**, or takes it from a bot, and names a roster slot:
+the core judges it (`SimCore.appoint`), and the same message is the answer. An owned
+match answers both while it is HELD as well (`Match.hold`), no snapshot being due.
+
 **A client that has heard no `SquadOrderMessage` sends no order**
 (`NetSession.sendOrder`). An older server calls a message it does not know malformed
 and closes the connection, so the message it never sends is what says it cannot take

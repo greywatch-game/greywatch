@@ -1,0 +1,387 @@
+/**
+ * squadscreen.css — The squad screen: the flag the squad is working as its title,
+ * the flags it could be sent to, and its people.
+ * Owns: #squad, and the #hud.squadding rule that takes every other screen off the
+ * glass while it is up.
+ *
+ * Laid out as the settings screen is and off the same unit, plates and prompts
+ * (`base.css`): named grid AREAS, so a viewport is a change of TEMPLATE. Nothing
+ * scales it down on a short viewport; its floors are what a phone is laid out at.
+ *
+ *     top ──────────────────────────────── (Back)
+ *     TITLE (the flag being worked)
+ *     A | B | C | D | E                    │ intel
+ *     the four of them                     │ plate
+ *     ──────────────────────────────────── hints
+ *
+ * Over #deploy and the pause card, as #settings is, and at its level: the two are
+ * never up together. It takes the pointer over its whole area, so a click on its
+ * empty middle cannot reach the screen under it.
+ */
+#squad {
+  --col: clamp(360px, 50vw, calc(940 * var(--u)));
+  --intel: clamp(250px, 24vw, calc(440 * var(--u)));
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: minmax(0, var(--col)) minmax(0, 1fr) minmax(0, var(--intel));
+  grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "top   top  top"
+    "hero  hero hero"
+    "flags .    intel"
+    "list  .    intel"
+    "say   .    intel"
+    ".     .    intel"
+    "foot  foot foot";
+  column-gap: clamp(16px, calc(48 * var(--u)), 110px);
+  row-gap: clamp(8px, calc(20 * var(--u)), 36px);
+  padding: max(var(--gy), env(safe-area-inset-top)) max(var(--gx), env(safe-area-inset-right))
+    max(var(--gy), env(safe-area-inset-bottom)) max(var(--gx), env(safe-area-inset-left));
+  color: #fff;
+  background:
+    linear-gradient(90deg, rgba(3, 5, 11, 0.92) 0, rgba(3, 5, 11, 0.8) 50%, rgba(3, 5, 11, 0.5) 100%),
+    linear-gradient(0deg, rgba(2, 3, 8, 0.8) 0%, rgba(2, 3, 8, 0) 26%),
+    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.012) 0 1px, transparent 1px 3px);
+}
+#squad.hidden { display: none; }
+#squad button { font: inherit; border: 0; }
+#hud.squadding > *:not(#squad):not(#hud-fps) { visibility: hidden; }
+
+/* --- the top bar and the way out --- */
+#squad .sm-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#squad .sm-brand {
+  display: flex;
+  flex-direction: column;
+  gap: max(2px, calc(4 * var(--u)));
+  padding-left: max(8px, calc(14 * var(--u)));
+  border-left: 2px solid var(--hot);
+}
+#squad .sm-kicker {
+  font-size: var(--t-cap);
+  font-weight: 700;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: rgba(255, 230, 128, 0.72);
+}
+#squad .sm-word {
+  font-size: max(17px, calc(32 * var(--u)));
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--hot);
+  text-shadow: 3px 3px 0 #000, -1px -1px 0 #35f0ff, 0 3px 16px rgba(0, 0, 0, 0.8);
+}
+#squad .sm-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--hit);
+  min-height: var(--hit);
+  gap: max(7px, calc(10 * var(--u)));
+  padding: max(7px, calc(10 * var(--u))) max(11px, calc(18 * var(--u)));
+  color: #d7dde7;
+  background: var(--plate-mm);
+  box-shadow: var(--plate-edge);
+  cursor: pointer;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+#squad .sm-back svg { width: max(16px, calc(22 * var(--u))); height: max(16px, calc(22 * var(--u))); flex: none; }
+#squad .sm-back b { font-size: var(--t-cap); font-weight: 800; letter-spacing: 0.24em; text-transform: uppercase; }
+#squad .sm-back:hover { color: var(--hot); background: rgba(255, 230, 128, 0.14); }
+
+/* --- the title: where the squad is going --- */
+#squad .sm-hero {
+  --t: max(26px, min(calc(104 * var(--u)), 9cqw));
+  grid-area: hero;
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  padding-top: calc(20 * var(--u));
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.8);
+}
+#squad .sm-mode,
+#squad .sm-facts {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+#squad .sm-mode { font-size: var(--t-cap); letter-spacing: 0.3em; color: var(--hot); }
+#squad .sm-facts { font-size: var(--t-body); letter-spacing: 0.1em; color: rgba(255, 255, 255, 0.75); }
+#squad .sm-title {
+  margin: max(4px, calc(8 * var(--u))) 0;
+  font-size: max(26px, min(calc(104 * var(--u)), 9cqw));
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0.04em 0.045em 0 #000, 0 0.08em 0.6em rgba(0, 0, 0, 0.55);
+}
+#squad .sm-index {
+  position: absolute;
+  z-index: -1;
+  right: 4%;
+  top: calc(-20 * var(--u));
+  font-size: calc(240 * var(--u));
+  font-weight: 900;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(255, 230, 128, 0.16);
+  text-shadow: none;
+}
+
+/* --- a plate, and the cursor's brackets on the wrapper round it --- */
+#squad .sm-flags {
+  grid-area: flags;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: max(6px, calc(12 * var(--u)));
+}
+#squad .sm-list {
+  grid-area: list;
+  display: grid;
+  gap: max(6px, calc(10 * var(--u)));
+}
+#squad .sm-wrap { position: relative; min-width: 0; }
+#squad .sm-wrap::before,
+#squad .sm-wrap::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  width: max(9px, calc(15 * var(--u)));
+  height: max(9px, calc(15 * var(--u)));
+  border: 2px solid var(--hot);
+  opacity: 0;
+}
+#squad .sm-wrap::before { top: -4px; left: -4px; border-right: 0; border-bottom: 0; }
+#squad .sm-wrap::after { bottom: -4px; right: -4px; border-left: 0; border-top: 0; }
+#squad .sm-wrap.sel::before,
+#squad .sm-wrap.sel::after { opacity: 1; }
+#squad .sm-wrap > button {
+  width: 100%;
+  height: 100%;
+  min-height: var(--hit);
+  color: #e6ebf3;
+  background: var(--plate-mm);
+  box-shadow: var(--plate-edge);
+  text-transform: uppercase;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+#squad .sm-wrap.live > button { cursor: pointer; }
+#squad .sm-wrap.sel > button { background: rgba(255, 230, 128, 0.12); }
+#squad .sm-wrap em {
+  font-style: normal;
+  font-size: var(--t-cap);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.6);
+}
+#squad .sm-wrap.live.sel em { color: var(--hot); }
+
+/* --- the flags: whose each is in its hexagon, the one being worked under the
+   white wedge the whole interface marks it with, the one ORDERED filled. --- */
+#squad .sm-flag {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: max(3px, calc(7 * var(--u)));
+  padding: max(9px, calc(18 * var(--u))) 4px max(6px, calc(12 * var(--u)));
+}
+#squad .sm-mark {
+  --side: var(--neutral);
+  display: grid;
+  place-items: center;
+  width: max(28px, calc(50 * var(--u)));
+  aspect-ratio: 6 / 7;
+  background: var(--side);
+  color: var(--side);
+}
+/* The same cut twice, two pixels apart: the edge is what shows between them. */
+#squad .sm-mark,
+#squad .sm-mark::before { clip-path: polygon(50% 0, 100% 26%, 100% 74%, 50% 100%, 0 74%, 0 26%); }
+#squad .sm-mark::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  background: #0a0d14;
+}
+#squad .mine .sm-mark { --side: var(--mine); }
+#squad .theirs .sm-mark { --side: var(--theirs); }
+#squad .sm-mark b { position: relative; grid-area: 1 / 1; font-size: var(--t-row); font-weight: 800; }
+#squad .sm-fname {
+  display: grid;
+  place-items: center;
+  min-height: 2.2em;
+  font-size: var(--t-cap);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.1;
+}
+#squad .task .sm-flag::before {
+  content: "";
+  position: absolute;
+  top: max(1px, calc(4 * var(--u)));
+  left: 50%;
+  width: max(10px, calc(16 * var(--u)));
+  height: max(6px, calc(10 * var(--u)));
+  background: #fff;
+  transform: translateX(-50%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+#squad .ordered > .sm-flag,
+#squad .ordered.sel > .sm-flag { background: rgba(255, 255, 255, 0.2); }
+
+/* --- the people: how each is, and the leader's star --- */
+#squad .sm-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(7.5em, auto);
+  align-items: center;
+  column-gap: max(10px, calc(18 * var(--u)));
+  padding: max(6px, calc(14 * var(--u))) max(12px, calc(22 * var(--u)));
+  text-align: left;
+}
+#squad .sm-row i {
+  width: max(9px, calc(14 * var(--u)));
+  aspect-ratio: 1;
+  background: var(--mine);
+  transform: rotate(45deg);
+}
+#squad .down .sm-row i { background: transparent; box-shadow: inset 0 0 0 2px var(--mine); }
+#squad .sm-name { display: flex; align-items: center; gap: 0.5em; min-width: 0; }
+#squad .sm-name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-row);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+#squad .sm-name u { display: none; }
+#squad .leads .sm-name u {
+  display: block;
+  flex: none;
+  width: max(11px, calc(18 * var(--u)));
+  aspect-ratio: 1;
+  background: #fff;
+  clip-path: polygon(50% 0, 62% 36%, 100% 36%, 69% 58%, 81% 95%, 50% 72%, 19% 95%, 31% 58%, 0 36%, 38% 36%);
+}
+#squad .sm-state {
+  font-size: var(--t-cap);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.55);
+}
+#squad .fire .sm-state { color: var(--theirs); }
+#squad .sm-row em { text-align: right; white-space: nowrap; }
+
+/* --- what the cursor's row is: the intel plate, and its sentence under the list
+   where there is no room for one --- */
+#squad .sm-intel {
+  grid-area: intel;
+  align-self: start;
+  padding: max(14px, calc(28 * var(--u)));
+  background: linear-gradient(180deg, rgba(14, 18, 28, 0.86), rgba(8, 11, 18, 0.7));
+  box-shadow: var(--plate-edge);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+#squad .sm-cap { font-size: var(--t-cap); font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: var(--hot); }
+#squad .sm-intel h3 {
+  margin: 0.3em 0 0.6em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: max(17px, calc(30 * var(--u)));
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#squad .sm-intel p,
+#squad .sm-say {
+  margin: 0;
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.75);
+}
+/* The longest sentence's height, so that no step of the cursor moves the plate's foot. */
+#squad .sm-intel p { min-height: 9em; }
+#squad .sm-say { grid-area: say; display: none; min-height: 3em; }
+
+#squad .sm-foot {
+  grid-area: foot;
+  display: flex;
+  justify-content: flex-end;
+  gap: calc(28 * var(--u));
+  font-size: var(--t-cap);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+#squad .sm-foot span { display: none; }
+#squad.dev-kbm .sm-foot [data-dev="kbm"],
+#squad.dev-pad .sm-foot [data-dev="pad"] { display: inline; }
+
+/* --- the entrance, on a raise only --- */
+#squad.enter :is(.sm-hero, .sm-flags, .sm-list, .sm-intel) { animation: sm-rise 0.4s cubic-bezier(0.16, 0.84, 0.36, 1) both; }
+#squad.enter .sm-flags { animation-delay: 0.05s; }
+#squad.enter :is(.sm-list, .sm-intel) { animation-delay: 0.1s; }
+@keyframes sm-rise {
+  from { opacity: 0; transform: translate3d(0, calc(16 * var(--u)), 0); }
+}
+
+/* --- no intel: its sentence comes back under the list --- */
+@media (max-width: 1099px), (max-height: 619px) {
+  #squad {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "top" "hero" "flags" "list" "say" "." "foot";
+  }
+  #squad .sm-intel { display: none; }
+  #squad .sm-say { display: block; }
+}
+/* --- a phone held sideways: the people two across, and Back level with the title --- */
+@media (orientation: landscape) and (max-height: 560px) {
+  #squad {
+    --gy: 10px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    grid-template-areas: "hero top" "flags flags" "list list" "say say" ". .";
+    row-gap: 9px;
+  }
+  #squad :is(.sm-brand, .sm-foot, .sm-index) { display: none; }
+  #squad .sm-top { align-items: flex-start; }
+  #squad .sm-hero { padding-top: 0; }
+  #squad .sm-title { margin: 2px 0; font-size: 24px; }
+  #squad .sm-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #squad .sm-row { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 9px; row-gap: 1px; padding: 5px 11px; }
+  #squad .sm-row i { grid-row: 1 / 3; }
+  #squad .sm-state { grid-area: 2 / 2; }
+  #squad .sm-row em { grid-area: 1 / 3 / 3 / 4; }
+  #squad .sm-flag { gap: 2px; padding: 10px 4px 5px; }
+  #squad .sm-fname { min-height: 0; white-space: nowrap; letter-spacing: 0; }
+  #squad .sm-say { font-size: 12px; line-height: 1.35; }
+}
+@media (orientation: portrait) {
+  #squad .sm-row { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 1px; }
+  #squad .sm-row i { grid-row: 1 / 3; }
+  #squad .sm-state { grid-area: 2 / 2; }
+  #squad .sm-row em { grid-area: 1 / 3 / 3 / 4; }
+  #squad .sm-wrap em { letter-spacing: 0.04em; }
+  #squad .sm-say { min-height: 6em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #squad.enter :is(.sm-hero, .sm-flags, .sm-list, .sm-intel) { animation: none; }
+}

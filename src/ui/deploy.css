@@ -186,6 +186,7 @@
   clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
   transition: background 0.14s, color 0.14s;
 }
+#deploy .dp-sysbtn.hidden { display: none; }
 #deploy .dp-sysbtn svg {
   width: max(16px, calc(22 * var(--u)));
   height: max(16px, calc(22 * var(--u)));
@@ -1219,6 +1220,9 @@
   #deploy .dp-foot,
   #deploy .dp-index { display: none; }
   #deploy .dp-sysbtn { padding-inline: 12px; }
+  /* Two of them now, and the title's lines run up to them: the marks alone. */
+  #deploy .dp-sysbtn b { display: none; }
+  #deploy .dp-mode { max-width: 100%; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.1em; }
   #deploy .dp-hero { padding-top: 0; }
   #deploy .dp-hero-in { --t: max(20px, min(8vh, 11cqw)); }
   #deploy .dp-title { margin: 2px 0 2px; }

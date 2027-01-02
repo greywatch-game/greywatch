@@ -1779,6 +1779,9 @@ export class Match {
    * it carries is a part of a step the owner already handed over.
    */
   hold(dt: number): void {
+    // A squad's own affairs are not the world's: an order given from the pause is
+    // taken under it (`submit`), and no snapshot is coming to say so.
+    this.orders();
     if (!this.owned) throw new Error(`[${this.id}] hold: the server's match runs its own clock`);
     if (this.starting) throw new Error(`[${this.id}] hold: a round is being built — await begin`);
     if (!this.running) throw new Error(`[${this.id}] hold: no round standing`);

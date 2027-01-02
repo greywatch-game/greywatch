@@ -306,6 +306,7 @@ import { kitLabel, LoadoutScreen } from "../ui/LoadoutScreen";
 import { SettingsScreen } from "../ui/SettingsScreen";
 import { LobbyScreen } from "../ui/LobbyScreen";
 import { Minimap } from "../ui/Minimap";
+import { SquadScreen, type SquadView } from "../ui/SquadScreen";
 import { SquadHud, type SquadMate, type SquadTask } from "../ui/SquadHud";
 import { TouchControls } from "../ui/TouchControls";
 import { GyroInput } from "./GyroInput";
@@ -701,6 +702,7 @@ export class Game {
   private lobbyScreen: LobbyScreen;
   private minimap: Minimap;
   private squadHud: SquadHud;
+  private squadScreen: SquadScreen;
   /**
    * The on-screen controls, drawn only while a phone is what is playing.
    *
@@ -2363,6 +2365,7 @@ export class Game {
     this.lobbyScreen = new LobbyScreen(backdrop);
     this.minimap = new Minimap(this.overrides.minimap);
     this.squadHud = new SquadHud(CONFIG.bots.squadSize - 1);
+    this.squadScreen = new SquadScreen();
     this.touch = new TouchControls();
     // After the HUD like every other thing on `#hud`, and before
     // `applySettings` below, which is what may arm it on a reload.
@@ -3401,6 +3404,10 @@ export class Game {
     this.overlayScreen.onOpenMultiplayer = () => this.openLobby();
     this.settingsScreen.onChange = (key, value) => this.setSetting(key, value);
     this.settingsScreen.onClose = () => this.closeSettings();
+    this.deployScreen.onOpenSquad = () => this.openSquad();
+    this.squadScreen.onClose = () => this.lowerLid("squad");
+    this.squadScreen.onOrder = (flag) => this.net?.sendOrder(flag);
+    this.squadScreen.onLead = (slot) => this.net?.sendLead(slot);
     // The row's own map and its own SERVER travel with its id: a match is
     // played on the map it is running and joined where it is running, and the
     // row the player picked is where both are already known. A match id is
@@ -3424,6 +3431,7 @@ export class Game {
       // hides the overlay and ends in `enterDeploy`, which sets the state.
       if (action === "resume") this.resume();
       else if (action === "settings") this.openSettings();
+      else if (action === "squad") this.openSquad();
       // Not drawn in a server's match (`showPause`), and refused here for
       // `onStart`'s reason: restarting is the authority's, and Quit to menu is
       // what a player reaching for this in a match actually wants. In the
@@ -3626,6 +3634,9 @@ export class Game {
       case "lobby":
         this.lobbyScreen.hide();
         return;
+      case "squad":
+        this.squadScreen.hide();
+        return;
       case "viewer":
         this.closeViewer();
         return;
@@ -3699,6 +3710,74 @@ export class Game {
     this.settingsScreen.setGyroStatus(this.gyro.status);
     this.settingsScreen.setValues(this.settings);
     this.settingsScreen.show();
+  }
+
+  /** The squad screen, over the deploy screen or the pause. Nothing to open before a server has named a leader. */
+  private openSquad(): void {
+    const view = this.squadView();
+    if (!view || !this.raiseLid("squad")) return;
+    this.squadScreen.show(view);
+  }
+
+  /** What the squad screen draws, off the wire, or null where there is no squad to draw. */
+  private squadView(): SquadView | null {
+    const net = this.net;
+    const order = net?.order;
+    if (!net || !order) return null;
+    const members: SquadView["members"][number][] = [];
+    const mates = this.refreshMates();
+    for (const slot of net.slots) {
+      const you = slot.index === net.slot;
+      const mate = mates.find((m) => m.slot === slot.index);
+      if (!you && !mate) continue;
+      members.push({
+        slot: slot.index,
+        name: you ? "You" : mate!.name,
+        you,
+        bot: slot.occupant.kind === "bot",
+        condition: you
+          ? this.screens.under === "playing" ? (this.driving ? "hull" : "up") : "down"
+          : mate!.condition,
+      });
+    }
+    const team = this.player.team;
+    return {
+      members,
+      flags: this.conquest.points.map((p, index) => ({
+        index,
+        id: p.def.id,
+        name: p.def.name,
+        owner: p.owner === null ? "neutral" : p.owner === team ? "mine" : "theirs",
+        contested: p.contested,
+        friends: p.present[team],
+        foes: p.present[1 - team],
+      })),
+      leader: order.leader,
+      flag: order.flag,
+      ordered: order.ordered,
+    };
+  }
+
+  /** The squad screen's input, and its picture off this frame's wire. */
+  private updateSquadScreen(): void {
+    const view = this.squadView();
+    if (!view || this.input.menuBackPressed || this.input.pausePressed || this.input.orderPressed) {
+      // B is the pad's crouch toggle as well, as in `updateSettingsScreen`.
+      if (this.input.menuBackPressed) this.input.clearCrouchToggle();
+      this.lowerLid("squad");
+      return;
+    }
+    if (this.input.menuUpPressed) this.squadScreen.moveRow(-1);
+    if (this.input.menuDownPressed) this.squadScreen.moveRow(1);
+    if (this.input.menuLeftPressed) this.squadScreen.stepRow(-1);
+    if (this.input.menuRightPressed) this.squadScreen.stepRow(1);
+    if (this.input.menuConfirmPressed) this.squadScreen.activate();
+    if (this.input.anyDeviceUsed) {
+      this.squadScreen.setInputDevice(
+        this.input.padInHand ? "pad" : this.input.touchActive ? "touch" : "kbm",
+      );
+    }
+    this.squadScreen.update(view);
   }
 
   private closeSettings(): void {
@@ -4748,6 +4827,9 @@ export class Game {
       case "lobby":
         this.updateLobbyScreen();
         break;
+      case "squad":
+        this.updateSquadScreen();
+        break;
       // The server's frame a pause does not stop is `updateRoundBehind`'s,
       // above. The lid stays on the half of the frame that is genuinely this
       // client's: the player does not move, does not shoot, and reports nothing
@@ -5138,6 +5220,11 @@ export class Game {
       this.openLoadout();
       return;
     }
+    // The order button's own keys, for the screen that gives one from here.
+    if (this.input.orderPressed && this.net?.order) {
+      this.openSquad();
+      return;
+    }
     this.respawnT -= dt;
     // The round carries on without us, and this is the screen that reads it —
     // the map below is drawn from `conquest.points`, which the wire keeps
@@ -5167,6 +5254,7 @@ export class Game {
     }
     this.deployScreen.setSquad(this.squadPlaces());
     this.deployScreen.setObjective(this.squadFlag);
+    this.deployScreen.setOrders(this.net?.order != null);
     this.deployScreen.update(this.respawnT);
     // Enter / gamepad A deploys at the current selection; the map takes its
     // own clicks and the kit button takes its own, so the MOUSE IS LEFT OUT
@@ -6366,6 +6454,7 @@ export class Game {
       map: this.mapDef,
       index: MAPS.indexOf(this.mapDef),
       solo: !this.remoteRound,
+      squad: this.net?.order != null,
       enemy: this.remoteRound ? null : (difficultyNames()[this.difficulty] ?? "Bots"),
       flagsMine: this.conquest.flagsHeld(us),
       board: this.scoreRows().map((r) => ({
@@ -11328,6 +11417,7 @@ export class Game {
     this.respawnT -= dt;
     this.deployScreen.setSquad(this.squadPlaces());
     this.deployScreen.setObjective(this.squadFlag);
+    this.deployScreen.setOrders(this.net?.order != null);
     this.deployScreen.update(this.respawnT);
   }
 

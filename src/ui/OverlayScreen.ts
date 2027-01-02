@@ -66,7 +66,7 @@ import { glyph, guessDevice, markDevice, type InputDevice } from "./prompts";
  * one you can pick and come back from, and putting it under "Quit to menu"
  * would file the harmless action below the one that ends the round.
  */
-export type PauseAction = "resume" | "settings" | "restart" | "quit";
+export type PauseAction = "resume" | "squad" | "settings" | "restart" | "quit";
 /**
  * The pause card's column, in screen order: which ACTS are offered in which
  * round. The words on each plate are `pausePlate`'s, since they name the map.
@@ -79,10 +79,11 @@ export type PauseAction = "resume" | "settings" | "restart" | "quit";
  * Leaving is the honest version of what that button was reaching for, and it
  * is on this list in both rounds.
  */
-function pauseActions(solo: boolean): PauseAction[] {
-  return solo
-    ? ["resume", "settings", "restart", "quit"]
-    : ["resume", "settings", "quit"];
+function pauseActions(solo: boolean, squad: boolean): PauseAction[] {
+  const acts: PauseAction[] = ["resume", "settings", "quit"];
+  if (solo) acts.splice(2, 0, "restart");
+  if (squad) acts.splice(1, 0, "squad");
+  return acts;
 }
 
 /**
@@ -97,6 +98,8 @@ export interface PauseState {
   index: number;
   /** Whether this client runs the round — offline — or is a seat in a match. */
   solo: boolean;
+  /** Whether there is a squad to see to: a server too old for leaders has none. */
+  squad: boolean;
   /** The enemy tier's name offline; null in a match, where it decides nothing. */
   enemy: string | null;
   /** Flags held by the viewer's side, of the map's own count. */
@@ -327,6 +330,9 @@ const GITHUB_MARK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="cur
  */
 const ICON_ONLINE = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M12 11v10M8 21h8"/><circle cx="12" cy="9" r="2"/><path d="M7.8 13.2a6 6 0 0 1 0-8.4M16.2 4.8a6 6 0 0 1 0 8.4M4.9 16.1a10 10 0 0 1 0-14.2M19.1 1.9a10 10 0 0 1 0 14.2"/></svg>`;
 const ICON_SETTINGS = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>`;
+
+/** The pause's Squad: one in front and two behind. */
+const ICON_SQUAD = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M12 3l3.5 3.5L12 10 8.500 6.500z"/><path d="M5.500 13l3 3-3 3-3-3zM18.500 13l3 3-3 3-3-3z"/></svg>`;
 
 /** The pause's Restart round: the round going back round to its start. */
 const ICON_RESTART = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 3.5v4.5h4.5"/></svg>`;
@@ -1770,7 +1776,7 @@ export class OverlayScreen {
     this.clearVote();
     const { map, solo } = state;
     const per = perTeamOf(map.layout);
-    this.pauseActs = pauseActions(solo);
+    this.pauseActs = pauseActions(solo, state.squad);
     this.root.innerHTML = `
       <div class="mm-hero ps-hero">
         <div class="mm-hero-in${solo ? "" : " live"}">
@@ -1835,7 +1841,9 @@ export class OverlayScreen {
         </div>`;
     }
     const [icon, label, note] =
-      action === "settings"
+      action === "squad"
+        ? [ICON_SQUAD, "Squad", "Orders &middot; who leads"]
+        : action === "settings"
         ? [ICON_SETTINGS, "Settings", "Controls &middot; display &middot; detail"]
         : action === "restart"
           ? [ICON_RESTART, "Restart round", `From the top &middot; ${CONFIG.conquest.tickets} a side`]

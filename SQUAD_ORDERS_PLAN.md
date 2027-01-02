@@ -9,8 +9,8 @@ give orders. **Phase 2** adds the squad screen, where the lead is handed over.
 Each step can land and be played alone. `CLAUDE.md` and the companions under
 `docs/` stay the contract; a step that changes one rewrites it in the same commit.
 
-> **Phase 1 is built** (O1 to O5), on `feature/squad-orders`, and waits to be PLAYED
-> before phase 2.
+> **Both phases are built**, on `feature/squad-orders`. Phase 1 is played: "works well".
+> Phase 2 waits to be played. Nothing is merged.
 > Written 2027-01-01 from reading the code, not from measuring it.
 > Rows marked **DECIDED** are the user's. The rest are proposals.
 
@@ -202,6 +202,9 @@ rounds too easily against bots who have no leader.
 **Checks added to `corecheck`:** each of those, through both doors, and two people
 handing over in the same tick leaving exactly one leader.
 
+**As built:** a stored hand-over beside O1's worked-out leader, cleared with the squad's
+last person. Somebody who sits down in a leading bot's slot has its lead.
+
 ## M2 — The screen
 
 Use the `ui-screen` skill.
@@ -230,6 +233,12 @@ both kinds of round, with the lead changing while it is up.
 - It sends O2's message and adds no rule.
 
 **Done when:** an order given while dead is where the squad's bots come back in toward.
+
+---
+
+**As built (M2 and M3 together, being one screen):** the flags are over the people, an
+order being the commoner act. `Q` and the left bumper open it from the deploy screen. A
+held match had to be made to answer, or an order from the offline pause looked ignored.
 
 ---
 
