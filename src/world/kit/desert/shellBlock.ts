@@ -82,9 +82,8 @@ const BLOCK = { course: 0.2, len: 0.4, pitch: 0.42, half: 0.21, color: CONCRETE,
 
 /**
  * What a lamp left burning gives: its reach in metres, its strength, and its
- * waver, which stays UNDER `CONFIG.gi.flickerFrom`. At or over that a lamp is
- * a flame to the bounce light and is traced again every frame, which cost a
- * millisecond a frame on a desktop.
+ * waver, which stays UNDER `CONFIG.gi.flickerFrom`: an electric lamp's, whose
+ * bounce holds still.
  */
 const LAMP = { range: 17, intensity: 1.25, flicker: 0.02 } as const;
 

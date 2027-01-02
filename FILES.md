@@ -1687,8 +1687,9 @@ src/
                         #   in a Babylon material). No draw calls.
                         #   Same ray set every update, so a still scene
                         #   converges to a fixed point instead of crawling.
-                        #   Its CPU HALF (the window, the lights, the channels,
-                        #   the hull slots, the params, the schedule): `update`
+                        #   Its CPU HALF (the window, the lights, the lamps'
+                        #   and the flames' channels, the hull slots, the
+                        #   params, the schedule): `update`
                         #   ARMS a dispatch its GPU half, render/GiCompute.ts,
                         #   records (X5.1b). Babylon's materials' GI-off set
                         #   (the map editor's) draws nothing since X5.3c
@@ -3446,7 +3447,7 @@ src/
                         #   the bound cloud field, ready at creation today):
                         #   five pipelines asked at
                         #   construction ("the irradiance volume" on
-                        #   Game.roundPipelines), six buffers, seven 3D textures
+                        #   Game.roundPipelines), seven buffers, seven 3D textures
                         #   (OwnTextures the frame binds) and their sampler, the
                         #   bind groups, the history's clears, the dispatch
                         #   GiVolume ARMS recorded by a LATE prepare pushed after

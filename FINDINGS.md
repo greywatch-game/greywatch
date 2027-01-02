@@ -1777,6 +1777,11 @@ with the three dispatches stubbed out of a live page:
   2% flicker made each lamp of a house a fast light, re-bounced every frame.
   Skarnvik, 1920x1080: the ship's mess 235 -> 369 fps, inside the mill 232 ->
   364, the church 315 -> 448; outdoors unmoved.
+- **A flame's bounce is kept, not re-traced** (`docs/rendering.md`, "A flame's
+  bounce is kept"): compose beside 4-5 flames 1.2-1.4 -> 0.02 ms on high,
+  0.8-1.0 -> 0.01 on low, by timestamp. So the dearest thing left standing still
+  is the TRACE, 0.7-1.0 ms on high and 0.3-0.5 on low at those spots (the same
+  timestamps, which read above the frame-time differences over them).
 - CPU: the `gi` phase, 0.08-0.14 ms. `drawCalls` unchanged.
 - **Stillness**, on a frozen frame against a byte-identical GI-off control:
   Hollowmere 0.005% of pixels at 1/255; Sarab 0.0075% at 1/255 once settled
@@ -1786,6 +1791,12 @@ with the three dispatches stubbed out of a live page:
 
 ### What is not
 
+- **The trace never rests.** It re-traces at full budget once the window has
+  converged, and with a fixed ray set an unchanged scene returns the answer it
+  already holds. The lever: a lower budget while nothing has changed, full again
+  on a scroll, a hull that moves or a light that does. The clouds' shadow drifts
+  on some maps, so the budget may fall there and not stop. Derived from the
+  code, not tried.
 - **A phone, at all.** Low was chosen for a coarse pointer on the ~2.4x ratio
   in 43, not on a measurement.
 - **What `off` costs a phone**, which is where it is chosen. It runs `low`'s

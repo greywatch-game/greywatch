@@ -29,10 +29,13 @@
  *   what makes the bounce multi-bounce without ever remembering a flash),
  *   and the workgroup reduces the lot to
  *   order-1 spherical harmonics blended into the probe's history.
- * - **compose** — one thread per probe, EVERY frame: the history plus the FAST
- *   layer (this frame's muzzle flashes, blasts and fires, re-bounced from
- *   scratch so the bounce lives and dies with the flash) written to the three
- *   textures the cel shader samples.
+ * - **compose** — one thread per probe, EVERY frame: the history, plus the
+ *   FLAMES (the flicker of the steady fires near the eye: each one's bounce
+ *   traced once per probe, kept in a buffer and scaled by how far the flame is
+ *   off its base this frame), plus the FAST layer (this frame's muzzle
+ *   flashes, blasts and thrown fires, re-bounced from scratch so the bounce
+ *   lives and dies with the flash) written to the three textures the cel
+ *   shader samples.
  * - **vis** — one thread per probe, every frame: which of the sixteen lights
  *   holding a slot each probe can see, into four more textures — kept in a
  *   buffer between frames and re-traced only for a light that is new or moved.
@@ -50,6 +53,13 @@ export const GI_MAX_FAST = 8;
 export const GI_MAX_SLOW = 48;
 /** Point-light slots — `MAX_POINT_LIGHTS`, restated as a layout fact. */
 export const GI_SLOTS = 16;
+/**
+ * Flame channels: how many steady fires' bounces each probe KEEPS. The most
+ * that stand within `CONFIG.gi.flickerReach` of anywhere on a shipped map is
+ * 11 (Hollowmere); one past this still flickers, and its bounce holds still.
+ * At most 24, which is what the dirty mask's float carries exactly.
+ */
+export const GI_FLAMES = 12;
 
 /**
  * Where everything lives in the params buffer, in vec4s. `GiVolume` fills it
@@ -60,11 +70,19 @@ export const GI_LAYOUT = {
   slow: 16,
   fast: 16 + GI_MAX_SLOW * 2,
   slots: 16 + GI_MAX_SLOW * 2 + GI_MAX_FAST * 2,
-  size: 16 + GI_MAX_SLOW * 2 + GI_MAX_FAST * 2 + GI_SLOTS * 2,
+  flames: 16 + GI_MAX_SLOW * 2 + GI_MAX_FAST * 2 + GI_SLOTS * 2,
+  size: 16 + GI_MAX_SLOW * 2 + GI_MAX_FAST * 2 + GI_SLOTS * 2 + GI_FLAMES * 2,
 } as const;
 
 /** Floats per probe in the state buffer: four vec4s. */
 export const GI_STATE_VEC4 = 4;
+
+/**
+ * u32s per probe in the flame buffer: the column the record was traced for
+ * (two i16s), which channels it holds (a bit each), then three per channel —
+ * the bounce's colour and direction as six half floats.
+ */
+export const GI_FLAME_U32 = 2 + GI_FLAMES * 3;
 
 /**
  * The declarations and the geometry every pass shares.
@@ -74,7 +92,7 @@ export const GI_STATE_VEC4 = 4;
  *  2: heightfield n, cell, half, flat      3: sun travel xyz, ray length
  *  4: sun colour, sun ray length           5: ambient, light clearance
  *  6: sky fill, blend                      7: floor albedo, highest ground
- *  8: spacing, columns, layers, layer h    9: slow, fast, -, hull counts
+ *  8: spacing, columns, layers, layer h    9: slow, fast, dirty flames (a bit each), hull counts
  * 10: window origin column x, z, ref y, probe total    11: cursor
  * 12: borderland margin, roll, ease, -
  * 13: the clouds' shadow area (celCloud's `cloudShadow`)
@@ -774,18 +792,63 @@ fn main(
 }
 
 /**
- * The per-frame compose: history plus the fast layer, out to the textures the
- * cel shader reads. One thread per probe.
+ * The per-frame compose: history plus the flames and the fast layer, out to
+ * the textures the cel shader reads. One thread per probe.
  */
 export function giComposeSource(fastRays: number): string {
   return /* wgsl */ `
 ${common()}
 const FAST_RAYS: u32 = ${fastRays}u;
+const ML: u32 = ${GI_LAYOUT.flames}u;
 
 @group(0) @binding(4) var<storage, read> S: array<vec4f>;
 @group(0) @binding(5) var outIrr: texture_storage_3d<rgba16float, write>;
 @group(0) @binding(6) var outDir: texture_storage_3d<rgba16float, write>;
 @group(0) @binding(7) var outAux: texture_storage_3d<rgba8unorm, write>;
+@group(0) @binding(8) var<storage, read_write> F: array<u32>;
+
+struct Bounce {
+  c0: vec3f,
+  c1: vec3f,
+}
+
+// One light's bounce as the probe at pos receives it: where the light stands
+// and how far it reaches, and its colour. LINEAR in the colour, which is what
+// lets a flame's be kept and scaled.
+fn bounceOf(pos: vec3f, lp: vec4f, lc: vec3f) -> Bounce {
+  var out = Bounce(vec3f(0.0), vec3f(0.0));
+  let clearance = P[SC + 5u].w;
+  let scale = 12.5663706 / f32(FAST_RAYS);
+  for (var r = 0u; r < FAST_RAYS; r++) {
+    let d = fibDir(r, FAST_RAYS);
+    let t = castScene(pos, d, lp.w, false);
+    if (t < 0.0) {
+      continue;
+    }
+    let n = hitN;
+    let alb = hitAlb;
+    let p = pos + d * t + n * 0.03;
+    let toL = lp.xyz - p;
+    let dist = length(toL);
+    if (dist >= lp.w || dist < 1e-3) {
+      continue;
+    }
+    let l = toL / dist;
+    let nl = dot(n, l);
+    if (nl <= 0.0) {
+      continue;
+    }
+    if (dist > clearance && castScene(p, l, dist - clearance, true) >= 0.0) {
+      continue;
+    }
+    var atten = 1.0 - dist / lp.w;
+    atten = atten * atten;
+    let L = alb * lc * atten * (0.25 + 0.75 * nl) / PI;
+    out.c0 = out.c0 + L * (0.282095 * scale);
+    out.c1 = out.c1 + dot(L, LUMW) * 0.488603 * scale * d;
+  }
+  return out;
+}
 
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
@@ -808,57 +871,68 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   var c0 = s0.rgb;
   var c1 = s1.xyz;
 
+  // THE FLAMES: a steady fire stands still and so do the walls, so what
+  // flickers in its bounce is one number. Each is traced once per probe, at
+  // its colour, and scaled every frame by how far it burns off its base —
+  // which the history already carries. Traced again only where the record is
+  // not this column's, or the flame or a hull near it has changed (the dirty
+  // bits, which clear every probe's, in reach or out of it).
+  let fh = slot * ${GI_FLAME_U32}u;
+  let here = (bitcast<u32>(col.x) & 0xffffu) | (bitcast<u32>(col.y) << 16u);
+  let same = F[fh] == here;
+  let was = F[fh + 1u];
+  var held = select(0u, was & ~u32(P[SC + 9u].z), same);
+  if (valid > 0.5) {
+    for (var i = 0u; i < ${GI_FLAMES}u; i++) {
+      let lp = P[ML + i * 2u];
+      let lc = P[ML + i * 2u + 1u];
+      if (lc.w == 0.0 || distance(s3.xyz, lp.xyz) > lp.w) {
+        continue;
+      }
+      let at = fh + 2u + i * 3u;
+      if ((held & (1u << i)) == 0u) {
+        let b = bounceOf(s3.xyz, lp, lc.rgb);
+        F[at] = pack2x16float(b.c0.xy);
+        F[at + 1u] = pack2x16float(vec2f(b.c0.z, b.c1.x));
+        F[at + 2u] = pack2x16float(b.c1.yz);
+        held = held | (1u << i);
+      }
+      let u = unpack2x16float(F[at]);
+      let v = unpack2x16float(F[at + 1u]);
+      let w = unpack2x16float(F[at + 2u]);
+      c0 = c0 + vec3f(u, v.x) * lc.w;
+      c1 = c1 + vec3f(v.y, w) * lc.w;
+    }
+  }
+  if (!same) {
+    F[fh] = here;
+  }
+  if (!same || held != was) {
+    F[fh + 1u] = held;
+  }
+
   // THE FAST LAYER: every light that changes faster than the history can
   // follow, bounced from scratch this frame and never remembered. Only for a
   // probe inside a light's reach, so a frame with no flash costs nothing here
   // but the loop test.
   let fast = u32(P[SC + 9u].y);
-  if (valid > 0.5 && fast > 0u) {
-    let pos = s3.xyz;
-    let clearance = P[SC + 5u].w;
-    let scale = 12.5663706 / f32(FAST_RAYS);
+  if (valid > 0.5) {
     for (var f = 0u; f < fast; f++) {
       let lp = P[FL + f * 2u];
-      let lc = P[FL + f * 2u + 1u].rgb;
       // Only probes the light itself reaches: a bounce off a surface the light
       // lights, seen from a probe it does not, is a second-order term that is
       // not worth a trace per frame.
-      if (distance(pos, lp.xyz) > lp.w) {
+      if (distance(s3.xyz, lp.xyz) > lp.w) {
         continue;
       }
-      for (var r = 0u; r < FAST_RAYS; r++) {
-        let d = fibDir(r, FAST_RAYS);
-        let t = castScene(pos, d, lp.w, false);
-        if (t < 0.0) {
-          continue;
-        }
-        let n = hitN;
-        let alb = hitAlb;
-        let p = pos + d * t + n * 0.03;
-        let toL = lp.xyz - p;
-        let dist = length(toL);
-        if (dist >= lp.w || dist < 1e-3) {
-          continue;
-        }
-        let l = toL / dist;
-        let nl = dot(n, l);
-        if (nl <= 0.0) {
-          continue;
-        }
-        if (dist > clearance && castScene(p, l, dist - clearance, true) >= 0.0) {
-          continue;
-        }
-        var atten = 1.0 - dist / lp.w;
-        atten = atten * atten;
-        let L = alb * lc * atten * (0.25 + 0.75 * nl) / PI;
-        c0 = c0 + L * (0.282095 * scale);
-        c1 = c1 + dot(L, LUMW) * 0.488603 * scale * d;
-      }
+      let b = bounceOf(s3.xyz, lp, P[FL + f * 2u + 1u].rgb);
+      c0 = c0 + b.c0;
+      c1 = c1 + b.c1;
     }
   }
 
-  // A steady fire's FLICKER rides the fast layer as a signed difference from
-  // its base (GiVolume.chooseFast), estimated from a handful of rays against
+  // A flame burning under its base takes light AWAY from what the history
+  // holds (GiVolume.assignFlames), estimated from a handful of rays against
   // a base the history estimated from many; where the two disagree the sum
   // can dip below zero, and giIrradiance reads a negative constant band as
   // no light at all — a black hole flickering over the fire. No probe holds
